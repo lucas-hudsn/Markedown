@@ -10,7 +10,10 @@ import { analyze, type MeasuredFile } from "./analyze";
 import { config } from "./config";
 import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
 import { writeMasterBrandFile } from "./master-brand";
+import { proposeGuideRules, toCandidateRule } from "./guide-rules";
+import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
 import { measurePdf, samePages, type Measurement } from "./measure";
+import { isOfficeFile, measureOffice } from "./office";
 import { sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
@@ -229,26 +232,39 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
 
 // ------------------------------------------------------------------------------------ sources: PDFs and web pages
 
-type Measured = { name: string; kind: "pdf" | "web"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; labels?: PageLabel[] };
+type Measured = { name: string; kind: "pdf" | "web" | "office"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[] };
 
 function measureFile(name: string, data: Uint8Array): Measured {
   const safeName = name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
+  const sha256 = createHash("sha256").update(data).digest("hex");
+  // A PowerPoint or Word file is read from its XML: theme, masters, styles and the text set with them.
+  const office = isOfficeFile(name, data);
+  if (office) {
+    const { measurement } = measureOffice(name, data);
+    return { name: safeName, kind: "office", office, bytes: data.byteLength, sha256, measurement, pngs: [], data };
+  }
   const { measurement, pngs } = measurePdf(data);
-  return { name: safeName, kind: "pdf", bytes: data.byteLength, sha256: createHash("sha256").update(data).digest("hex"), measurement, pngs, data };
+  let logos: LogoCandidate[] = [];
+  try {
+    logos = pdfLogoCandidates(data);
+  } catch (err) {
+    console.error("[engine] logo candidates failed:", err instanceof Error ? err.message : err);
+  }
+  return { name: safeName, kind: "pdf", bytes: data.byteLength, sha256, measurement, pngs, data, logos };
 }
 
 async function measurePage(input: string): Promise<Measured> {
-  const { measurement, pngs, url } = await measureUrl(input);
+  const { measurement, pngs, url, logos, favicon } = await measureUrl(input);
   const u = new URL(url);
   const name = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "").slice(0, 80);
   const text = measurement.text.join("\n");
-  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs };
+  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon };
 }
 
 /** Store a measured source, let the vision model label it, and tick the plan. No analysis yet. */
 async function register(session: Session, m: Measured): Promise<SourceFile> {
   const fileId = newId("f_");
-  if (m.data) await saveUpload(session.id, `${fileId}.pdf`, m.data);
+  if (m.data) await saveUpload(session.id, `${fileId}.${m.office ?? "pdf"}`, m.data);
   await saveUpload(session.id, `${fileId}.measure.json`, JSON.stringify(m.measurement));
   const thumbs: string[] = [];
   for (let i = 0; i < m.pngs.length; i++) {
@@ -260,8 +276,11 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
   // Long documents are labelled by their first page only.
   const toLabel = m.measurement.pages > 4 ? 1 : m.pngs.length;
   const labels: PageLabel[] = m.labels ?? [];
-  for (let i = labels.length; i < toLabel; i++)
-    labels.push(await labelPage(session, m.pngs[i], i + 1, m.name, m.kind, { pages: m.measurement.pages, size: m.measurement.page_size, text: m.measurement.text[i] }));
+  if (m.kind === "office") {
+    if (!labels.length) labels.push(officeLabel(session, m.office!));
+  } else
+    for (let i = labels.length; i < toLabel && m.pngs[i]; i++)
+      labels.push(await labelPage(session, m.pngs[i], i + 1, m.name, m.kind, { pages: m.measurement.pages, size: m.measurement.page_size, text: m.measurement.text[i] }));
 
   const file: SourceFile = {
     id: fileId,
@@ -282,6 +301,8 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
     picture_only: m.kind === "pdf" && !m.measurement.runs.length && !!m.measurement.picture_pages ? true : undefined,
   };
   session.files.push(file);
+  await findLogo(session, file, m);
+  await readGuideText(session, file, m.measurement);
   tickPlan(session, file);
   return file;
 }
@@ -301,6 +322,81 @@ function tickPlan(session: Session, file: SourceFile) {
   }
 }
 
+/**
+ * The logo. Code finds and crops the candidates (a mark that repeats in a corner of a PDF; the image in a
+ * website's home link); a local vision model only says which crop is the logo, or none. If no model
+ * answers, code's own first choice is kept when it is a strong one. A person has not confirmed it.
+ */
+async function findLogo(session: Session, file: SourceFile, m: Measured) {
+  if (m.favicon) file.favicon = m.favicon;
+  const cands = (m.logos ?? []).filter((c) => c.png?.length);
+  if (!cands.length) return;
+  const pick = await pickLogo(cands, { company: session.company?.name, log: session.model_calls }).catch(() => ({ index: null, confidence: 0, note: "" }));
+  // "none of these" from the model stands; only a model that did not answer is replaced by code's ranking
+  const noAnswer = pick.index === null && pick.confidence === 0;
+  const index = pick.index ?? (noAnswer && cands[0].score >= 0.6 ? 0 : null);
+  if (index === null || !cands[index]) return;
+  const c = cands[index];
+  const image = `${file.id}-logo.png`;
+  await saveUpload(session.id, image, c.png!);
+  if (c.svg) await saveUpload(session.id, `${file.id}-logo.svg`, c.svg);
+  file.logo = {
+    image, url: c.url, has_svg: !!c.svg, how: c.how, picked_by: pick.index === null ? "code" : "model", confidence: pick.index === null ? c.score : pick.confidence,
+    tone: c.tone, background: c.background, clear_space: c.clear_space, candidates: cands.length,
+  };
+}
+
+/**
+ * What a brand guide says in words. Code cuts the page text into sentences and keeps those that direct
+ * something; a local model only says which of them are rules and what about; code copies the sentence.
+ * The result is a list of candidate rules. Nothing counts until the owner confirms it.
+ */
+async function readGuideText(session: Session, file: SourceFile, m: Measurement) {
+  const labelled = file.labels.filter((l) => l.doc_type === "brand-guideline").map((l) => l.page);
+  if (!labelled.length) return;
+  // a long guide is labelled by its first page only: read the first pages of it
+  const pages = m.pages > 4 && file.labels[0]?.doc_type === "brand-guideline" ? m.text.map((_, i) => i + 1).slice(0, 6) : labelled;
+  for (const page of pages) {
+    const text = m.text[page - 1];
+    if (!text?.trim()) continue;
+    try {
+      const { rules, voice } = await proposeGuideRules({ text, sourceName: file.name, fileId: pages.length > 1 ? `${file.id}-p${page}` : file.id, log: session.model_calls });
+      for (const r of rules) {
+        const rule = toCandidateRule(r, session.rule_set_version);
+        if (!session.rules.some((x) => x.id === rule.id || x.statement === rule.statement)) session.rules.push(rule);
+      }
+      const tone = voice.tone_of_voice.map((t) => t.word);
+      const keywords = voice.keywords.map((k) => k.word);
+      if (tone.length || keywords.length || voice.target_audience) {
+        const v = (session.voice ??= { tone_of_voice: [], target_audience: null, keywords: [], sources: [] });
+        v.tone_of_voice = [...new Set([...v.tone_of_voice, ...tone])].slice(0, 8);
+        v.keywords = [...new Set([...v.keywords, ...keywords])].slice(0, 12);
+        v.target_audience ??= voice.target_audience?.text ?? null;
+        if (!v.sources.includes(file.name)) v.sources.push(file.name);
+      }
+    } catch (err) {
+      console.error("[engine] reading the guide's text failed:", err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+const guideCandidates = (session: Session) => session.rules.filter((r) => r.status === "candidate" && r.check_spec.type === "guide_statement");
+
+/** The owner confirms or drops rules proposed from a guide's text: some of them, or all that are still open. */
+export async function decideRules(session: Session, ids: string[] | "all", action: "confirm" | "drop"): Promise<EngineResult> {
+  const picked = guideCandidates(session).filter((r) => ids === "all" || ids.includes(r.id));
+  if (!picked.length) return finish(session, []);
+  if (action === "confirm") {
+    session.rule_set_version += 1;
+    for (const r of picked) Object.assign(r, { status: "confirmed", posterior: 0.8, version: session.rule_set_version, confirmed_by: "onboarding user", confirmed_at: now() });
+  } else session.rules = session.rules.filter((r) => !picked.includes(r));
+  await persist(session);
+  const left = guideCandidates(session).length;
+  return finish(session, [
+    `${action === "confirm" ? "Confirmed" : "Dropped"} ${picked.length === 1 ? "one rule" : `${picked.length} rules`} from your guide's text.` + (left ? ` ${left} still to look at.` : ""),
+  ]);
+}
+
 /** After one or more new sources: analyse everything again and say what was found. */
 async function afterIngest(session: Session, added: SourceFile[], lead: string): Promise<EngineResult> {
   const before = new Set(session.questions.filter((q) => q.status === "open").map((q) => q.id));
@@ -308,6 +404,10 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
   const open = session.questions.filter((q) => q.status === "open");
   const fresh = open.filter((q) => !before.has(q.id));
   const say = [lead];
+  const proposed = guideCandidates(session).length;
+  if (proposed) say.push(`Your guide also states ${proposed === 1 ? "one rule" : `${proposed} rules`} in words. I've listed ${proposed === 1 ? "it" : "them"} for you to confirm.`);
+  const parked = session.questions.filter((q) => q.status === "parked").length;
+  if (parked) say.push(`${parked === 1 ? "One smaller point is" : `${parked} smaller points are`} parked: I keep the leading value and won't ask unless you want me to.`);
   if (!session.plan_confirmed) {
     // The documents question comes right after the first upload; more files can follow at any time.
     const first = session.step !== "plan";
@@ -337,7 +437,7 @@ export async function ingest(session: Session, input: { name: string; data: Uint
     measured = measureFile(input.name, input.data);
   } catch (err) {
     console.error("[engine] measure failed:", err);
-    return finish(session, [`I couldn't read ${input.name.slice(0, 60)}. I can measure PDF files and web pages.`]);
+    return finish(session, [`I couldn't read ${input.name.slice(0, 60)}. I can measure PDF, PowerPoint and Word files, and web pages.`]);
   }
   if (session.files.some((f) => f.sha256 === measured.sha256)) {
     return finish(session, [`I already have ${measured.name}. Drop in a different file, or say "finish".`]);
@@ -385,6 +485,48 @@ export async function ingestUrl(session: Session, url: string): Promise<EngineRe
   );
 }
 
+/**
+ * An office file has no page image for the vision model. What it is follows from its format: a .pptx is a
+ * presentation; a .docx is some document, and which kind is not known.
+ */
+function officeLabel(session: Session, office: "pptx" | "docx"): PageLabel {
+  const deck = office === "pptx" ? session.plan.find((p) => p.id === "presentation") : undefined;
+  if (deck) return { page: 1, doc_type: deck.id, doc_type_label: deck.label, confidence: 1, note: "A PowerPoint file." };
+  return { page: 1, doc_type: "other", doc_type_label: office === "pptx" ? "Presentation deck" : "Word document", confidence: 1, note: office === "pptx" ? "A PowerPoint file." : "A Word file; its kind is not labelled." };
+}
+
+/** Several web pages in one go: the pages the owner ticked in the list of found sources. Analysed once, at the end. */
+export async function ingestUrls(session: Session, urls: string[]): Promise<EngineResult> {
+  const added: SourceFile[] = [];
+  const failed: string[] = [];
+  for (const url of [...new Set(urls)].slice(0, 8)) {
+    try {
+      const measured = await measurePage(url);
+      if (session.files.some((f) => f.sha256 === measured.sha256)) continue;
+      added.push(await register(session, measured));
+    } catch (err) {
+      console.error("[engine] page failed:", url, err instanceof Error ? err.message : err);
+      failed.push(url.replace(/^https?:\/\//, "").slice(0, 50));
+    }
+  }
+  if (!added.length) return finish(session, [failed.length ? `I couldn't read ${failed.length === 1 ? "that page" : "those pages"}.` : "I already have those pages."]);
+  const byType = new Map<string, number>();
+  for (const f of added) {
+    const l = f.labels[0];
+    if (l && l.doc_type !== "other") byType.set(plain(l.doc_type_label), (byType.get(plain(l.doc_type_label)) ?? 0) + 1);
+  }
+  const types = [...byType.entries()].map(([t, n]) => `${n} as ${t}`);
+  const declared = added.reduce((s, f) => s + f.stats.declared, 0);
+  return afterIngest(
+    session,
+    added,
+    `I read ${added.length} web ${added.length === 1 ? "page" : "pages"}` +
+      (types.length ? ` and sorted ${added.length === 1 ? "it" : "them"}: ${list(types)}.` : ".") +
+      (declared ? ` Together they state ${declared} values in writing.` : "") +
+      (failed.length ? ` I could not read ${list(failed)}.` : ""),
+  );
+}
+
 const article = (label: string) => `${/^([aeio]|u(?!ni|se|ti)|AI\b)/i.test(plain(label)) && !/^one\b/i.test(plain(label)) ? "an" : "a"} ${plain(label)}`;
 
 type PageFacts = { pages: number; size?: [number, number]; text?: string };
@@ -403,7 +545,7 @@ function pdfFacts(page: number, facts: PageFacts): string {
   );
 }
 
-async function labelPage(session: Session, png: Uint8Array, page: number, fileName: string, kind: "pdf" | "web", facts: PageFacts = { pages: 1 }, ownSite = false): Promise<PageLabel> {
+async function labelPage(session: Session, png: Uint8Array, page: number, fileName: string, kind: "pdf" | "web" | "office", facts: PageFacts = { pages: 1 }, ownSite = false): Promise<PageLabel> {
   const web = kind === "web";
   // Code rules out what cannot be: a PDF file is not a web page, and a document of many pages is not a one-pager.
   const planned = (ownSite ? [] : session.plan)
@@ -468,6 +610,54 @@ async function reanalyze(session: Session) {
   session.evidence = result.evidence;
   session.tokens = result.tokens;
   session.questions = result.questions;
+  applyQuestionBudget(session);
+}
+
+const MIN_PRIORITY = 0.1;
+
+/**
+ * Not every disagreement is worth a question. The questions come sorted by priority; those under the
+ * threshold, and those beyond the budget, are parked: the leading value stays, unconfirmed, and shows
+ * up as an open point in the brand file. The owner can still ask for any of them.
+ */
+function applyQuestionBudget(session: Session) {
+  let used = session.questions.filter((q) => q.status === "answered" || q.status === "review").length;
+  for (const q of session.questions) {
+    if (q.status !== "open") continue;
+    if ((q.priority ?? 1) < MIN_PRIORITY || used >= config.questionBudget) q.status = "parked";
+    else used++;
+  }
+}
+
+/** The owner wants a parked question after all. */
+export async function unpark(session: Session, questionId: string): Promise<EngineResult> {
+  const q = session.questions.find((x) => x.id === questionId && x.status === "parked");
+  if (!q) return finish(session, []);
+  q.status = "open";
+  session.step = "decide";
+  await persist(session);
+  return finish(session, [q.spoken]);
+}
+
+/**
+ * "Looks right": one click confirms every value nothing in the sources contradicts, and the logo.
+ * Values with an open or parked question are left alone: a batch click must not swallow a conflict.
+ */
+export async function confirmLooksRight(session: Session): Promise<EngineResult> {
+  const settled = session.tokens.filter((t) => t.status === "derived");
+  const logos = session.files.filter((f) => f.logo && !f.logo.confirmed);
+  if (!settled.length && !logos.length) return finish(session, []);
+  session.rule_set_version += 1;
+  for (const t of settled) Object.assign(t, { status: "confirmed", confidence: Math.max(t.confidence, 0.8), confirmed_by: "onboarding user", confirmed_at: now() });
+  for (const f of logos) f.logo!.confirmed = true;
+  const n = settled.length + (logos.length ? 1 : 0);
+  const say = [`Confirmed: ${settled.length} ${settled.length === 1 ? "value" : "values"}${logos.length ? " and the logo" : ""}, as shown.`];
+  const next = session.questions.find((x) => x.status === "open");
+  if (next) say.push(next.spoken);
+  else if (session.step !== "done") say.push(wrapUp(session));
+  void n;
+  await persist(session);
+  return finish(session, say);
 }
 
 /** The example: a local set (EXAMPLE_SET, real brand material kept out of the repo) or the built-in specimen. */

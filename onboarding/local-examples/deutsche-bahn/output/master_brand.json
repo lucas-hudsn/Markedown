@@ -1,0 +1,526 @@
+{
+  "brand_id": "deutsche-bahn",
+  "source_url": "https://www.deutschebahn.com",
+  "updated_at": "2026-11-28T16:41:17.860Z",
+  "identity": {
+    "name": "Deutsche Bahn",
+    "tagline": null,
+    "mission": null,
+    "target_audience": null,
+    "tone_of_voice": [],
+    "keywords": []
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#ED1C24",
+      "secondary": "#5D6E2B",
+      "accent": "#E3000F",
+      "background": "#F2F2F2",
+      "surface": "#FFFFFF",
+      "text_primary": "#231F20",
+      "text_secondary": "#6B696A"
+    },
+    "typography": {
+      "heading_font": "DB Sans",
+      "body_font": "DB Neo Sans",
+      "mono_font": null,
+      "scale": {
+        "h1": "18pt",
+        "h2": "10.5pt",
+        "body": "7.5pt"
+      }
+    },
+    "assets": {
+      "logo_light": "/api/file?sessionId=59feaaa7ccfb4996&name=f_7f667f4294a03167-logo.png",
+      "logo_dark": "/api/file?sessionId=59feaaa7ccfb4996&name=f_19c84894b738267e-logo.png",
+      "favicon": null,
+      "hero_images": [],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": null,
+      "style_archetype": null,
+      "density": null
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Use #ED1C24 for the primary colour; avoid #FBD9C9.",
+      "Set body text in DB Neo Sans; avoid DB Sans.",
+      "Use #231F20 for the text colour; avoid #000000."
+    ],
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "Deutsche Bahn provides passenger and freight rail transportation, logistics, and railway infrastructure services across Europe.",
+    "vision": null,
+    "sector": {
+      "sector": "Transportation and logistics",
+      "family": "Freight and warehousing",
+      "category": "Rail freight service",
+      "confidence": 0.99
+    },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": null,
+        "value": "#ED1C24",
+        "status": "confirmed",
+        "print": {
+          "spot_ink": "Pantone 485"
+        }
+      },
+      {
+        "token": "color.accent",
+        "name": null,
+        "value": "#E3000F",
+        "status": "measured"
+      },
+      {
+        "token": "color.secondary",
+        "name": null,
+        "value": "#5D6E2B",
+        "status": "measured"
+      },
+      {
+        "token": "color.extra",
+        "name": null,
+        "value": "#0069B4",
+        "status": "conflict"
+      },
+      {
+        "token": "color.text",
+        "name": null,
+        "value": "#231F20",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.background",
+        "name": null,
+        "value": "#F2F2F2",
+        "status": "measured"
+      },
+      {
+        "token": "color.surface",
+        "name": null,
+        "value": "#FFFFFF",
+        "status": "measured"
+      }
+    ],
+    "logo": [
+      {
+        "source": "db-bahncard-rechnung-2023-04-redacted.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.2,
+        "vector_copy": false,
+        "candidates_looked_at": 3
+      },
+      {
+        "source": "db-bahncard-rechnung-2015-10-redacted.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.23,
+        "vector_copy": false,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "db-online-ticket-2026-09-redacted.pdf",
+        "how": "top left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.09,
+        "vector_copy": true,
+        "candidates_looked_at": 3
+      },
+      {
+        "source": "db-online-ticket-2015-11-redacted.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.78,
+        "vector_copy": false,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "db-fahrgastrechte-formular-2025-02-de.pdf",
+        "how": "top left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.05,
+        "vector_copy": true,
+        "candidates_looked_at": 6
+      },
+      {
+        "source": "db-passenger-rights-form-en.pdf",
+        "how": "top left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0,
+        "vector_copy": true,
+        "candidates_looked_at": 4
+      },
+      {
+        "source": "db-fahrgastrechte-one-pager-de.pdf",
+        "how": "top left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "light",
+        "background_seen": "#E4000C",
+        "clear_space_in_mark_heights": 0.4,
+        "vector_copy": true,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "db-cargo-preisliste-2026-de.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#0C0C0C",
+        "clear_space_in_mark_heights": 0.78,
+        "vector_copy": false,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "db-cargo-leistungskatalog-2026-de.pdf",
+        "how": "top centre on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#A4A4A4",
+        "clear_space_in_mark_heights": 0,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "db-cargo-agb-2026-en.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#CC4434",
+        "clear_space_in_mark_heights": 0.57,
+        "vector_copy": false,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "db-cargo-unternehmenspraesentation-2026-05-de.pdf",
+        "how": "middle left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.01,
+        "vector_copy": true,
+        "candidates_looked_at": 4
+      },
+      {
+        "source": "db-investor-update-2026-09-deck.pdf",
+        "how": "repeats top right on 12 of the first 12 pages, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#2C2C34",
+        "clear_space_in_mark_heights": 1.33,
+        "vector_copy": true,
+        "candidates_looked_at": 3
+      },
+      {
+        "source": "db-daten-und-fakten-2023-de.pdf",
+        "how": "top left on page 1, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#D4E4F4",
+        "clear_space_in_mark_heights": 1.7,
+        "vector_copy": true,
+        "candidates_looked_at": 6
+      }
+    ],
+    "rule_candidates": [],
+    "source_notes": [],
+    "type_scale": null,
+    "typography_roles": null,
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": false
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": true
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": true
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "freight-quote",
+        "label": "Freight quote",
+        "has_example": false
+      },
+      {
+        "id": "waybill",
+        "label": "Waybill / CMR",
+        "has_example": false
+      },
+      {
+        "id": "delivery-note",
+        "label": "Delivery note / proof of delivery",
+        "has_example": false
+      },
+      {
+        "id": "tariff-sheet",
+        "label": "Tariff sheet",
+        "has_example": true
+      },
+      {
+        "id": "brochure",
+        "label": "Company brochure",
+        "has_example": true
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "confirmed",
+      "visuals.colors.secondary": "measured",
+      "visuals.colors.accent": "measured",
+      "visuals.colors.background": "measured",
+      "visuals.colors.surface": "measured",
+      "visuals.colors.text_primary": "confirmed",
+      "visuals.colors.text_secondary": "derived",
+      "visuals.typography.scale.h1": "measured",
+      "visuals.typography.scale.h2": "measured",
+      "visuals.typography.scale.body": "measured",
+      "visuals.typography.heading_font": "measured",
+      "visuals.typography.body_font": "confirmed",
+      "visuals.typography.mono_font": "not_found",
+      "identity.tagline": "not_found",
+      "identity.mission": "not_found",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.assets.logo_light": "picked_by_model",
+      "visuals.assets.logo_dark": "picked_by_model",
+      "visuals.assets.favicon": "not_found",
+      "visuals.assets.hero_images": "not_found",
+      "visuals.layout_preferences.border_radius": "not_found",
+      "visuals.layout_preferences.style_archetype": "not_found",
+      "visuals.layout_preferences.density": "not_found"
+    },
+    "derived": {
+      "visuals.colors.text_secondary": "No second text colour in the sources: the text colour mixed towards the background, kept at 4.5:1 or more against it."
+    },
+    "companions": {
+      "on_primary": {
+        "value": "#000000",
+        "ratio": 4.79,
+        "passes_aa": true
+      },
+      "on_secondary": {
+        "value": "#FFFFFF",
+        "ratio": 5.63,
+        "passes_aa": true
+      },
+      "on_accent": {
+        "value": "#FFFFFF",
+        "ratio": 4.91,
+        "passes_aa": true
+      },
+      "border": {
+        "value": "#878787",
+        "status": "measured"
+      },
+      "contrast": [
+        {
+          "pair": "text_primary on background",
+          "ratio": 14.56,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_secondary on background",
+          "ratio": 4.87,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_primary on surface",
+          "ratio": 16.3,
+          "passes_aa": true
+        },
+        {
+          "pair": "primary on background",
+          "ratio": 3.91,
+          "passes_aa": false
+        }
+      ]
+    },
+    "shape": null,
+    "web_fonts": null,
+    "dark": null,
+    "avoid": {
+      "colors": [
+        "#FBD9C9",
+        "#000000"
+      ],
+      "fonts": [
+        "DB Sans"
+      ]
+    },
+    "open_questions": 0,
+    "open_question_details": [],
+    "parked_questions": [
+      {
+        "token": "color.extra",
+        "question": "Which extra colour is right?",
+        "options": [
+          "#0069B4",
+          "#2222FF"
+        ],
+        "priority": 0.095
+      }
+    ],
+    "sources": [
+      {
+        "name": "db-bahncard-rechnung-2023-04-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "invoice",
+        "sha256": "871494ad9a1e657cbcf7d510097b8058f3b972a36ba78a2ebfa324d951eb98df"
+      },
+      {
+        "name": "db-bahncard-rechnung-2015-10-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "invoice",
+        "sha256": "a3f4e77a4a4abe3033c4ea53bd1dc80fa5bf0db3584be595be39c8c8dad556ed"
+      },
+      {
+        "name": "db-online-ticket-2026-09-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "other",
+        "sha256": "ac6692970b9fd367ea5f98c8c18f9c3d6f5d568e3f75571ef098c15fd7c4edb3"
+      },
+      {
+        "name": "db-online-ticket-2015-11-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "other",
+        "sha256": "8b2e50bbfaf6bba5fd4f16e20324dbf861198e518889f77a4189b71b16c9395b"
+      },
+      {
+        "name": "db-geschenkgutschein-2018-12-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 1,
+        "labelled_as": "other",
+        "sha256": "9450d38e17ef446045a7b1b39a398b659197a66e735a987a6408e5686aa6c28e"
+      },
+      {
+        "name": "db-fahrgastrechte-formular-2025-02-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "other",
+        "sha256": "4a30f9c7f00593bf5bda1b6eaa2d1b6e293357faa48631a1d7e2ade3b77a39a9"
+      },
+      {
+        "name": "db-passenger-rights-form-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "other",
+        "sha256": "f5912a9ae83baa6b09dd719a01b7527cb6d809884501d49e1adf43e423d4ecff"
+      },
+      {
+        "name": "db-fahrgastrechte-one-pager-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 1,
+        "labelled_as": "brochure",
+        "sha256": "bed40747c5c45da0c1050f9863b431e089cce3915c72c1c2943ded57aae17f14"
+      },
+      {
+        "name": "db-cargo-preisliste-2026-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 12,
+        "labelled_as": "tariff-sheet",
+        "sha256": "b633ef6cb59d8bf22c5cc28ccce77a170f9b1d675df73fe7a6c2d33765e1edc2"
+      },
+      {
+        "name": "db-cargo-leistungskatalog-2026-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 14,
+        "labelled_as": "brochure",
+        "sha256": "2ccb1ad29cb5203efeab63589ae20b785c8c2819a9c19ca96be9ca35d6ca7e95"
+      },
+      {
+        "name": "db-cargo-agb-2026-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 13,
+        "labelled_as": "other",
+        "sha256": "d950c78a55a5c3170464925299b679eb5f08becf73921014715d8f3329445204"
+      },
+      {
+        "name": "db-cargo-unternehmenspraesentation-2026-05-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 33,
+        "labelled_as": "presentation",
+        "sha256": "389d42377138f9693f696e679f6ca24b693b2863d53d83604aabb7530e69d76a"
+      },
+      {
+        "name": "db-investor-update-2026-09-deck.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 25,
+        "labelled_as": "presentation",
+        "sha256": "a4959c6c2d7ed9d22ebf2a5b1e961db4f3ef86e0ce882807d734111006fd5935"
+      },
+      {
+        "name": "db-daten-und-fakten-2023-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 40,
+        "labelled_as": "brochure",
+        "sha256": "bdfc4f3a3202c74efc17bb8a1a9d84502f90c3135d3efb6acebcc4efa3e84190"
+      }
+    ],
+    "rule_set_version": 3
+  }
+}

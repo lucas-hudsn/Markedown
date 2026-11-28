@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CompanyCard, DecisionCards, DesignSystemsCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
@@ -156,14 +157,18 @@ export default function Page() {
     },
     addPlan: (label: string) => session && run(null, post("/api/plan", { sessionId: session.id, add: [label] })),
     confirmPlan: () => session && run("Saving the plan", post("/api/plan", { sessionId: session.id, confirm: true })),
-    upload: (file: File) => {
+    // one request per file, one after the other: each answer carries the session the next one builds on
+    upload: async (files: File[]) => {
       if (!session) return;
-      const form = new FormData();
-      form.set("sessionId", session.id);
-      form.set("file", file);
-      return run(`Measuring ${file.name} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
-        fetch("/api/upload", { method: "POST", body: form }),
-      );
+      for (const [i, file] of files.entries()) {
+        const form = new FormData();
+        form.set("sessionId", session.id);
+        form.set("file", file);
+        const nth = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
+        await run(`Measuring ${file.name}${nth} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
+          fetch("/api/upload", { method: "POST", body: form }),
+        );
+      }
     },
     url: (url: string) =>
       session &&
@@ -171,6 +176,8 @@ export default function Page() {
         `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, url }),
       ),
+    urls: (urls: string[]) =>
+      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model on the Spark`, post("/api/upload", { sessionId: session.id, urls })),
     example: () =>
       session &&
       run(
@@ -179,7 +186,10 @@ export default function Page() {
           : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, example: true }),
       ),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither") =>
+    rules: (ids: string[] | "all", action: "confirm" | "drop") =>
+      session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
+    looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
   };
 
@@ -225,12 +235,14 @@ export default function Page() {
             )}
             <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
             {session.company && session.step !== "company" && (
-              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
+              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onUrls={actions.urls} onExample={actions.example} />
             )}
             {session.company && session.files.length > 0 && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
+            {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
           </main>
