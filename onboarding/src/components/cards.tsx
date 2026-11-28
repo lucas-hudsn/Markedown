@@ -317,6 +317,13 @@ export function UploadCard(props: {
               {f.kind === "social" && f.social && <SocialFacts file={f} />}
               {f.kind !== "social" && (
                 <>
+                  {f.design_system && (
+                    <li>
+                      <b>{f.design_system.tokens}</b> design tokens read from its stylesheet: {f.design_system.colors} colours in {f.design_system.palettes} palettes, {f.design_system.type_styles} type styles
+                      {f.design_system.components ? `, ${f.design_system.components} components` : ""}
+                      {f.design_system.guidelines ? `; guidance read from ${f.design_system.guidelines} of its pages` : ""}
+                    </li>
+                  )}
               <li>
                 <b>{f.stats.colors}</b> {f.picture_only ? "colours counted in the pixels" : "colours measured"}
               </li>

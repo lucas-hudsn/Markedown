@@ -1,0 +1,196 @@
+[
+  {
+    "message": "'use' is not a recognized typography property. Valid properties: fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, fontFeature, fontVariation.",
+    "path": "typography.body.use",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized typography property. Valid properties: fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, fontFeature, fontVariation.",
+    "path": "typography.h1.use",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized typography property. Valid properties: fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, fontFeature, fontVariation.",
+    "path": "typography.jumbo1.use",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.nav-pill.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.nav-pill.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.nav-pill.pressed",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.nav-pill.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-primary.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-primary.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-primary.pressed",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-primary.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-primary.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-search.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-search.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-search.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-search.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "textColor (#000000) on backgroundColor (#00000000) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.",
+    "path": "components.input-search",
+    "rule": "contrast-ratio",
+    "severity": "warning"
+  },
+  {
+    "message": "'brand' is defined but never referenced by any component.",
+    "path": "colors.brand",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'foreground' is defined but never referenced by any component.",
+    "path": "colors.foreground",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'canvas' is defined but never referenced by any component.",
+    "path": "colors.canvas",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'interactive' is defined but never referenced by any component.",
+    "path": "colors.interactive",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'negative' is defined but never referenced by any component.",
+    "path": "colors.negative",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'positive' is defined but never referenced by any component.",
+    "path": "colors.positive",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is defined but never referenced by any component.",
+    "path": "colors.hover",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is defined but never referenced by any component.",
+    "path": "colors.pressed",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'border-secondary' is defined but never referenced by any component.",
+    "path": "colors.border-secondary",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'legacy-hover' is defined but never referenced by any component.",
+    "path": "colors.legacy-hover",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'legacy-pressed' is defined but never referenced by any component.",
+    "path": "colors.legacy-pressed",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'legacy-secondary' is defined but never referenced by any component.",
+    "path": "colors.legacy-secondary",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'legacy-red' is defined but never referenced by any component.",
+    "path": "colors.legacy-red",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'legacy-blue' is defined but never referenced by any component.",
+    "path": "colors.legacy-blue",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "Design system defines 17 colors, 3 typography scales, 4 rounding levels, 3 components.",
+    "rule": "token-summary",
+    "severity": "info"
+  },
+  {
+    "message": "spacing intentionally omitted — no spacing tokens will be validated",
+    "path": "omitted.spacing",
+    "rule": "declared-omission",
+    "severity": "info"
+  }
+]

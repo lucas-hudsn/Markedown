@@ -27,6 +27,7 @@ import { applyRuleDecision, decisionSentence, guideRulesByState, type RuleAction
 import { geminiModels, getModelProvider, sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
+import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
 import { measureUrl } from "./webpage";
 import { handleOf, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
@@ -295,7 +296,8 @@ function nextStepHint(session: Session): string {
 
 /**
  * The company's own front page and brand pages, measured with the headless browser.
- * Only pages on the company's own site are read here, never a search result about the company.
+ * Only the company's own pages are read here (its site, and its design system where that has a domain of its own),
+ * never a search result about the company.
  * A page that fails or takes too long is left out: the guide still works from the files.
  */
 async function readOwnPages(session: Session, research: NonNullable<Session["company"]>["research"]): Promise<Measured[]> {
@@ -303,7 +305,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
   const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
   const have = new Set(session.files.filter((f) => f.url).map((f) => norm(f.url!)));
   const urls = [research.website, ...(research.brand_pages ?? []).map((p) => p.url)].filter((u): u is string => !!u);
-  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 3);
+  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 4);
   if (!fresh.length) return [];
   const all = Promise.allSettled(fresh.map((u) => measurePage(u)));
   const late = new Promise<PromiseSettledResult<Measured>[]>((resolve) => setTimeout(() => resolve([]), 45_000));
@@ -318,7 +320,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
 
 // ------------------------------------------------------------------------------------ sources: PDFs and web pages
 
-type Measured = { name: string; kind: "pdf" | "web" | "office" | "social"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; draft?: BrandDraft; social?: SocialSummary };
+type Measured = { name: string; kind: "pdf" | "web" | "office" | "social"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; draft?: BrandDraft; social?: SocialSummary; tokens?: DesignSystemTokens };
 
 const safeFileName = (name: string) => name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
 
@@ -342,13 +344,15 @@ function measureFile(name: string, data: Uint8Array): Measured {
 }
 
 async function measurePage(input: string): Promise<Measured> {
-  const { measurement, pngs, url, logos, favicon } = await measureUrl(input);
+  const { measurement, pngs, url, logos, favicon, tokens } = await measureUrl(input);
   // A page that forwarded to a sign-in screen shows that screen's colours, not the brand's: it is not a source.
   if (looksLikeSignIn(input, url)) throw new Error(BEHIND_LOGIN);
+  // a published design system: also read what its component and foundation pages say (plain requests, a few seconds)
+  if (tokens && tokens.counts.tokens >= 150) await readGuidelines(tokens).catch((err) => console.error("[engine] design system pages failed:", err instanceof Error ? err.message : err));
   const u = new URL(url);
   const name = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "").slice(0, 80);
   const text = measurement.text.join("\n");
-  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon };
+  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon, tokens };
 }
 
 /**
@@ -430,6 +434,11 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
     picture_only: m.kind === "pdf" && !m.measurement.runs.length && !!m.measurement.picture_pages ? true : undefined,
   };
   if (m.social) file.social = m.social;
+  if (m.tokens) {
+    // a published design system: kept whole next to the measurement, counted on the source
+    await saveUpload(session.id, `${fileId}.tokens.json`, JSON.stringify(m.tokens, null, 2));
+    file.design_system = summarize(m.tokens, `${fileId}.tokens.json`);
+  }
   session.files.push(file);
   if (m.kind === "web") noteSocialLinks(session, file, m.measurement);
   await findLogo(session, file, m);

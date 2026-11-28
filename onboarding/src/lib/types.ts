@@ -44,7 +44,7 @@ export type Company = {
     sources: ResearchSource[];
     error?: string;
     website?: string; // the company's own site: the one the user typed, or the search result on a domain named like the company
-    brand_pages?: ResearchSource[]; // pages on that site about the brand itself (brand kit, press kit, style guide)
+    brand_pages?: ResearchSource[]; // the company's pages about the brand itself: its design system first (often on a domain of its own), then brand kit, press kit, style guide
   };
 };
 
@@ -82,6 +82,9 @@ export type SourceFile = {
   stats: { colors: number; fonts: number; declared: number };
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
+  // The page's stylesheet names a whole token system (colour palettes, type scale, spacing, components): a published
+  // design system. The numbers say how much; the tokens themselves are in `file`, under the session's upload folder.
+  design_system?: import("./design-tokens").DesignSystemSummary;
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
   scan?: BrandDraft; // what that scan took from the page, in our own terms: shown as a preview under the source, never used as a value
   // why this source's text was read for rules and voice (guide-reading.ts); missing: it was not read
