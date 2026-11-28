@@ -1,19 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyPending, fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Pending } from "@/lib/brand";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { applyPending, fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
 import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
 import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
+import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
-import { ArtifactsPage } from "./ArtifactsPage";
-import { AssetsPage } from "./AssetsPage";
-import { BrandKit } from "./BrandKit";
-import { BrandsPage } from "./BrandsPage";
 import { Copilot } from "./Copilot";
 import { JsonDialog, ReviewDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
-import { MemoryPage } from "./MemoryPage";
-import { Overview } from "./Overview";
 import { Sidebar } from "./Sidebar";
 
 export type Page = PageName;
@@ -27,6 +23,35 @@ export interface Editing {
 }
 
 export type OpenEditor = (path: string, label?: string, preset?: string | string[]) => void;
+
+export interface DashboardContextValue {
+  brands: MasterBrand[];
+  activeId: string | null;
+  loadErrors: string[];
+  selectBrand: (id: string) => void;
+  brand: MasterBrand | null;
+  view: MasterBrand | null;
+  pending: Pending;
+  health: Health | null;
+  activity: ActivityEntry[];
+  generated: GeneratedVisual[];
+  fileRuleCount: number;
+  paused: Record<number, boolean>;
+  togglePause: (i: number) => void;
+  openEditor: OpenEditor;
+  openJson: () => void;
+  ask: (q: string) => void;
+  generateVisual: (prompt: string) => void;
+  navigate: (p: Page) => void;
+}
+
+const DashboardContext = createContext<DashboardContextValue | null>(null);
+
+export function useDashboard(): DashboardContextValue {
+  const ctx = useContext(DashboardContext);
+  if (!ctx) throw new Error("useDashboard must be used within DashboardShell");
+  return ctx;
+}
 
 const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
 
@@ -44,59 +69,102 @@ function useViewportWidth() {
 interface Props {
   brands: MasterBrand[];
   loadErrors: string[];
+  children: React.ReactNode;
 }
 
-export default function Dashboard({ brands: initial, loadErrors }: Props) {
+export default function DashboardShell({ brands: initial, loadErrors, children }: Props) {
   const [brands, setBrands] = useState(initial);
   const [activeId, setActiveId] = useState<string | null>(initial[0]?.brand_id ?? null);
-  const [page, setPage] = useState<Page>(initial.length ? "Overview" : "Brands");
   const vw = useViewportWidth();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const page = pageFromPathname(pathname);
   const brand = brands.find((b) => b.brand_id === activeId) ?? null;
 
-  const select = (id: string) => {
-    setActiveId(id);
-    setPage("Overview");
-  };
-  const brandsPage = <BrandsPage brands={brands} activeId={activeId} loadErrors={loadErrors} onSelect={select} />;
+  const navigate = useCallback(
+    (p: Page) => {
+      router.push(PAGE_TO_ROUTE[p]);
+    },
+    [router],
+  );
+
+  const selectBrand = useCallback(
+    (id: string) => {
+      setActiveId(id);
+      router.push(PAGE_TO_ROUTE.Overview);
+    },
+    [router],
+  );
 
   if (!brand) {
+    const emptyCtx: DashboardContextValue = {
+      brands,
+      activeId,
+      loadErrors,
+      selectBrand,
+      brand: null,
+      view: null,
+      pending: {},
+      health: null,
+      activity: [],
+      generated: [],
+      fileRuleCount: 0,
+      paused: {},
+      togglePause: () => {},
+      openEditor: () => {},
+      openJson: () => {},
+      ask: () => {},
+      generateVisual: () => {},
+      navigate,
+    };
     return (
-      <div className="app">
-        <Sidebar brand={null} page="Brands" onPage={setPage} full={vw >= 820} counts={{}} />
-        <main className="main">
-          <header className="topbar">
-            <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
-          </header>
-          {brandsPage}
-        </main>
-      </div>
+      <DashboardContext.Provider value={emptyCtx}>
+        <div className="app">
+          <Sidebar brand={null} page="Brands" onPage={navigate} full={vw >= 820} counts={{}} />
+          <main className="main">
+            <header className="topbar">
+              <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
+            </header>
+            {children}
+          </main>
+        </div>
+      </DashboardContext.Provider>
     );
   }
 
   return (
     <Workspace
       key={brand.brand_id}
+      brands={brands}
+      activeId={activeId}
+      loadErrors={loadErrors}
+      selectBrand={selectBrand}
       brand={brand}
       onPublished={(b) => setBrands((list) => list.map((x) => (x.brand_id === b.brand_id ? b : x)))}
       page={page}
-      setPage={setPage}
+      navigate={navigate}
       vw={vw}
-      brandsPage={brandsPage}
-    />
+    >
+      {children}
+    </Workspace>
   );
 }
 
 interface WorkspaceProps {
-  /** The published brand. Drafts live here until they are published back up. */
+  brands: MasterBrand[];
+  activeId: string | null;
+  loadErrors: string[];
+  selectBrand: (id: string) => void;
   brand: MasterBrand;
   onPublished: (b: MasterBrand) => void;
   page: Page;
-  setPage: (p: Page) => void;
+  navigate: (p: Page) => void;
   vw: number;
-  brandsPage: React.ReactNode;
+  children: React.ReactNode;
 }
 
-function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: WorkspaceProps) {
+function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublished, page, navigate, vw, children }: WorkspaceProps) {
   const [pending, setPending] = useState<Pending>({});
   const [editing, setEditing] = useState<Editing | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
@@ -142,9 +210,11 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
     }
   }, [chatStorageKey, historyLoaded, messages]);
 
+  const view = useMemo(() => applyPending(brand, pending), [brand, pending]);
+  const health = useMemo(() => fileHealth(brand, pending), [brand, pending]);
+
   const clearChat = () => {
-    const fresh = [greeting(view)];
-    setMessages(fresh);
+    setMessages([greeting(view)]);
     try {
       window.localStorage.removeItem(chatStorageKey);
     } catch {
@@ -152,12 +222,9 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
     }
   };
 
-  const view = useMemo(() => applyPending(brand, pending), [brand, pending]);
-  const health = useMemo(() => fileHealth(brand, pending), [brand, pending]);
-
   // Latest values for async Copilot requests.
-  const latest = useRef({ brand, view, pending, messages, page, scopes });
-  latest.current = { brand, view, pending, messages, page, scopes };
+  const latest = useRef({ brand, view, pending, messages, page, scopes, thinking });
+  latest.current = { brand, view, pending, messages, page, scopes, thinking };
 
   const openEditor: OpenEditor = useCallback(
     (path, label, preset) => {
@@ -241,107 +308,134 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
         } else if (a.type === "open_editor") {
           openEditor(a.path, a.label, a.preset);
         } else if (a.type === "navigate") {
-          setPage(a.page);
+          navigate(a.page);
         }
       }
     },
-    [onPublished, openEditor, setPage],
+    [navigate, onPublished, openEditor],
   );
 
-  const ask = async (q: string) => {
-    const trimmed = q.trim();
-    if (!trimmed || thinking) return;
-    setChatOpen(true);
-    setEditing(null);
-    setDraft("");
-    setThinking({ status: "Connecting…", tools: [], refs: [] });
+  const ask = useCallback(
+    async (q: string) => {
+      const trimmed = q.trim();
+      if (!trimmed || latest.current.thinking) return;
+      setChatOpen(true);
+      setEditing(null);
+      setDraft("");
+      setThinking({ status: "Connecting…", tools: [], refs: [] });
 
-    const userMsg: Message = { from: "user", text: trimmed };
-    const nextMessages = [...latest.current.messages, userMsg];
-    setMessages(nextMessages);
+      const userMsg: Message = { from: "user", text: trimmed };
+      const nextMessages = [...latest.current.messages, userMsg];
+      setMessages(nextMessages);
 
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brandId: latest.current.brand.brand_id,
-          messages: nextMessages,
-          pending: latest.current.pending,
-          page: latest.current.page,
-          scopes: latest.current.scopes,
-        }),
-      });
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            brandId: latest.current.brand.brand_id,
+            messages: nextMessages,
+            pending: latest.current.pending,
+            page: latest.current.page,
+            scopes: latest.current.scopes,
+          }),
+        });
 
-      if (!res.ok || !res.body) {
-        const errText = await res.text().catch(() => res.statusText);
-        setMessages((m) => [...m, { from: "agent", text: `Error: ${errText || res.statusText}` }]);
-        return;
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      const handleEvent = (ev: ChatStreamEvent) => {
-        if (ev.type === "status") {
-          setThinking((t) => (t ? { ...t, status: ev.text } : { status: ev.text, tools: [], refs: [] }));
-        } else if (ev.type === "tool_start") {
-          setThinking((t) =>
-            t ? { ...t, tools: [...t.tools, { name: ev.name, ok: true, status: "running" }] } : null,
-          );
-        } else if (ev.type === "tool_end") {
-          setThinking((t) => {
-            if (!t) return null;
-            const tools = [...t.tools];
-            const idx = tools.findLastIndex((x) => x.name === ev.name && x.status === "running");
-            if (idx >= 0) tools[idx] = { name: ev.name, ok: ev.ok, status: "done" };
-            else tools.push({ name: ev.name, ok: ev.ok, status: "done" });
-            return { ...t, tools, refs: ev.refs };
-          });
-        } else if (ev.type === "done") {
-          if (ev.model) setModelLabel(ev.model);
-          if (ev.actions?.length) applyClientActions(ev.actions);
-          setMessages((m) => [
-            ...m,
-            { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools },
-          ]);
-        } else if (ev.type === "error") {
-          setMessages((m) => [...m, { from: "agent", text: `Error: ${ev.error}` }]);
+        if (!res.ok || !res.body) {
+          const errText = await res.text().catch(() => res.statusText);
+          setMessages((m) => [...m, { from: "agent", text: `Error: ${errText || res.statusText}` }]);
+          return;
         }
-      };
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          handleEvent(JSON.parse(line) as ChatStreamEvent);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        const handleEvent = (ev: ChatStreamEvent) => {
+          if (ev.type === "status") {
+            setThinking((t) => (t ? { ...t, status: ev.text } : { status: ev.text, tools: [], refs: [] }));
+          } else if (ev.type === "tool_start") {
+            setThinking((t) =>
+              t ? { ...t, tools: [...t.tools, { name: ev.name, ok: true, status: "running" }] } : null,
+            );
+          } else if (ev.type === "tool_end") {
+            setThinking((t) => {
+              if (!t) return null;
+              const tools = [...t.tools];
+              const idx = tools.findLastIndex((x) => x.name === ev.name && x.status === "running");
+              if (idx >= 0) tools[idx] = { name: ev.name, ok: ev.ok, status: "done" };
+              else tools.push({ name: ev.name, ok: ev.ok, status: "done" });
+              return { ...t, tools, refs: ev.refs };
+            });
+          } else if (ev.type === "done") {
+            if (ev.model) setModelLabel(ev.model);
+            if (ev.actions?.length) applyClientActions(ev.actions);
+            setMessages((m) => [
+              ...m,
+              { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools },
+            ]);
+          } else if (ev.type === "error") {
+            setMessages((m) => [...m, { from: "agent", text: `Error: ${ev.error}` }]);
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            handleEvent(JSON.parse(line) as ChatStreamEvent);
+          }
         }
+        if (buffer.trim()) {
+          handleEvent(JSON.parse(buffer) as ChatStreamEvent);
+        }
+      } catch (err) {
+        setMessages((m) => [
+          ...m,
+          { from: "agent", text: `Error reaching /api/chat: ${err instanceof Error ? err.message : "Network error"}` },
+        ]);
+      } finally {
+        setThinking(null);
       }
-      if (buffer.trim()) {
-        handleEvent(JSON.parse(buffer) as ChatStreamEvent);
-      }
-    } catch (err) {
-      setMessages((m) => [
-        ...m,
-        { from: "agent", text: `Error reaching /api/chat: ${err instanceof Error ? err.message : "Network error"}` },
-      ]);
-    } finally {
-      setThinking(null);
-    }
-  };
+    },
+    [applyClientActions],
+  );
 
   // Simulated until the image agent is connected: a palette-coloured placeholder that turns into a draft.
-  const generate = (prompt: string) => {
-    const pal = view.onboarding.palette.slice(0, 12);
-    const bg = pal.length ? pal[Math.floor(Math.random() * pal.length)].value : "var(--color-neutral-300)";
-    const id = Date.now();
-    setGenerated((g) => [{ id, title: prompt.length > 30 ? `${prompt.slice(0, 30)}…` : prompt, prompt, bg, status: "Generating" }, ...g]);
-    setTimeout(() => setGenerated((g) => g.map((x) => (x.id === id ? { ...x, status: "Draft" } : x))), 1800);
+  const generateVisual = useCallback(
+    (prompt: string) => {
+      const pal = view.onboarding.palette.slice(0, 12);
+      const bg = pal.length ? pal[Math.floor(Math.random() * pal.length)].value : "var(--color-neutral-300)";
+      const id = Date.now();
+      setGenerated((g) => [{ id, title: prompt.length > 30 ? `${prompt.slice(0, 30)}…` : prompt, prompt, bg, status: "Generating" }, ...g]);
+      setTimeout(() => setGenerated((g) => g.map((x) => (x.id === id ? { ...x, status: "Draft" } : x))), 1800);
+    },
+    [view.onboarding.palette],
+  );
+
+  const ctxValue: DashboardContextValue = {
+    brands,
+    activeId,
+    loadErrors,
+    selectBrand,
+    brand,
+    view,
+    pending,
+    health,
+    activity,
+    generated,
+    fileRuleCount,
+    paused,
+    togglePause: (i) => setPaused((p) => ({ ...p, [i]: !p[i] })),
+    openEditor,
+    openJson: () => setJsonOpen(true),
+    ask,
+    generateVisual,
+    navigate,
   };
 
   const narrow = vw < 1100;
@@ -349,113 +443,99 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
   const pendingCount = Object.keys(pending).length;
 
   return (
-    <div className="app">
-      <Sidebar
-        brand={view}
-        page={page}
-        onPage={setPage}
-        full={vw >= 820}
-        counts={{
-          "Brand kit": health.missing.length ? String(health.missing.length) : "",
-          Artifacts: String(ARTIFACTS.length),
-          Assets: String(view.visuals.assets.generated_assets.length + generated.length),
-          Memory: String(view.learned_preferences.presentation_rules.length),
-        }}
-      />
+    <DashboardContext.Provider value={ctxValue}>
+      <div className="app">
+        <Sidebar
+          brand={view}
+          page={page}
+          onPage={navigate}
+          full={vw >= 820}
+          counts={{
+            "Brand kit": health.missing.length ? String(health.missing.length) : "",
+            Artifacts: String(ARTIFACTS.length),
+            Assets: String(view.visuals.assets.generated_assets.length + generated.length),
+            Memory: String(view.learned_preferences.presentation_rules.length),
+          }}
+        />
 
-      <main className="main">
-        <header className="topbar">
-          <div className="crumbs">
-            {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
-          </div>
-          <input className="input search" placeholder="Search fields, artifacts, rules…" aria-label="Search" />
-          {panel === "rail" && (
-            <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
-              Copilot
-            </button>
+        <main className="main">
+          <header className="topbar">
+            <div className="crumbs">
+              {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
+            </div>
+            <input className="input search" placeholder="Search fields, artifacts, rules…" aria-label="Search" />
+            {panel === "rail" && (
+              <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
+                Copilot
+              </button>
+            )}
+          </header>
+
+          {children}
+
+          {pendingCount > 0 && (
+            <div className="pending-wrap">
+              <div className="pending-bar">
+                <span className="dot" style={{ background: "var(--color-accent-400)" }} />
+                <span>
+                  {pendingCount} unpublished change{pendingCount > 1 ? "s" : ""}
+                </span>
+                <button className="btn" onClick={() => setPending({})}>Discard</button>
+                <button className="btn btn-primary" onClick={() => setReviewOpen(true)}>Review &amp; publish</button>
+              </div>
+            </div>
           )}
-        </header>
+        </main>
 
-        {page === "Brands" && brandsPage}
-        {page === "Overview" && <Overview brand={view} health={health} activity={activity} onOpenBrand={() => setPage("Brand kit")} onAsk={ask} />}
-        {page === "Brand kit" && (
-          <BrandKit brand={brand} view={view} pending={pending} health={health} onEdit={openEditor} onOpenJson={() => setJsonOpen(true)} onAsk={ask} />
-        )}
-        {page === "Artifacts" && <ArtifactsPage brand={view} onAsk={ask} />}
-        {page === "Assets" && <AssetsPage brand={view} generated={generated} onGenerate={generate} onEdit={openEditor} />}
-        {page === "Memory" && (
-          <MemoryPage
-            brand={view}
-            fileRuleCount={fileRuleCount}
-            paused={paused}
-            onTogglePause={(i) => setPaused((p) => ({ ...p, [i]: !p[i] }))}
-            onEdit={openEditor}
-            activity={activity}
+        {panel === "editor" && editing && (
+          <FieldEditor
+            brand={brand}
+            view={view}
+            pending={pending}
+            editing={editing}
+            overlay={narrow}
+            onChange={(patch) => setEditing((e) => (e ? { ...e, ...patch } : e))}
+            onSave={saveEdit}
+            onClose={() => setEditing(null)}
+            onAsk={ask}
           />
         )}
 
-        {pendingCount > 0 && (
-          <div className="pending-wrap">
-            <div className="pending-bar">
-              <span className="dot" style={{ background: "var(--color-accent-400)" }} />
-              <span>
-                {pendingCount} unpublished change{pendingCount > 1 ? "s" : ""}
-              </span>
-              <button className="btn" onClick={() => setPending({})}>Discard</button>
-              <button className="btn btn-primary" onClick={() => setReviewOpen(true)}>Review &amp; publish</button>
-            </div>
-          </div>
+        {panel === "chat" && (
+          <Copilot
+            page={page}
+            messages={messages}
+            thinking={thinking}
+            modelLabel={modelLabel}
+            scopes={scopes}
+            onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
+            draft={draft}
+            onDraft={setDraft}
+            onAsk={ask}
+            onClear={clearChat}
+            onCollapse={() => setChatOpen(false)}
+            overlay={narrow}
+          />
         )}
-      </main>
 
-      {panel === "editor" && editing && (
-        <FieldEditor
-          brand={brand}
-          view={view}
-          pending={pending}
-          editing={editing}
-          overlay={narrow}
-          onChange={(patch) => setEditing((e) => (e ? { ...e, ...patch } : e))}
-          onSave={saveEdit}
-          onClose={() => setEditing(null)}
-          onAsk={ask}
-        />
-      )}
+        {panel === "rail" && !narrow && (
+          <aside className="rail">
+            <button className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>m</button>
+            <div className="rail-label">Copilot</div>
+          </aside>
+        )}
 
-      {panel === "chat" && (
-        <Copilot
-          page={page}
-          messages={messages}
-          thinking={thinking}
-          modelLabel={modelLabel}
-          scopes={scopes}
-          onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
-          draft={draft}
-          onDraft={setDraft}
-          onAsk={ask}
-          onClear={clearChat}
-          onCollapse={() => setChatOpen(false)}
-          overlay={narrow}
-        />
-      )}
+        {reviewOpen && pendingCount > 0 && (
+          <ReviewDialog
+            pending={pending}
+            onRevert={(p) => setPending((s) => { const n = { ...s }; delete n[p]; return n; })}
+            onClose={() => setReviewOpen(false)}
+            onPublish={publish}
+          />
+        )}
 
-      {panel === "rail" && !narrow && (
-        <aside className="rail">
-          <button className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>m</button>
-          <div className="rail-label">Copilot</div>
-        </aside>
-      )}
-
-      {reviewOpen && pendingCount > 0 && (
-        <ReviewDialog
-          pending={pending}
-          onRevert={(p) => setPending((s) => { const n = { ...s }; delete n[p]; return n; })}
-          onClose={() => setReviewOpen(false)}
-          onPublish={publish}
-        />
-      )}
-
-      {jsonOpen && <JsonDialog brand={view} hasDrafts={pendingCount > 0} onClose={() => setJsonOpen(false)} />}
-    </div>
+        {jsonOpen && <JsonDialog brand={view} hasDrafts={pendingCount > 0} onClose={() => setJsonOpen(false)} />}
+      </div>
+    </DashboardContext.Provider>
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Caprasimo, Figtree } from "next/font/google";
+import DashboardShell from "@/components/Dashboard";
+import { loadBrands } from "@/lib/load-brand";
 import "./globals.css";
 
 const heading = Caprasimo({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-caprasimo" });
@@ -10,10 +12,18 @@ export const metadata: Metadata = {
   description: "Brand kit and overview, driven by master_brand.json.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Read the files on every request, so a new onboarding export shows up on reload.
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { brands, errors } = await loadBrands();
   return (
     <html lang="en" className={`${heading.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        <DashboardShell brands={brands} loadErrors={errors}>
+          {children}
+        </DashboardShell>
+      </body>
     </html>
   );
 }
