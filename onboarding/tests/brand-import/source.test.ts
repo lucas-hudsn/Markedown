@@ -88,6 +88,8 @@ test("through the pipeline: the recorded firecrawl.dev answer gives evidence, hi
   assert.equal(scan.kind, "web");
   assert.equal(scan.url, "https://www.firecrawl.dev/");
   assert.equal(scan.favicon, "https://www.firecrawl.dev/favicon.png");
+  // its own reading travels with the source, for the preview under it
+  assert.deepEqual({ primary: scan.draft.colors.primary, heading: scan.draft.typography.headingFont, mono: scan.draft.typography.monoFont, tone: scan.draft.voice.tone }, { primary: "#FF4C00", heading: "Suisse", mono: "Geist Mono", tone: "modern" });
   assert.deepEqual({ type: scan.labels[0].doc_type, confidence: scan.labels[0].confidence }, { type: "website", confidence: 0 }); // labelled by code, not by a vision model
   assert.match(scan.labels[0].note, /^Read by Firecrawl's brand scan, not by our own reader\. .*tone modern, energy medium, audience developers.*94 %\.$/);
 

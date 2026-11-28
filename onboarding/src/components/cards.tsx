@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+import { BrandSheet } from "./brand-sheet";
+import { DesignGallery } from "./design-gallery";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
+import { BrandScanPreview } from "./scan-preview";
 
 type Example = Health["example"] | undefined;
 const exampleLabel = (e: Example) =>
@@ -386,6 +389,7 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
               )}
             </ul>
           </div>
+          {f.scan && <BrandScanPreview scan={f.scan} site={f.name.replace(/ \(.*$/, "")} />}
         </div>
       ))}
     </Card>
@@ -591,40 +595,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       state={session.step === "done" ? "now" : "idle"}
       aside={<span className="count">rule set v{session.rule_set_version}</span>}
     >
-      <table className="tokens">
-        <tbody>
-          {session.tokens.map((t) => (
-            <tr key={t.path} className={t.status}>
-              <td className="tok-sample">
-                {t.$type === "color" ? <span className="dot" style={{ background: t.value }} /> : <span className="aa" style={{ fontFamily: `"${t.value}", sans-serif` }}>Aa</span>}
-              </td>
-              <td>
-                <code>{t.path}</code>
-                {t.name && <span className="tok-name">{t.name}</span>}
-              </td>
-              <td className="tok-value">{t.value}</td>
-              <td>
-                <span className={`status ${t.status}`}>{t.status === "derived" && t.declared ? "declared, not yet confirmed" : STATUS_TEXT[t.status]}</span>
-              </td>
-              <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)} %`).join("\n")}>
-                {t.declared ? "declared · " : ""}
-                {t.evidence.length} evidence rows
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {session.rules.length > 0 && (
-        <div className="rules">
-          <h3>Rules</h3>
-          {session.rules.map((r) => (
-            <p key={r.id}>
-              <code>{r.id}</code> {r.statement} <em>exact check · v{r.version}</em>
-            </p>
-          ))}
-        </div>
-      )}
+      <BrandSheet session={session} />
 
       {missing.length > 0 && (
         <p className="note">
@@ -637,12 +608,12 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <h3>
             master_brand.json <em>team contract</em>
           </h3>
-          <p>What the generation engine and the dashboard read: name, colours, typefaces and the rules you confirmed. Values onboarding has not found stay empty.</p>
+          <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
           <div className="row">
             <a className="button primary" href={`/api/master-brand?sessionId=${session.id}&download=1`}>
               Download
             </a>
-            <button onClick={() => show("master")}>{open === "master" ? "Hide" : "Show"}</button>
+            <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
         </div>
@@ -658,7 +629,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <a className="button" href={`/api/profile?sessionId=${session.id}&download=1`}>
               Download
             </a>
-            <button onClick={() => show("full")}>{open === "full" ? "Hide" : "Show"}</button>
+            <button onClick={() => show("full")}>{open === "full" ? "Hide the file" : "Show the file (JSON)"}</button>
           </div>
         </div>
       </div>
@@ -667,154 +638,55 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           {json}
         </pre>
       )}
+      <details className="devs">
+        <summary>For developers: every value with its token name and its evidence</summary>
+      <table className="tokens">
+          <tbody>
+            {session.tokens.map((t) => (
+              <tr key={t.path} className={t.status}>
+                <td className="tok-sample">
+                  {t.$type === "color" ? <span className="dot" style={{ background: t.value }} /> : <span className="aa" style={{ fontFamily: `"${t.value}", sans-serif` }}>Aa</span>}
+                </td>
+                <td>
+                  <code>{t.path}</code>
+                  {t.name && <span className="tok-name">{t.name}</span>}
+                </td>
+                <td className="tok-value">{t.value}</td>
+                <td>
+                  <span className={`status ${t.status}`}>{t.status === "derived" && t.declared ? "declared, not yet confirmed" : STATUS_TEXT[t.status]}</span>
+                </td>
+                <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)} %`).join("\n")}>
+                  {t.declared ? "declared · " : ""}
+                  {t.evidence.length} evidence rows
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+  
+        {session.rules.length > 0 && (
+          <div className="rules">
+            <h3>Rules</h3>
+            {session.rules.map((r) => (
+              <p key={r.id}>
+                <code>{r.id}</code> {r.statement} <em>exact check · v{r.version}</em>
+              </p>
+            ))}
+          </div>
+        )}
+      </details>
     </Card>
   );
 }
 
 // ------------------------------------------------------------------------------- 6 design systems
 
-type DsIndex = {
-  brand_id: string;
-  count: number;
-  documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean }[];
-};
-type DsColor = { role: string; token: string | null; value: string; computed?: string };
-type DsDoc = {
-  document: { label: string; archetype: { label: string }; medium: string; page: { format?: string; width?: number; height?: number | null; unit?: string } };
-  typography: { roles: Record<string, { font: string; size: string; weight: number; line_height: number; source: string }> };
-  blocks: { id: string; label: string; required: boolean; holds: string[]; type_role: string; colors: Record<string, DsColor>; contrast: { pair: string; ratio: number; needs: number; passes: boolean }[] }[];
-  examples: { source: string; drift: { what: string; expected: string; found: string }[] }[];
-  status: { ready: boolean; notes: string[]; open_questions: string[] };
-};
-
-/** One design system per planned document: the list, a readable view of one, and the files. */
+/** One design system per planned document: a picture of each, its facts next to it, and the files. */
 export function DesignSystemsCard({ session, path }: { session: Session; path?: string | null }) {
-  const [index, setIndex] = useState<DsIndex | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [doc, setDoc] = useState<DsDoc | null>(null);
-  const [json, setJson] = useState<string | null>(null);
-  const [showJson, setShowJson] = useState(false);
-  const base = `/api/design-systems?sessionId=${session.id}`;
-
-  useEffect(() => {
-    let alive = true;
-    fetch(base)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && setIndex(d))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [base, session.updated_at]);
-
-  useEffect(() => {
-    if (!openId) return;
-    let alive = true;
-    fetch(`${base}&doc=${openId}`)
-      .then((r) => r.text())
-      .then((t) => {
-        if (!alive) return;
-        setJson(t);
-        setDoc(JSON.parse(t));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [base, openId, session.updated_at]);
-
-  if (!index) return null;
-  const px = (size: string) => Math.min(38, Math.max(12, parseFloat(size) * (size.endsWith("pt") ? 1.33 : 1) * (parseFloat(size) > 40 ? 0.34 : 0.9)));
+  const planned = session.plan.filter((p) => p.selected).length;
   return (
-    <Card n={6} title="Design systems" state={session.step === "done" ? "now" : "idle"} aside={<span className="count">{index.count} documents · {index.count + 1} JSON files</span>}>
-      <p className="sub first">
-        One file per document on your plan: its format and blocks, with every colour, typeface and size taken from your brand. Sizes follow your own type scale, capped for
-        the format.
-      </p>
-      <div className="ds-list">
-        {index.documents.map((d) => (
-          <div key={d.id} className={`ds ${openId === d.id ? "open" : ""}`}>
-            <button className="ds-row" onClick={() => (setOpenId(openId === d.id ? null : d.id), setShowJson(false))} aria-expanded={openId === d.id}>
-              <span className="ds-label">{d.label}</span>
-              <span className="ds-meta">
-                {d.archetype} · {d.format} · {d.medium}
-              </span>
-              {d.has_example && <span className="seen">example in</span>}
-              {d.drift_in_examples > 0 && <span className="drift">{d.drift_in_examples} drift</span>}
-              <span className={`status ${d.ready ? "confirmed" : "question"}`}>{d.ready ? "ready" : "needs a look"}</span>
-              <code>{d.file}</code>
-            </button>
-            {openId === d.id && doc && (
-              <div className="ds-body">
-                <div className="ds-cols">
-                  <div>
-                    <h4>Type</h4>
-                    {Object.entries(doc.typography.roles).map(([role, t]) => (
-                      <div className="ds-type" key={role} title={t.source}>
-                        <span style={{ fontFamily: `"${t.font}", sans-serif`, fontSize: px(t.size), fontWeight: t.weight, lineHeight: 1.15 }}>{role === "title" ? doc.document.label : "Aa"}</span>
-                        <em>
-                          {role} · {t.font} · {t.size} · {t.weight}
-                        </em>
-                      </div>
-                    ))}
-                  </div>
-                  <div>
-                    <h4>Blocks</h4>
-                    {doc.blocks.map((b) => {
-                      const fill = b.colors.fill ?? b.colors.header_fill;
-                      const fails = b.contrast.some((c) => !c.passes);
-                      return (
-                        <div className="ds-block" key={b.id} title={b.holds.join(" · ")}>
-                          <span className="chipbar" style={{ background: fill?.value ?? "transparent", borderColor: fill ? "transparent" : undefined }} />
-                          <span className="b-label">
-                            {b.label}
-                            {!b.required && <em> optional</em>}
-                          </span>
-                          <span className="b-dots">
-                            {Object.entries(b.colors).map(([k, c]) => (
-                              <i key={k} style={{ background: c.value }} title={`${k}: ${c.value}${c.token ? ` (${c.token})` : c.computed ? " (computed)" : ""}`} />
-                            ))}
-                          </span>
-                          <span className={`b-contrast ${fails ? "bad" : ""}`} title={b.contrast.map((c) => `${c.pair}: ${c.ratio}:1 (needs ${c.needs}:1)`).join("\n")}>
-                            {Math.min(...b.contrast.map((c) => c.ratio)).toFixed(1)}:1
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                {doc.examples.some((e) => e.drift.length > 0) && (
-                  <p className="note warn">
-                    <b>Your example drifts from the brand:</b>{" "}
-                    {doc.examples.flatMap((e) => e.drift.map((x) => `${x.what}: ${x.found} instead of ${x.expected} (${e.source})`)).join(" · ")}
-                  </p>
-                )}
-                {doc.status.notes.length > 0 && <p className="hint">{doc.status.notes.join(" · ")}</p>}
-                <div className="row">
-                  <a className="button" href={`${base}&doc=${d.id}&download=1`}>
-                    Download {d.file}
-                  </a>
-                  <button onClick={() => setShowJson(!showJson)}>{showJson ? "Hide JSON" : "Show JSON"}</button>
-                </div>
-                {showJson && json && <pre className="json">{json}</pre>}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <a className="button primary" href={`${base}&all=1&download=1`}>
-          Download all {index.count} in one file
-        </a>
-        <a className="button" href={`${base}&download=1`}>
-          Index
-        </a>
-        {path && (
-          <span className="hint inline">
-            Written to {path}/{index.brand_id}/ after every step.
-          </span>
-        )}
-      </div>
+    <Card n={6} title="Design systems" state={session.step === "done" ? "now" : "idle"} aside={<span className="count">{planned} {planned === 1 ? "document" : "documents"}</span>}>
+      <DesignGallery session={session} path={path} />
     </Card>
   );
 }

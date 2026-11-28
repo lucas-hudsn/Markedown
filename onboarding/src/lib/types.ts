@@ -1,6 +1,8 @@
 // Shared types for the onboarding draft.
 // Field names follow BUILD_PLAN §4 (Brand, Token, Rule, Exemplar, Evidence) where they exist.
 
+import type { BrandDraft } from "./brandImport/types";
+
 export type Step = "company" | "plan" | "upload" | "decide" | "done";
 
 export type ModelCall = {
@@ -78,6 +80,7 @@ export type SourceFile = {
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
+  scan?: BrandDraft; // what that scan took from the page, in our own terms: shown as a preview under the source, never used as a value
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {

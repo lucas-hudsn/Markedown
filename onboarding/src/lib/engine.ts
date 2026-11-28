@@ -99,6 +99,7 @@ export async function setCompany(
       scanned = await register(session, scan);
       scanned.found_by_guide = true;
       scanned.read_by = "firecrawl";
+      scanned.scan = scan.draft;
     }
     if (found.length || scanned) await reanalyze(session);
 
