@@ -1,0 +1,157 @@
+import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
+import { suggestionsFor } from "@/lib/demo";
+import type { MasterBrand } from "@/lib/types";
+import type { Editing } from "./Dashboard";
+
+interface Props {
+  brand: MasterBrand;
+  view: MasterBrand;
+  pending: Pending;
+  editing: Editing;
+  overlay: boolean;
+  onChange: (patch: Partial<Editing>) => void;
+  onSave: () => void;
+  onClose: () => void;
+  onAsk: (q: string) => void;
+}
+
+export function FieldEditor({ brand, view, pending, editing: e, overlay, onChange, onSave, onClose, onAsk }: Props) {
+  const [tagCls, tagLabel] = tagFor(brand, pending, e.path);
+  const orig = get(brand, e.path);
+  const list = Array.isArray(e.value) ? e.value : [];
+  const text = Array.isArray(e.value) ? "" : e.value;
+  const hex = isHex(text) ? text : "#888888";
+  const avoid = brand.onboarding.avoid;
+
+  const warns: string[] = [];
+  if (e.type === "color" && avoid.colors.some((c) => c.toLowerCase() === text.toLowerCase())) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
+  if (e.type === "color" && !isHex(text)) warns.push("Enter a 6-digit hex like #004FE1.");
+  if (e.type === "font" && avoid.fonts.some((f) => text.toLowerCase().includes(f.toLowerCase()))) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
+
+  const suggest = suggestionsFor(brand, e.path).filter((x) => e.type !== "list" || !list.includes(x));
+  const isEmptyNew = orig == null && (text === "" && !list.length);
+  const unchanged = JSON.stringify(orig ?? null) === JSON.stringify(e.value) || (e.type === "color" && !isHex(text)) || isEmptyNew;
+
+  const c = view.visuals.colors;
+  const contrastRows = [
+    [`On ${paletteName(view, c.background) ?? "background"}`, c.background],
+    [`On ${paletteName(view, c.surface) ?? "surface"}`, c.surface],
+    [`With ${paletteName(view, c.text_primary) ?? "text"}`, c.text_primary],
+  ].filter((r): r is [string, string] => isHex(r[1]));
+
+  const addItem = (v: string) => onChange({ value: [...list, v], listInput: "" });
+
+  return (
+    <aside className="side" data-overlay={overlay} data-screen-label="Field editor">
+      <div className="side-head">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="eyebrow">Edit field</div>
+          <div style={{ fontWeight: 700, fontSize: 18, marginTop: 2 }}>{e.label}</div>
+          <div className="mono faint" style={{ fontSize: 11, marginTop: 2, wordBreak: "break-all" }}>{e.path}</div>
+        </div>
+        <button className="btn btn-secondary btn-icon" title="Close" onClick={onClose}>×</button>
+      </div>
+
+      <div className="side-body">
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span className={tagCls}>{tagLabel}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{evidence(brand, e.path)}</span>
+          </div>
+          <div className="muted" style={{ fontSize: 12 }}>
+            Current value: <b style={{ color: "var(--color-text)" }}>{fmt(orig)}</b>
+          </div>
+        </div>
+
+        {e.type === "color" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <label className="color-pick" style={{ background: hex }}>
+              <input type="color" value={hex} aria-label="Pick a color" onChange={(ev) => onChange({ value: ev.target.value.toUpperCase() })} />
+            </label>
+            <div className="field">
+              <label htmlFor="hex">Hex</label>
+              <input id="hex" className="input mono" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            </div>
+            {contrastRows.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="eyebrow">Contrast</div>
+                {contrastRows.map(([label, bg]) => {
+                  const r = contrast(hex, bg);
+                  return (
+                    <div className="contrast-row" key={label}>
+                      <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
+                      <span style={{ flex: 1 }}>{label}</span>
+                      <b style={{ fontVariantNumeric: "tabular-nums" }}>{r.toFixed(1)}:1</b>
+                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-accent"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {e.type === "text" && (
+          <div className="field">
+            <label htmlFor="val">Value</label>
+            <textarea id="val" className="input" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+          </div>
+        )}
+
+        {e.type === "font" && (
+          <>
+            <div className="field">
+              <label htmlFor="font">Font family</label>
+              <input id="font" className="input" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            </div>
+            <div className="font-preview" style={{ fontFamily: fontStack(text) }}>{brand.identity.tagline ?? brand.identity.name}</div>
+          </>
+        )}
+
+        {e.type === "list" && (
+          <div className="field">
+            <label>Values</label>
+            <div className="list-input">
+              {list.map((x, i) => (
+                <span className="pill" key={`${x}-${i}`}>
+                  {x}
+                  <button className="plain" aria-label={`Remove ${x}`} onClick={() => onChange({ value: list.filter((_, j) => j !== i) })}>×</button>
+                </span>
+              ))}
+              <input
+                value={e.listInput}
+                placeholder="Type and press Enter"
+                onChange={(ev) => onChange({ listInput: ev.target.value })}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter" && e.listInput.trim()) addItem(e.listInput.trim());
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {warns.length > 0 && <div className="warn">{warns.join(" ")}</div>}
+
+        {suggest.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="eyebrow">Copilot suggests</div>
+            <div className="chips">
+              {suggest.map((s) => (
+                <button className="plain chip" key={s} onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}>
+                  {isHex(s) && <span className="dot" style={{ width: 10, height: 10, background: s }} />}
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="side-foot">
+        <button className="btn btn-ghost" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>Ask Copilot</button>
+        <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn btn-dark" disabled={unchanged} onClick={onSave}>Save draft</button>
+      </div>
+    </aside>
+  );
+}
