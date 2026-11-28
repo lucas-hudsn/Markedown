@@ -12,7 +12,27 @@ from typing import Any
 from src.models.brand import BrandMaster, BrandPatchRequest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BRAND_PATH = PROJECT_ROOT / os.getenv("MASTER_BRAND_PATH", "data/sample_master_brand.json")
+ONBOARDING_EXAMPLE_BRAND_PATH = (
+    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-master_brand.json"
+)
+ONBOARDING_EXAMPLE_PROFILE_PATH = (
+    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
+)
+LIVE_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "master_brand.json"
+SAMPLE_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "sample_master_brand.json"
+
+
+def _resolve_default_brand_path() -> Path:
+    env_path = os.getenv("MASTER_BRAND_PATH", "").strip()
+    if env_path:
+        p = Path(env_path)
+        return p if p.is_absolute() else PROJECT_ROOT / p
+    if LIVE_MASTER_BRAND_PATH.exists():
+        return LIVE_MASTER_BRAND_PATH
+    return SAMPLE_MASTER_BRAND_PATH
+
+
+DEFAULT_BRAND_PATH = _resolve_default_brand_path()
 DEFAULT_SCHEMA_PATH = PROJECT_ROOT / "data" / "master_brand.schema.json"
 
 

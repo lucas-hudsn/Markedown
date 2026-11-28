@@ -20,7 +20,9 @@ export const config = {
     apiKey: process.env.TAVILY_API_KEY ?? "",
   },
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
-  /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
-  masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
+  /** Keep the team's master_brand.json up to date at this path (relative to onboarding/). */
+  masterBrandPath: process.env.MASTER_BRAND_PATH ?? "../data/master_brand.json",
+  /** Agentic Generation Engine API (Lucas's FastAPI + LangGraph + Qontext server). */
+  agentEngineUrl: (process.env.AGENT_ENGINE_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
   projectDir: process.cwd(),
 };

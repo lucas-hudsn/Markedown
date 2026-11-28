@@ -244,6 +244,39 @@ def generate_component_workbench_html(
         f"<li>{html.escape(r)}</li>" for r in brand.learned_preferences.visual_edit_rules
     )
 
+    onboarding_section = ""
+    if brand.onboarding:
+        ob = brand.onboarding
+        sector_str = (
+            f"{html.escape(ob.sector.sector)} → {html.escape(ob.sector.family)} → <strong>{html.escape(ob.sector.category)}</strong>"
+            if ob.sector
+            else "Unclassified"
+        )
+        avoid_colors_str = ", ".join(f"<code>{html.escape(c)}</code>" for c in ob.avoid.colors) or "None"
+        avoid_fonts_str = ", ".join(f"<code>{html.escape(f)}</code>" for f in ob.avoid.fonts) or "None"
+        status_badges = " ".join(
+            f"<span class='rating-badge rating-{'aaa' if st == 'confirmed' else 'aa-large'}' style='margin:2px;'>{html.escape(k)}: {html.escape(st)}</span>"
+            for k, st in ob.field_status.items()
+            if st in {"confirmed", "measured", "flexible"}
+        )
+        onboarding_section = f"""
+        <section class="panel">
+            <h2>5. Onboarding Provenance & Guardrails (Sebastian's Intake Pipeline)</h2>
+            <p class="sub">Measured from uploaded PDFs via MuPDF and confirmed by the brand owner (Rule Set v{ob.rule_set_version}).</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px;">
+                <div>
+                    <p><strong>Sector Taxonomy:</strong> {sector_str}</p>
+                    <p style="margin-top:8px;"><strong>Summary:</strong> {html.escape(ob.summary or 'N/A')}</p>
+                </div>
+                <div>
+                    <p><strong>Rejected Colors (Avoid):</strong> {avoid_colors_str}</p>
+                    <p style="margin-top:8px;"><strong>Rejected Fonts (Avoid):</strong> {avoid_fonts_str}</p>
+                </div>
+            </div>
+            <div>{status_badges}</div>
+        </section>
+        """
+
     heading_font = t.heading_font.replace(" ", "+")
     body_font = t.body_font.replace(" ", "+")
     mono_font = t.mono_font.replace(" ", "+")
@@ -488,6 +521,7 @@ def generate_component_workbench_html(
                 </div>
             </div>
         </section>
+        {onboarding_section}
     </div>
     <script>
         function runLiveLinter() {{

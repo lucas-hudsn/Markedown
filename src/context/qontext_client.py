@@ -58,52 +58,94 @@ class QontextClient:
     @staticmethod
     def build_markdown_documents(brand: BrandMaster) -> dict[str, str]:
         """Convert `BrandMaster` sections into structured Markdown documents for Qontext."""
-        identity_md = "\n".join(
-            [
-                f"# Brand Identity: {brand.identity.name}",
-                "",
-                f"- **Brand ID:** `{brand.brand_id}`",
-                f"- **Source URL:** {brand.source_url}",
-                f"- **Updated At:** {brand.updated_at}",
-                f"- **Tagline:** {brand.identity.tagline}",
-                f"- **Mission:** {brand.identity.mission}",
-                f"- **Target Audience:** {brand.identity.target_audience}",
-                f"- **Core Keywords:** {', '.join(brand.identity.keywords) or 'N/A'}",
-                "",
-            ]
-        )
+        identity_lines = [
+            f"# Brand Identity: {brand.identity.name}",
+            "",
+            f"- **Brand ID:** `{brand.brand_id}`",
+            f"- **Source URL:** {brand.source_url}",
+            f"- **Updated At:** {brand.updated_at}",
+            f"- **Tagline:** {brand.identity.tagline}",
+            f"- **Mission:** {brand.identity.mission}",
+            f"- **Target Audience:** {brand.identity.target_audience}",
+            f"- **Core Keywords:** {', '.join(brand.identity.keywords) or 'N/A'}",
+        ]
+        if brand.onboarding:
+            ob = brand.onboarding
+            identity_lines.extend(["", "## Onboarding & Sector Classification"])
+            if ob.summary:
+                identity_lines.append(f"- **Company Summary:** {ob.summary}")
+            if ob.sector:
+                identity_lines.append(
+                    f"- **Taxonomy:** {ob.sector.sector} → {ob.sector.family} → **{ob.sector.category}** "
+                    f"(confidence: {int(round(ob.sector.confidence * 100))}%)"
+                )
+            if ob.document_plan:
+                planned = ", ".join(
+                    f"{d.label} ({'✓ example measured' if d.has_example else 'planned'})"
+                    for d in ob.document_plan
+                )
+                identity_lines.append(f"- **Document Plan:** {planned}")
+            if ob.sources:
+                srcs = ", ".join(f"`{s.name}` ({s.pages}p)" for s in ob.sources)
+                identity_lines.append(f"- **Measured Specimen Files:** {srcs}")
+        identity_lines.append("")
+        identity_md = "\n".join(identity_lines)
 
         colors = brand.visuals.colors
         typo = brand.visuals.typography
         layout = brand.visuals.layout_preferences
-        visual_tokens_md = "\n".join(
-            [
-                f"# Visual Tokens: {brand.identity.name}",
-                "",
-                "## Color Palette",
-                f"- **Primary:** `{colors.primary}` (`--brand-primary`)",
-                f"- **Secondary:** `{colors.secondary}` (`--brand-secondary`)",
-                f"- **Accent:** `{colors.accent}` (`--brand-accent`)",
-                f"- **Background:** `{colors.background}` (`--brand-background`)",
-                f"- **Surface:** `{colors.surface}` (`--brand-surface`)",
-                f"- **Text Primary:** `{colors.text_primary}` (`--brand-text-primary`)",
-                f"- **Text Secondary:** `{colors.text_secondary}` (`--brand-text-secondary`)",
-                "",
-                "## Typography",
-                f"- **Heading Font:** `{typo.heading_font}` (`{typo.scale.h1}` / `{typo.scale.h2}`)",
-                f"- **Body Font:** `{typo.body_font}` (`{typo.scale.body}`)",
-                f"- **Mono Font:** `{typo.mono_font}`",
-                "",
-                "## Layout & Assets",
-                f"- **Style Archetype:** `{layout.style_archetype}`",
-                f"- **Density:** `{layout.density}`",
-                f"- **Border Radius:** `{layout.border_radius}`",
-                f"- **Logo Light:** `{brand.visuals.assets.logo_light or 'None'}`",
-                f"- **Logo Dark:** `{brand.visuals.assets.logo_dark or 'None'}`",
-                f"- **Hero Images:** {', '.join(brand.visuals.assets.hero_images) or 'None'}",
-                "",
-            ]
-        )
+        visual_lines = [
+            f"# Visual Tokens: {brand.identity.name}",
+            "",
+            "## Color Palette",
+            f"- **Primary:** `{colors.primary}` (`--brand-primary`)",
+            f"- **Secondary:** `{colors.secondary}` (`--brand-secondary`)",
+            f"- **Accent:** `{colors.accent}` (`--brand-accent`)",
+            f"- **Background:** `{colors.background}` (`--brand-background`)",
+            f"- **Surface:** `{colors.surface}` (`--brand-surface`)",
+            f"- **Text Primary:** `{colors.text_primary}` (`--brand-text-primary`)",
+            f"- **Text Secondary:** `{colors.text_secondary}` (`--brand-text-secondary`)",
+            "",
+            "## Typography",
+            f"- **Heading Font:** `{typo.heading_font}` (`{typo.scale.h1}` / `{typo.scale.h2}`)",
+            f"- **Body Font:** `{typo.body_font}` (`{typo.scale.body}`)",
+            f"- **Mono Font:** `{typo.mono_font}`",
+            "",
+            "## Layout & Assets",
+            f"- **Style Archetype:** `{layout.style_archetype}`",
+            f"- **Density:** `{layout.density}`",
+            f"- **Border Radius:** `{layout.border_radius}`",
+            f"- **Logo Light:** `{brand.visuals.assets.logo_light or 'None'}`",
+            f"- **Logo Dark:** `{brand.visuals.assets.logo_dark or 'None'}`",
+            f"- **Hero Images:** {', '.join(brand.visuals.assets.hero_images) or 'None'}",
+        ]
+        if brand.onboarding:
+            ob = brand.onboarding
+            if ob.avoid.colors or ob.avoid.fonts:
+                visual_lines.extend(["", "## Onboarding Rejected Tokens (DO NOT USE)"])
+                if ob.avoid.colors:
+                    visual_lines.append(
+                        f"- **Avoid Colors:** {', '.join(f'`{c}`' for c in ob.avoid.colors)}"
+                    )
+                if ob.avoid.fonts:
+                    visual_lines.append(
+                        f"- **Avoid Fonts:** {', '.join(f'`{f}`' for f in ob.avoid.fonts)}"
+                    )
+            if ob.field_status:
+                confirmed_fields = [k for k, v in ob.field_status.items() if v == "confirmed"]
+                measured_fields = [k for k, v in ob.field_status.items() if v == "measured"]
+                if confirmed_fields or measured_fields:
+                    visual_lines.extend(["", "## Onboarding Token Provenance"])
+                    if confirmed_fields:
+                        visual_lines.append(
+                            f"- **Human-Confirmed Tokens:** {', '.join(f'`{k}`' for k in confirmed_fields)}"
+                        )
+                    if measured_fields:
+                        visual_lines.append(
+                            f"- **MuPDF-Measured Tokens:** {', '.join(f'`{k}`' for k in measured_fields)}"
+                        )
+        visual_lines.append("")
+        visual_tokens_md = "\n".join(visual_lines)
 
         pres_rules = "\n".join(
             f"- {rule}" for rule in brand.learned_preferences.presentation_rules

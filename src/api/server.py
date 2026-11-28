@@ -37,6 +37,8 @@ from src.agents.nodes.visual_editor import edit_visual_asset
 from src.agents.state import PresentationState
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
+    ONBOARDING_EXAMPLE_BRAND_PATH,
+    ONBOARDING_EXAMPLE_PROFILE_PATH,
     export_brand_schema,
     load_brand,
     patch_brand,
@@ -220,6 +222,100 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
         "brand_path": str(saved_path),
         "brand": brand.model_dump(mode="json"),
         "css_variables": brand.to_css_variables(),
+        "design_kit": design_kit,
+        "qontext": qontext_receipt,
+    }
+
+
+class OnboardingImportRequest(BaseModel):
+    """Request payload for `POST /api/onboarding/import` to ingest Sebastian's onboarding output."""
+
+    session_id: str | None = Field(
+        default=None,
+        description="Optional onboarding session ID to fetch from Sebastian's Next.js onboarding server (http://localhost:3100)",
+    )
+    onboarding_url: str = Field(
+        default="http://localhost:3100",
+        description="Base URL of Sebastian's onboarding server",
+    )
+    use_example: bool = Field(
+        default=False,
+        description="If true, loads Sebastian's `onboarding/data/examples/example-master_brand.json` specimen",
+    )
+    brand_path: str | None = Field(
+        default=None,
+        description="Optional local file path to an exported `master_brand.json` from onboarding",
+    )
+    save_to_default: bool = Field(
+        default=True,
+        description="Whether to persist the imported onboarding brand as the active brand",
+    )
+
+
+@app.post("/api/onboarding/import")
+def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[str, Any]:
+    """Import a `master_brand.json` produced by Sebastian's onboarding pipeline, sync to Qontext, and build its Design Kit."""
+    import httpx
+
+    raw_payload: dict[str, Any] | None = None
+    source_desc = ""
+
+    if request.use_example:
+        if not ONBOARDING_EXAMPLE_BRAND_PATH.exists():
+            raise HTTPException(
+                status_code=404,
+                detail=f"Onboarding example not found at {ONBOARDING_EXAMPLE_BRAND_PATH}",
+            )
+        raw_payload = json.loads(ONBOARDING_EXAMPLE_BRAND_PATH.read_text(encoding="utf-8"))
+        source_desc = str(ONBOARDING_EXAMPLE_BRAND_PATH)
+    elif request.brand_path:
+        target = Path(request.brand_path)
+        if not target.exists():
+            raise HTTPException(status_code=404, detail=f"File not found: {target}")
+        raw_payload = json.loads(target.read_text(encoding="utf-8"))
+        source_desc = str(target)
+    elif request.session_id:
+        url = f"{request.onboarding_url.rstrip('/')}/api/master-brand?sessionId={request.session_id}"
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                resp = client.get(url)
+                resp.raise_for_status()
+                raw_payload = resp.json()
+                source_desc = url
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not fetch session '{request.session_id}' from onboarding server at {url}: {exc}",
+            ) from exc
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide `use_example=True`, `brand_path`, or `session_id` to import from onboarding.",
+        )
+
+    brand = BrandMaster.model_validate(raw_payload)
+    saved_path = save_brand(brand) if request.save_to_default else None
+    qontext_receipt = sync_brand_to_qontext(brand)
+    design_kit = build_brand_design_kit(brand)
+
+    profile_summary: dict[str, Any] | None = None
+    if request.use_example and ONBOARDING_EXAMPLE_PROFILE_PATH.exists():
+        full_profile = json.loads(ONBOARDING_EXAMPLE_PROFILE_PATH.read_text(encoding="utf-8"))
+        profile_summary = {
+            "schema": full_profile.get("schema"),
+            "tokens_count": len(full_profile.get("tokens", [])),
+            "rules_count": len(full_profile.get("rules", [])),
+            "evidence_count": len(full_profile.get("evidence", [])),
+            "questions_count": len(full_profile.get("questions", [])),
+        }
+
+    return {
+        "status": "imported",
+        "source": source_desc,
+        "saved_path": str(saved_path) if saved_path else None,
+        "brand": brand.model_dump(mode="json"),
+        "css_variables": brand.to_css_variables(),
+        "onboarding_profile_summary": profile_summary,
         "design_kit": design_kit,
         "qontext": qontext_receipt,
     }

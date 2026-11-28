@@ -65,6 +65,41 @@ def evaluate_deck_rules(deck: SlideDeck, brand: BrandMaster) -> BrandCritique:
                 )
             )
 
+        # Rule 4: Enforce Sebastian's onboarding `avoid` colors and fonts across slide text/prompts
+        if brand.onboarding:
+            slide_blob = " ".join(
+                filter(
+                    None,
+                    [
+                        slide.headline,
+                        slide.subheadline,
+                        *slide.body_blocks,
+                        slide.visual_prompt,
+                        slide.brand_rationale,
+                    ],
+                )
+            ).lower()
+            for bad_color in brand.onboarding.avoid.colors:
+                if bad_color.lower() in slide_blob:
+                    violations.append(
+                        SlideViolation(
+                            slide_id=slide.slide_id,
+                            category="brand_rules",
+                            issue=f"Slide references rejected onboarding color '{bad_color}' (confirmed primary is '{brand.visuals.colors.primary}').",
+                            fix_instruction=f"Replace rejected color '{bad_color}' with confirmed brand token '{brand.visuals.colors.primary}'.",
+                        )
+                    )
+            for bad_font in brand.onboarding.avoid.fonts:
+                if bad_font.lower() in slide_blob and f"avoid {bad_font.lower()}" not in slide_blob:
+                    violations.append(
+                        SlideViolation(
+                            slide_id=slide.slide_id,
+                            category="brand_rules",
+                            issue=f"Slide references rejected onboarding font '{bad_font}' (confirmed heading font is '{brand.visuals.typography.heading_font}').",
+                            fix_instruction=f"Replace rejected font '{bad_font}' with confirmed heading font '{brand.visuals.typography.heading_font}'.",
+                        )
+                    )
+
     deduction = len(violations) * 12
     score = max(40, 96 - deduction)
     passed = score >= 85 and len(violations) == 0

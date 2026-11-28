@@ -167,12 +167,20 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
    # Add GEMINI_API_KEY (and optional QONTEXT_API_KEY)
    ```
 
-3. **Run with mock `master_brand.json` (before Sebastian's scraper is wired up):**
+3. **Run with mock `master_brand.json` or Sebastian's onboarding output:**
    ```bash
+   # Using sample brand
    python -m src.agents.graph --brand data/sample_master_brand.json --prompt "Pitch deck for Series A investors"
+
+   # Using Sebastian's onboarding specimen (Mustermann Präzisionstechnik)
+   python -m src.agents.graph --brand onboarding/data/examples/example-master_brand.json --prompt "Precision CNC capabilities pitch deck for machine builders"
    ```
 
-4. **Start the API server for Ivan's Frontend Dashboard:**
+4. **Start the API server & Sebastian's Onboarding App:**
    ```bash
+   # Terminal 1: Agentic Generation Engine & Qontext API (port 8000)
    uvicorn src.api.server:app --reload --port 8000
+
+   # Terminal 2: Sebastian's Voice-Guided Onboarding App (port 3100)
+   cd onboarding && npm install && npm run dev
    ```

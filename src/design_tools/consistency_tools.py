@@ -239,10 +239,25 @@ def validate_visual_prompt(brand: BrandMaster, raw_prompt: str) -> dict[str, Any
     if rules:
         enforced_prompt += f" Learned rules: {'; '.join(rules)}"
 
+    avoid_colors: list[str] = []
+    avoid_fonts: list[str] = []
+    if brand.onboarding:
+        avoid_colors = list(brand.onboarding.avoid.colors)
+        avoid_fonts = list(brand.onboarding.avoid.fonts)
+        if avoid_colors or avoid_fonts:
+            avoid_parts: list[str] = []
+            if avoid_colors:
+                avoid_parts.append(f"avoid_colors={', '.join(avoid_colors)}")
+            if avoid_fonts:
+                avoid_parts.append(f"avoid_fonts={', '.join(avoid_fonts)}")
+            enforced_prompt += f" Negative constraints: {'; '.join(avoid_parts)}."
+
     return {
         "brand_id": brand.brand_id,
         "original_prompt": raw_prompt,
         "enforced_prompt": enforced_prompt,
         "injected_hex_tokens": missing_tokens,
+        "avoid_colors": avoid_colors,
+        "avoid_fonts": avoid_fonts,
         "style_archetype": archetype,
     }

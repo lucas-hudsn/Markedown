@@ -68,6 +68,7 @@
       "description": "Core positioning, voice, and narrative identity.",
       "properties": {
         "name": {
+          "default": "Unnamed Brand",
           "description": "Company or brand name",
           "minLength": 1,
           "title": "Name",
@@ -108,9 +109,6 @@
           "type": "array"
         }
       },
-      "required": [
-        "name"
-      ],
       "title": "BrandIdentity",
       "type": "object"
     },
@@ -246,6 +244,189 @@
       "title": "LearnedPreferences",
       "type": "object"
     },
+    "OnboardingAvoidTokens": {
+      "additionalProperties": true,
+      "description": "Colors and fonts explicitly rejected by the brand owner during onboarding A/B decisions.",
+      "properties": {
+        "colors": {
+          "description": "Rejected hex colors to avoid",
+          "items": {
+            "type": "string"
+          },
+          "title": "Colors",
+          "type": "array"
+        },
+        "fonts": {
+          "description": "Rejected font families to avoid",
+          "items": {
+            "type": "string"
+          },
+          "title": "Fonts",
+          "type": "array"
+        }
+      },
+      "title": "OnboardingAvoidTokens",
+      "type": "object"
+    },
+    "OnboardingDocumentPlanItem": {
+      "additionalProperties": true,
+      "description": "Planned document type from Sebastian's onboarding pipeline.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "has_example": {
+          "default": false,
+          "title": "Has Example",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "OnboardingDocumentPlanItem",
+      "type": "object"
+    },
+    "OnboardingExtension": {
+      "additionalProperties": true,
+      "description": "Extension object written by Sebastian's onboarding app (`onboarding` top-level key).",
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "sector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OnboardingSector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "document_plan": {
+          "items": {
+            "$ref": "#/$defs/OnboardingDocumentPlanItem"
+          },
+          "title": "Document Plan",
+          "type": "array"
+        },
+        "field_status": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Field Status",
+          "type": "object"
+        },
+        "avoid": {
+          "$ref": "#/$defs/OnboardingAvoidTokens"
+        },
+        "open_questions": {
+          "default": 0,
+          "title": "Open Questions",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/OnboardingSourceFile"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "rule_set_version": {
+          "default": 1,
+          "title": "Rule Set Version",
+          "type": "integer"
+        }
+      },
+      "title": "OnboardingExtension",
+      "type": "object"
+    },
+    "OnboardingSector": {
+      "additionalProperties": true,
+      "description": "Sector classification from Sebastian's onboarding taxonomy.",
+      "properties": {
+        "sector": {
+          "default": "",
+          "description": "Top-level sector",
+          "title": "Sector",
+          "type": "string"
+        },
+        "family": {
+          "default": "",
+          "description": "Business family",
+          "title": "Family",
+          "type": "string"
+        },
+        "category": {
+          "default": "",
+          "description": "Specific category",
+          "title": "Category",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "description": "Classification confidence (0..1)",
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "title": "OnboardingSector",
+      "type": "object"
+    },
+    "OnboardingSourceFile": {
+      "additionalProperties": true,
+      "description": "Uploaded PDF/specimen measured during onboarding.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "pages": {
+          "default": 1,
+          "title": "Pages",
+          "type": "integer"
+        },
+        "sha256": {
+          "default": "",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "OnboardingSourceFile",
+      "type": "object"
+    },
     "Typography": {
       "additionalProperties": true,
       "description": "Brand font families and size scale.",
@@ -277,7 +458,7 @@
     },
     "TypographyScale": {
       "additionalProperties": true,
-      "description": "Typographic size scale tokens.",
+      "description": "Typographic size scale tokens (supports both CSS `rem` and measured print `pt`).",
       "properties": {
         "h1": {
           "default": "3.0rem",
@@ -303,7 +484,7 @@
     }
   },
   "additionalProperties": true,
-  "description": "Root schema for `master_brand.json`.",
+  "description": "Root schema for `master_brand.json` (supports both strict contract and Sebastian's `onboarding` extension).",
   "properties": {
     "brand_id": {
       "description": "Slug identifier for the brand",
@@ -313,7 +494,7 @@
     },
     "source_url": {
       "default": "https://example.com",
-      "description": "Scraped website URL",
+      "description": "Scraped or provided website URL",
       "title": "Source Url",
       "type": "string"
     },
@@ -330,6 +511,18 @@
     },
     "learned_preferences": {
       "$ref": "#/$defs/LearnedPreferences"
+    },
+    "onboarding": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OnboardingExtension"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional onboarding provenance, sector taxonomy, document plan, and rejected tokens from Sebastian's onboarding app"
     }
   },
   "required": [

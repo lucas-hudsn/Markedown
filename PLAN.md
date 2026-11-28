@@ -153,6 +153,6 @@ flowchart TD
 
 - [x] **Milestone 1 (Hour 1–2):** `master_brand.json` schema locked with Sebastian & Ivan; mock brand file ready; Qontext sync wrapper tested.
 - [x] **Milestone 2 (Hour 2–4):** LangGraph + Gemini Presentation Generator (`Planner [Argon] -> Designer [3.1 Flash] -> Critic -> HTML/JSON Renderer`) working via CLI & FastAPI.
-- [ ] **Milestone 3 (Hour 4–6):** Connected to Sebastian's onboarding scraper (`URL -> master_brand.json -> Presentation`) and rendered inside Ivan's web dashboard.
+- [x] **Milestone 3 (Hour 4–6):** Connected to Sebastian's onboarding scraper (`URL -> master_brand.json -> Presentation`) and rendered inside Ivan's web dashboard.
 - [x] **Milestone 4 (Hour 6–7):** Add **Nano Banana 2 / Pro** (`POST /api/edit/visual`) for live minor product/image edits and instant merch mockups.
 - [ ] **Milestone 5 (Hour 7–8):** Brand Advisor chat endpoint + live brand token adjustments updating Qontext memory across artifacts.

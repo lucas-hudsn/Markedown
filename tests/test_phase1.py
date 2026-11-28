@@ -240,3 +240,66 @@ def test_step_1_5_fastapi_endpoints_and_sse() -> None:
 
     # Restore sample_master_brand.json timestamp cleanly
     patch_brand(BrandPatchRequest(brand_id=brand_before.brand_id))
+
+
+def test_step_1_6_sebastian_onboarding_integration(tmp_path: Path) -> None:
+    """Verify end-to-end integration with Sebastian's `onboarding` branch output (`example-master_brand.json`)."""
+    from src.context.brand_store import ONBOARDING_EXAMPLE_BRAND_PATH
+
+    assert ONBOARDING_EXAMPLE_BRAND_PATH.exists()
+
+    # 1. Load Sebastian's exact example-master_brand.json (with null fields, pt sizes, and `onboarding` extension)
+    brand = load_brand(ONBOARDING_EXAMPLE_BRAND_PATH)
+    assert brand.brand_id == "mustermann-prazisionstechnik"
+    assert brand.identity.name == "Mustermann Präzisionstechnik"
+    assert brand.visuals.colors.primary == "#0050D8"
+    assert brand.visuals.colors.accent == "#FFB000"
+    assert brand.visuals.typography.heading_font == "Helvetica Neue"
+    assert brand.visuals.typography.scale.h1 == "30pt"
+    assert brand.visuals.typography.scale.body == "10.5pt"
+    # Verify null fields were cleanly coerced to usable defaults and backfilled from onboarding summary/sector
+    assert "CNC precision parts" in brand.identity.mission
+    assert brand.onboarding is not None
+    assert brand.onboarding.sector is not None
+    assert brand.onboarding.sector.category == "Machine shop"
+    assert "#2F6BFF" in brand.onboarding.avoid.colors
+    assert "Arial" in brand.onboarding.avoid.fonts
+
+    # 2. Run the full LangGraph presentation pipeline on Sebastian's Mustermann brand
+    final_state = run_presentation_workflow(
+        prompt="Create a 6-slide precision CNC capabilities pitch deck for machine builders",
+        brand_path=str(ONBOARDING_EXAMPLE_BRAND_PATH),
+        slide_count=6,
+        enable_nano_banana=True,
+        output_dir=str(tmp_path / "outputs"),
+    )
+    deck = final_state["deck"]
+    critique = final_state["critique"]
+    design_kit = final_state["design_kit"]
+    assert deck.brand_id == "mustermann-prazisionstechnik"
+    assert len(deck.slides) == 6
+    assert critique.passed is True
+    assert Path(design_kit["workbench_html_path"]).exists()
+    workbench_html = Path(design_kit["workbench_html_path"]).read_text(encoding="utf-8")
+    assert "Onboarding Provenance" in workbench_html
+    assert "#2F6BFF" in workbench_html
+
+    # 3. Verify BrandCritic catches rejected onboarding tokens (`#2F6BFF` and `Arial`)
+    bad_slide_deck = deck.model_copy(deep=True)
+    bad_slide_deck.slides[1].visual_prompt = "Hero banner in #2F6BFF with Arial headings"
+    bad_critique = evaluate_deck_rules(bad_slide_deck, brand)
+    assert any("#2F6BFF" in v.issue for v in bad_critique.violations)
+    assert any("Arial" in v.issue for v in bad_critique.violations)
+
+    # 4. Verify FastAPI `/api/onboarding/import` endpoint
+    client = TestClient(app)
+    imp_resp = client.post(
+        "/api/onboarding/import",
+        json={"use_example": True, "save_to_default": False},
+    )
+    assert imp_resp.status_code == 200
+    imp_data = imp_resp.json()
+    assert imp_data["status"] == "imported"
+    assert imp_data["brand"]["brand_id"] == "mustermann-prazisionstechnik"
+    assert imp_data["onboarding_profile_summary"]["tokens_count"] > 0
+    assert imp_data["onboarding_profile_summary"]["rules_count"] >= 2
