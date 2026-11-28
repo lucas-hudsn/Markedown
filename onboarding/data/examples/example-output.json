@@ -1,24 +1,44 @@
 {
   "schema": "markedown.onboarding/v0.1",
-  "generated_at": "2026-11-28T12:46:34.269Z",
+  "generated_at": "2026-11-28T13:42:45.176Z",
   "brand": {
     "slug": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
     "default_locale": "en-GB",
-    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "summary": "Mustermann Präzisionstechnik manufactures CNC turned and milled precision parts and assemblies for machine builders.",
     "sector": {
       "taxonomy": "ChatGPT Business Hub categories, extracted 2026-11-27",
       "sector": "Manufacturing, wholesale and industrial",
       "family": "Manufacturing",
       "category": "Machine shop",
       "confidence": 0.95,
-      "reason": "Explicitly states production of CNC precision parts for machine builders."
+      "reason": "Industrial manufacturing of precision metal components."
     },
     "research": {
       "provider": "tavily",
-      "mode": "unavailable",
-      "sources": [],
-      "error": "Tavily's keyless daily limit is used up on this network. Add TAVILY_API_KEY to .env.local."
+      "mode": "key",
+      "sources": [
+        {
+          "title": "Mustermann",
+          "url": "https://tavily.com/knowledge/company/L7GwbL681wuz"
+        },
+        {
+          "title": "Mustermann Information",
+          "url": "https://rocketreach.co/mustermann-profile_b4501ae2fc7b7a9e"
+        },
+        {
+          "title": "Top Lenser Prazisionstechnik Alternatives, Competitors",
+          "url": "https://www.cbinsights.com/company/lenser-prazisionstechnik/alternatives-competitors"
+        },
+        {
+          "title": "KRAUSS PRÄZISIONSTECHNIK GMBH Competitors | Companies like KRAUSS PRÄZISIONSTECHNIK GMBH",
+          "url": "https://rocketreach.co/krauss-prazisionstechnik-gmbh-competitors_b7d5a0a6c0e14e4d"
+        },
+        {
+          "title": "HK-Präzisionstechnik GmbH Competitors | Companies like HK-Präzisionstechnik GmbH",
+          "url": "https://rocketreach.co/hk-prazisionstechnik-gmbh-competitors_b7fc9c8cc25c9b65"
+        }
+      ]
     },
     "rule_set_version": 2
   },
@@ -30,7 +50,7 @@
       "why": "Almost every company sends priced offers.",
       "status": "example uploaded",
       "covered_by": [
-        "f_7a9156c657b700c7"
+        "f_0e7d50b37eb10fe3"
       ]
     },
     {
@@ -101,38 +121,38 @@
       "id": "technical-drawing",
       "label": "Technical drawing",
       "origin": "suggested",
-      "why": "Essential for defining CNC machining tolerances and assembly specifications.",
+      "why": "Essential for defining CNC machining tolerances and geometry.",
       "status": "no example yet",
       "covered_by": []
     },
     {
-      "id": "quality-plan",
-      "label": "Quality plan",
+      "id": "material-certificate",
+      "label": "Material certificate",
       "origin": "suggested",
-      "why": "Documents inspection points and acceptance criteria for precision parts.",
+      "why": "Verifies raw material composition for precision component acceptance.",
       "status": "no example yet",
       "covered_by": []
     }
   ],
   "sources": [
     {
-      "id": "f_7a9156c657b700c7",
+      "id": "f_0e7d50b37eb10fe3",
       "name": "example-document.pdf",
       "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694",
       "pages": 2,
-      "uploaded_at": "2026-11-28T12:46:34.242Z",
+      "uploaded_at": "2026-11-28T13:42:45.157Z",
       "labels": [
         {
           "page": 1,
           "doc_type": "brand-guideline",
           "confidence": 1,
-          "note": "Brand guidelines explaining colors, typography, and rules"
+          "note": "Brand basics document showing colors, typography, and rules."
         },
         {
           "page": 2,
           "doc_type": "offer",
           "confidence": 1,
-          "note": "Document shows an offer with items, prices, and terms."
+          "note": "A formal business offer for CNC parts and assemblies."
         }
       ]
     }
@@ -152,7 +172,7 @@
         {
           "value": "#0050D8",
           "share": 0.7509,
-          "score": 0.03135,
+          "score": 0.01567,
           "declared": true,
           "sources": [
             "example-document.pdf p.1"
@@ -169,7 +189,7 @@
         {
           "value": "#2F6BFF",
           "share": 0.2392,
-          "score": 0.00998,
+          "score": 0.00499,
           "declared": false,
           "sources": [
             "example-document.pdf p.2"
@@ -185,7 +205,7 @@
         {
           "value": "#0000EE",
           "share": 0.01,
-          "score": 0.00042,
+          "score": 0.00021,
           "declared": false,
           "sources": [
             "example-document.pdf p.2"
@@ -205,7 +225,7 @@
         "ev_029"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:46:34.257Z"
+      "confirmed_at": "2026-11-28T13:42:45.167Z"
     },
     {
       "path": "color.accent",
@@ -221,7 +241,7 @@
         {
           "value": "#FFB000",
           "share": 1,
-          "score": 0.03127,
+          "score": 0.01564,
           "declared": true,
           "sources": [
             "example-document.pdf p.1",
@@ -250,13 +270,13 @@
       "role": "text",
       "context": "screen-light",
       "status": "derived",
-      "confidence": 0.8428,
+      "confidence": 0.9405,
       "declared": true,
       "score_breakdown": [
         {
           "value": "#1F2933",
-          "share": 0.8428,
-          "score": 0.05095,
+          "share": 0.9405,
+          "score": 0.03821,
           "declared": true,
           "sources": [
             "example-document.pdf p.1",
@@ -275,8 +295,8 @@
         },
         {
           "value": "#5B6672",
-          "share": 0.1572,
-          "score": 0.0095,
+          "share": 0.0595,
+          "score": 0.00242,
           "declared": false,
           "sources": [
             "example-document.pdf p.1",
@@ -288,7 +308,7 @@
           ],
           "variants": [],
           "sample": "Body text",
-          "detail": "text, up to 9 pt"
+          "detail": "text, up to 9 pt · the guide's own styling"
         }
       ],
       "evidence": [
@@ -312,19 +332,22 @@
       "score_breakdown": [
         {
           "value": "#FFFFFF",
-          "share": 0,
-          "score": 0,
+          "share": 1,
+          "score": 0.00572,
           "declared": true,
           "sources": [
             "example-document.pdf p.1"
           ],
           "evidence": [
+            "ev_024",
             "ev_032"
           ],
-          "variants": []
+          "variants": [],
+          "detail": "filled shape"
         }
       ],
       "evidence": [
+        "ev_024",
         "ev_032"
       ]
     },
@@ -341,7 +364,7 @@
         {
           "value": "Helvetica Neue",
           "share": 0.8804,
-          "score": 0.02268,
+          "score": 0.01134,
           "declared": true,
           "sources": [
             "example-document.pdf p.1"
@@ -357,7 +380,7 @@
         {
           "value": "Arial",
           "share": 0.1196,
-          "score": 0.00308,
+          "score": 0.00154,
           "declared": false,
           "sources": [
             "example-document.pdf p.2"
@@ -375,7 +398,7 @@
         "ev_033"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:46:34.262Z"
+      "confirmed_at": "2026-11-28T13:42:45.171Z"
     },
     {
       "path": "font.body",
@@ -390,7 +413,7 @@
         {
           "value": "Georgia",
           "share": 0.9019,
-          "score": 0.08237,
+          "score": 0.04118,
           "declared": true,
           "sources": [
             "example-document.pdf p.1",
@@ -408,7 +431,7 @@
         {
           "value": "Helvetica Neue",
           "share": 0.0755,
-          "score": 0.0069,
+          "score": 0.00345,
           "declared": false,
           "sources": [
             "example-document.pdf p.1",
@@ -425,7 +448,7 @@
         {
           "value": "Arial",
           "share": 0.0226,
-          "score": 0.00206,
+          "score": 0.00103,
           "declared": false,
           "sources": [
             "example-document.pdf p.2"
@@ -475,12 +498,12 @@
       "source": "onboarding",
       "version": 1,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:46:34.257Z"
+      "confirmed_at": "2026-11-28T13:42:45.167Z"
     },
     {
       "id": "font-heading-value",
       "statement": "Set headings in Helvetica Neue; avoid Arial.",
-      "rationale": "The owner chose it in onboarding. Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 are set in Arial (12 %), and fewer than 3 independent files, so one file cannot settle it.",
+      "rationale": "The owner chose it in onboarding. Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and fewer than 3 independent sources, so one file cannot settle it.",
       "scope": {
         "doc_types": [
           "*"
@@ -505,7 +528,7 @@
       "source": "onboarding",
       "version": 2,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:46:34.262Z"
+      "confirmed_at": "2026-11-28T13:42:45.171Z"
     }
   ],
   "exemplars": [
@@ -586,14 +609,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T12:46:34.257Z"
+        "at": "2026-11-28T13:42:45.167Z"
       }
     },
     {
       "id": "q_font.heading_arial_helveticaneue",
       "token": "font.heading",
       "title": "Which typeface is right for headings?",
-      "reason": "Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 are set in Arial (12 %), and fewer than 3 independent files, so one file cannot settle it.",
+      "reason": "Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and fewer than 3 independent sources, so one file cannot settle it.",
       "options": [
         {
           "key": "A",
@@ -612,15 +635,18 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T12:46:34.262Z"
+        "at": "2026-11-28T13:42:45.171Z"
       }
     }
   ],
   "evidence": [
     {
       "id": "ev_001",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -637,8 +663,11 @@
     },
     {
       "id": "ev_002",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -649,14 +678,18 @@
       "salience": 0.0108,
       "raw_value": "#5B6672",
       "sample": "Body text",
-      "detail": "text, up to 9 pt",
+      "detail": "text, up to 9 pt · the guide's own styling",
       "extractor": "mupdf",
-      "declared": false
+      "declared": false,
+      "noise": 0.8
     },
     {
       "id": "ev_003",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -673,8 +706,11 @@
     },
     {
       "id": "ev_004",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -691,8 +727,11 @@
     },
     {
       "id": "ev_005",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -703,14 +742,18 @@
       "salience": 0.0011,
       "raw_value": "#8A94A0",
       "sample": "SPECIMEN · FICTITIOUS COMPANY",
-      "detail": "text, up to 7 pt",
+      "detail": "text, up to 7 pt · the guide's own styling",
       "extractor": "mupdf",
-      "declared": false
+      "declared": false,
+      "noise": 0.8
     },
     {
       "id": "ev_006",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -727,8 +770,11 @@
     },
     {
       "id": "ev_007",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -745,8 +791,11 @@
     },
     {
       "id": "ev_008",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -763,8 +812,11 @@
     },
     {
       "id": "ev_009",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -781,8 +833,11 @@
     },
     {
       "id": "ev_010",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -799,8 +854,11 @@
     },
     {
       "id": "ev_011",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -817,8 +875,11 @@
     },
     {
       "id": "ev_012",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -835,8 +896,11 @@
     },
     {
       "id": "ev_013",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -853,8 +917,11 @@
     },
     {
       "id": "ev_014",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -871,8 +938,11 @@
     },
     {
       "id": "ev_015",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -889,8 +959,11 @@
     },
     {
       "id": "ev_016",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -907,8 +980,11 @@
     },
     {
       "id": "ev_017",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -925,8 +1001,11 @@
     },
     {
       "id": "ev_018",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -943,8 +1022,11 @@
     },
     {
       "id": "ev_019",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -961,8 +1043,11 @@
     },
     {
       "id": "ev_020",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -972,14 +1057,18 @@
       "role": "divider",
       "salience": 0.0021,
       "raw_value": "#D5DAE0",
-      "detail": "thin line",
+      "detail": "thin line · the guide's own styling",
       "extractor": "mupdf",
-      "declared": false
+      "declared": false,
+      "noise": 0.8
     },
     {
       "id": "ev_021",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -995,8 +1084,11 @@
     },
     {
       "id": "ev_022",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1012,8 +1104,11 @@
     },
     {
       "id": "ev_023",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1029,8 +1124,11 @@
     },
     {
       "id": "ev_024",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1046,8 +1144,11 @@
     },
     {
       "id": "ev_025",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -1063,8 +1164,11 @@
     },
     {
       "id": "ev_026",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -1080,8 +1184,11 @@
     },
     {
       "id": "ev_027",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -1097,8 +1204,11 @@
     },
     {
       "id": "ev_028",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Offer / quote",
+      "source_doc_type": "offer",
+      "source_pages": 2,
       "location": "p.2",
       "page": 2,
       "approx": false,
@@ -1114,8 +1224,11 @@
     },
     {
       "id": "ev_029",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1131,8 +1244,11 @@
     },
     {
       "id": "ev_030",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1148,8 +1264,11 @@
     },
     {
       "id": "ev_031",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1165,8 +1284,11 @@
     },
     {
       "id": "ev_032",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1182,8 +1304,11 @@
     },
     {
       "id": "ev_033",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1199,8 +1324,11 @@
     },
     {
       "id": "ev_034",
-      "source_ref": "f_7a9156c657b700c7",
+      "source_ref": "f_0e7d50b37eb10fe3",
       "source_name": "example-document.pdf",
+      "source_type": "Brand guideline",
+      "source_doc_type": "brand-guideline",
+      "source_pages": 2,
       "location": "p.1",
       "page": 1,
       "approx": false,
@@ -1226,7 +1354,7 @@
       "delivery-note",
       "product-catalogue",
       "technical-drawing",
-      "quality-plan"
+      "material-certificate"
     ],
     "open_questions": [],
     "needs_review": [],
@@ -1244,31 +1372,31 @@
         "model": "qwen3.8:27b",
         "purpose": "classify sector",
         "calls": 1,
-        "ms": 3626
+        "ms": 2140
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "classify category",
         "calls": 1,
-        "ms": 1228
+        "ms": 1265
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "suggest extra documents",
         "calls": 1,
-        "ms": 4164
+        "ms": 4010
       },
       {
         "model": "qwen3.5:9b",
         "purpose": "understand answer: document plan",
         "calls": 2,
-        "ms": 2990
+        "ms": 2601
       },
       {
-        "model": "qwen3-vl:8b",
+        "model": "gemma4:12b",
         "purpose": "label page",
         "calls": 2,
-        "ms": 11993
+        "ms": 2076
       }
     ]
   }

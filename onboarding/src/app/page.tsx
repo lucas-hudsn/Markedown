@@ -145,10 +145,18 @@ export default function Page() {
         fetch("/api/upload", { method: "POST", body: form }),
       );
     },
+    url: (url: string) =>
+      session &&
+      run(
+        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+        post("/api/upload", { sessionId: session.id, url }),
+      ),
     example: () =>
       session &&
       run(
-        `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+        health?.example && health.example.name !== "specimen"
+          ? `Reading the ${health.example.name} sources · headless Chrome and MuPDF, then ${health.spark.models.vision.name} on the Spark`
+          : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, example: true }),
       ),
     choose: (questionId: string, choice: "A" | "B" | "both" | "neither") =>
@@ -195,10 +203,10 @@ export default function Page() {
                 {error}
               </div>
             )}
-            <CompanyCard session={session} busy={!!busy} onSubmit={actions.company} />
+            <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
             {session.company && <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />}
             {session.company && session.step !== "company" && session.step !== "plan" && (
-              <UploadCard session={session} busy={!!busy} onUpload={actions.upload} onExample={actions.example} />
+              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
             )}
             {session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}

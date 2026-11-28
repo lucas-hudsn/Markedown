@@ -187,6 +187,10 @@ input::placeholder { color: #a3a199; }
 .thumbs figcaption em { font-style: normal; color: var(--muted); margin-left: 4px; }
 .file-meta p { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .file-meta ul { margin-top: 10px; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.file-meta h3 a { text-underline-offset: 3px; }
+.file-meta li.hint-li { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.drop form.row { max-width: 560px; margin-left: auto; margin-right: auto; }
+.hint button.link { font-size: inherit; color: var(--ink); }
 .file-meta li b { font: 600 16px var(--serif); margin-right: 4px; color: var(--ink); }
 @media (max-width: 640px) { .file { grid-template-columns: 1fr; } }
 

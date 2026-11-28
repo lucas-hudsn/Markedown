@@ -38,6 +38,8 @@ export async function classifyCompany(input: {
     (web ? `<web>\n${web}\n</web>\n` : "No web research is available. Use the name and the company's own words only.\n");
 
   // Step 1: sector (21 choices) and a one-sentence summary.
+  // The schema lists summary and reason before the sector: the model commits to a sector only after it
+  // has written down what the company does. (Sector first once filed an AI voice company under amusement parks.)
   const first = await sparkChat<{ sector: string; summary: string; confidence: number; reason: string }>({
     purpose: "classify sector",
     model: config.spark.models.reason,
@@ -47,17 +49,19 @@ export async function classifyCompany(input: {
       " If you do not recognise the company and have no evidence, pick the most plausible sector from the name and set confidence below 0.4.",
     user:
       facts +
-      "\nPick the one sector that fits best. Write `summary` as one plain sentence (max 22 words) saying what the company does and for whom. " +
-      "Write `reason` in max 15 words. `confidence` is 0 to 1.",
+      "\nAnswer as JSON. First write `summary`: one plain sentence (max 22 words) saying what the company does and for whom. " +
+      "Then `reason`: which kind of business that is, in max 15 words. Then pick the one `sector` from this list that fits best:\n" +
+      SECTORS.map((x) => `- ${x}`).join("\n") +
+      "\n`confidence` is 0 to 1. A company that sells software or AI products belongs to \"Technology, media and communications\", whatever its customers' industries are.",
     schema: {
       type: "object",
       properties: {
-        sector: { type: "string", enum: SECTORS },
         summary: { type: "string" },
-        confidence: { type: "number" },
         reason: { type: "string" },
+        sector: { type: "string", enum: SECTORS },
+        confidence: { type: "number" },
       },
-      required: ["sector", "summary", "confidence", "reason"],
+      required: ["summary", "reason", "sector", "confidence"],
     },
     log: input.log,
   });
@@ -66,12 +70,15 @@ export async function classifyCompany(input: {
   // Step 2: family and category inside that sector.
   const options: string[] = [];
   for (const [family, cats] of Object.entries(taxonomy[sector])) for (const c of cats) options.push(`${family} > ${c.category}`);
-  const second = await sparkChat<{ choice: string }>({
+  const second = await sparkChat<{ why: string; choice: string }>({
     purpose: "classify category",
     model: config.spark.models.reason,
     system: "You classify companies into a fixed business taxonomy. " + UNTRUSTED,
-    user: `${facts}\nSector: ${sector}\nSummary: ${first.json!.summary}\n\nPick the one "family > category" entry that fits best.`,
-    schema: { type: "object", properties: { choice: { type: "string", enum: options } }, required: ["choice"] },
+    user:
+      `${facts}\nSector: ${sector}\nSummary: ${first.json!.summary}\n\n` +
+      "Answer as JSON. First `why`: max 12 words. Then `choice`: the one \"family > category\" entry from this list that fits best:\n" +
+      options.map((x) => `- ${x}`).join("\n"),
+    schema: { type: "object", properties: { why: { type: "string" }, choice: { type: "string", enum: options } }, required: ["why", "choice"] },
     log: input.log,
   });
   const choice = options.includes(second.json!.choice) ? second.json!.choice : options[0];

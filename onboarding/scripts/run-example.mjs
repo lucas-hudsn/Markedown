@@ -38,7 +38,17 @@ console.log("3 document plan: the user says yes to what the guide asked about");
 if (session.step === "plan") ({ session } = await call("/api/agent", { sessionId, text: "No, that's everything.", via: "text" }));
 
 console.log("4 upload the example document");
-({ session } = await call("/api/upload", { sessionId, example: true }));
+{
+  // the specimen itself, whatever EXAMPLE_SET says
+  const form = new FormData();
+  form.set("sessionId", sessionId);
+  form.set("file", new Blob([await fs.readFile(path.join(root, "data", "examples", "example-document.pdf"))], { type: "application/pdf" }), "example-document.pdf");
+  const res = await fetch(base + "/api/upload", { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`/api/upload: ${data.error ?? res.status}`);
+  for (const line of data.say ?? []) console.log("  guide:", line);
+  session = data.session;
+}
 
 console.log("5 decisions: the brand guide is right both times");
 for (const q of session.questions.filter((x) => x.status === "open")) {

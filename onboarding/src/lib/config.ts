@@ -8,7 +8,9 @@ export const config = {
     models: {
       reason: process.env.SPARK_MODEL_REASON ?? "qwen3.8:27b",
       fast: process.env.SPARK_MODEL_FAST ?? "qwen3.5:9b",
-      vision: process.env.SPARK_MODEL_VISION ?? "qwen3-vl:8b",
+      // gemma4:12b first: qwen3-vl:8b sometimes runs away under a JSON schema (seen 28 Nov on the Spark).
+      vision: process.env.SPARK_MODEL_VISION ?? "gemma4:12b",
+      visionFallback: process.env.SPARK_MODEL_VISION_FALLBACK ?? "qwen3-vl:8b",
     },
   },
   gradium: {
@@ -22,5 +24,7 @@ export const config = {
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
   /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
   masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
+  /** Optional: a local example set in local-examples/<name>/example.json (real brand material, never committed). */
+  exampleSet: process.env.EXAMPLE_SET ?? "",
   projectDir: process.cwd(),
 };

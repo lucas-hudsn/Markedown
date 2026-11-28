@@ -63,6 +63,8 @@ export type PageLabel = {
 export type SourceFile = {
   id: string;
   name: string;
+  kind?: "pdf" | "web"; // a PDF file or a web page read with a headless browser
+  url?: string;
   bytes: number;
   sha256: string;
   pages: number;
@@ -76,7 +78,11 @@ export type Evidence = {
   id: string;
   source_ref: string; // file id
   source_name: string;
-  location: string; // "p.1"
+  source_type?: string; // what the page was labelled as, e.g. "Brand guideline"
+  source_doc_type?: string; // the label's id, e.g. "brand-guideline"
+  source_pages?: number; // measured pages of the source; a source counts once however long it is
+  noise?: number; // 0..1; 0.8 for a brand guide's own styling that it never names
+  location: string; // "p.1", or "web page"
   page: number;
   kind: "color" | "font";
   role: string; // heading | body | fill | declared | ...
@@ -84,7 +90,7 @@ export type Evidence = {
   raw_value: string; // "#0050D8" or "Helvetica Neue"
   detail?: string; // e.g. "Bold 30 pt", label next to a declared value
   sample?: string; // text set in this value
-  extractor: "mupdf" | "regex";
+  extractor: "mupdf" | "computed" | "regex"; // PDF measurement, computed styles of a web page, or a value found in the text
   declared: boolean;
   approx: boolean;
   visible: boolean;
@@ -203,4 +209,5 @@ export type Health = {
   gradium: { configured: boolean; voice_id: string; language: string };
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
+  example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
 };

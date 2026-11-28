@@ -54,7 +54,10 @@ export async function researchCompany(name: string, website?: string): Promise<C
       const page = await extractPage(website).catch(() => null);
       if (page) sources.unshift({ title: `${website} (company website)`, url: website, snippet: page.slice(0, 900) });
     }
-    return { provider: "tavily", mode, query, answer: body.answer?.slice(0, 600), sources };
+    // one entry per page: the website's own front page may also be a search result
+    const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
+    const unique = sources.filter((x, i) => sources.findIndex((y) => norm(y.url) === norm(x.url)) === i);
+    return { provider: "tavily", mode, query, answer: body.answer?.slice(0, 600), sources: unique };
   } catch (err) {
     return {
       provider: "tavily",

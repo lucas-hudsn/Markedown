@@ -18,13 +18,13 @@ export type TextRun = {
   sample: string;
 };
 
-export type Fill = { page: number; color: string; area: number; thin: boolean };
+export type Fill = { page: number; color: string; area: number; thin: boolean; background?: boolean };
 
 export type Declared = {
   page: number;
-  kind: "color" | "font";
-  value: string;
-  label: string; // text found next to it, e.g. "Signal Blue (primary)"
+  kind: "color" | "font" | "statement";
+  value: string; // "#0050D8", "ABC Diatype", or a sentence such as the mission
+  label: string; // text found next to it, e.g. "Signal Blue (primary)"; for a statement: "mission"
   role_hint: string; // primary | accent | text | background | heading | body | ""
 };
 
@@ -36,9 +36,12 @@ export type Measurement = {
   fills: Fill[];
   declared: Declared[];
   text: string[]; // plain text per page
+  unit?: "pt" | "px"; // sizes are print points in a PDF, CSS pixels on a web page
+  source?: "pdf" | "web";
+  headline?: string; // the largest line of text near the top (web pages)
 };
 
-type Line = { page: number; bbox: number[]; text: string };
+export type Line = { page: number; bbox: number[]; text: string };
 
 const MAX_PAGES = 12;
 
@@ -171,6 +174,8 @@ export function measurePdf(data: Uint8Array): { measurement: Measurement; pngs: 
       fills: [...fills.values()],
       declared: findDeclared(lines, families),
       text,
+      unit: "pt",
+      source: "pdf",
     },
     pngs,
   };
@@ -205,23 +210,37 @@ const ROLE_WORDS: [RegExp, string][] = [
   [/body|fließtext|flie(ss|ß)text|copy|running text/i, "body"],
 ];
 
-function roleHint(label: string, kind: "color" | "font"): string {
+/** Role words in a label: "Signal Blue (primary)" → ["primary"], "Headings, interface and running text" → ["heading", "body"]. */
+export function roleHints(label: string, kind: "color" | "font"): string[] {
+  const out: string[] = [];
   for (const [re, role] of ROLE_WORDS) {
     if (!re.test(label)) continue;
-    if (kind === "font" && (role === "heading" || role === "body")) return role;
-    if (kind === "color" && role !== "heading" && role !== "body") return role;
+    const fontRole = role === "heading" || role === "body";
+    if ((kind === "font") === fontRole && !out.includes(role)) out.push(role);
   }
-  return "";
+  return out;
 }
 
-/** Values the document states in writing: "#0050D8" next to "Signal Blue (primary)", "Headings: Helvetica Neue". */
-function findDeclared(lines: Line[], families: string[]): Declared[] {
+const STYLE_WORDS = /\b(regular|bold|italic|medium|light|semibold|black|book|roman|oblique|thin|heavy)\b/gi;
+const STATEMENTS = /^(mission|vision|tagline|claim|slogan|purpose|our mission|our vision)\s*:?$/i;
+const wholeWord = (haystack: string, needle: string) =>
+  new RegExp(`(^|[^a-z0-9])${needle.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(haystack.toLowerCase());
+
+/**
+ * Values a source states in writing: "#0050D8" next to "Signal Blue (primary)", a typeface name next to
+ * "Headings", a sentence under "Mission". Works on lines of text with their position, from a PDF or a web page.
+ */
+export function findDeclared(lines: Line[], families: string[], opts: { colors?: boolean } = {}): Declared[] {
   const out: Declared[] = [];
   const overlap = (a: number[], b: number[]) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
   const above = (l: Line) =>
     lines
       .filter((o) => o !== l && o.page === l.page && o.bbox[3] <= l.bbox[1] + 2 && l.bbox[1] - o.bbox[3] < 30 && overlap(o.bbox, l.bbox) > 0)
       .sort((a, b) => b.bbox[3] - a.bbox[3])[0];
+  const below = (l: Line, max = 40) =>
+    lines
+      .filter((o) => o !== l && o.page === l.page && o.bbox[1] >= l.bbox[3] - 2 && o.bbox[1] - l.bbox[3] < max && overlap(o.bbox, l.bbox) > 0)
+      .sort((a, b) => a.bbox[1] - b.bbox[1])[0];
   const leftOf = (l: Line) =>
     lines
       .filter((o) => o !== l && o.page === l.page && o.bbox[2] <= l.bbox[0] + 2 && Math.abs((o.bbox[1] + o.bbox[3]) / 2 - (l.bbox[1] + l.bbox[3]) / 2) < 9)
@@ -229,21 +248,40 @@ function findDeclared(lines: Line[], families: string[]): Declared[] {
 
   for (const l of lines) {
     const t = l.text.trim();
-    for (const m of t.matchAll(/#([0-9A-Fa-f]{6})\b/g)) {
-      const before = t.slice(0, m.index).replace(/[:\-–·|]+\s*$/, "").trim();
-      const label = /[A-Za-zÄÖÜäöü]{3}/.test(before) ? before : (above(l)?.text.trim() ?? "");
-      const value = "#" + m[1].toUpperCase();
-      if (!out.some((d) => d.kind === "color" && d.value === value && d.page === l.page))
-        out.push({ page: l.page, kind: "color", value, label: label.slice(0, 60), role_hint: roleHint(label, "color") });
+
+    // ---- colours: a hex code, named by the text before it or the line above
+    if (opts.colors !== false)
+      for (const m of t.matchAll(/#([0-9A-Fa-f]{6})\b/g)) {
+        const before = t.slice(0, m.index).replace(/[:\-–·|]+\s*$/, "").trim();
+        const label = /[A-Za-zÄÖÜäöü]{3}/.test(before) ? before : (above(l)?.text.trim() ?? "");
+        const value = "#" + m[1].toUpperCase();
+        if (!out.some((d) => d.kind === "color" && d.value === value && d.page === l.page))
+          out.push({ page: l.page, kind: "color", value, label: label.slice(0, 60), role_hint: roleHints(label, "color")[0] ?? "" });
+      }
+
+    // ---- statements: the line under "Mission", "Vision", "Tagline" ...
+    if (STATEMENTS.test(t)) {
+      const next = below(l, 90)?.text.trim() ?? "";
+      const kind = t.toLowerCase().replace(/^our /, "").replace(/\s*:$/, "");
+      if (next.length >= 12 && next.length <= 240 && !out.some((d) => d.kind === "statement" && d.label === kind))
+        out.push({ page: l.page, kind: "statement", value: next, label: kind, role_hint: "" });
     }
-    if (t.split(/\s+/).length > 9) continue; // a sentence, not a specimen line
+
+    // ---- typefaces: a family that is used in the source, named next to "Headings", "Body text" ...
+    const words = t.split(/\s+/).length;
+    if (words > 9) continue; // a sentence, not a specimen line
     for (const fam of families) {
-      if (fam.length < 4 || !t.toLowerCase().includes(fam.toLowerCase())) continue;
-      const label = (leftOf(l) ?? above(l))?.text.trim() ?? "";
-      const hint = roleHint(label, "font");
-      if (!hint) continue; // only count a font name that sits next to "Headings", "Body text" ...
-      if (!out.some((d) => d.kind === "font" && d.value === fam && d.role_hint === hint))
-        out.push({ page: l.page, kind: "font", value: fam, label: label.slice(0, 60), role_hint: hint });
+      if (fam.length < 4 || !wholeWord(t, fam)) continue;
+      const near = [leftOf(l), above(l), below(l)].filter(Boolean).map((o) => o!.text.trim());
+      const hints = [...new Set(near.flatMap((label) => roleHints(label, "font")))];
+      if (!hints.length) continue; // only count a font name that sits next to a role word
+      // "ABC Diatype" on its own line is the family's full name; "Diatype 400 · 16/22" is not.
+      const bare = t.replace(STYLE_WORDS, "").replace(/\s+/g, " ").trim();
+      const name = words <= 4 && !/\d/.test(t) && bare.length >= fam.length && bare.length <= 40 ? bare : fam;
+      const label = near.find((x) => roleHints(x, "font").length) ?? "";
+      for (const hint of hints)
+        if (!out.some((d) => d.kind === "font" && d.value === name && d.role_hint === hint))
+          out.push({ page: l.page, kind: "font", value: name, label: label.slice(0, 60), role_hint: hint });
     }
   }
   return out;

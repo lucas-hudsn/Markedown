@@ -1,0 +1,30 @@
+{
+  "name": "telli",
+  "note": "Example set for a real brand. Web pages are read live. The two PDFs are telli's own documents: they are not in this repo; see README.md in this folder for where to get them.",
+  "company": {
+    "name": "telli",
+    "website": "https://www.telli.com"
+  },
+  "sources": [
+    {
+      "url": "https://brand.telli.com/colors"
+    },
+    {
+      "url": "https://brand.telli.com/typography"
+    },
+    {
+      "url": "https://brand.telli.com/story"
+    },
+    {
+      "url": "https://www.telli.com/"
+    },
+    {
+      "file": "documents/telli-terms-of-service-en.pdf",
+      "get_it_from": "https://trust.telli.com/resources (Legal → Terms of Service - EN → View → Download)"
+    },
+    {
+      "file": "documents/telli-data-processing-agreement-en.pdf",
+      "get_it_from": "https://trust.telli.com/resources (Legal → Data Processing Agreement - EN → View → Download)"
+    }
+  ]
+}

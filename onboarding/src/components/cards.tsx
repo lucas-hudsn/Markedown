@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+import type { Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+
+type Example = Health["example"] | undefined;
+const exampleLabel = (e: Example) =>
+  !e || e.name === "specimen"
+    ? "Use the example document"
+    : `Use the ${e.name} example (${[e.web ? `${e.web} web ${e.web === 1 ? "page" : "pages"}` : "", e.pdf ? `${e.pdf} ${e.pdf === 1 ? "PDF" : "PDFs"}` : ""].filter(Boolean).join(", ")})`;
 
 function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -18,7 +24,7 @@ function Card(props: { n: number; title: string; state: "now" | "past" | "idle";
 
 // ------------------------------------------------------------------------------- 1 company
 
-export function CompanyCard(props: { session: Session; busy: boolean; onSubmit: (name: string, website?: string, description?: string) => void }) {
+export function CompanyCard(props: { session: Session; busy: boolean; example?: Example; onSubmit: (name: string, website?: string, description?: string) => void }) {
   const c = props.session.company;
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
@@ -43,7 +49,22 @@ export function CompanyCard(props: { session: Session; busy: boolean; onSubmit: 
             Look up
           </button>
         </form>
-        <p className="hint">Or just say it. The guide looks the name up on the web and files you into one of 848 business categories.</p>
+        <p className="hint">
+          Or just say it. The guide looks the name up on the web and files you into one of 848 business categories.
+          {props.example?.company && (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="link"
+                disabled={props.busy}
+                onClick={() => (props.onSubmit(props.example!.company!.name, props.example!.company!.website), setEditing(false))}
+              >
+                Try it with {props.example.company.name}
+              </button>
+            </>
+          )}
+        </p>
       </Card>
     );
   }
@@ -79,8 +100,8 @@ export function CompanyCard(props: { session: Session; busy: boolean; onSubmit: 
               {r.sources.length} web sources via Tavily{r.mode === "keyless" ? " (keyless)" : ""}
             </summary>
             <ul>
-              {r.sources.map((s) => (
-                <li key={s.url}>
+              {r.sources.map((s, i) => (
+                <li key={`${i}-${s.url}`}>
                   <a href={s.url} target="_blank" rel="noreferrer">
                     {s.title}
                   </a>
@@ -174,17 +195,18 @@ export function PlanCard(props: {
 
 // ------------------------------------------------------------------------------- 3 upload
 
-export function UploadCard(props: { session: Session; busy: boolean; onUpload: (f: File) => void; onExample: () => void }) {
+export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (f: File) => void; onUrl: (url: string) => void; onExample: () => void }) {
   const { files, id, step } = props.session;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [url, setUrl] = useState("");
   const take = (list: FileList | null) => {
     const f = list?.[0];
     if (f) props.onUpload(f);
   };
-  const hasExample = files.some((f) => f.name === "example-document.pdf");
+  const hasExample = files.some((f) => f.name === "example-document.pdf") || (props.example?.name !== "specimen" && files.length >= (props.example?.web ?? 0) + (props.example?.pdf ?? 0));
   return (
-    <Card n={3} title="Your files" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
+    <Card n={3} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
       <div
         className={`drop ${over ? "over" : ""}`}
         onDragOver={(e) => (e.preventDefault(), setOver(true))}
@@ -200,12 +222,24 @@ export function UploadCard(props: { session: Session; busy: boolean; onUpload: (
           </button>
           {!hasExample && (
             <button onClick={props.onExample} disabled={props.busy}>
-              Use the example document
+              {exampleLabel(props.example)}
             </button>
           )}
         </div>
         <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
-        <p className="hint">Files stay on this laptop. Code measures fonts and colours; a local model only labels what each page is.</p>
+        <form
+          className="row center"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!url.trim()) return;
+            props.onUrl(url.trim());
+            setUrl("");
+          }}
+        >
+          <input className="grow" placeholder="Or a web page: your brand portal, your homepage …" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Web page address" />
+          <button disabled={props.busy || !url.trim()}>Read page</button>
+        </form>
+        <p className="hint">Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is.</p>
       </div>
       {files.map((f) => (
         <div className="file" key={f.id}>
@@ -217,7 +251,7 @@ export function UploadCard(props: { session: Session; busy: boolean; onUpload: (
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/file?sessionId=${id}&name=${t}`} alt={`${f.name}, page ${i + 1}`} />
                   <figcaption title={label?.note}>
-                    <b>p.{i + 1}</b> {label?.doc_type_label ?? "?"}
+                    {f.kind !== "web" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
                     {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)} %</em>}
                   </figcaption>
                 </figure>
@@ -225,10 +259,16 @@ export function UploadCard(props: { session: Session; busy: boolean; onUpload: (
             })}
           </div>
           <div className="file-meta">
-            <h3>{f.name}</h3>
-            <p>
-              {f.pages} {f.pages === 1 ? "page" : "pages"} · {(f.bytes / 1024).toFixed(0)} kB
-            </p>
+            <h3>
+              {f.url ? (
+                <a href={f.url} target="_blank" rel="noreferrer">
+                  {f.name}
+                </a>
+              ) : (
+                f.name
+              )}
+            </h3>
+            <p>{f.kind === "web" ? "web page, read live" : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB`}</p>
             <ul>
               <li>
                 <b>{f.stats.colors}</b> colours measured
@@ -238,6 +278,9 @@ export function UploadCard(props: { session: Session; busy: boolean; onUpload: (
               </li>
               <li>
                 <b>{f.stats.declared}</b> values stated in writing
+              </li>
+              <li className="hint-li">
+                {f.labels[0]?.note}
               </li>
             </ul>
           </div>
@@ -392,7 +435,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
               </td>
               <td className="tok-value">{t.value}</td>
               <td>
-                <span className={`status ${t.status}`}>{STATUS_TEXT[t.status]}</span>
+                <span className={`status ${t.status}`}>{t.status === "derived" && t.declared ? "declared, not yet confirmed" : STATUS_TEXT[t.status]}</span>
               </td>
               <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)} %`).join("\n")}>
                 {t.declared ? "declared · " : ""}
