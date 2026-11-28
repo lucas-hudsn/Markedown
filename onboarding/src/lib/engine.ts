@@ -18,6 +18,7 @@ import { isOfficeFile, measureOffice } from "./office";
 import { sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
+import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
 import { measureUrl } from "./webpage";
 import type { EngineResult, PageLabel, PlanItem, Session, SourceFile, Turn } from "./types";
@@ -244,7 +245,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
 
 // ------------------------------------------------------------------------------------ sources: PDFs and web pages
 
-type Measured = { name: string; kind: "pdf" | "web" | "office"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[] };
+type Measured = { name: string; kind: "pdf" | "web" | "office"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; tokens?: DesignSystemTokens };
 
 function measureFile(name: string, data: Uint8Array): Measured {
   const safeName = name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
@@ -266,11 +267,13 @@ function measureFile(name: string, data: Uint8Array): Measured {
 }
 
 async function measurePage(input: string): Promise<Measured> {
-  const { measurement, pngs, url, logos, favicon } = await measureUrl(input);
+  const { measurement, pngs, url, logos, favicon, tokens } = await measureUrl(input);
+  // a published design system: also read what its component and foundation pages say (plain requests, a few seconds)
+  if (tokens && tokens.counts.tokens >= 150) await readGuidelines(tokens).catch((err) => console.error("[engine] design system pages failed:", err instanceof Error ? err.message : err));
   const u = new URL(url);
   const name = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "").slice(0, 80);
   const text = measurement.text.join("\n");
-  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon };
+  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon, tokens };
 }
 
 /** Store a measured source, let the vision model label it, and tick the plan. No analysis yet. */
@@ -312,6 +315,11 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
     },
     picture_only: m.kind === "pdf" && !m.measurement.runs.length && !!m.measurement.picture_pages ? true : undefined,
   };
+  if (m.tokens) {
+    // a published design system: kept whole next to the measurement, counted on the source
+    await saveUpload(session.id, `${fileId}.tokens.json`, JSON.stringify(m.tokens, null, 2));
+    file.design_system = summarize(m.tokens, `${fileId}.tokens.json`);
+  }
   session.files.push(file);
   await findLogo(session, file, m);
   await readGuideText(session, file, m.measurement);

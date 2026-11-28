@@ -17,7 +17,7 @@ import { contrast, deltaE00, isNeutral } from "./color";
 import { config } from "./config";
 import { readTypeScale } from "./type-scale";
 import { sparkChat } from "./spark";
-import { loadMeasurement } from "./store";
+import { loadMeasurement, readUpload } from "./store";
 import { slug } from "./taxonomy";
 import type { Evidence, PlanItem, Session, Token } from "./types";
 
@@ -412,6 +412,11 @@ export async function writeDesignSystemFiles(session: Session): Promise<string |
     /* first run */
   }
   for (const [id, doc] of Object.entries(documents)) await fs.writeFile(path.join(dir, `${id}.json`), JSON.stringify(doc, null, 2) + "\n");
+  // The company's own published design system, as read from its site: every named colour, type style and size, and
+  // its component list. The richest one wins if several pages carry tokens. Not a document's design system: the source for all of them.
+  // An ordinary site names a few dozen variables too; that is not a published design system.
+  const published = session.files.filter((f) => f.design_system && f.design_system.tokens >= 150).sort((a, b) => b.design_system!.tokens - a.design_system!.tokens)[0];
+  if (published) await fs.writeFile(path.join(dir, "published-design-system.json"), await readUpload(session.id, published.design_system!.file)).catch(() => {});
   await fs.writeFile(path.join(dir, "index.json"), JSON.stringify(index, null, 2) + "\n");
   return dir;
 }

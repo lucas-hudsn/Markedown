@@ -77,6 +77,9 @@ export type SourceFile = {
   stats: { colors: number; fonts: number; declared: number };
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
+  // The page's stylesheet names a whole token system (colour palettes, type scale, spacing, components): a published
+  // design system. The numbers say how much; the tokens themselves are in `file`, under the session's upload folder.
+  design_system?: import("./design-tokens").DesignSystemSummary;
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.

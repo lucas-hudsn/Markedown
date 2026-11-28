@@ -10,6 +10,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { deltaE00, isNeutral } from "./color";
+import { collectDesignTokens, type DesignSystemTokens } from "./design-tokens";
 import { webLogoCandidates, type LogoCandidate } from "./logo";
 import { findDeclared, flatColorsOfPicture, roleHints, type CssFacts, type Declared, type Line, type Measurement, type PixelColor } from "./measure";
 
@@ -138,7 +139,7 @@ export async function openPage<T>(input: string, fn: (page: PageSession) => Prom
   }
 }
 
-type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null };
+type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null; tokens?: DesignSystemTokens };
 
 const THIN_PAGE_MAX_CHARS = 200; // a real page says more than this; a gateway error ("no endpoints") says less
 const PAGE_ATTEMPTS = 3;
@@ -187,9 +188,20 @@ async function measureUrlOnce(input: string): Promise<MeasuredPage & { thin: boo
       return [] as PixelColor[];
     });
     if (pictures.length) measurement.pixels = pictures;
+    // the named values of the stylesheet, whole (design-tokens.ts): on a design system site that is the design system
+    const tokens = await collectDesignTokens(page).catch((err) => {
+      console.error("[webpage] design tokens failed:", err instanceof Error ? err.message : err);
+      return null;
+    });
+    // The token that names the brand's colour ("--db-brand-origin-base") is a name like "--color-primary": the same kind of hint.
+    if (tokens?.brand_color && measurement.css && !measurement.css.vars.some((v) => v.kind === "color" && v.role === "primary" && v.scope === "root")) {
+      const { name, value } = tokens.brand_color;
+      const used = [...measurement.runs.map((r) => r.color), ...measurement.fills.map((f) => f.color)].some((hex) => deltaE00(hex, value) < 2);
+      measurement.css.vars.push({ name, scope: "root", kind: "color", value, role: "primary", used });
+    }
     const chars = c.runs.reduce((n, r) => n + r.chars, 0);
     const thin = chars < THIN_PAGE_MAX_CHARS && !pictures.length && c.height <= VIEW.height;
-    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin };
+    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin, ...(tokens ? { tokens } : {}) };
   });
 }
 
