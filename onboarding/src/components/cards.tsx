@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery } from "./design-gallery";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 
 type Example = Health["example"] | undefined;
-const exampleLabel = (e: Example) =>
-  !e || e.name === "specimen"
-    ? "Use the example document"
-    : `Use the ${e.name} example (${[e.web ? `${e.web} web ${e.web === 1 ? "page" : "pages"}` : "", e.pdf ? `${e.pdf} ${e.pdf === 1 ? "PDF" : "PDFs"}` : ""].filter(Boolean).join(", ")})`;
 
 function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -28,8 +24,9 @@ function Card(props: { n: number; title: string; state: "now" | "past" | "idle";
 
 // ------------------------------------------------------------------------------- 1 company
 
-export function CompanyCard(props: { session: Session; busy: boolean; example?: Example; onSubmit: (name: string, website?: string, description?: string) => void }) {
+export function CompanyCard(props: { session: Session; busy: boolean; sets: ExampleInfo[]; onSubmit: (name: string, website?: string, description?: string) => void }) {
   const c = props.session.company;
+  const known = props.sets.filter((s) => s.company);
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
   const [fix, setFix] = useState("");
@@ -55,17 +52,19 @@ export function CompanyCard(props: { session: Session; busy: boolean; example?: 
         </form>
         <p className="hint">
           Or just say it. The guide looks the name up on the web and files you into one of 848 business categories.
-          {props.example?.company && (
+          {known.length > 0 && (
             <>
               {" "}
-              <button
-                type="button"
-                className="link"
-                disabled={props.busy}
-                onClick={() => (props.onSubmit(props.example!.company!.name, props.example!.company!.website), setEditing(false))}
-              >
-                Try it with {props.example.company.name}
-              </button>
+              Try it with{" "}
+              {known.map((s, i) => (
+                <Fragment key={s.id}>
+                  {i > 0 && (i === known.length - 1 ? " or " : ", ")}
+                  <button type="button" className="link" disabled={props.busy} onClick={() => (props.onSubmit(s.company!.name, s.company!.website), setEditing(false))}>
+                    {s.company!.name}
+                  </button>
+                </Fragment>
+              ))}
+              .
             </>
           )}
         </p>
@@ -277,7 +276,76 @@ function SourceFinder(props: { session: Session; busy: boolean; onUrls: (urls: s
   );
 }
 
-export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (files: File[]) => void; onUrl: (url: string) => void; onUrls: (urls: string[]) => void; onExample: () => void }) {
+const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
+
+/**
+ * One click instead of the file dialog: the example sets in local-examples/. The documents are read from this
+ * laptop's disk, one after the other; a set's web pages are a second, smaller click.
+ */
+function ExampleSets(props: { sets: ExampleInfo[]; session: Session; busy: boolean; onSet: (id: string) => void; onPages: (id: string) => void }) {
+  const { files, company } = props.session;
+  const names = new Set(files.filter((f) => f.kind !== "web").map((f) => f.name));
+  const urls = new Set(files.flatMap((f) => (f.url ? [bare(f.url)] : [])));
+  const own = (company?.name ?? "").trim().toLowerCase();
+  const sets = props.sets.filter((s) => s.files.length || s.urls.length);
+  if (!sets.length) return null;
+  const absent = sets.flatMap((s) => {
+    const n = s.files.filter((f) => !f.present).length;
+    return n ? [`${n} of the ${s.name} ${n === 1 ? "file" : "files"} (local-examples/${s.id}/documents/)`] : [];
+  });
+  return (
+    <div className="sets">
+      <p className="hint">Or one click: real documents that are on this laptop.</p>
+      <div className="row center">
+        {sets.map((s) => {
+          const here = s.files.filter((f) => f.present);
+          const todo = here.filter((f) => !names.has(f.name));
+          const pages = s.urls.filter((u) => !urls.has(bare(u)));
+          const noun = s.files.every((f) => /\.pdf$/i.test(f.name)) ? "PDF" : "file";
+          const isOwn = !!own && (own === s.name.toLowerCase() || own.startsWith(s.name.toLowerCase() + " "));
+          return (
+            <span className="set" key={s.id}>
+              {s.files.length > 0 && (
+                <button
+                  className={isOwn && todo.length ? "primary" : ""}
+                  disabled={props.busy || !todo.length}
+                  onClick={() => props.onSet(s.id)}
+                  title={here.map((f) => f.name).join("\n")}
+                >
+                  {s.name} ·{" "}
+                  {!here.length
+                    ? "not on this laptop"
+                    : !todo.length
+                      ? `${here.length} ${noun}s in ✓`
+                      : `${here.length < s.files.length ? `${here.length} of ${s.files.length}` : here.length} ${noun}${s.files.length === 1 ? "" : "s"}`}
+                </button>
+              )}
+              {pages.length > 0 && (
+                <button className="link" disabled={props.busy} onClick={() => props.onPages(s.id)} title={pages.map(bare).join("\n")}>
+                  {s.files.length ? "+" : `${s.name} ·`} {pages.length} web {pages.length === 1 ? "page" : "pages"}
+                </button>
+              )}
+            </span>
+          );
+        })}
+      </div>
+      {absent.length > 0 && <p className="hint">Not on this laptop: {absent.join("; ")}.</p>}
+    </div>
+  );
+}
+
+export function UploadCard(props: {
+  session: Session;
+  busy: boolean;
+  example?: Example;
+  sets: ExampleInfo[];
+  onUpload: (files: File[]) => void;
+  onUrl: (url: string) => void;
+  onUrls: (urls: string[]) => void;
+  onExample: () => void;
+  onSet: (id: string) => void;
+  onSetPages: (id: string) => void;
+}) {
   const { files, id, step } = props.session;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -287,7 +355,8 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
     const all = Array.from(list ?? []);
     if (all.length) props.onUpload(all);
   };
-  const hasExample = files.some((f) => f.name === "example-document.pdf") || (props.example?.name !== "specimen" && files.length >= (props.example?.web ?? 0) + (props.example?.pdf ?? 0));
+  // the built-in specimen is offered when no real set is configured as the example
+  const specimen = (!props.example || props.example.name === "specimen") && !files.some((f) => f.name === "example-document.pdf");
   return (
     <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
       <div
@@ -303,12 +372,13 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
           <button onClick={() => input.current?.click()} disabled={props.busy}>
             Choose files
           </button>
-          {!hasExample && (
+          {specimen && (
             <button onClick={props.onExample} disabled={props.busy}>
-              {exampleLabel(props.example)}
+              Use the example document
             </button>
           )}
         </div>
+        <ExampleSets sets={props.sets} session={props.session} busy={props.busy} onSet={props.onSet} onPages={props.onSetPages} />
         <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
         <form
           className="row center"

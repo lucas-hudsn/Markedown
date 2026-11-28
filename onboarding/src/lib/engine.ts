@@ -22,7 +22,7 @@ import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { researchCompany } from "./tavily";
 import { measureUrl } from "./webpage";
 import type { BrandDraft } from "./brandImport/types";
-import type { EngineResult, PageLabel, PlanItem, Rule, Session, SourceFile, Turn } from "./types";
+import type { EngineResult, ExampleInfo, PageLabel, PlanItem, Rule, Session, SourceFile, Turn } from "./types";
 
 type Via = NonNullable<Turn["via"]>;
 
@@ -248,8 +248,10 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
 
 type Measured = { name: string; kind: "pdf" | "web" | "office"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; draft?: BrandDraft };
 
+const safeFileName = (name: string) => name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
+
 function measureFile(name: string, data: Uint8Array): Measured {
-  const safeName = name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
+  const safeName = safeFileName(name);
   const sha256 = createHash("sha256").update(data).digest("hex");
   // A PowerPoint or Word file is read from its XML: theme, masters, styles and the text set with them.
   const office = isOfficeFile(name, data);
@@ -537,7 +539,7 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
     // The documents question comes right after the first upload; more files can follow at any time.
     const first = session.step !== "plan";
     session.step = "plan";
-    say.push(first ? planPitch(session) : "I've added it. Back to your documents: is the list complete?");
+    say.push(first ? planPitch(session) : `I've added ${added.length > 1 ? "them" : "it"}. Back to your documents: is the list complete?`);
   } else if (open.length) {
     session.step = "decide";
     say.push(fresh.length && fresh.length < open.length ? `That adds ${fresh.length} new ${fresh.length === 1 ? "disagreement" : "disagreements"}; ${open.length} are open now.` : conflictIntro(session, open.length), open[0].spoken);
@@ -545,7 +547,6 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
     session.step = "upload";
     say.push(`Everything I measured agrees, so there is nothing to ask. Add another file or page, or say "finish".`);
   }
-  void added;
   await persist(session);
   return finish(session, say);
 }
@@ -803,58 +804,154 @@ export async function confirmLooksRight(session: Session): Promise<EngineResult>
   return finish(session, say);
 }
 
-/** The example: a local set (EXAMPLE_SET, real brand material kept out of the repo) or the built-in specimen. */
-export async function ingestExample(session: Session): Promise<EngineResult> {
-  const set = await loadExampleSet();
+/**
+ * What to load from an example set.
+ *   set      which set in local-examples/; without it: the set of this session's company, then EXAMPLE_SET, then the specimen
+ *   only     "files": the documents on this laptop; "web": the pages read live; without it: every source
+ *   file     one file of the set, by its path in example.json
+ *   more     more of the set follows in the next request: store and label, but don't analyse or speak yet
+ *   summary  the closing request of a one-click upload: report on the whole set, also on what earlier requests loaded
+ */
+export type ExampleRequest = { set?: string; only?: "files" | "web"; file?: string; more?: boolean; summary?: boolean };
+
+/** The example: a local set (real brand material kept out of the repo) or the built-in specimen. */
+export async function ingestExample(session: Session, req: ExampleRequest = {}): Promise<EngineResult> {
+  const set = req.set ? await loadExampleSet(req.set) : ((await exampleSetOf(session)) ?? (await loadExampleSet()));
   if (!set) {
+    if (req.set) return finish(session, ["I don't have that example set on this laptop."]);
     const data = await fs.readFile(path.join(config.projectDir, "data", "examples", "example-document.pdf"));
     return ingest(session, { name: "example-document.pdf", data: new Uint8Array(data) });
   }
+  const label = set.company?.name ?? set.name;
+  const wanted = set.sources.filter((s) => (req.file ? s.file === req.file : req.only === "files" ? !!s.file : req.only === "web" ? !!s.url : true));
+  const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
   const added: SourceFile[] = [];
+  const had: SourceFile[] = []; // sources of the set this session already holds
   const failed: string[] = [];
-  for (const src of set.sources) {
+  const missing: string[] = []; // listed in example.json, not on this laptop
+  for (const src of wanted) {
     try {
-      const measured = src.url
-        ? await measurePage(src.url)
-        : measureFile(path.basename(src.file!), new Uint8Array(await fs.readFile(path.join(set.dir, src.file!))));
-      if (session.files.some((f) => f.sha256 === measured.sha256)) continue;
-      added.push(await register(session, measured));
+      if (src.url) {
+        const old = session.files.find((f) => f.url && norm(f.url) === norm(src.url!));
+        if (old) {
+          had.push(old);
+          continue;
+        }
+        const measured = await measurePage(src.url);
+        const same = session.files.find((f) => f.sha256 === measured.sha256);
+        if (same) had.push(same);
+        else added.push(await register(session, measured));
+        continue;
+      }
+      const data = await fs.readFile(path.join(set.dir, src.file!)).catch(() => null);
+      if (!data) {
+        missing.push(path.basename(src.file!));
+        continue;
+      }
+      // the hash first: a file that is already in is not measured a second time
+      const sha256 = createHash("sha256").update(data).digest("hex");
+      const old = session.files.find((f) => f.sha256 === sha256);
+      if (old) had.push(old);
+      else added.push(await register(session, measureFile(path.basename(src.file!), new Uint8Array(data))));
     } catch (err) {
       console.error("[engine] example source failed:", src, err);
       failed.push(src.url ?? src.file ?? "?");
     }
   }
-  if (!added.length) return finish(session, [failed.length ? `I couldn't read the ${set.name} example sources.` : `The ${set.name} example is already loaded.`]);
-  const web = added.filter((f) => f.kind === "web").length;
-  const pdf = added.length - web;
+  if (req.more) {
+    await persist(session);
+    return finish(session, []);
+  }
+  const read = req.summary ? [...had, ...added] : added;
+  if (!read.length) {
+    const where = `local-examples/${set.id}/documents`;
+    return finish(session, [
+      failed.length
+        ? `I couldn't read the ${label} example sources.`
+        : missing.length
+          ? `The ${label} ${missing.length === 1 ? "file is" : "files are"} not on this laptop. ${missing.length === 1 ? "It belongs" : "They belong"} in ${where}.`
+          : `The ${label} example is already loaded.`,
+    ]);
+  }
+  const web = read.filter((f) => f.kind === "web").length;
+  const pdf = read.length - web;
   const byType = new Map<string, number>();
-  for (const f of added) {
+  for (const f of read) {
     const l = f.labels[0];
     if (l && l.doc_type !== "other") byType.set(plain(l.doc_type_label), (byType.get(plain(l.doc_type_label)) ?? 0) + 1);
   }
   const types = [...byType.entries()].map(([t, n]) => `${n} as ${t}`);
-  const declared = added.reduce((s, f) => s + f.stats.declared, 0);
+  const declared = read.reduce((s, f) => s + f.stats.declared, 0);
   const lead =
-    `I read ${[web ? `${web} web ${web === 1 ? "page" : "pages"}` : "", pdf ? `${pdf} ${pdf === 1 ? "PDF" : "PDFs"}` : ""].filter(Boolean).join(" and ")} for ${set.name}` +
+    `I read ${[web ? `${web} web ${web === 1 ? "page" : "pages"}` : "", pdf ? `${pdf} ${pdf === 1 ? "PDF" : "PDFs"}` : ""].filter(Boolean).join(" and ")} for ${label}` +
     (types.length ? ` and sorted them: ${list(types)}.` : ".") +
     (declared ? ` Together they state ${declared} values in writing.` : "") +
-    (failed.length ? ` I could not read ${failed.length} of the sources.` : "");
-  return afterIngest(session, added, lead);
+    (failed.length ? ` I could not read ${failed.length} of the sources.` : "") +
+    (missing.length ? ` ${missing.length === 1 ? "One file is" : `${missing.length} files are`} not on this laptop.` : "");
+  return afterIngest(session, read, lead);
 }
 
-export type ExampleSet = { name: string; dir: string; company?: { name: string; website?: string; description?: string }; sources: { url?: string; file?: string }[] };
+export type ExampleSet = { id: string; name: string; dir: string; company?: { name: string; website?: string; description?: string }; sources: { url?: string; file?: string }[] };
 
-export async function loadExampleSet(): Promise<ExampleSet | null> {
-  if (!/^[a-z0-9-]{1,40}$/.test(config.exampleSet)) return null;
-  const dir = path.join(config.projectDir, "local-examples", config.exampleSet);
+const SET_ID = /^[a-z0-9-]{1,40}$/;
+const examplesDir = () => path.join(config.projectDir, "local-examples");
+
+/** One set from local-examples/<id>/example.json. Without an id: the set named by EXAMPLE_SET. */
+export async function loadExampleSet(id: string = config.exampleSet): Promise<ExampleSet | null> {
+  if (!SET_ID.test(id)) return null;
+  const dir = path.join(examplesDir(), id);
   try {
     const raw = JSON.parse(await fs.readFile(path.join(dir, "example.json"), "utf8")) as Partial<ExampleSet>;
     const sources = (raw.sources ?? []).filter((s) => (s.url && /^https?:\/\//.test(s.url)) || (s.file && !s.file.includes("..") && !path.isAbsolute(s.file)));
     if (!sources.length) return null;
-    return { name: String(raw.name ?? config.exampleSet).slice(0, 40), dir, company: raw.company, sources };
+    return { id, name: String(raw.name ?? id).slice(0, 40), dir, company: raw.company, sources };
   } catch {
     return null;
   }
+}
+
+/** Every set in local-examples/, the quickest first. */
+async function allExampleSets(): Promise<ExampleSet[]> {
+  const names = await fs.readdir(examplesDir(), { withFileTypes: true }).catch(() => []);
+  const sets: ExampleSet[] = [];
+  for (const d of names) {
+    const set = d.isDirectory() ? await loadExampleSet(d.name) : null;
+    if (set) sets.push(set);
+  }
+  return sets.sort((a, b) => a.sources.length - b.sources.length || a.id.localeCompare(b.id));
+}
+
+/** The set that belongs to this session's company, if there is one: "Zalando SE" finds the Zalando set. */
+async function exampleSetOf(session: Session): Promise<ExampleSet | null> {
+  const company = slug(session.company?.name ?? "");
+  if (!company) return null;
+  const sets = await allExampleSets();
+  return sets.find((s) => [s.id, slug(s.company?.name ?? "")].some((n) => n && (company === n || company.startsWith(n + "-")))) ?? null;
+}
+
+/** For the page: each set with its web pages and its files, and which of the files are on this laptop. */
+export async function listExampleSets(): Promise<ExampleInfo[]> {
+  const out: ExampleInfo[] = [];
+  for (const set of await allExampleSets()) {
+    const files: ExampleInfo["files"] = [];
+    for (const s of set.sources) {
+      if (!s.file) continue;
+      const bytes = await fs.stat(path.join(set.dir, s.file)).then(
+        (st) => (st.isFile() ? st.size : 0),
+        () => 0,
+      );
+      // the name as a measured file carries it, so the page can tell which ones are already in
+      files.push({ path: s.file, name: safeFileName(path.basename(s.file)), present: bytes > 0, bytes });
+    }
+    out.push({
+      id: set.id,
+      name: set.company?.name ?? set.name,
+      company: set.company?.name ? { name: set.company.name, website: set.company.website } : null,
+      urls: set.sources.flatMap((s) => (s.url ? [s.url] : [])),
+      files,
+    });
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------------------------ decisions

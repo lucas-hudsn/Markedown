@@ -1,6 +1,6 @@
 import { brandImportEnabled, firecrawlApiKey, firecrawlMock } from "@/lib/brandImport/config";
 import { config } from "@/lib/config";
-import { loadExampleSet } from "@/lib/engine";
+import { listExampleSets, loadExampleSet } from "@/lib/engine";
 import { json } from "@/lib/http";
 import { sparkHealth } from "@/lib/spark";
 import type { Health } from "@/lib/types";
@@ -27,6 +27,7 @@ export async function GET() {
           pdf: set.sources.filter((s) => s.file).length,
         }
       : { name: "specimen", company: null, web: 0, pdf: 1 },
+    examples: await listExampleSets(),
   };
   return json(health);
 }

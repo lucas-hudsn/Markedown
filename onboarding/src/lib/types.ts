@@ -250,4 +250,14 @@ export type Health = {
   // experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan as one more source. "mock": recorded answers only; key: FIRECRAWL_API_KEY is set
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
+  examples: ExampleInfo[]; // every set in local-examples/, for the one-click buttons
+};
+
+/** An example set as the page sees it: what its manifest lists and which of its files are on this laptop. */
+export type ExampleInfo = {
+  id: string; // folder name in local-examples/
+  name: string; // the company's name
+  company: { name: string; website?: string } | null;
+  urls: string[]; // web pages, read live
+  files: { path: string; name: string; present: boolean; bytes: number }[]; // path as in example.json
 };
