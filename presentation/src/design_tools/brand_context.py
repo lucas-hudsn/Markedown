@@ -23,6 +23,7 @@ to the exact same brand-awareness and consistency standard as the flagship Prese
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from pathlib import Path
@@ -54,6 +55,7 @@ from src.security import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs")
+logger = logging.getLogger(__name__)
 
 SYSTEM_OR_COMMERCIAL_FONTS: set[str] = {
     "helvetica",
@@ -171,10 +173,10 @@ def resolve_print_cmyk(hex_color: str) -> str:
     k = 1.0 - max(r, g, b)
     if k >= 0.999:
         return "0 / 0 / 0 / 100"
-    c = int(round(((1.0 - r - k) / (1.0 - k)) * 100))
-    m = int(round(((1.0 - g - k) / (1.0 - k)) * 100))
-    y = int(round(((1.0 - b - k) / (1.0 - k)) * 100))
-    k_pct = int(round(k * 100))
+    c = round(((1.0 - r - k) / (1.0 - k)) * 100)
+    m = round(((1.0 - g - k) / (1.0 - k)) * 100)
+    y = round(((1.0 - b - k) / (1.0 - k)) * 100)
+    k_pct = round(k * 100)
     return f"{c} / {m} / {y} / {k_pct}"
 
 
@@ -213,7 +215,8 @@ def best_contrast_text(bg_hex: str, brand: BrandMaster, min_ratio: float = 4.5) 
         seen.add(norm)
         try:
             ranked_brand.append((contrast_ratio(norm, bg_hex), norm))
-        except Exception:
+        except (ValueError, TypeError) as exc:
+            logger.debug("Skipping invalid contrast candidate %s on %s: %s", norm, bg_hex, exc)
             continue
     ranked_brand.sort(key=lambda pair: pair[0], reverse=True)
     if ranked_brand and ranked_brand[0][0] >= min_ratio:
@@ -238,9 +241,12 @@ def pick_dark_surface(brand: BrandMaster) -> str:
     c = brand.visuals.colors
     avoid = _avoid_hex_set(brand)
 
-    if is_editorial_modern_brand(brand):
-        if c.text_primary.upper() not in avoid and contrast_ratio("#FFFFFF", c.text_primary) >= 7.0:
-            return c.text_primary.upper()
+    if (
+        is_editorial_modern_brand(brand)
+        and c.text_primary.upper() not in avoid
+        and contrast_ratio("#FFFFFF", c.text_primary) >= 7.0
+    ):
+        return c.text_primary.upper()
 
     if contrast_ratio("#FFFFFF", c.primary) >= 4.5 and c.primary.upper() not in avoid:
         return c.primary.upper()
@@ -401,16 +407,48 @@ def load_sibling_design_system(
             if target.exists():
                 try:
                     return json.loads(target.read_text(encoding="utf-8"))
-                except Exception:
+                except (OSError, ValueError) as exc:
+                    logger.debug("Skipping unreadable sibling design system %s: %s", target, exc)
                     continue
     return None
 
 
-def extract_print_swatches(brand: BrandMaster) -> list[dict[str, str]]:
-    """Return print-ready color swatches (Hex, CMYK, Pantone/RAL, role) from `BrandMaster` + `onboarding.palette`."""
+def extract_print_swatches(
+    brand: BrandMaster,
+    *,
+    brand_path: str | Path | None = None,
+) -> list[dict[str, str]]:
+    """Return print-ready color swatches (Hex, CMYK, Pantone/RAL, role) from `BrandMaster`, `onboarding.palette`, and sibling `brand-file.json`."""
     swatches: list[dict[str, str]] = []
     seen_hex: set[str] = set()
     avoid = _avoid_hex_set(brand)
+
+    # Check sibling Sebastian onboarding-v2 `brand-file.json` for Pantone/RAL spot-ink evidence
+    sibling_spot_inks: list[str] = []
+    candidate_bf_paths: list[Path] = []
+    if brand_path:
+        try:
+            bp = resolve_safe_brand_path(brand_path, allow_missing=True)
+            candidate_bf_paths.append(bp.parent / "brand-file.json")
+        except ValueError:
+            pass
+    try:
+        safe_bid = validate_safe_slug(brand.brand_id, "brand_id")
+        candidate_bf_paths.append(
+            resolve_contained_path(REPO_ROOT / "onboarding" / "local-examples", safe_bid, "output", "brand-file.json")
+        )
+    except ValueError:
+        pass
+    for bf_path in candidate_bf_paths:
+        if bf_path.is_file():
+            try:
+                bf_raw = bf_path.read_text(encoding="utf-8")
+                for match in re.findall(r"(?:Pantone\s+[A-Z0-9-]+|RAL\s+\d{4})", bf_raw, flags=re.IGNORECASE):
+                    if match not in sibling_spot_inks:
+                        sibling_spot_inks.append(match)
+            except OSError:
+                pass
+            break
 
     if brand.visuals.color_system and brand.visuals.color_system.swatches:
         for sw in brand.visuals.color_system.swatches:
@@ -481,6 +519,20 @@ def extract_print_swatches(brand: BrandMaster) -> list[dict[str, str]]:
                 "role": token,
             }
         )
+
+    # Backfill measured Pantone/RAL spot inks discovered in sibling brand-file.json onto primary/accent swatch
+    if sibling_spot_inks and swatches:
+        already_mentioned = any(
+            any(s.lower() in (sw.get("spot") or "").lower() for s in sibling_spot_inks)
+            for sw in swatches
+        )
+        if not already_mentioned:
+            target_sw = next(
+                (sw for sw in swatches if sw.get("token") in {"color.accent", "color.primary"} and sw.get("spot") == "CMYK 4-Color Process"),
+                swatches[0],
+            )
+            target_sw["spot"] = " / ".join(sibling_spot_inks[:2])
+
     return swatches
 
 
@@ -792,7 +844,11 @@ def resolve_local_asset_path(ref: str | None) -> Path | None:
 
 
 def load_multimodal_asset_bytes(ref: str | None) -> tuple[bytes, str] | None:
-    """Load local raster image bytes (`(bytes, mime_type)`) for Gemini multimodal Vision / Nano Banana calls."""
+    """Load local raster image bytes (`(bytes, mime_type)`) for Gemini Vision / Nano Banana calls.
+
+    Automatically rasterizes `.svg` assets (including brand logos and Neon SVG outputs) into cached
+    high-resolution PNGs so multimodal Gemini models ALWAYS receive real logo & graphic pixels.
+    """
     p = resolve_local_asset_path(ref)
     if p is None:
         return None
@@ -806,8 +862,39 @@ def load_multimodal_asset_bytes(ref: str | None) -> tuple[bytes, str] | None:
     if suffix in mime_map:
         try:
             return p.read_bytes(), mime_map[suffix]
-        except Exception:
+        except OSError as exc:
+            logger.debug("Failed to read multimodal raster asset %s: %s", p, exc)
             return None
+    if suffix == ".svg":
+        try:
+            from src.design_tools.rasterizer import rasterize_svg_to_png
+
+            png_path = rasterize_svg_to_png(p, width=1024)
+            if png_path is not None and png_path.is_file():
+                return png_path.read_bytes(), "image/png"
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("Failed to rasterize SVG asset %s: %s", p, exc)
+            return None
+    return None
+
+
+def load_brand_logo_raster_bytes(
+    brand: BrandMaster,
+    *,
+    dark_surface: bool = False,
+) -> tuple[bytes, str, Path | None] | None:
+    """Ensure the brand's polarity-matched logo is rasterized to PNG and return `(bytes, 'image/png', path)`."""
+    from src.design_tools.rasterizer import ensure_brand_logo_pngs
+
+    pngs = ensure_brand_logo_pngs(brand)
+    preferred_keys = ("logo_dark", "logo_light", "logo_mark") if dark_surface else ("logo_light", "logo_dark", "logo_mark")
+    for key in preferred_keys:
+        path = pngs.get(key)
+        if path is not None and path.is_file():
+            try:
+                return path.read_bytes(), "image/png", path
+            except OSError:
+                continue
     return None
 
 
@@ -839,6 +926,7 @@ class BrandDesignContext(BaseModel):
     on_accent_hex: str = "#1F2933"
     on_secondary_hex: str = "#FFFFFF"
     on_dark_surface_hex: str = "#FFFFFF"
+    on_canvas_hex: str = "#1F2933"
     avoid_colors: list[str] = Field(default_factory=list)
     avoid_fonts: list[str] = Field(default_factory=list)
     allowed_hexes: list[str] = Field(default_factory=list)
@@ -871,7 +959,8 @@ def build_brand_design_context(
             brand.brand_id,
             query or f"{doc_type or 'brand'} guidelines colors typography voice visual rules",
         )[:2000]
-    except Exception:
+    except (OSError, ValueError, RuntimeError) as exc:
+        logger.debug("Qontext lookup unavailable for %s: %s", brand.brand_id, exc)
         qontext_ctx = ""
 
     # Merge CSS variables from BrandMaster + Sebastian DTCG + Sibling design-system (if present)
@@ -921,11 +1010,15 @@ def build_brand_design_context(
             if cand.startswith("#") and cand not in avoid_set and contrast_ratio(cand, c.accent) >= 4.5:
                 on_accent = cand
 
+    canvas_hex = css_vars.get("--brand-canvas", c.background)
+    on_canvas = best_contrast_text(canvas_hex, brand)
+
     css_vars["--brand-on-primary"] = on_primary
     css_vars["--brand-on-accent"] = on_accent
     css_vars["--brand-on-secondary"] = on_secondary
     css_vars["--brand-dark-surface"] = dark_surface
     css_vars["--brand-on-dark-surface"] = on_dark
+    css_vars["--brand-on-canvas"] = on_canvas
     css_vars["--brand-border"] = border_hex
     css_vars["--token-color-border"] = border_hex
 
@@ -944,8 +1037,8 @@ def build_brand_design_context(
         is_transport=is_transport_or_logistics_brand(brand),
         is_voice_ai=is_voice_or_ai_brand(brand),
         border_radius=brand.visuals.layout_preferences.border_radius,
-        canvas_hex=css_vars.get("--brand-canvas", c.background),
-        ink_dark_hex=c.text_primary,
+        canvas_hex=canvas_hex,
+        ink_dark_hex=on_canvas,
         dark_surface_hex=dark_surface,
         primary_tint_hex=css_vars.get("--brand-primary-tint", companions["surface"]),
         border_hex=border_hex,
@@ -953,10 +1046,11 @@ def build_brand_design_context(
         on_accent_hex=on_accent,
         on_secondary_hex=on_secondary,
         on_dark_surface_hex=on_dark,
+        on_canvas_hex=on_canvas,
         avoid_colors=avoid_colors,
         avoid_fonts=avoid_fonts,
         allowed_hexes=sorted(collect_allowed_hexes(brand)),
-        print_swatches=extract_print_swatches(brand),
+        print_swatches=extract_print_swatches(brand, brand_path=brand_path),
         verified_metrics=extract_brand_metrics(brand),
         voice_guardrails=extract_brand_voice_guardrails(brand),
         heading_font_stack=safe_font_stack(brand, "heading"),

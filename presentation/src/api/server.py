@@ -39,6 +39,8 @@ from src.agents.nodes.slide_designer import regenerate_single_slide
 from src.agents.nodes.visual_editor import edit_visual_asset
 from src.agents.state import PresentationState
 from src.api.phase2_router import router as phase2_router
+from src.api.workflows_router import router as workflows_router
+from src.assets.base_catalog import BUILTIN_BASE_TEMPLATES_DIR
 
 try:
     from src.api.holistic_router import router as holistic_router
@@ -132,10 +134,17 @@ async def file_not_found_exception_handler(request: Request, exc: FileNotFoundEr
 
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(DEFAULT_OUTPUT_DIR)), name="outputs")
+BUILTIN_BASE_TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(
+    "/base-templates",
+    StaticFiles(directory=str(BUILTIN_BASE_TEMPLATES_DIR)),
+    name="base_templates",
+)
 UI_DIR = Path(__file__).resolve().parents[1] / "ui"
 UI_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/app", StaticFiles(directory=str(UI_DIR)), name="unified_ui")
 app.include_router(phase2_router)
+app.include_router(workflows_router)
 if holistic_router is not None:
     app.include_router(holistic_router)
 if workspace_router is not None:
@@ -157,6 +166,8 @@ NODE_PROGRESS_LABELS: dict[str, str] = {
     "slide_designer": f"Designing structured slides with {DESIGNER_MODEL}...",
     "visual_editor": f"Editing visuals with Nano Banana 2 ({NANO_BANANA_MODEL})...",
     "brand_critic": f"Linting & critiquing against DESIGN.md with {CRITIC_MODEL}...",
+    "vision_and_decision": "Running Multimodal Vision QA, Market Appeal & Gemini Decision Gate...",
+    "targeted_slide_repair": f"Applying targeted slide repairs with {DESIGNER_MODEL}...",
     "render_artifacts": "Compiling HTML/Reveal.js presentation & JSON AST...",
     "sync_memory_to_qontext": "Syncing presentation summary & DESIGN.md receipt to Qontext...",
 }
@@ -178,6 +189,10 @@ class GeneratePresentationRequest(BaseModel):
     stream: bool = Field(
         default=False,
         description="If true, streams Server-Sent Events (SSE) progress updates for Ivan's UI",
+    )
+    review_mode: str = Field(
+        default="autonomous",
+        description="Review governance mode ('autonomous', 'final_approval', 'staged_checkpoints')",
     )
     brand_path: str | None = Field(
         default=None, description="Optional override path to master_brand.json"
@@ -281,7 +296,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
     prev_brand: BrandMaster | None = None
     try:
         prev_brand = load_brand()
-    except Exception:
+    except (OSError, ValueError):
         prev_brand = None
 
     try:
@@ -408,7 +423,7 @@ def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -
                 html_candidate = DEFAULT_OUTPUT_DIR / "latest_deck.html"
                 if html_candidate.exists():
                     html_text = html_candidate.read_text(encoding="utf-8")
-        except Exception:
+        except (OSError, ValueError, HTTPException):
             deck_obj = None
 
     artifact_lint = lint_artifact_against_design_md(
@@ -605,6 +620,7 @@ def generate_presentation_endpoint(
         "user_prompt": request.prompt,
         "slide_count": request.slide_count,
         "enable_nano_banana": request.enable_nano_banana,
+        "review_mode": request.review_mode,
         "revision_count": 0,
         "max_revisions": 2,
         "events": [],
@@ -633,18 +649,20 @@ def generate_presentation_endpoint(
             deck: SlideDeck = final_state["deck"]
             critique = final_state["critique"]
             artifacts = final_state["rendered_artifacts"]
-            yield _sse_event(
-                "complete",
-                {
-                    "deck_id": deck.deck_id,
-                    "deck": deck.model_dump(mode="json"),
-                    "critique": critique.model_dump(mode="json"),
-                    "design_md_lint": final_state.get("design_md_lint"),
-                    "artifact_lint": final_state.get("artifact_lint"),
-                    "artifacts": artifacts,
-                    "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
-                },
-            )
+            complete_payload: dict[str, Any] = {
+                "deck_id": deck.deck_id,
+                "deck": deck.model_dump(mode="json"),
+                "critique": critique.model_dump(mode="json"),
+                "design_md_lint": final_state.get("design_md_lint"),
+                "artifact_lint": final_state.get("artifact_lint"),
+                "artifacts": artifacts,
+                "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
+            }
+            if final_state.get("decision_verdict") is not None:
+                complete_payload["decision_verdict"] = final_state.get("decision_verdict")
+            if final_state.get("vision_reports") is not None:
+                complete_payload["vision_reports"] = final_state.get("vision_reports")
+            yield _sse_event("complete", complete_payload)
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -653,7 +671,7 @@ def generate_presentation_endpoint(
     critique = final_state["critique"]
     artifacts = final_state["rendered_artifacts"]
 
-    return {
+    response_payload: dict[str, Any] = {
         "status": "completed",
         "deck_id": deck.deck_id,
         "deck": deck.model_dump(mode="json"),
@@ -664,6 +682,11 @@ def generate_presentation_endpoint(
         "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
         "events": final_state.get("events", []),
     }
+    if final_state.get("decision_verdict") is not None:
+        response_payload["decision_verdict"] = final_state.get("decision_verdict")
+    if final_state.get("vision_reports") is not None:
+        response_payload["vision_reports"] = final_state.get("vision_reports")
+    return response_payload
 
 
 def _load_target_deck(deck_id: str | None = None) -> tuple[SlideDeck, Path]:

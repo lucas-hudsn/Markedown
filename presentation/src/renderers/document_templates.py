@@ -35,10 +35,11 @@ from pydantic import BaseModel, Field
 from src.context.qontext_client import record_artifact_memory
 from src.design_tools.brand_context import (
     BrandDesignContext,
+    best_contrast_text,
     build_brand_design_context,
     resolve_local_asset_path,
 )
-from src.design_tools.consistency_tools import contrast_ratio
+from src.design_tools.consistency_tools import contrast_ratio, suggest_accessible_hex
 from src.design_tools.design_md import (
     MUSTERMANN_LEAK_PATTERNS,
     SLOP_DARK_HEXES,
@@ -205,6 +206,7 @@ class RenderedPlannedDocument(BaseModel):
     json_path: str
     slot_data: PlannedDocumentSlotData
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    commercial_integrity: dict[str, Any] = Field(default_factory=dict)
     sibling_design_system_used: bool = False
     style_archetype: str = "swiss-editorial-specimen"
 
@@ -1987,7 +1989,7 @@ def _render_document_logo(
     # Crisp inline SVG wordmark fallback (never an empty square div!)
     c = brand.visuals.colors
     mark_fill = ctx.on_dark_surface_hex if dark_surface else c.primary
-    text_fill = ctx.on_dark_surface_hex if dark_surface else c.text_primary
+    text_fill = ctx.on_dark_surface_hex if dark_surface else best_contrast_text(c.background, brand, min_ratio=4.5)
     initial = _esc((brand.identity.name[:1] or "M").upper())
     mark_text_fill = ctx.dark_surface_hex if dark_surface else ctx.on_primary_hex
     rx = "8" if ctx.is_editorial_modern else "0"
@@ -2039,8 +2041,11 @@ def _render_datasheet_schematic_svg(
     pri = c.primary
     sec = c.secondary
     acc = c.accent
-    ink = c.text_primary
-    muted = c.text_secondary
+    avoid_set = {hx.strip().upper() for hx in ctx.avoid_colors if hx and hx.strip()}
+    ink = best_contrast_text(panel, brand, min_ratio=4.5)
+    muted = _ensure_accessible_muted_ink(c.text_secondary, panel, ink, avoid_set)
+    if contrast_ratio(muted, bg) < 4.5:
+        muted = _ensure_accessible_muted_ink(muted, bg, ink, avoid_set)
     border = ctx.border_hex
     on_pri = ctx.on_primary_hex
     on_acc = ctx.on_accent_hex
@@ -2160,6 +2165,29 @@ def _extract_page_margins(ctx: BrandDesignContext, doc_type: str) -> tuple[str, 
     return "24mm", "20mm", "22mm", "25mm"
 
 
+def _ensure_accessible_muted_ink(
+    base_muted: str,
+    bg_hex: str,
+    fallback_ink: str,
+    avoid_colors: set[str],
+) -> str:
+    """Ensure muted text on `bg_hex` passes WCAG AA (>= 4.5:1) without touching avoided/slop hexes."""
+    norm = _normalize_hex(base_muted)
+    if contrast_ratio(norm, bg_hex) >= 4.5 and norm not in avoid_colors and norm not in SLOP_DARK_HEXES:
+        return norm
+    try:
+        cand = _normalize_hex(suggest_accessible_hex(norm, bg_hex, target_ratio=4.6))
+        if (
+            cand not in avoid_colors
+            and cand not in SLOP_DARK_HEXES
+            and contrast_ratio(cand, bg_hex) >= 4.5
+        ):
+            return cand
+    except (ValueError, TypeError) as exc:
+        logger.debug("Falling back from accessible muted ink derivation for %s on %s: %s", norm, bg_hex, exc)
+    return _normalize_hex(fallback_ink)
+
+
 def _build_css_vars_block(
     brand: BrandMaster,
     ctx: BrandDesignContext,
@@ -2171,6 +2199,7 @@ def _build_css_vars_block(
 ) -> tuple[str, dict[str, str]]:
     """Build sanitized, contrast-verified CSS custom properties exporting both `--token-*` and `--brand-*`."""
     c = brand.visuals.colors
+    avoid_set = {_normalize_hex(hx) for hx in ctx.avoid_colors if hx and hx.strip()}
     css_vars: dict[str, str] = {}
     for k, v in ctx.css_variables.items():
         if isinstance(k, str) and isinstance(v, str):
@@ -2208,14 +2237,8 @@ def _build_css_vars_block(
     css_vars["--brand-dark-surface"] = ctx.dark_surface_hex
     css_vars["--brand-on-dark-surface"] = ctx.on_dark_surface_hex
 
-    # Compute WCAG-safe heading ink on page background (e.g. Zalando #FF6900 on #FFFFFF is 2.89:1 -> use #000000!)
+    # Resolve page & desk surfaces first so every text/heading token is contrast-checked against the actual sheet/card
     sheet_bg = c.background
-    if contrast_ratio(c.primary, sheet_bg) >= 4.5:
-        doc_heading_ink = c.primary
-    else:
-        doc_heading_ink = c.text_primary
-
-    # Brand-native desk preview canvas (NEVER hardcoded #E2E8F0 or #0F172A!)
     if ctx.is_editorial_modern:
         desk_bg = css_vars.get("--brand-canvas", c.surface)
         if desk_bg.upper() == sheet_bg.upper():
@@ -2226,6 +2249,16 @@ def _build_css_vars_block(
             sheet_bg = c.surface
     else:
         desk_bg = c.background
+
+    card_bg = c.surface if c.surface.upper() != sheet_bg.upper() else c.background
+
+    # Guarantee WCAG AA (>= 4.5:1) inks on both `sheet_bg` and `card_bg` (handles light & dark-theme brands!)
+    sheet_ink = best_contrast_text(sheet_bg, brand, min_ratio=4.5)
+    sheet_muted = _ensure_accessible_muted_ink(c.text_secondary, sheet_bg, sheet_ink, avoid_set)
+    card_ink = best_contrast_text(card_bg, brand, min_ratio=4.5)
+    card_muted = _ensure_accessible_muted_ink(c.text_secondary, card_bg, card_ink, avoid_set)
+    doc_heading_ink = c.primary if contrast_ratio(c.primary, sheet_bg) >= 4.5 else sheet_ink
+    card_heading_ink = c.primary if contrast_ratio(c.primary, card_bg) >= 4.5 else card_ink
 
     # Print-calibrated corner radius respecting `brand.visuals.layout_preferences.border_radius`
     raw_radius = (ctx.border_radius or "0px").strip()
@@ -2244,8 +2277,13 @@ def _build_css_vars_block(
         {
             "--doc-desk-bg": desk_bg,
             "--doc-sheet-bg": sheet_bg,
-            "--doc-card-bg": c.surface if c.surface.upper() != sheet_bg.upper() else c.background,
+            "--doc-sheet-ink": sheet_ink,
+            "--doc-sheet-muted": sheet_muted,
+            "--doc-card-bg": card_bg,
+            "--doc-card-ink": card_ink,
+            "--doc-card-muted": card_muted,
             "--doc-heading-ink": doc_heading_ink,
+            "--doc-card-heading-ink": card_heading_ink,
             "--doc-radius": doc_radius,
             "--doc-card-radius": doc_card_radius,
             "--doc-shadow": sheet_shadow,
@@ -2299,7 +2337,7 @@ def render_planned_document_html(
             ctx.css_variables.setdefault(k, v)
 
     eff_heading, eff_body, h_stack, b_stack = _resolve_effective_fonts(brand, ctx)
-    css_vars_block, _ = _build_css_vars_block(
+    css_vars_block, css_vars_map = _build_css_vars_block(
         brand=brand,
         ctx=ctx,
         doc_type=slots.doc_type,
@@ -2314,8 +2352,23 @@ def render_planned_document_html(
     archetype_cls = "theme-editorial-modern" if ctx.is_editorial_modern else "theme-swiss-specimen"
     gfonts = ctx.google_fonts_link
 
-    logo_light_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=False, compact=(doc_type == "email-signature"))
-    logo_dark_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=True, compact=False)
+    sheet_bg = css_vars_map["--doc-sheet-bg"]
+    sheet_is_dark = contrast_ratio("#FFFFFF", sheet_bg) > contrast_ratio("#1F2933", sheet_bg)
+    hero_is_dark = contrast_ratio("#FFFFFF", ctx.dark_surface_hex) > contrast_ratio("#1F2933", ctx.dark_surface_hex)
+    logo_light_html = _render_document_logo(
+        brand,
+        ctx,
+        eff_heading,
+        dark_surface=sheet_is_dark,
+        compact=(doc_type == "email-signature"),
+    )
+    logo_dark_html = _render_document_logo(
+        brand,
+        ctx,
+        eff_heading,
+        dark_surface=hero_is_dark,
+        compact=False,
+    )
 
     sender_name = slots.sender_name or contact["sender_name"]
     sender_role = slots.sender_role or contact["sender_role"]
@@ -2337,7 +2390,7 @@ def render_planned_document_html(
     margin: 0;
     padding: 0;
     background: var(--doc-desk-bg);
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     -webkit-font-smoothing: antialiased;
   }}
   body {{
@@ -2351,6 +2404,7 @@ def render_planned_document_html(
     min-height: 297mm;
     margin: 0 auto;
     background: var(--doc-sheet-bg);
+    color: var(--doc-sheet-ink);
     padding: var(--doc-margin-top) var(--doc-margin-right) var(--doc-margin-bottom) var(--doc-margin-left);
     position: relative;
     border: 1px solid var(--brand-border);
@@ -2382,7 +2436,7 @@ def render_planned_document_html(
     font-weight: 700;
     letter-spacing: 0.11em;
     text-transform: uppercase;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     text-align: right;
   }}
   .doc-kicker strong {{
@@ -2419,7 +2473,7 @@ def render_planned_document_html(
   }}
   .return-micro {{
     font-size: 7pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     border-bottom: 0.25mm solid var(--brand-border);
     padding-bottom: 1.5mm;
     margin-bottom: 3mm;
@@ -2432,7 +2486,7 @@ def render_planned_document_html(
   .recipient-block strong {{
     font-family: var(--brand-font-heading);
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   .meta-kv {{
     font-size: 8.5pt;
@@ -2446,12 +2500,12 @@ def render_planned_document_html(
     gap: 3mm;
   }}
   .meta-kv .k {{
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
   }}
   .meta-kv .v {{
     font-family: var(--brand-font-mono);
     font-variant-numeric: tabular-nums;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     font-weight: 600;
     text-align: right;
   }}
@@ -2479,7 +2533,7 @@ def render_planned_document_html(
     font-size: var(--doc-size-lead, 10.2pt);
     line-height: 1.52;
     margin: 0 0 4mm;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   p {{
     margin: 0 0 3.5mm;
@@ -2510,7 +2564,7 @@ def render_planned_document_html(
   }}
   .spec-sub {{
     font-size: 7.8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
     margin-top: 0.8mm;
   }}
@@ -2534,7 +2588,7 @@ def render_planned_document_html(
   .totals-vat {{
     margin-top: 1.5mm;
     font-size: 8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
     text-align: right;
   }}
@@ -2555,6 +2609,7 @@ def render_planned_document_html(
   }}
   .kpi-card {{
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border: 0.3mm solid var(--brand-border);
     border-top: 0.7mm solid var(--brand-primary);
     border-radius: var(--doc-radius);
@@ -2564,13 +2619,13 @@ def render_planned_document_html(
     font-family: var(--brand-font-heading);
     font-weight: 700;
     font-size: 14pt;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
   }}
   .kpi-lbl {{
     font-size: 7.6pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
     margin-top: 1mm;
     line-height: 1.3;
   }}
@@ -2589,7 +2644,7 @@ def render_planned_document_html(
     font-family: var(--brand-font-mono);
     font-size: 7.5pt;
     font-weight: 600;
-    color: var(--brand-text-primary);
+    color: var(--doc-card-ink);
   }}
   .schematic-frame {{
     margin: 4.5mm 0 3mm;
@@ -2608,6 +2663,7 @@ def render_planned_document_html(
   .signoff-box {{
     border: 0.3mm solid var(--brand-border);
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border-radius: var(--doc-radius);
     padding: 3.5mm 4mm;
     min-height: 24mm;
@@ -2621,13 +2677,13 @@ def render_planned_document_html(
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
   }}
   .signoff-line {{
     border-top: 0.25mm solid var(--brand-border);
     padding-top: 1.5mm;
     font-size: 8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
     margin-top: 9mm;
   }}
   /* Editorial / Executive One-Pager Hero & Pillars */
@@ -2671,6 +2727,7 @@ def render_planned_document_html(
   }}
   .pillar-card {{
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border: 0.3mm solid var(--brand-border);
     border-radius: var(--doc-card-radius);
     padding: 4.5mm 4.2mm;
@@ -2682,28 +2739,28 @@ def render_planned_document_html(
     font-family: var(--brand-font-mono);
     font-size: 8.5pt;
     font-weight: 700;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     margin-bottom: 2mm;
   }}
   .pillar-title {{
     font-family: var(--brand-font-heading);
     font-size: 10.5pt;
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-card-ink);
     margin-bottom: 2mm;
     line-height: 1.25;
   }}
   .pillar-body {{
     font-size: 8.6pt;
     line-height: 1.45;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
     margin-bottom: 3mm;
   }}
   .pillar-metric {{
     font-family: var(--brand-font-mono);
     font-size: 8.5pt;
     font-weight: 700;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     border-top: 0.25mm solid var(--brand-border);
     padding-top: 2mm;
   }}
@@ -2730,11 +2787,11 @@ def render_planned_document_html(
   .letter-sender-name {{
     font-family: var(--brand-font-heading);
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   .letter-sender-role {{
     font-size: 8.6pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
   }}
   /* Compact 600px Email Signature Layout */
   .sig-stage {{
@@ -2748,12 +2805,13 @@ def render_planned_document_html(
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     margin-bottom: 10px;
   }}
   .sig-card {{
     max-width: 600px;
     background: var(--doc-sheet-bg);
+    color: var(--doc-sheet-ink);
     border: 1px solid var(--brand-border);
     border-radius: var(--doc-card-radius);
     padding: 24px;
@@ -2777,12 +2835,12 @@ def render_planned_document_html(
     font-family: var(--brand-font-heading);
     font-size: 16px;
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     line-height: 1.25;
   }}
   .sig-role {{
     font-size: 13px;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     margin-top: 2px;
   }}
   .sig-links {{
@@ -2803,13 +2861,13 @@ def render_planned_document_html(
     border-top: 1px solid var(--brand-border);
     font-family: var(--brand-font-editorial);
     font-size: 12.5px;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   .sig-legal {{
     margin-top: 8px;
     font-size: 10.5px;
     line-height: 1.4;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
   }}
   .page-spacer {{
     flex: 1 1 auto;
@@ -2819,7 +2877,7 @@ def render_planned_document_html(
     padding-top: 2.8mm;
     border-top: 0.3mm solid var(--brand-border);
     font-size: var(--doc-size-caption, 7.5pt);
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     display: flex;
     justify-content: space-between;
     gap: 6mm;
@@ -3394,6 +3452,430 @@ def _sanitize_and_enrich_slots(
     return slots
 
 
+_PLACEHOLDER_TOKEN_RE = re.compile(r"\b(?:TODO|TBD)\b|lorem\s+ipsum", re.IGNORECASE)
+_NUMBER_TOKEN_RE = re.compile(
+    r"-?\d{1,3}(?:[ \u00a0'\u2019]\d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,'\u2019]\d+)*"
+)
+_VAT_PCT_RE = re.compile(
+    r"(?:(\d+(?:[.,]\d+)?)\s*%\s*(?:vat|mwst|ust|tax)|(?:vat|mwst|ust|tax)\s*(\d+(?:[.,]\d+)?)\s*%)",
+    re.IGNORECASE,
+)
+_VAT_AMT_RE = re.compile(
+    r"(?:vat|mwst|ust|tax)\s*(?:[€$£]|CHF|EUR|USD|GBP)?\s*("
+    r"\d{1,3}(?:[., \u00a0'\u2019]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _parse_money_amount(raw: str | None) -> float | None:
+    """Parse commercial quantities and monetary amounts across US/EU/Swiss formats cleanly.
+
+    Handles `1,234.50`, `1.234,50`, `€ 38.40`, `CHF 120.00`, `5,000 units`, `12 mo`, `1'234.50`, etc.
+    Returns `None` for non-numeric strings such as `"Included"` or empty values.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None
+    match = _NUMBER_TOKEN_RE.search(text)
+    if not match:
+        return None
+    token = re.sub(r"[ \u00a0'\u2019]", "", match.group(0))
+    if not token:
+        return None
+
+    has_dot = "." in token
+    has_comma = "," in token
+
+    if has_dot and has_comma:
+        if token.rfind(",") > token.rfind("."):
+            # European: 1.234,50 -> 1234.50
+            normalized = token.replace(".", "").replace(",", ".")
+        else:
+            # US/UK: 1,234.50 -> 1234.50
+            normalized = token.replace(",", "")
+    elif has_comma:
+        parts = token.split(",")
+        if len(parts) == 2 and len(parts[1]) in {1, 2}:
+            normalized = f"{parts[0]}.{parts[1]}"
+        else:
+            normalized = token.replace(",", "")
+    elif has_dot:
+        parts = token.split(".")
+        if len(parts) > 2:
+            normalized = token.replace(".", "")
+        elif len(parts[1]) == 3 and len(parts[0].lstrip("-")) <= 3 and parts[0].lstrip("-") != "0":
+            normalized = f"{parts[0]}{parts[1]}"
+        else:
+            normalized = token
+    else:
+        normalized = token
+
+    try:
+        return float(normalized)
+    except ValueError:
+        return None
+
+
+def verify_document_commercial_integrity(
+    brand: BrandMaster,
+    slots: PlannedDocumentSlotData,
+) -> dict[str, Any]:
+    """Deterministically validate required document fields, placeholder cleanliness, and priced line-item math."""
+    issues: list[dict[str, Any]] = []
+
+    required_fields = ("title", "doc_number", "footer_text", "sender_email")
+    for field_name in required_fields:
+        val = str(getattr(slots, field_name, "") or "").strip()
+        if not val:
+            issues.append(
+                {
+                    "code": "MISSING_REQUIRED_FIELD",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Required document field `{field_name}` is empty for {brand.identity.name} ({slots.doc_type}).",
+                }
+            )
+        elif _PLACEHOLDER_TOKEN_RE.search(val):
+            issues.append(
+                {
+                    "code": "PLACEHOLDER_TOKEN_FOUND",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Field `{field_name}` contains unresolved placeholder text: '{val[:80]}'.",
+                }
+            )
+
+    extra_text_fields = ("lead_paragraph", "terms_paragraph", "amber_callout_note", "net_total", "vat_breakdown")
+    for field_name in extra_text_fields:
+        val = str(getattr(slots, field_name, "") or "").strip()
+        if val and _PLACEHOLDER_TOKEN_RE.search(val):
+            issues.append(
+                {
+                    "code": "PLACEHOLDER_TOKEN_FOUND",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Field `{field_name}` contains unresolved placeholder text.",
+                }
+            )
+
+    for idx, item in enumerate(slots.line_items):
+        for sub_name in ("description", "specification", "quantity", "unit_price", "total"):
+            sub_val = str(getattr(item, sub_name, "") or "").strip()
+            if sub_val and _PLACEHOLDER_TOKEN_RE.search(sub_val):
+                issues.append(
+                    {
+                        "code": "PLACEHOLDER_TOKEN_FOUND",
+                        "severity": "error",
+                        "field": f"line_items[{idx}].{sub_name}",
+                        "message": f"Line item {item.pos} `{sub_name}` contains unresolved placeholder text.",
+                    }
+                )
+
+    if slots.doc_type in PRICED_DOC_TYPES:
+        if not slots.line_items:
+            issues.append(
+                {
+                    "code": "MISSING_LINE_ITEMS",
+                    "severity": "error",
+                    "field": "line_items",
+                    "message": f"Priced document `{slots.doc_type}` must contain at least one commercial line item.",
+                }
+            )
+        else:
+            numeric_totals: list[float] = []
+            for idx, item in enumerate(slots.line_items):
+                qty = _parse_money_amount(item.quantity)
+                unit_price = _parse_money_amount(item.unit_price)
+                row_total = _parse_money_amount(item.total)
+                if qty is not None and unit_price is not None and row_total is not None:
+                    expected_row = qty * unit_price
+                    row_tol = max(0.05, 0.01 * abs(row_total))
+                    if abs(expected_row - row_total) > row_tol:
+                        issues.append(
+                            {
+                                "code": "LINE_ITEM_MATH_MISMATCH",
+                                "severity": "error",
+                                "field": f"line_items[{idx}].total",
+                                "pos": item.pos,
+                                "expected": round(expected_row, 2),
+                                "actual": round(row_total, 2),
+                                "message": (
+                                    f"Line item {item.pos}: qty ({qty:g}) * unit_price ({unit_price:,.2f}) = "
+                                    f"{expected_row:,.2f}, but row total is {row_total:,.2f}."
+                                ),
+                            }
+                        )
+                if row_total is not None:
+                    numeric_totals.append(row_total)
+
+            declared_total = _parse_money_amount(slots.net_total)
+            if declared_total is None:
+                issues.append(
+                    {
+                        "code": "MISSING_NET_TOTAL",
+                        "severity": "error",
+                        "field": "net_total",
+                        "message": f"Priced document `{slots.doc_type}` is missing a parseable `net_total` amount.",
+                    }
+                )
+            elif numeric_totals:
+                line_sum = sum(numeric_totals)
+                sum_tol = max(1.0, 0.01 * abs(line_sum))
+                direct_match = abs(line_sum - declared_total) <= sum_tol
+                vat_explained = False
+
+                if not direct_match and slots.doc_type == "invoice" and slots.vat_breakdown:
+                    vat_amt_match = _VAT_AMT_RE.search(slots.vat_breakdown)
+                    if vat_amt_match:
+                        vat_amt = _parse_money_amount(vat_amt_match.group(1))
+                        if vat_amt is not None:
+                            expected_gross = line_sum + vat_amt
+                            gross_tol = max(1.0, 0.01 * abs(expected_gross))
+                            if abs(expected_gross - declared_total) <= gross_tol:
+                                vat_explained = True
+
+                    if not vat_explained:
+                        vat_pct_match = _VAT_PCT_RE.search(slots.vat_breakdown)
+                        if vat_pct_match:
+                            pct_raw = vat_pct_match.group(1) or vat_pct_match.group(2)
+                            pct = _parse_money_amount(pct_raw)
+                            if pct is not None and 0.0 < pct <= 40.0:
+                                expected_gross = line_sum * (1.0 + pct / 100.0)
+                                gross_tol = max(1.0, 0.01 * abs(expected_gross))
+                                if abs(expected_gross - declared_total) <= gross_tol:
+                                    vat_explained = True
+
+                if not direct_match and not vat_explained:
+                    issues.append(
+                        {
+                            "code": "NET_TOTAL_MISMATCH",
+                            "severity": "error",
+                            "field": "net_total",
+                            "expected": round(line_sum, 2),
+                            "actual": round(declared_total, 2),
+                            "message": (
+                                f"Line items sum to {line_sum:,.2f}, which does not match declared total "
+                                f"{declared_total:,.2f} (vat_breakdown='{slots.vat_breakdown}')."
+                            ),
+                        }
+                    )
+
+    error_count = sum(1 for item in issues if item.get("severity", "error") == "error")
+    warning_count = sum(1 for item in issues if item.get("severity") == "warning")
+    score = max(0, 100 - error_count * 20 - warning_count * 5)
+    return {
+        "passed": error_count == 0,
+        "score": score,
+        "issues": issues,
+    }
+
+
+def _remediate_document_slots_deterministically(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    fallback_slots: PlannedDocumentSlotData,
+    directives: list[dict[str, Any]],
+    human_feedback: str = "",
+) -> PlannedDocumentSlotData:
+    """Deterministically repair commercial totals, missing fields, placeholders, directives, and feedback."""
+    repaired = slots.model_copy(deep=True)
+    contact = _extract_brand_contact_identity(brand, ctx)
+    cur = contact["currency"]
+
+    # 1. Backfill missing or placeholder-tainted scalar fields from deterministic defaults
+    for field_name in (
+        "title",
+        "doc_number",
+        "footer_text",
+        "sender_name",
+        "sender_role",
+        "sender_email",
+        "sender_phone",
+        "sender_website",
+        "lead_paragraph",
+        "terms_paragraph",
+        "amber_callout_note",
+    ):
+        val = str(getattr(repaired, field_name, "") or "").strip()
+        fallback_val = str(getattr(fallback_slots, field_name, "") or "").strip()
+        if not val and field_name in {"title", "doc_number", "footer_text", "sender_email", "sender_name", "sender_role"}:
+            setattr(repaired, field_name, fallback_val)
+        elif val and _PLACEHOLDER_TOKEN_RE.search(val):
+            cleaned = _PLACEHOLDER_TOKEN_RE.sub("", val).strip(" ·:-—")
+            setattr(repaired, field_name, cleaned if len(cleaned) >= 6 else fallback_val)
+
+    # 2. Repair line item placeholders & priced document math
+    if repaired.doc_type in PRICED_DOC_TYPES:
+        if not repaired.line_items:
+            repaired.line_items = [li.model_copy(deep=True) for li in fallback_slots.line_items]
+
+        recomputed_sum = 0.0
+        for idx, item in enumerate(repaired.line_items):
+            fb_item = fallback_slots.line_items[idx] if idx < len(fallback_slots.line_items) else None
+            for sub_name in ("description", "specification", "quantity", "unit_price", "total"):
+                sub_val = str(getattr(item, sub_name, "") or "").strip()
+                if sub_val and _PLACEHOLDER_TOKEN_RE.search(sub_val):
+                    fb_sub = str(getattr(fb_item, sub_name, "") or "") if fb_item else ""
+                    cleaned = _PLACEHOLDER_TOKEN_RE.sub("", sub_val).strip(" ·:-—")
+                    setattr(item, sub_name, cleaned if cleaned else fb_sub)
+
+            qty = _parse_money_amount(item.quantity)
+            unit_price = _parse_money_amount(item.unit_price)
+            row_total = _parse_money_amount(item.total)
+            if qty is not None and unit_price is not None:
+                expected_row = round(qty * unit_price, 2)
+                if row_total is None or abs(expected_row - row_total) > max(0.05, 0.01 * abs(row_total)):
+                    item.total = f"{cur} {expected_row:,.2f}"
+                    row_total = expected_row
+            if row_total is not None:
+                recomputed_sum += row_total
+
+        recomputed_sum = round(recomputed_sum, 2)
+        vat_pct: float | None = None
+        if repaired.vat_breakdown:
+            m_pct = _VAT_PCT_RE.search(repaired.vat_breakdown)
+            if m_pct:
+                vat_pct = _parse_money_amount(m_pct.group(1) or m_pct.group(2))
+
+        if repaired.doc_type == "invoice" and vat_pct is not None and 0.0 < vat_pct <= 40.0:
+            vat_amt = round(recomputed_sum * (vat_pct / 100.0), 2)
+            gross_total = round(recomputed_sum + vat_amt, 2)
+            repaired.net_total = f"{cur} {gross_total:,.2f}"
+            repaired.vat_breakdown = (
+                f"Net {cur} {recomputed_sum:,.2f} · {vat_pct:g} % VAT {cur} {vat_amt:,.2f} · "
+                f"Gross Total {cur} {gross_total:,.2f}"
+            )
+        else:
+            repaired.net_total = f"{cur} {recomputed_sum:,.2f}"
+            if vat_pct is not None and 0.0 < vat_pct <= 40.0:
+                vat_amt = round(recomputed_sum * (vat_pct / 100.0), 2)
+                gross_total = round(recomputed_sum + vat_amt, 2)
+                repaired.vat_breakdown = (
+                    f"Net {cur} {recomputed_sum:,.2f} · Plus {vat_pct:g} % VAT {cur} {vat_amt:,.2f} · "
+                    f"Gross {cur} {gross_total:,.2f}"
+                )
+
+    # 3. Apply explicit targeted field directives when provided
+    editable_str_fields = {
+        "title",
+        "lead_paragraph",
+        "amber_callout_note",
+        "terms_paragraph",
+        "valid_until_or_ref",
+        "recipient_org",
+        "recipient_contact",
+        "recipient_address",
+        "salutation",
+        "closing_signoff",
+    }
+    for directive in directives or []:
+        if not isinstance(directive, dict):
+            continue
+        target_field = str(directive.get("field") or directive.get("target") or "").strip()
+        replacement = directive.get("replacement") or directive.get("value") or directive.get("suggested_value")
+        if target_field in editable_str_fields and isinstance(replacement, str) and replacement.strip():
+            setattr(repaired, target_field, replacement.strip())
+
+    # 4. Apply human feedback cleanly without introducing placeholders or avoided tokens
+    feedback_clean = re.sub(r"\s+", " ", (human_feedback or "").strip())
+    if feedback_clean and not _PLACEHOLDER_TOKEN_RE.search(feedback_clean):
+        low_fb = feedback_clean.lower()
+        if any(k in low_fb for k in ("title", "headline", "focus")):
+            snippet = re.sub(
+                r"^(?:update|change|set|focus(?:\s+on)?|make)\s+(?:the\s+)?(?:title|headline|focus)\s*(?:to|:)?\s*",
+                "",
+                feedback_clean,
+                flags=re.IGNORECASE,
+            ).strip(" .")
+            if snippet and snippet.lower() not in repaired.title.lower():
+                base_title = repaired.title.split(" — ")[0].strip()
+                repaired.title = f"{base_title} — {snippet[:56]}"
+        elif any(k in low_fb for k in ("term", "payment", "delivery", "validity", "warranty", "sla")):
+            if feedback_clean.lower() not in repaired.terms_paragraph.lower():
+                repaired.terms_paragraph = (
+                    f"{repaired.terms_paragraph.rstrip('. ')}. {feedback_clean.rstrip('.')}."
+                    if repaired.terms_paragraph
+                    else f"{feedback_clean.rstrip('.')}."
+                )
+        else:
+            if feedback_clean.lower() not in repaired.amber_callout_note.lower():
+                repaired.amber_callout_note = (
+                    f"{repaired.amber_callout_note.rstrip('. ')} · {feedback_clean[:120]}"
+                    if repaired.amber_callout_note
+                    else feedback_clean[:140]
+                )
+
+    return _sanitize_and_enrich_slots(brand, ctx, repaired, fallback_slots)
+
+
+def repair_document_slots(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    directives: list[dict[str, Any]],
+    *,
+    human_feedback: str = "",
+    model_used: str = "gemini-4-hydrogen",
+) -> PlannedDocumentSlotData:
+    """Surgically repair targeted document slots via Gemini when live, with deterministic math & field fallback."""
+    fallback_slots = build_default_document_slots(
+        brand,
+        slots.doc_type,
+        human_feedback or None,
+        brand_ctx=ctx,
+    )
+    vg = ctx.voice_guardrails
+    system_prompt = (
+        f"You are a precision commercial editor repairing targeted slots in `PlannedDocumentSlotData` for "
+        f"{brand.identity.name} ({brand.brand_id}). Modify ONLY the fields implicated by the repair directives "
+        f"or human feedback while preserving all valid fields intact. "
+        f"Obey tone ({', '.join(vg.get('tone_of_voice', []))}), avoid banned phrases "
+        f"({', '.join(vg.get('banned_phrases', [])[:8]) or 'none'}), rejected colors "
+        f"({', '.join(ctx.avoid_colors) or 'none'}), and rejected fonts ({', '.join(ctx.avoid_fonts) or 'none'}). "
+        "Never emit TODO, TBD, or Lorem Ipsum. Ensure every priced line item total equals qty * unit_price "
+        "and that net_total / vat_breakdown reconcile arithmetically."
+    )
+    user_prompt = (
+        f"Current PlannedDocumentSlotData:\n{slots.model_dump_json(indent=2)}\n\n"
+        f"Repair Directives:\n{json.dumps(directives, indent=2, ensure_ascii=False)}\n\n"
+        f"Human Feedback: {human_feedback or 'None'}\n\n"
+        f"DESIGN.md excerpt:\n{ctx.design_md[:1800]}"
+    )
+
+    candidate = generate_structured(
+        model_name=model_used,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        schema=PlannedDocumentSlotData,
+        temperature=0.15,
+    )
+    if isinstance(candidate, PlannedDocumentSlotData):
+        candidate.doc_type = slots.doc_type
+        sanitized = _sanitize_and_enrich_slots(brand, ctx, candidate, fallback_slots)
+        integrity = verify_document_commercial_integrity(brand, sanitized)
+        if integrity["passed"]:
+            return sanitized
+        return _remediate_document_slots_deterministically(
+            brand,
+            ctx,
+            sanitized,
+            fallback_slots,
+            directives,
+            human_feedback="",
+        )
+
+    return _remediate_document_slots_deterministically(
+        brand,
+        ctx,
+        slots,
+        fallback_slots,
+        directives,
+        human_feedback=human_feedback,
+    )
+
+
 def render_planned_document(
     brand: BrandMaster,
     doc_type: PlannedDocType = "offer",
@@ -3454,6 +3936,8 @@ def render_planned_document(
         )
     else:
         slots = _sanitize_and_enrich_slots(brand, ctx, slots, fallback_slots)
+
+    commercial_integrity = verify_document_commercial_integrity(brand, slots)
 
     html_text = render_planned_document_html(
         brand,
@@ -3517,6 +4001,7 @@ def render_planned_document(
         json_path=str(json_path),
         slot_data=slots,
         design_md_lint=lint_report.model_dump(mode="json"),
+        commercial_integrity=commercial_integrity,
         sibling_design_system_used=ctx.sibling_design_system is not None,
         style_archetype=ctx.style_archetype,
     )

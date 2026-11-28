@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -54,6 +55,8 @@ from src.security import (
     validate_safe_slug,
     validate_session_id,
 )
+from src.workflows.run_store import get_run_store
+from src.workflows.schemas import WorkflowRunRecord
 
 logger = logging.getLogger(__name__)
 
@@ -240,6 +243,115 @@ def _safe_json_read(path: Path) -> dict[str, Any] | None:
         return raw if isinstance(raw, dict) else None
     except (OSError, ValueError):
         return None
+
+
+_RUN_STATUS_TO_ARTIFACT_STATUS: dict[str, str] = {
+    "awaiting_plan_approval": "Awaiting Approval",
+    "awaiting_final_approval": "Awaiting Approval",
+    "escalated_to_human": "Escalated",
+    "rejected": "Rejected",
+    "approved": "Approved",
+}
+
+
+def _collect_run_lookup_keys(run: WorkflowRunRecord) -> tuple[list[str], list[str]]:
+    """Extract normalized `(preview_urls, artifact_ids)` from a persisted workflow run."""
+    urls: list[str] = []
+    ids: list[str] = []
+
+    def _add_url(val: Any) -> None:
+        if isinstance(val, str) and val.strip():
+            urls.append(val.split("?", 1)[0].strip())
+
+    def _add_id(val: Any) -> None:
+        if isinstance(val, str) and val.strip():
+            ids.append(val.strip())
+
+    _add_url(run.preview_url)
+    for payload in (run.final_payload, run.draft_payload):
+        if not isinstance(payload, dict):
+            continue
+        for key in (
+            "preview_url",
+            "html_preview_url",
+            "html_url",
+            "player_html_url",
+            "hero_mockup_url",
+            "lookbook_html_url",
+            "asset_url",
+            "svg_url",
+            "mockup_url",
+        ):
+            _add_url(payload.get(key))
+        for key in ("deck_id", "artifact_id", "id", "lookbook_id", "doc_id", "motion_id"):
+            _add_id(payload.get(key))
+
+        for nested_key in ("deck", "lookbook", "document", "svg", "visual", "motion"):
+            nested = payload.get(nested_key)
+            if not isinstance(nested, dict):
+                continue
+            for key in (
+                "preview_url",
+                "html_preview_url",
+                "html_url",
+                "player_html_url",
+                "hero_mockup_url",
+                "lookbook_html_url",
+                "asset_url",
+                "svg_url",
+                "mockup_url",
+            ):
+                _add_url(nested.get(key))
+            for key in ("deck_id", "artifact_id", "id", "lookbook_id", "doc_id", "motion_id"):
+                _add_id(nested.get(key))
+
+    return urls, ids
+
+
+def _enrich_artifacts_with_workflow_runs(records: list[dict[str, Any]]) -> None:
+    """Attach latest `WorkflowRunRecord` metadata (`run_id`, `decision_score`, `vision_score`, HITL status)."""
+    if not records:
+        return
+    try:
+        runs = get_run_store().list_runs(limit=200)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Skipping workflow run enrichment for workspace artifacts: %s", exc)
+        return
+
+    if not runs:
+        return
+
+    runs_by_preview_url: dict[str, WorkflowRunRecord] = {}
+    runs_by_artifact_id: dict[str, WorkflowRunRecord] = {}
+    for run in runs:
+        urls, ids = _collect_run_lookup_keys(run)
+        for url in urls:
+            runs_by_preview_url.setdefault(url, run)
+        for aid in ids:
+            runs_by_artifact_id.setdefault(aid, run)
+
+    for rec in records:
+        preview_key = str(rec.get("preview_url") or "").split("?", 1)[0].strip()
+        matched_run = runs_by_preview_url.get(preview_key) if preview_key else None
+        if matched_run is None:
+            deck_id = str(rec.get("deck_id") or "").strip()
+            if deck_id:
+                matched_run = runs_by_artifact_id.get(deck_id)
+        if matched_run is None:
+            art_id = str(rec.get("id") or "").strip()
+            if art_id:
+                matched_run = runs_by_artifact_id.get(art_id)
+        if matched_run is None:
+            continue
+
+        rec["run_id"] = matched_run.run_id
+        if matched_run.decision is not None:
+            rec["decision_score"] = int(matched_run.decision.composite_score)
+        if matched_run.validation is not None and matched_run.validation.vision_score is not None:
+            rec["vision_score"] = int(matched_run.validation.vision_score)
+        mapped_status = _RUN_STATUS_TO_ARTIFACT_STATUS.get(matched_run.status)
+        if mapped_status:
+            rec["status"] = mapped_status
 
 
 def _scan_real_artifacts(
@@ -530,6 +642,86 @@ def _scan_real_artifacts(
                 }
             )
 
+        # Nano Banana visual assets (`nb2-*.png`, `nb2-*.svg`) and merch studio PNG mockups (`merch-*.png`)
+        visual_files = [
+            *assets_root.glob("nb2-*.png"),
+            *assets_root.glob("nb2-*.svg"),
+            *assets_root.glob("merch-*.png"),
+        ]
+        for visual_file in visual_files:
+            stem = visual_file.stem
+            if stem.endswith("-swatch"):
+                continue
+            cleaned_stem = re.sub(r"-(?:base-composite|preview|composite)$", "", stem)
+            parts = cleaned_stem.split("-")
+            is_merch = stem.startswith("merch-")
+            if brand_id and stem.startswith((f"nb2-{brand_id}-", f"merch-{brand_id}-")):
+                matched_brand = brand_id
+            elif is_merch and len(parts) >= 4:
+                matched_brand = "-".join(parts[1:-2])
+            elif len(parts) >= 3:
+                matched_brand = "-".join(parts[1:-1])
+            else:
+                matched_brand = parts[1] if len(parts) >= 2 else "brand"
+
+            display_name = re.sub(r"^(?:nb2|merch)-", "", cleaned_stem).replace("-", " ").replace("_", " ").title()
+            dedupe_suffix = parts[-2] if is_merch and len(parts) >= 4 else visual_file.suffix.lower()
+            _add(
+                {
+                    "id": stem,
+                    "brand_id": matched_brand,
+                    "name": display_name,
+                    "category": "Visuals",
+                    "subtype": "visual_asset",
+                    "type_label": "Visual · Nano Banana Studio",
+                    "score": 95,
+                    "status": "Approved",
+                    "updated_at": _iso_mtime(visual_file),
+                    "mtime": visual_file.stat().st_mtime,
+                    "preview_url": f"/outputs/assets/{visual_file.name}",
+                    "summary": "Nano Banana brand-locked studio visual artifact.",
+                    "dedupe_key": f"visual:{matched_brand}:{parts[0]}:{dedupe_suffix}",
+                }
+            )
+
+    # 8. Motion Reels: outputs/motion/*-player.html and outputs/motion/*.html
+    motion_root = out_dir / "motion"
+    if motion_root.is_dir():
+        for html_file in motion_root.glob("*.html"):
+            stem = html_file.stem
+            cleaned_stem = re.sub(r"-player$", "", stem)
+            parts = cleaned_stem.split("-")
+            prefix = parts[0].lower() if parts else "veo3"
+            if brand_id and cleaned_stem.startswith(f"{prefix}-{brand_id}-"):
+                matched_brand = brand_id
+            elif len(parts) >= 3 and prefix in {"veo3", "genie4", "motion"}:
+                matched_brand = "-".join(parts[1:-1])
+            else:
+                matched_brand = parts[1] if len(parts) >= 2 else "brand"
+
+            reel_title = (
+                f"{matched_brand} Genie 4 World Stage"
+                if prefix == "genie4"
+                else f"{matched_brand} Veo 3 Motion Reel"
+            )
+            _add(
+                {
+                    "id": stem,
+                    "brand_id": matched_brand,
+                    "name": reel_title,
+                    "category": "Motion",
+                    "subtype": "motion_reel",
+                    "type_label": "Motion · Veo 3 / Genie 4 Reel",
+                    "score": 95,
+                    "status": "Approved",
+                    "updated_at": _iso_mtime(html_file),
+                    "mtime": html_file.stat().st_mtime,
+                    "preview_url": f"/outputs/motion/{html_file.name}",
+                    "summary": "Interactive Veo 3 / Genie 4 brand motion player.",
+                    "dedupe_key": f"motion:{matched_brand}:{prefix}",
+                }
+            )
+
     # Sort newest first
     records.sort(key=lambda item: float(item.get("mtime") or 0), reverse=True)
 
@@ -550,7 +742,9 @@ def _scan_real_artifacts(
         rec.pop("mtime", None)
         rec.pop("dedupe_key", None)
 
-    return records[: max(1, min(limit, 200))]
+    sliced = records[: max(1, min(limit, 200))]
+    _enrich_artifacts_with_workflow_runs(sliced)
+    return sliced
 
 
 @router.get("/status")
@@ -592,6 +786,7 @@ def workspace_status_endpoint() -> dict[str, Any]:
         "counts": {
             "brands": len(brands),
             "artifacts": len(artifacts),
+            "pending_approvals": get_run_store().count_pending_approvals(),
         },
     }
 

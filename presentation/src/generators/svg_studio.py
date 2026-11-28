@@ -26,6 +26,7 @@ Upgrades Markedown's SVG generation to match the flagship presentation engine (`
 from __future__ import annotations
 
 import html
+import logging
 import os
 import re
 import uuid
@@ -60,12 +61,15 @@ from src.design_tools.design_md import (
     lint_svg_against_design_md,
     sanitize_svg_tokens,
 )
+from src.design_tools.rasterizer import audit_raster_image_pixels, rasterize_svg_to_png
 from src.design_tools.sebastian_tokens import (
     HEX_PATTERN,
     SebastianRule,
     evaluate_sebastian_rules,
 )
 from src.models.brand import BrandMaster
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SVG_PLANNER_MODEL = os.getenv("GEMINI_NEON_MODEL", "gemini-4-neon")
 
@@ -135,6 +139,10 @@ class GeneratedSvgAsset(BaseModel):
     svg_path: str
     svg_url: str
     svg_markup: str
+    raster_preview_path: str | None = None
+    raster_preview_url: str | None = None
+    vision_qa: dict[str, Any] = Field(default_factory=dict)
+    scene_plan: dict[str, Any] = Field(default_factory=dict)
     tokens_bound: dict[str, str]
     design_md_lint: dict[str, Any]
     sebastian_rules_passed: bool
@@ -212,7 +220,8 @@ def _is_hex_banned(
         try:
             if delta_e_00(norm, bad_norm) <= min_de:
                 return True
-        except Exception:
+        except (ValueError, TypeError) as exc:
+            logger.debug("Skipping delta_e_00 check for %s vs %s: %s", norm, bad_norm, exc)
             continue
     return False
 
@@ -274,7 +283,7 @@ def _parse_border_radius_px(raw: str | None, brand: BrandMaster) -> int:
     text = (raw or "").strip().lower()
     m = re.search(r"(\d+(?:\.\d+)?)", text)
     if m:
-        val = int(round(float(m.group(1))))
+        val = round(float(m.group(1)))
         return max(0, min(20, val))
     return 14 if is_editorial_modern_brand(brand) else 0
 
@@ -313,6 +322,11 @@ def _safe_heading_stack(brand: BrandMaster) -> str:
     return base_stack
 
 
+def _is_dark_hex(hex_val: str) -> bool:
+    norm = _norm_hex(hex_val)
+    return wcag_contrast("#FFFFFF", norm) >= wcag_contrast("#1F2933", norm)
+
+
 def _compile_svg_palette(brand: BrandMaster, ctx: BrandDesignContext) -> _SvgPalette:
     c = brand.visuals.colors
     avoid = tuple(ctx.avoid_colors)
@@ -327,9 +341,59 @@ def _compile_svg_palette(brand: BrandMaster, ctx: BrandDesignContext) -> _SvgPal
     text_primary = _norm_hex(c.text_primary)
     text_secondary = _norm_hex(c.text_secondary)
     border = _norm_hex(ctx.border_hex)
-    if _is_hex_banned(border, avoid):
-        p_ok = hex_to_oklch(primary)
-        border = _safe_oklch_hex(0.84, min(0.015, p_ok["C"] * 0.2), p_ok["h"], avoid, "#D5DAE0")
+
+    # Guarantee light-canvas tokens remain genuinely light with >= 4.5:1 text contrast
+    # even for dark-theme brands (e.g. onboarding-v2 telli: background=#101010, surface=#252525, canvas=#F1EFE9).
+    if _is_dark_hex(canvas):
+        canvas = "#FFFFFF" if not _is_hex_banned("#FFFFFF", avoid) else "#F8F9FA"
+    if _is_dark_hex(background):
+        background = canvas
+    if _is_dark_hex(surface):
+        if canvas != "#FFFFFF" and not _is_hex_banned("#FFFFFF", avoid):
+            surface = "#FFFFFF"
+        else:
+            c_ok = hex_to_oklch(canvas)
+            surface = _safe_oklch_hex(
+                max(0.92, c_ok["L"] - 0.035),
+                min(0.014, c_ok["C"]),
+                c_ok["h"],
+                avoid,
+                "#F4F6F9",
+            )
+
+    if wcag_contrast(text_primary, canvas) < 4.5 or wcag_contrast(text_primary, surface) < 4.5:
+        text_primary = _norm_hex(best_contrast_text(canvas, brand, min_ratio=4.5))
+        if wcag_contrast(text_primary, surface) < 4.5:
+            text_primary = _norm_hex(best_contrast_text(surface, brand, min_ratio=4.5))
+
+    if (
+        wcag_contrast(text_secondary, canvas) < 4.5
+        or wcag_contrast(text_secondary, surface) < 4.5
+        or _is_hex_banned(text_secondary, avoid)
+    ):
+        ts_ok = hex_to_oklch(text_secondary)
+        resolved_ts = ""
+        for target_l in (0.46, 0.42, 0.38, 0.34, 0.30, 0.25):
+            cand = oklch_to_hex(target_l, min(ts_ok["C"], 0.025), ts_ok["h"]).upper()
+            if (
+                not _is_hex_banned(cand, avoid)
+                and wcag_contrast(cand, canvas) >= 4.5
+                and wcag_contrast(cand, surface) >= 4.5
+            ):
+                resolved_ts = cand
+                break
+        text_secondary = resolved_ts or text_primary
+
+    if _is_hex_banned(border, avoid) or (_is_dark_hex(c.background) and _is_dark_hex(border)):
+        p_ok_b = hex_to_oklch(primary)
+        c_ok_b = hex_to_oklch(canvas)
+        border = _safe_oklch_hex(
+            0.84,
+            min(0.015, max(c_ok_b["C"], p_ok_b["C"] * 0.15)),
+            c_ok_b["h"] if c_ok_b["C"] >= 0.005 else p_ok_b["h"],
+            avoid,
+            "#D5DAE0",
+        )
 
     dark_surface = _norm_hex(ctx.dark_surface_hex)
     if _is_hex_banned(dark_surface, avoid):
@@ -374,9 +438,13 @@ def _compile_svg_palette(brand: BrandMaster, ctx: BrandDesignContext) -> _SvgPal
             avoid,
             "#4A4A4A",
         )
-    if not dark_muted or wcag_contrast(dark_muted, dark_surface) < 4.5:
+    if (
+        not dark_muted
+        or wcag_contrast(dark_muted, dark_surface) < 4.5
+        or wcag_contrast(dark_muted, dark_card) < 4.5
+    ):
         dark_muted = _safe_oklch_hex(0.84, min(0.025, p_ok["C"] * 0.15), p_ok["h"], avoid, "#D4D4D4")
-        if wcag_contrast(dark_muted, dark_surface) < 4.5:
+        if wcag_contrast(dark_muted, dark_surface) < 4.5 or wcag_contrast(dark_muted, dark_card) < 4.5:
             dark_muted = "#FFFFFF"
 
     # Primary & Accent soft tints (checked against banned hexes such as DB #FBD9C9 and Zalando #E78860)
@@ -412,17 +480,25 @@ def _compile_svg_palette(brand: BrandMaster, ctx: BrandDesignContext) -> _SvgPal
         if wcag_contrast(primary, canvas) >= 4.5 and wcag_contrast(primary, surface) >= 4.5
         else text_primary
     )
-    if not primary_on_dark or wcag_contrast(primary_on_dark, dark_surface) < 4.5:
-        if wcag_contrast(primary, dark_surface) >= 4.5:
+    if (
+        not primary_on_dark
+        or wcag_contrast(primary_on_dark, dark_surface) < 4.5
+        or wcag_contrast(primary_on_dark, dark_card) < 4.5
+    ):
+        if wcag_contrast(primary, dark_surface) >= 4.5 and wcag_contrast(primary, dark_card) >= 4.5:
             primary_on_dark = primary
-        elif wcag_contrast(primary_tint, dark_surface) >= 4.5:
+        elif wcag_contrast(primary_tint, dark_surface) >= 4.5 and wcag_contrast(primary_tint, dark_card) >= 4.5:
             primary_on_dark = primary_tint
         else:
             primary_on_dark = on_dark
-    if not accent_on_dark or wcag_contrast(accent_on_dark, dark_surface) < 4.5:
-        if wcag_contrast(accent, dark_surface) >= 4.5:
+    if (
+        not accent_on_dark
+        or wcag_contrast(accent_on_dark, dark_surface) < 4.5
+        or wcag_contrast(accent_on_dark, dark_card) < 4.5
+    ):
+        if wcag_contrast(accent, dark_surface) >= 4.5 and wcag_contrast(accent, dark_card) >= 4.5:
             accent_on_dark = accent
-        elif wcag_contrast(accent_tint, dark_surface) >= 4.5:
+        elif wcag_contrast(accent_tint, dark_surface) >= 4.5 and wcag_contrast(accent_tint, dark_card) >= 4.5:
             accent_on_dark = accent_tint
         else:
             accent_on_dark = on_dark
@@ -645,9 +721,22 @@ def build_brand_logo_svgs(brand: BrandMaster) -> dict[str, str]:
     word_weight = "600" if is_telli else "700"
     word_size = "31" if is_telli else "24"
     char_w = 16.5 if is_telli else 14.5
-    lockup_w = max(144, int(round(56 + len(brand.identity.name) * char_w)))
+    lockup_w = max(144, round(56 + len(brand.identity.name) * char_w))
 
-    light_mark_color = c.text_primary if is_telli else c.primary
+    avoid = list(brand.onboarding.avoid.colors) if brand.onboarding else []
+    light_bg_ref = _norm_hex(c.background)
+    if _is_dark_hex(light_bg_ref):
+        canvas_cand = _norm_hex(brand._resolve_canvas_hex())
+        if not _is_dark_hex(canvas_cand) and not _is_hex_banned(canvas_cand, avoid):
+            light_bg_ref = canvas_cand
+        else:
+            light_bg_ref = "#FFFFFF" if not _is_hex_banned("#FFFFFF", avoid) else "#F8F9FA"
+    light_ink = (
+        _norm_hex(c.text_primary)
+        if wcag_contrast(c.text_primary, light_bg_ref) >= 4.5
+        else _norm_hex(best_contrast_text(light_bg_ref, brand, min_ratio=4.5))
+    )
+    light_mark_color = light_ink if is_telli else c.primary
     dark_mark_color = (
         c.primary
         if (is_retail or is_transport)
@@ -697,13 +786,13 @@ def build_brand_logo_svgs(brand: BrandMaster) -> dict[str, str]:
         return _deep_sanitize_svg(brand, raw)
 
     return {
-        "logo_light": _lockup(c.text_primary, light_mark_color, bg_ref=c.background),
+        "logo_light": _lockup(light_ink, light_mark_color, bg_ref=light_bg_ref),
         "logo_dark": _lockup("#FFFFFF", dark_mark_color, bg_ref=dark_bg_ref, label_suffix=" (dark)"),
-        "logo_mark": _mark(light_mark_color, bg_ref=c.background),
+        "logo_mark": _mark(light_mark_color, bg_ref=light_bg_ref),
         "logo_mono_black": _lockup(
-            c.text_primary, c.text_primary, bg_ref=c.background, monochrome=True, label_suffix=" (monochrome)"
+            light_ink, light_ink, bg_ref=light_bg_ref, monochrome=True, label_suffix=" (monochrome)"
         ),
-        "favicon": _mark(c.primary, bg_ref=c.background, label_suffix=" favicon"),
+        "favicon": _mark(c.primary, bg_ref=light_bg_ref, label_suffix=" favicon"),
     }
 
 
@@ -782,7 +871,7 @@ def _resolve_viewbox(aspect_ratio: str) -> tuple[int, int]:
         rh = float(m_ratio.group(2))
         if rw > 0 and rh > 0:
             w = 960
-            h = max(400, min(1200, int(round(w * (rh / rw)))))
+            h = max(400, min(1200, round(w * (rh / rw))))
             return w, h
     return (800, 500)
 
@@ -819,7 +908,7 @@ def _extract_domain(url: str | None) -> str:
     try:
         host = urlparse(url).netloc or url
         return host.replace("www.", "").strip("/")
-    except Exception:
+    except ValueError:
         return ""
 
 
@@ -1303,14 +1392,14 @@ def _render_editorial_illustration(
                 f'  <rect x="{right_x}" y="0" width="{stripe_w}" height="{H}" fill="{pal.primary}" />',
                 f'  <rect x="{right_x - round(W * 0.08)}" y="0" width="{round(W * 0.08)}" height="{H}" fill="{panel_alt}" />',
                 # Geometric sculptural fashion plinth & prism lines (0px sharp)
-                f'  <polygon points="{right_x + round(stripe_w * 0.14)},{round(H * 0.14)} '
+                (f'  <polygon points="{right_x + round(stripe_w * 0.14)},{round(H * 0.14)} '
                 f'{W - pad},{round(H * 0.36)} {right_x + round(stripe_w * 0.14)},{round(H * 0.86)}" '
-                f'fill="{pal.dark_surface if not is_dark else pal.surface}" />',
-                f'  <polygon points="{right_x + round(stripe_w * 0.34)},{round(H * 0.28)} '
+                f'fill="{pal.dark_surface if not is_dark else pal.surface}" />'),
+                (f'  <polygon points="{right_x + round(stripe_w * 0.34)},{round(H * 0.28)} '
                 f'{W - round(pad * 1.4)},{round(H * 0.44)} {right_x + round(stripe_w * 0.34)},{round(H * 0.72)}" '
-                f'fill="{pal.primary}" />',
-                f'  <line x1="{pad}" y1="{round(H * 0.84)}" x2="{right_x - pad}" y2="{round(H * 0.84)}" '
-                f'stroke="{fg_main}" stroke-width="2" />',
+                f'fill="{pal.primary}" />'),
+                (f'  <line x1="{pad}" y1="{round(H * 0.84)}" x2="{right_x - pad}" y2="{round(H * 0.84)}" '
+                f'stroke="{fg_main}" stroke-width="2" />'),
             ]
         )
         # Editorial headline directly on crisp studio cyclorama (left 54%)
@@ -1374,9 +1463,9 @@ def _render_editorial_illustration(
             [
                 f'  <rect x="0" y="0" width="{W}" height="{horizon_y}" fill="{sky_band}" />',
                 # Stepped European hills in DB secondary green / muted tone
-                f'  <path d="M0 {horizon_y} L0 {round(H * 0.50)} Q {round(W * 0.28)} {round(H * 0.40)} '
+                (f'  <path d="M0 {horizon_y} L0 {round(H * 0.50)} Q {round(W * 0.28)} {round(H * 0.40)} '
                 f'{round(W * 0.56)} {round(H * 0.52)} T {W} {round(H * 0.46)} L {W} {horizon_y} Z" '
-                f'fill="{hill_col}" fill-opacity="0.28" />',
+                f'fill="{hill_col}" fill-opacity="0.28" />'),
                 # Architectural viaduct deck & clean rhythmic arches
                 f'  <rect x="0" y="{horizon_y - 10}" width="{W}" height="14" fill="{pal.text_primary if not is_dark else pal.on_dark}" />',
                 f'  <rect x="0" y="{horizon_y + 4}" width="{W}" height="{H - horizon_y}" fill="{bg}" />',
@@ -1399,14 +1488,14 @@ def _render_editorial_illustration(
         train_body = pal.surface if not is_dark else pal.on_dark
         layers.extend(
             [
-                f'  <path d="M {tx} {ty + th} L {tx + round(26 * scale)} {ty} L {tx + tw} {ty} L {tx + tw} {ty + th} Z" '
-                f'fill="{train_body}" stroke="{pal.text_primary if not is_dark else pal.dark_border}" stroke-width="1.5" />',
+                (f'  <path d="M {tx} {ty + th} L {tx + round(26 * scale)} {ty} L {tx + tw} {ty} L {tx + tw} {ty + th} Z" '
+                f'fill="{train_body}" stroke="{pal.text_primary if not is_dark else pal.dark_border}" stroke-width="1.5" />'),
                 # Signature red rail stripe
-                f'  <rect x="{tx + round(10 * scale)}" y="{ty + round(th * 0.62)}" '
-                f'width="{tw - round(10 * scale)}" height="{max(4, round(th * 0.22))}" fill="{pal.primary}" />',
+                (f'  <rect x="{tx + round(10 * scale)}" y="{ty + round(th * 0.62)}" '
+                f'width="{tw - round(10 * scale)}" height="{max(4, round(th * 0.22))}" fill="{pal.primary}" />'),
                 # Cabin window ribbon
-                f'  <rect x="{tx + round(32 * scale)}" y="{ty + round(th * 0.22)}" '
-                f'width="{tw - round(52 * scale)}" height="{max(4, round(th * 0.24))}" fill="{pal.dark_surface}" />',
+                (f'  <rect x="{tx + round(32 * scale)}" y="{ty + round(th * 0.22)}" '
+                f'width="{tw - round(52 * scale)}" height="{max(4, round(th * 0.24))}" fill="{pal.dark_surface}" />'),
             ]
         )
         # Crisp floating civic editorial plate on left
@@ -1415,13 +1504,13 @@ def _render_editorial_illustration(
         plate_y = pad
         layers.extend(
             [
-                f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
-                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />',
+                (f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
+                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
                 f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="4" fill="{pal.primary}" />',
                 f"  {inline_brand_mark_group(brand, pal.primary, pad + 18, plate_y + 18, round(28 * scale), accent_color=pal.accent, surface_bg=card_bg)}",
-                f'  <text x="{pad + 18 + round(36 * scale)}" y="{plate_y + 18 + round(19 * scale)}" '
+                (f'  <text x="{pad + 18 + round(36 * scale)}" y="{plate_y + 18 + round(19 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" font-weight="700" '
-                f'letter-spacing="0.09em" fill="{fg_muted}">{_esc(plan.kicker[:34])}</text>',
+                f'letter-spacing="0.09em" fill="{fg_muted}">{_esc(plan.kicker[:34])}</text>'),
             ]
         )
         head_lines = _wrap_svg_text(plan.title, max_chars=26, max_lines=2)
@@ -1457,14 +1546,14 @@ def _render_editorial_illustration(
         # Bottom metric bar
         layers.extend(
             [
-                f'  <rect x="{pad}" y="{H - pad - round(34 * scale)}" width="{round(145 * scale)}" '
-                f'height="{round(30 * scale)}" rx="{r}" fill="{pal.primary}" />',
-                f'  <text x="{pad + round(72.5 * scale)}" y="{H - pad - round(15 * scale)}" text-anchor="middle" '
+                (f'  <rect x="{pad}" y="{H - pad - round(34 * scale)}" width="{round(145 * scale)}" '
+                f'height="{round(30 * scale)}" rx="{r}" fill="{pal.primary}" />'),
+                (f'  <text x="{pad + round(72.5 * scale)}" y="{H - pad - round(15 * scale)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11.5 * scale)}" font-weight="700" '
-                f'fill="{pal.on_primary}">{_esc(plan.accent_metric)}</text>',
-                f'  <text x="{pad + round(160 * scale)}" y="{H - pad - round(15 * scale)}" '
+                f'fill="{pal.on_primary}">{_esc(plan.accent_metric)}</text>'),
+                (f'  <text x="{pad + round(160 * scale)}" y="{H - pad - round(15 * scale)}" '
                 f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{fg_muted}">'
-                f'{_esc(plan.callout_label[:48])}</text>',
+                f'{_esc(plan.callout_label[:48])}</text>'),
             ]
         )
     else:
@@ -1483,17 +1572,17 @@ def _render_editorial_illustration(
                 f'  <rect x="0" y="{round(H * 0.40)}" width="{W}" height="{round(H * 0.18)}" fill="{warm_band}" fill-opacity="0.45" />',
                 # Geometric horizon sun disc on right visual field
                 f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.14)}" fill="{sun_col}" />',
-                f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.21)}" '
-                f'fill="none" stroke="{pal.primary}" stroke-width="1.5" stroke-opacity="0.38" />',
-                f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.28)}" '
-                f'fill="none" stroke="{pal.primary}" stroke-width="1.2" stroke-opacity="0.22" />',
+                (f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.21)}" '
+                f'fill="none" stroke="{pal.primary}" stroke-width="1.5" stroke-opacity="0.38" />'),
+                (f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.28)}" '
+                f'fill="none" stroke="{pal.primary}" stroke-width="1.2" stroke-opacity="0.22" />'),
                 # Layered flat hills / architectural horizon contours
-                f'  <path d="M0 {round(H * 0.62)} Q {round(W * 0.24)} {round(H * 0.48)} {round(W * 0.52)} {round(H * 0.59)} '
-                f'T {W} {round(H * 0.53)} L {W} {H} L 0 {H} Z" fill="{pal.primary}" fill-opacity="0.22" />',
-                f'  <path d="M0 {round(H * 0.70)} Q {round(W * 0.34)} {round(H * 0.58)} {round(W * 0.68)} {round(H * 0.67)} '
-                f'T {W} {round(H * 0.62)} L {W} {H} L 0 {H} Z" fill="{meadow_col}" fill-opacity="0.72" />',
-                f'  <path d="M0 {round(H * 0.80)} Q {round(W * 0.38)} {round(H * 0.73)} {round(W * 0.74)} {round(H * 0.79)} '
-                f'T {W} {round(H * 0.75)} L {W} {H} L 0 {H} Z" fill="{horizon_col}" />',
+                (f'  <path d="M0 {round(H * 0.62)} Q {round(W * 0.24)} {round(H * 0.48)} {round(W * 0.52)} {round(H * 0.59)} '
+                f'T {W} {round(H * 0.53)} L {W} {H} L 0 {H} Z" fill="{pal.primary}" fill-opacity="0.22" />'),
+                (f'  <path d="M0 {round(H * 0.70)} Q {round(W * 0.34)} {round(H * 0.58)} {round(W * 0.68)} {round(H * 0.67)} '
+                f'T {W} {round(H * 0.62)} L {W} {H} L 0 {H} Z" fill="{meadow_col}" fill-opacity="0.72" />'),
+                (f'  <path d="M0 {round(H * 0.80)} Q {round(W * 0.38)} {round(H * 0.73)} {round(W * 0.74)} {round(H * 0.79)} '
+                f'T {W} {round(H * 0.75)} L {W} {H} L 0 {H} Z" fill="{horizon_col}" />'),
             ]
         )
 
@@ -1506,19 +1595,19 @@ def _render_editorial_illustration(
 
         layers.extend(
             [
-                f'  <rect x="{plate_x}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
-                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />',
+                (f'  <rect x="{plate_x}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
+                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
                 f"  {inline_brand_mark_group(brand, mark_fill, plate_x + round(22 * scale), plate_y + round(20 * scale), round(28 * scale), accent_color=pal.accent, surface_bg=card_bg)}",
-                f'  <text x="{plate_x + round(58 * scale)}" y="{plate_y + round(39 * scale)}" '
+                (f'  <text x="{plate_x + round(58 * scale)}" y="{plate_y + round(39 * scale)}" '
                 f'font-family="{_esc(pal.font_editorial if _is_telli_brand(brand) else pal.font_heading)}" '
-                f'font-size="{round(17 * scale)}" font-weight="600" fill="{fg_main}">{_esc(brand.identity.name)}</text>',
-                f'  <line x1="{plate_x + round(22 * scale)}" y1="{plate_y + round(58 * scale)}" '
+                f'font-size="{round(17 * scale)}" font-weight="600" fill="{fg_main}">{_esc(brand.identity.name)}</text>'),
+                (f'  <line x1="{plate_x + round(22 * scale)}" y1="{plate_y + round(58 * scale)}" '
                 f'x2="{plate_x + plate_w - round(22 * scale)}" y2="{plate_y + round(58 * scale)}" '
-                f'stroke="{rule_col}" stroke-width="1" />',
-                f'  <text x="{plate_x + round(22 * scale)}" y="{plate_y + round(80 * scale)}" '
+                f'stroke="{rule_col}" stroke-width="1" />'),
+                (f'  <text x="{plate_x + round(22 * scale)}" y="{plate_y + round(80 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
                 f'letter-spacing="0.1em" fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">'
-                f'{_esc(plan.kicker[:38])}</text>',
+                f'{_esc(plan.kicker[:38])}</text>'),
             ]
         )
 
@@ -1559,14 +1648,14 @@ def _render_editorial_illustration(
         foot_y = H - pad - round(6 * scale)
         layers.extend(
             [
-                f'  <rect x="{pad}" y="{foot_y - round(24 * scale)}" width="{round(126 * scale)}" '
-                f'height="{round(28 * scale)}" rx="{min(8, r)}" fill="{pal.accent}" />',
-                f'  <text x="{pad + round(63 * scale)}" y="{foot_y - round(6 * scale)}" text-anchor="middle" '
+                (f'  <rect x="{pad}" y="{foot_y - round(24 * scale)}" width="{round(126 * scale)}" '
+                f'height="{round(28 * scale)}" rx="{min(8, r)}" fill="{pal.accent}" />'),
+                (f'  <text x="{pad + round(63 * scale)}" y="{foot_y - round(6 * scale)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">{_esc(plan.accent_metric[:16])}</text>',
-                f'  <text x="{pad + round(140 * scale)}" y="{foot_y - round(6 * scale)}" '
+                f'fill="{pal.on_accent}">{_esc(plan.accent_metric[:16])}</text>'),
+                (f'  <text x="{pad + round(140 * scale)}" y="{foot_y - round(6 * scale)}" '
                 f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{pal.on_dark}">'
-                f'{_esc(plan.callout_label[:48])}</text>',
+                f'{_esc(plan.callout_label[:48])}</text>'),
             ]
         )
 
@@ -1650,11 +1739,11 @@ def _render_technical_blueprint(
         # Centerline Datum A-A
         parts.extend(
             [
-                f'  <line x1="{m + round(36 * scale)}" y1="{cy}" x2="{W - m - round(36 * scale)}" y2="{cy}" '
-                f'stroke="{line_primary}" stroke-width="1.2" stroke-dasharray="16,5,3,5" />',
-                f'  <text x="{m + round(42 * scale)}" y="{cy - round(10 * scale)}" '
+                (f'  <line x1="{m + round(36 * scale)}" y1="{cy}" x2="{W - m - round(36 * scale)}" y2="{cy}" '
+                f'stroke="{line_primary}" stroke-width="1.2" stroke-dasharray="16,5,3,5" />'),
+                (f'  <text x="{m + round(42 * scale)}" y="{cy - round(10 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-                f'fill="{line_primary}">DATUM A–A</text>',
+                f'fill="{line_primary}">DATUM A–A</text>'),
             ]
         )
 
@@ -1672,27 +1761,27 @@ def _render_technical_blueprint(
         parts.extend(
             [
                 # Hatched bearing housing section top & bottom
-                f'  <rect x="{hx0}" y="{cy - round(102 * s)}" width="{hw}" height="{hh}" '
-                f'fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1.8" />',
-                f'  <rect x="{hx0}" y="{cy + round(60 * s)}" width="{hw}" height="{hh}" '
-                f'fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1.8" />',
-                f'  <line x1="{hx0}" y1="{cy - round(60 * s)}" x2="{hx0}" y2="{cy + round(60 * s)}" '
-                f'stroke="{fg_muted}" stroke-width="1" stroke-dasharray="4,4" />',
-                f'  <line x1="{hx0 + hw}" y1="{cy - round(60 * s)}" x2="{hx0 + hw}" y2="{cy + round(60 * s)}" '
-                f'stroke="{fg_muted}" stroke-width="1" stroke-dasharray="4,4" />',
+                (f'  <rect x="{hx0}" y="{cy - round(102 * s)}" width="{hw}" height="{hh}" '
+                f'fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1.8" />'),
+                (f'  <rect x="{hx0}" y="{cy + round(60 * s)}" width="{hw}" height="{hh}" '
+                f'fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1.8" />'),
+                (f'  <line x1="{hx0}" y1="{cy - round(60 * s)}" x2="{hx0}" y2="{cy + round(60 * s)}" '
+                f'stroke="{fg_muted}" stroke-width="1" stroke-dasharray="4,4" />'),
+                (f'  <line x1="{hx0 + hw}" y1="{cy - round(60 * s)}" x2="{hx0 + hw}" y2="{cy + round(60 * s)}" '
+                f'stroke="{fg_muted}" stroke-width="1" stroke-dasharray="4,4" />'),
                 # Stepped turned shaft
-                f'  <rect x="{hx0 - round(58 * s)}" y="{cy - shaft_h1 // 2}" width="{round(82 * s)}" height="{shaft_h1}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
-                f'  <rect x="{hx0 + round(24 * s)}" y="{cy - shaft_h2 // 2}" width="{round(220 * s)}" height="{shaft_h2}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="2" />',
-                f'  <rect x="{hx0 + round(244 * s)}" y="{cy - shaft_h3 // 2}" width="{round(132 * s)}" height="{shaft_h3}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
-                f'  <polygon points="{hx0 + round(376 * s)},{cy - shaft_h3 // 2} {hx0 + round(398 * s)},{cy - round(28 * s)} '
+                (f'  <rect x="{hx0 - round(58 * s)}" y="{cy - shaft_h1 // 2}" width="{round(82 * s)}" height="{shaft_h1}" '
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />'),
+                (f'  <rect x="{hx0 + round(24 * s)}" y="{cy - shaft_h2 // 2}" width="{round(220 * s)}" height="{shaft_h2}" '
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="2" />'),
+                (f'  <rect x="{hx0 + round(244 * s)}" y="{cy - shaft_h3 // 2}" width="{round(132 * s)}" height="{shaft_h3}" '
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />'),
+                (f'  <polygon points="{hx0 + round(376 * s)},{cy - shaft_h3 // 2} {hx0 + round(398 * s)},{cy - round(28 * s)} '
                 f'{hx0 + round(398 * s)},{cy + round(28 * s)} {hx0 + round(376 * s)},{cy + shaft_h3 // 2}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />'),
                 # Keyway
-                f'  <rect x="{hx0 + round(268 * s)}" y="{cy - round(10 * s)}" width="{round(84 * s)}" height="{round(20 * s)}" '
-                f'rx="{round(10 * s)}" fill="{bg}" stroke="{line_primary}" stroke-width="1.5" />',
+                (f'  <rect x="{hx0 + round(268 * s)}" y="{cy - round(10 * s)}" width="{round(84 * s)}" height="{round(20 * s)}" '
+                f'rx="{round(10 * s)}" fill="{bg}" stroke="{line_primary}" stroke-width="1.5" />'),
                 # End flange view
                 f'  <circle cx="{flange_cx}" cy="{cy}" r="{round(48 * s)}" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
                 f'  <circle cx="{flange_cx}" cy="{cy}" r="{round(24 * s)}" fill="{bg}" stroke="{line_primary}" stroke-width="1.6" />',
@@ -1701,21 +1790,21 @@ def _render_technical_blueprint(
                 f'  <circle cx="{flange_cx}" cy="{cy + round(36 * s)}" r="{round(4.2 * s)}" fill="{bg}" stroke="{fg_main}" stroke-width="1.3" />',
                 f'  <circle cx="{flange_cx - round(36 * s)}" cy="{cy}" r="{round(4.2 * s)}" fill="{bg}" stroke="{fg_main}" stroke-width="1.3" />',
                 # Dimension line & single focal accent tolerance callout
-                f'  <line x1="{hx0 + round(24 * s)}" y1="{cy - round(128 * s)}" x2="{hx0 + round(244 * s)}" y2="{cy - round(128 * s)}" '
-                f'stroke="{line_primary}" stroke-width="1.4" />',
-                f'  <line x1="{hx0 + round(24 * s)}" y1="{cy - round(136 * s)}" x2="{hx0 + round(24 * s)}" y2="{cy - shaft_h2 // 2 - 4}" '
-                f'stroke="{line_primary}" stroke-width="1" />',
-                f'  <line x1="{hx0 + round(244 * s)}" y1="{cy - round(136 * s)}" x2="{hx0 + round(244 * s)}" y2="{cy - shaft_h2 // 2 - 4}" '
-                f'stroke="{line_primary}" stroke-width="1" />',
+                (f'  <line x1="{hx0 + round(24 * s)}" y1="{cy - round(128 * s)}" x2="{hx0 + round(244 * s)}" y2="{cy - round(128 * s)}" '
+                f'stroke="{line_primary}" stroke-width="1.4" />'),
+                (f'  <line x1="{hx0 + round(24 * s)}" y1="{cy - round(136 * s)}" x2="{hx0 + round(24 * s)}" y2="{cy - shaft_h2 // 2 - 4}" '
+                f'stroke="{line_primary}" stroke-width="1" />'),
+                (f'  <line x1="{hx0 + round(244 * s)}" y1="{cy - round(136 * s)}" x2="{hx0 + round(244 * s)}" y2="{cy - shaft_h2 // 2 - 4}" '
+                f'stroke="{line_primary}" stroke-width="1" />'),
                 f'  <rect x="{hx0 + round(60 * s)}" y="{cy - round(141 * s)}" width="{round(148 * s)}" height="{round(26 * s)}" fill="{pal.accent}" />',
-                f'  <text x="{hx0 + round(134 * s)}" y="{cy - round(124 * s)}" text-anchor="middle" '
+                (f'  <text x="{hx0 + round(134 * s)}" y="{cy - round(124 * s)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">{_esc(tol_badge)}</text>',
+                f'fill="{pal.on_accent}">{_esc(tol_badge)}</text>'),
                 # Part labels
-                f'  <text x="{hx0 + hw // 2}" y="{cy + round(124 * s)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 2 · {_esc(part_b_mat[:30])}</text>',
-                f'  <text x="{hx0 + round(310 * s)}" y="{cy + round(74 * s)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 1 · {_esc(part_a_mat[:30])}</text>',
+                (f'  <text x="{hx0 + hw // 2}" y="{cy + round(124 * s)}" text-anchor="middle" '
+                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 2 · {_esc(part_b_mat[:30])}</text>'),
+                (f'  <text x="{hx0 + round(310 * s)}" y="{cy + round(74 * s)}" text-anchor="middle" '
+                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 1 · {_esc(part_a_mat[:30])}</text>'),
             ]
         )
         tb_cols = [
@@ -1739,8 +1828,8 @@ def _render_technical_blueprint(
             [
                 f'  <line x1="{left_x}" y1="{cat_y}" x2="{right_x}" y2="{cat_y}" stroke="{rule_col}" stroke-width="1.2" stroke-dasharray="10,4" />',
                 f'  <line x1="{left_x}" y1="{rail_y}" x2="{right_x}" y2="{rail_y}" stroke="{fg_main}" stroke-width="2.2" />',
-                f'  <text x="{left_x}" y="{cat_y - 8}" font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" '
-                f'font-weight="700" fill="{line_primary}">15 kV AC CATENARY · DATUM R–01</text>',
+                (f'  <text x="{left_x}" y="{cat_y - 8}" font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" '
+                f'font-weight="700" fill="{line_primary}">15 kV AC CATENARY · DATUM R–01</text>'),
             ]
         )
         # Catenary masts
@@ -1754,14 +1843,14 @@ def _render_technical_blueprint(
         cy0 = rail_y - ch - 8
         parts.extend(
             [
-                f'  <path d="M {cx0} {cy0 + ch} L {cx0 + round(34 * scale)} {cy0} L {cx0 + cw - round(34 * scale)} {cy0} '
-                f'L {cx0 + cw} {cy0 + ch} Z" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
+                (f'  <path d="M {cx0} {cy0 + ch} L {cx0 + round(34 * scale)} {cy0} L {cx0 + cw - round(34 * scale)} {cy0} '
+                f'L {cx0 + cw} {cy0 + ch} Z" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />'),
                 # Signature primary red technical stripe
-                f'  <rect x="{cx0 + round(14 * scale)}" y="{cy0 + round(ch * 0.66)}" '
-                f'width="{cw - round(28 * scale)}" height="{max(5, round(ch * 0.18))}" fill="{pal.primary}" />',
+                (f'  <rect x="{cx0 + round(14 * scale)}" y="{cy0 + round(ch * 0.66)}" '
+                f'width="{cw - round(28 * scale)}" height="{max(5, round(ch * 0.18))}" fill="{pal.primary}" />'),
                 # Window ribbon & coach dividers
-                f'  <rect x="{cx0 + round(44 * scale)}" y="{cy0 + round(ch * 0.22)}" '
-                f'width="{cw - round(88 * scale)}" height="{max(6, round(ch * 0.24))}" fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1" />',
+                (f'  <rect x="{cx0 + round(44 * scale)}" y="{cy0 + round(ch * 0.22)}" '
+                f'width="{cw - round(88 * scale)}" height="{max(6, round(ch * 0.24))}" fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1" />'),
                 f'  <line x1="{cx0 + cw // 3}" y1="{cy0}" x2="{cx0 + cw // 3}" y2="{cy0 + ch}" stroke="{fg_main}" stroke-width="1.2" />',
                 f'  <line x1="{cx0 + (2 * cw) // 3}" y1="{cy0}" x2="{cx0 + (2 * cw) // 3}" y2="{cy0 + ch}" stroke="{fg_main}" stroke-width="1.2" />',
             ]
@@ -1776,11 +1865,11 @@ def _render_technical_blueprint(
         badge_w = round(176 * scale)
         parts.extend(
             [
-                f'  <rect x="{W // 2 - badge_w // 2}" y="{draw_top + round(16 * scale)}" width="{badge_w}" '
-                f'height="{round(26 * scale)}" fill="{pal.accent}" />',
-                f'  <text x="{W // 2}" y="{draw_top + round(33 * scale)}" text-anchor="middle" '
+                (f'  <rect x="{W // 2 - badge_w // 2}" y="{draw_top + round(16 * scale)}" width="{badge_w}" '
+                f'height="{round(26 * scale)}" fill="{pal.accent}" />'),
+                (f'  <text x="{W // 2}" y="{draw_top + round(33 * scale)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">{_esc(plan.accent_metric)} · CORRIDOR</text>',
+                f'fill="{pal.on_accent}">{_esc(plan.accent_metric)} · CORRIDOR</text>'),
             ]
         )
         # Schematic 4-station route strip below rail
@@ -1824,19 +1913,19 @@ def _render_technical_blueprint(
                 f'  <rect x="{left_x}" y="{deck_y}" width="{span_w}" height="{round(14 * scale)}" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.8" />',
                 f'  <rect x="{left_x + 12}" y="{deck_y + round(14 * scale)}" width="{span_w - 24}" height="{round(22 * scale)}" fill="url(#{hatch_id})" stroke="{fg_main}" stroke-width="1.6" />',
                 # Tapered piers
-                f'  <polygon points="{left_x + round(span_w * 0.16)},{deck_y + round(36 * scale)} {left_x + round(span_w * 0.21)},{deck_y + round(36 * scale)} '
+                (f'  <polygon points="{left_x + round(span_w * 0.16)},{deck_y + round(36 * scale)} {left_x + round(span_w * 0.21)},{deck_y + round(36 * scale)} '
                 f'{left_x + round(span_w * 0.23)},{draw_bot - round(24 * scale)} {left_x + round(span_w * 0.14)},{draw_bot - round(24 * scale)}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.6" />',
-                f'  <polygon points="{right_x - round(span_w * 0.21)},{deck_y + round(36 * scale)} {right_x - round(span_w * 0.16)},{deck_y + round(36 * scale)} '
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.6" />'),
+                (f'  <polygon points="{right_x - round(span_w * 0.21)},{deck_y + round(36 * scale)} {right_x - round(span_w * 0.16)},{deck_y + round(36 * scale)} '
                 f'{right_x - round(span_w * 0.14)},{draw_bot - round(24 * scale)} {right_x - round(span_w * 0.23)},{draw_bot - round(24 * scale)}" '
-                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.6" />',
+                f'fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.6" />'),
                 # Ground datum
                 f'  <line x1="{m + 20}" y1="{draw_bot - round(24 * scale)}" x2="{W - m - 20}" y2="{draw_bot - round(24 * scale)}" stroke="{fg_main}" stroke-width="1.5" />',
                 # Single accent verification box
                 f'  <rect x="{W // 2 - round(92 * scale)}" y="{arrow_top - round(34 * scale)}" width="{round(184 * scale)}" height="{round(25 * scale)}" fill="{pal.accent}" />',
-                f'  <text x="{W // 2}" y="{arrow_top - round(17 * scale)}" text-anchor="middle" '
+                (f'  <text x="{W // 2}" y="{arrow_top - round(17 * scale)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">SPAN 48.0 m · SIA 260</text>',
+                f'fill="{pal.on_accent}">SPAN 48.0 m · SIA 260</text>'),
             ]
         )
         tb_cols = [
@@ -1867,9 +1956,9 @@ def _render_technical_blueprint(
             [
                 f'  <line x1="{m + inner_pad}" y1="{box_y - round(26 * scale)}" x2="{W - m - inner_pad}" y2="{box_y - round(26 * scale)}" stroke="{line_primary}" stroke-width="1.3" />',
                 f'  <rect x="{W // 2 - round(94 * scale)}" y="{box_y - round(39 * scale)}" width="{round(188 * scale)}" height="{round(25 * scale)}" rx="{min(6, pal.radius_px)}" fill="{pal.accent}" />',
-                f'  <text x="{W // 2}" y="{box_y - round(22 * scale)}" text-anchor="middle" '
+                (f'  <text x="{W // 2}" y="{box_y - round(22 * scale)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">{_esc(plan.accent_metric[:22])}</text>',
+                f'fill="{pal.on_accent}">{_esc(plan.accent_metric[:22])}</text>'),
             ]
         )
 
@@ -1877,13 +1966,13 @@ def _render_technical_blueprint(
             bx = m + inner_pad + idx * (box_w + gap)
             parts.extend(
                 [
-                    f'  <rect x="{bx:.1f}" y="{box_y:.1f}" width="{box_w:.1f}" height="{box_h:.1f}" '
-                    f'rx="{min(8, pal.radius_px)}" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.5" />',
-                    f'  <rect x="{bx:.1f}" y="{box_y:.1f}" width="{box_w:.1f}" height="{round(24 * scale)}" '
-                    f'fill="url(#{hatch_id})" stroke="{rule_col}" stroke-width="1" />',
-                    f'  <text x="{bx + 10:.1f}" y="{box_y + round(16 * scale):.1f}" '
+                    (f'  <rect x="{bx:.1f}" y="{box_y:.1f}" width="{box_w:.1f}" height="{box_h:.1f}" '
+                    f'rx="{min(8, pal.radius_px)}" fill="{panel_bg}" stroke="{fg_main}" stroke-width="1.5" />'),
+                    (f'  <rect x="{bx:.1f}" y="{box_y:.1f}" width="{box_w:.1f}" height="{round(24 * scale)}" '
+                    f'fill="url(#{hatch_id})" stroke="{rule_col}" stroke-width="1" />'),
+                    (f'  <text x="{bx + 10:.1f}" y="{box_y + round(16 * scale):.1f}" '
                     f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-                    f'fill="{line_primary}">MOD 0{idx + 1}</text>',
+                    f'fill="{line_primary}">MOD 0{idx + 1}</text>'),
                 ]
             )
             lbl_lines = _wrap_svg_text(node["label"], max_chars=16, max_lines=2)
@@ -1933,13 +2022,13 @@ def _render_technical_blueprint(
     for (kicker, main_val, sub_val), cx_txt in zip(tb_cols, col_starts, strict=False):
         parts.extend(
             [
-                f'  <text x="{cx_txt}" y="{draw_bot + round(23 * scale)}" font-family="{_esc(pal.font_heading)}" '
+                (f'  <text x="{cx_txt}" y="{draw_bot + round(23 * scale)}" font-family="{_esc(pal.font_heading)}" '
                 f'font-size="{round(9.5 * scale)}" font-weight="700" letter-spacing="0.06em" '
-                f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(kicker)}</text>',
-                f'  <text x="{cx_txt}" y="{draw_bot + round(44 * scale)}" font-family="{_esc(pal.font_body)}" '
-                f'font-size="{round(11.5 * scale)}" font-weight="600" fill="{fg_main}">{_esc(main_val[:34])}</text>',
-                f'  <text x="{cx_txt}" y="{draw_bot + round(64 * scale)}" font-family="{_esc(pal.font_mono)}" '
-                f'font-size="{round(9.5 * scale)}" fill="{fg_muted}">{_esc(sub_val[:38])}</text>',
+                f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(kicker)}</text>'),
+                (f'  <text x="{cx_txt}" y="{draw_bot + round(44 * scale)}" font-family="{_esc(pal.font_body)}" '
+                f'font-size="{round(11.5 * scale)}" font-weight="600" fill="{fg_main}">{_esc(main_val[:34])}</text>'),
+                (f'  <text x="{cx_txt}" y="{draw_bot + round(64 * scale)}" font-family="{_esc(pal.font_mono)}" '
+                f'font-size="{round(9.5 * scale)}" fill="{fg_muted}">{_esc(sub_val[:38])}</text>'),
             ]
         )
 
@@ -2050,13 +2139,13 @@ def _render_system_architecture(
 
         parts.extend(
             [
-                f'  <rect x="{cx:.1f}" y="{cy:.1f}" width="{cw:.1f}" height="{ch:.1f}" rx="{r}" '
-                f'fill="{fill_box}" stroke="{stroke_col}" stroke-width="1.2" />',
-                f'  <rect x="{cx:.1f}" y="{cy:.1f}" width="{cw:.1f}" height="4" '
-                f'fill="{pal.accent if is_anchor else pal.primary}" />',
-                f'  <text x="{cx + round(16 * scale):.1f}" y="{cy + round(30 * scale):.1f}" '
+                (f'  <rect x="{cx:.1f}" y="{cy:.1f}" width="{cw:.1f}" height="{ch:.1f}" rx="{r}" '
+                f'fill="{fill_box}" stroke="{stroke_col}" stroke-width="1.2" />'),
+                (f'  <rect x="{cx:.1f}" y="{cy:.1f}" width="{cw:.1f}" height="4" '
+                f'fill="{pal.accent if is_anchor else pal.primary}" />'),
+                (f'  <text x="{cx + round(16 * scale):.1f}" y="{cy + round(30 * scale):.1f}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
-                f'fill="{num_col}">0{idx + 1}</text>',
+                f'fill="{num_col}">0{idx + 1}</text>'),
             ]
         )
 
@@ -2067,11 +2156,11 @@ def _render_system_architecture(
         m_fg = pal.on_accent if is_anchor else (pal.on_dark if is_dark else best_contrast_text(pal.primary_tint, brand))
         parts.extend(
             [
-                f'  <rect x="{cx + cw - m_w - round(12 * scale):.1f}" y="{cy + round(15 * scale):.1f}" '
-                f'width="{m_w:.1f}" height="{round(22 * scale)}" rx="{min(6, r)}" fill="{m_fill}" />',
-                f'  <text x="{cx + cw - m_w / 2 - round(12 * scale):.1f}" y="{cy + round(30 * scale):.1f}" '
+                (f'  <rect x="{cx + cw - m_w - round(12 * scale):.1f}" y="{cy + round(15 * scale):.1f}" '
+                f'width="{m_w:.1f}" height="{round(22 * scale)}" rx="{min(6, r)}" fill="{m_fill}" />'),
+                (f'  <text x="{cx + cw - m_w / 2 - round(12 * scale):.1f}" y="{cy + round(30 * scale):.1f}" '
                 f'text-anchor="middle" font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" '
-                f'font-weight="700" fill="{m_fg}">{_esc(m_txt)}</text>',
+                f'font-weight="700" fill="{m_fg}">{_esc(m_txt)}</text>'),
             ]
         )
 
@@ -2108,13 +2197,7 @@ def _render_system_architecture(
         )
 
         # Orthogonal directional connectors between adjacent cards
-        if not use_2x2 and idx < len(nodes) - 1:
-            ax1 = cx + cw
-            ax2 = cx + cw + gap_x
-            ay = cy + ch / 2.0
-            parts.append(f'  <line x1="{ax1:.1f}" y1="{ay:.1f}" x2="{ax2 - 6:.1f}" y2="{ay:.1f}" stroke="{accent_line}" stroke-width="1.8" />')
-            parts.append(f'  <polygon points="{ax2 - 7:.1f},{ay - 4.5:.1f} {ax2:.1f},{ay:.1f} {ax2 - 7:.1f},{ay + 4.5:.1f}" fill="{accent_line}" />')
-        elif use_2x2 and col == 0:
+        if not use_2x2 and idx < len(nodes) - 1 or use_2x2 and col == 0:
             ax1 = cx + cw
             ax2 = cx + cw + gap_x
             ay = cy + ch / 2.0
@@ -2130,15 +2213,15 @@ def _render_system_architecture(
     )
     parts.extend(
         [
-            f'  <rect x="{pad}" y="{bus_y}" width="{grid_w}" height="{bus_h}" rx="{r}" '
-            f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />',
+            (f'  <rect x="{pad}" y="{bus_y}" width="{grid_w}" height="{bus_h}" rx="{r}" '
+            f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
             f'  <rect x="{pad}" y="{bus_y}" width="5" height="{bus_h}" fill="{pal.primary}" />',
-            f'  <text x="{pad + round(18 * scale)}" y="{bus_y + round(27 * scale)}" '
+            (f'  <text x="{pad + round(18 * scale)}" y="{bus_y + round(27 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
-            f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">GOVERNANCE</text>',
-            f'  <text x="{pad + round(112 * scale)}" y="{bus_y + round(27 * scale)}" '
+            f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">GOVERNANCE</text>'),
+            (f'  <text x="{pad + round(112 * scale)}" y="{bus_y + round(27 * scale)}" '
             f'font-family="{_esc(pal.font_body)}" font-size="{round(11.5 * scale)}" fill="{fg_main}">'
-            f'{_esc(certs[:76])}</text>',
+            f'{_esc(certs[:76])}</text>'),
         ]
     )
 
@@ -2230,12 +2313,12 @@ def _render_data_infographic(
         [
             f'  <rect x="{pad}" y="{body_top}" width="{kpi_w}" height="{hero_h}" rx="{r}" fill="{anchor_bg}" />',
             f'  <rect x="{pad}" y="{body_top}" width="{kpi_w}" height="4" fill="{pal.accent}" />',
-            f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(30 * scale)}" '
+            (f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(30 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-            f'letter-spacing="0.08em" fill="{pal.accent_ink_on_dark}">HEADLINE BENCHMARK</text>',
-            f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(74 * scale)}" '
+            f'letter-spacing="0.08em" fill="{pal.accent_ink_on_dark}">HEADLINE BENCHMARK</text>'),
+            (f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(74 * scale)}" '
             f'font-family="{_esc(pal.font_heading)}" font-size="{round(32 * scale)}" font-weight="700" '
-            f'fill="{anchor_fg}">{_esc(metrics[0]["value"][:14])}</text>',
+            f'fill="{anchor_fg}">{_esc(metrics[0]["value"][:14])}</text>'),
         ]
     )
     m0_lines = _wrap_svg_text(metrics[0]["label"], max_chars=28, max_lines=2)
@@ -2263,11 +2346,11 @@ def _render_data_infographic(
             sx = pad + idx * (sub_w + sub_gap)
             parts.extend(
                 [
-                    f'  <rect x="{sx:.1f}" y="{sub_top}" width="{sub_w:.1f}" height="{sub_h}" rx="{r}" '
-                    f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />',
-                    f'  <text x="{sx + round(14 * scale):.1f}" y="{sub_top + round(36 * scale)}" '
+                    (f'  <rect x="{sx:.1f}" y="{sub_top}" width="{sub_w:.1f}" height="{sub_h}" rx="{r}" '
+                    f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
+                    (f'  <text x="{sx + round(14 * scale):.1f}" y="{sub_top + round(36 * scale)}" '
                     f'font-family="{_esc(pal.font_heading)}" font-size="{round(18 * scale)}" font-weight="700" '
-                    f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(m_item["value"][:12])}</text>',
+                    f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(m_item["value"][:12])}</text>'),
                 ]
             )
             ml = _wrap_svg_text(m_item["label"], max_chars=15, max_lines=2)
@@ -2288,14 +2371,14 @@ def _render_data_infographic(
     # Comparative Horizontal Bar Panel (real brand nodes + data_series colors)
     parts.extend(
         [
-            f'  <rect x="{chart_x}" y="{chart_y}" width="{chart_w}" height="{chart_h}" rx="{r}" '
-            f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />',
-            f'  <text x="{chart_x + round(20 * scale)}" y="{chart_y + round(28 * scale)}" '
+            (f'  <rect x="{chart_x}" y="{chart_y}" width="{chart_w}" height="{chart_h}" rx="{r}" '
+            f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
+            (f'  <text x="{chart_x + round(20 * scale)}" y="{chart_y + round(28 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-            f'letter-spacing="0.08em" fill="{fg_muted}">VERIFIED OPERATIONAL PROOF</text>',
-            f'  <line x1="{chart_x + round(20 * scale)}" y1="{chart_y + round(40 * scale)}" '
+            f'letter-spacing="0.08em" fill="{fg_muted}">VERIFIED OPERATIONAL PROOF</text>'),
+            (f'  <line x1="{chart_x + round(20 * scale)}" y1="{chart_y + round(40 * scale)}" '
             f'x2="{chart_x + chart_w - round(20 * scale)}" y2="{chart_y + round(40 * scale)}" '
-            f'stroke="{rule_col}" stroke-width="1" />',
+            f'stroke="{rule_col}" stroke-width="1" />'),
         ]
     )
 
@@ -2318,16 +2401,16 @@ def _render_data_infographic(
 
         parts.extend(
             [
-                f'  <text x="{bar_left}" y="{ry + round(12 * scale):.1f}" '
+                (f'  <text x="{bar_left}" y="{ry + round(12 * scale):.1f}" '
                 f'font-family="{_esc(pal.font_heading)}" font-size="{round(12 * scale)}" font-weight="600" '
-                f'fill="{fg_main}">{_esc(item["label"][:32])}</text>',
-                f'  <text x="{bar_left + bar_max_w}" y="{ry + round(12 * scale):.1f}" text-anchor="end" '
+                f'fill="{fg_main}">{_esc(item["label"][:32])}</text>'),
+                (f'  <text x="{bar_left + bar_max_w}" y="{ry + round(12 * scale):.1f}" text-anchor="end" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11.5 * scale)}" font-weight="700" '
-                f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(item["metric"][:18])}</text>',
-                f'  <rect x="{bar_left}" y="{ry + round(20 * scale):.1f}" width="{bar_max_w}" height="{bar_h}" '
-                f'rx="{min(4, r)}" fill="{track_col}" />',
-                f'  <rect x="{bar_left}" y="{ry + round(20 * scale):.1f}" width="{bar_w}" height="{bar_h}" '
-                f'rx="{min(4, r)}" fill="{bar_col}" />',
+                f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(item["metric"][:18])}</text>'),
+                (f'  <rect x="{bar_left}" y="{ry + round(20 * scale):.1f}" width="{bar_max_w}" height="{bar_h}" '
+                f'rx="{min(4, r)}" fill="{track_col}" />'),
+                (f'  <rect x="{bar_left}" y="{ry + round(20 * scale):.1f}" width="{bar_w}" height="{bar_h}" '
+                f'rx="{min(4, r)}" fill="{bar_col}" />'),
             ]
         )
 
@@ -2393,12 +2476,12 @@ def _render_social_card(
         parts.extend(
             [
                 f'  <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{round(motif_h * 0.56)}" fill="{pal.primary}" />',
-                f'  <polygon points="{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.18)} '
+                (f'  <polygon points="{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.18)} '
                 f'{motif_x + round(motif_w * 0.86)},{motif_y + round(motif_h * 0.48)} '
-                f'{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.82)}" fill="{pal.dark_surface}" />',
-                f'  <polygon points="{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.34)} '
+                f'{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.82)}" fill="{pal.dark_surface}" />'),
+                (f'  <polygon points="{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.34)} '
                 f'{motif_x + round(motif_w * 0.68)},{motif_y + round(motif_h * 0.48)} '
-                f'{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.64)}" fill="{pal.primary}" />',
+                f'{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.64)}" fill="{pal.primary}" />'),
             ]
         )
     elif is_transport_or_logistics_brand(brand):
@@ -2414,12 +2497,12 @@ def _render_social_card(
         sq = round(rad_base * 1.7)
         parts.extend(
             [
-                f'  <line x1="{motif_x + 16}" y1="{my:.1f}" x2="{motif_x + motif_w - 16}" y2="{my:.1f}" '
-                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />',
-                f'  <line x1="{mx:.1f}" y1="{motif_y + 16}" x2="{mx:.1f}" y2="{motif_y + motif_h - 16}" '
-                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />',
-                f'  <rect x="{mx - sq / 2:.1f}" y="{my - sq / 2:.1f}" width="{sq}" height="{sq}" '
-                f'fill="none" stroke="{fg_main}" stroke-width="2" />',
+                (f'  <line x1="{motif_x + 16}" y1="{my:.1f}" x2="{motif_x + motif_w - 16}" y2="{my:.1f}" '
+                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'),
+                (f'  <line x1="{mx:.1f}" y1="{motif_y + 16}" x2="{mx:.1f}" y2="{motif_y + motif_h - 16}" '
+                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'),
+                (f'  <rect x="{mx - sq / 2:.1f}" y="{my - sq / 2:.1f}" width="{sq}" height="{sq}" '
+                f'fill="none" stroke="{fg_main}" stroke-width="2" />'),
                 f'  <circle cx="{mx:.1f}" cy="{my:.1f}" r="{rad_base * 0.52:.1f}" fill="none" stroke="{pal.primary}" stroke-width="2" />',
                 f'  <rect x="{mx + sq / 2 - 18:.1f}" y="{my - sq / 2:.1f}" width="18" height="18" fill="{pal.accent}" />',
             ]
@@ -2450,9 +2533,9 @@ def _render_social_card(
     parts.extend(
         [
             f'  <rect x="{pad}" y="{kicker_y - round(10 * scale)}" width="{round(22 * scale)}" height="3" fill="{pal.accent}" />',
-            f'  <text x="{pad + round(30 * scale)}" y="{kicker_y}" font-family="{_esc(pal.font_mono)}" '
+            (f'  <text x="{pad + round(30 * scale)}" y="{kicker_y}" font-family="{_esc(pal.font_mono)}" '
             f'font-size="{round(10.5 * scale)}" font-weight="700" letter-spacing="0.1em" '
-            f'fill="{fg_muted}">{_esc(plan.kicker[:34])}</text>',
+            f'fill="{fg_muted}">{_esc(plan.kicker[:34])}</text>'),
         ]
     )
 
@@ -2498,11 +2581,11 @@ def _render_social_card(
     parts.extend(
         [
             f'  <rect x="{pad}" y="{badge_y}" width="{badge_w}" height="{round(34 * scale)}" rx="{min(8, r)}" fill="{pal.accent}" />',
-            f'  <text x="{pad + round(14 * scale)}" y="{badge_y + round(21 * scale)}" '
+            (f'  <text x="{pad + round(14 * scale)}" y="{badge_y + round(21 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
-            f'fill="{pal.on_accent}">{_esc(badge_txt)}</text>',
-            f'  <text x="{pad}" y="{H - round(16 * scale)}" font-family="{_esc(pal.font_mono)}" '
-            f'font-size="{round(10 * scale)}" fill="{fg_muted}">{_esc(_extract_domain(brand.source_url) or brand.brand_id)}</text>',
+            f'fill="{pal.on_accent}">{_esc(badge_txt)}</text>'),
+            (f'  <text x="{pad}" y="{H - round(16 * scale)}" font-family="{_esc(pal.font_mono)}" '
+            f'font-size="{round(10 * scale)}" fill="{fg_muted}">{_esc(_extract_domain(brand.source_url) or brand.brand_id)}</text>'),
         ]
     )
 
@@ -2531,14 +2614,14 @@ def _render_logo_lockup(
 
     parts: list[str] = [
         f'  <rect width="{W}" height="{H}" fill="{bg}" />',
-        f'  <text x="{pad}" y="{pad + round(14 * scale)}" font-family="{_esc(pal.font_mono)}" '
+        (f'  <text x="{pad}" y="{pad + round(14 * scale)}" font-family="{_esc(pal.font_mono)}" '
         f'font-size="{round(10 * scale)}" font-weight="700" letter-spacing="0.1em" fill="{fg_muted}">'
-        f'{_esc(plan.kicker[:44])}</text>',
-        f'  <text x="{W - pad}" y="{pad + round(14 * scale)}" text-anchor="end" '
+        f'{_esc(plan.kicker[:44])}</text>'),
+        (f'  <text x="{W - pad}" y="{pad + round(14 * scale)}" text-anchor="end" '
         f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">'
-        f'{_esc(ctx.style_archetype)} · radius {pal.radius_px}px</text>',
-        f'  <line x1="{pad}" y1="{pad + round(26 * scale)}" x2="{W - pad}" y2="{pad + round(26 * scale)}" '
-        f'stroke="{rule_col}" stroke-width="1" />',
+        f'{_esc(ctx.style_archetype)} · radius {pal.radius_px}px</text>'),
+        (f'  <line x1="{pad}" y1="{pad + round(26 * scale)}" x2="{W - pad}" y2="{pad + round(26 * scale)}" '
+        f'stroke="{rule_col}" stroke-width="1" />'),
     ]
 
     # Dual Light & Dark Surface Lockup Panels
@@ -2569,21 +2652,21 @@ def _render_logo_lockup(
     l_mid_y = ly + ph / 2.0
     parts.extend(
         [
-            f'  <rect x="{lx:.1f}" y="{ly:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="{r}" '
-            f'fill="{pal.background}" stroke="{pal.border}" stroke-width="1.2" />',
-            f'  <text x="{lx + round(16 * scale):.1f}" y="{ly + round(22 * scale):.1f}" '
+            (f'  <rect x="{lx:.1f}" y="{ly:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="{r}" '
+            f'fill="{pal.background}" stroke="{pal.border}" stroke-width="1.2" />'),
+            (f'  <text x="{lx + round(16 * scale):.1f}" y="{ly + round(22 * scale):.1f}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-            f'fill="{pal.text_secondary}">LIGHT SURFACE  ·  {pal.background}</text>',
+            f'fill="{pal.text_secondary}">LIGHT SURFACE  ·  {pal.background}</text>'),
             # Clearspace dashed box
-            f'  <rect x="{lx + round(22 * scale):.1f}" y="{l_mid_y - round(34 * scale):.1f}" '
+            (f'  <rect x="{lx + round(22 * scale):.1f}" y="{l_mid_y - round(34 * scale):.1f}" '
             f'width="{pw - round(44 * scale):.1f}" height="{round(68 * scale)}" '
-            f'fill="none" stroke="{pal.border}" stroke-width="1" stroke-dasharray="4,4" />',
+            f'fill="none" stroke="{pal.border}" stroke-width="1" stroke-dasharray="4,4" />'),
             f"  {inline_brand_mark_group(brand, l_mark_col, lx + round(36 * scale), l_mid_y - mark_sz / 2.0, mark_sz, accent_color=pal.accent, surface_bg=pal.background)}",
-            f'  <text x="{lx + round(48 * scale) + mark_sz:.1f}" y="{l_mid_y + round(9 * scale):.1f}" '
+            (f'  <text x="{lx + round(48 * scale) + mark_sz:.1f}" y="{l_mid_y + round(9 * scale):.1f}" '
             f'font-family="{_esc(word_font)}" font-size="{word_sz}" font-weight="700" '
-            f'letter-spacing="-0.02em" fill="{pal.text_primary}">{_esc(brand.identity.name[:24])}</text>',
-            f'  <text x="{lx + pw - round(16 * scale):.1f}" y="{ly + ph - round(14 * scale):.1f}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(9 * scale)}" fill="{pal.text_secondary}">CLEARSPACE ≥ 1x MARK</text>',
+            f'letter-spacing="-0.02em" fill="{pal.text_primary}">{_esc(brand.identity.name[:24])}</text>'),
+            (f'  <text x="{lx + pw - round(16 * scale):.1f}" y="{ly + ph - round(14 * scale):.1f}" text-anchor="end" '
+            f'font-family="{_esc(pal.font_mono)}" font-size="{round(9 * scale)}" fill="{pal.text_secondary}">CLEARSPACE ≥ 1x MARK</text>'),
         ]
     )
 
@@ -2593,20 +2676,20 @@ def _render_logo_lockup(
     d_mid_y = dy + ph / 2.0
     parts.extend(
         [
-            f'  <rect x="{dx:.1f}" y="{dy:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="{r}" '
-            f'fill="{pal.dark_surface}" stroke="{pal.dark_border}" stroke-width="1.2" />',
-            f'  <text x="{dx + round(16 * scale):.1f}" y="{dy + round(22 * scale):.1f}" '
+            (f'  <rect x="{dx:.1f}" y="{dy:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="{r}" '
+            f'fill="{pal.dark_surface}" stroke="{pal.dark_border}" stroke-width="1.2" />'),
+            (f'  <text x="{dx + round(16 * scale):.1f}" y="{dy + round(22 * scale):.1f}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-            f'fill="{pal.dark_muted}">DARK SURFACE  ·  {pal.dark_surface}</text>',
-            f'  <rect x="{dx + round(22 * scale):.1f}" y="{d_mid_y - round(34 * scale):.1f}" '
+            f'fill="{pal.dark_muted}">DARK SURFACE  ·  {pal.dark_surface}</text>'),
+            (f'  <rect x="{dx + round(22 * scale):.1f}" y="{d_mid_y - round(34 * scale):.1f}" '
             f'width="{pw - round(44 * scale):.1f}" height="{round(68 * scale)}" '
-            f'fill="none" stroke="{pal.dark_border}" stroke-width="1" stroke-dasharray="4,4" />',
+            f'fill="none" stroke="{pal.dark_border}" stroke-width="1" stroke-dasharray="4,4" />'),
             f"  {inline_brand_mark_group(brand, d_mark_col, dx + round(36 * scale), d_mid_y - mark_sz / 2.0, mark_sz, accent_color=pal.accent, surface_bg=pal.dark_surface)}",
-            f'  <text x="{dx + round(48 * scale) + mark_sz:.1f}" y="{d_mid_y + round(9 * scale):.1f}" '
+            (f'  <text x="{dx + round(48 * scale) + mark_sz:.1f}" y="{d_mid_y + round(9 * scale):.1f}" '
             f'font-family="{_esc(word_font)}" font-size="{word_sz}" font-weight="700" '
-            f'letter-spacing="-0.02em" fill="{pal.on_dark}">{_esc(brand.identity.name[:24])}</text>',
-            f'  <text x="{dx + pw - round(16 * scale):.1f}" y="{dy + ph - round(14 * scale):.1f}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(9 * scale)}" fill="{pal.dark_muted}">INVERTED POLARITY</text>',
+            f'letter-spacing="-0.02em" fill="{pal.on_dark}">{_esc(brand.identity.name[:24])}</text>'),
+            (f'  <text x="{dx + pw - round(16 * scale):.1f}" y="{dy + ph - round(14 * scale):.1f}" text-anchor="end" '
+            f'font-family="{_esc(pal.font_mono)}" font-size="{round(9 * scale)}" fill="{pal.dark_muted}">INVERTED POLARITY</text>'),
         ]
     )
 
@@ -2629,15 +2712,15 @@ def _render_logo_lockup(
         parts.extend(
             [
                 f'  <rect x="{sx:.1f}" y="{sw_top}" width="{sw_w:.1f}" height="{sw_h}" rx="{min(6, r)}" fill="{hx}" />',
-                f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(22 * scale)}" '
+                (f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(22 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(8.5 * scale)}" font-weight="700" '
-                f'fill="{fg_hx}">{role_lbl}</text>',
-                f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(42 * scale)}" '
+                f'fill="{fg_hx}">{role_lbl}</text>'),
+                (f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(42 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
-                f'fill="{fg_hx}">{hx}</text>',
-                f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(58 * scale)}" '
+                f'fill="{fg_hx}">{hx}</text>'),
+                (f'  <text x="{sx + round(10 * scale):.1f}" y="{sw_top + round(58 * scale)}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(8.5 * scale)}" '
-                f'fill="{fg_hx}">{ratio:.1f}:1</text>',
+                f'fill="{fg_hx}">{ratio:.1f}:1</text>'),
             ]
         )
 
@@ -2646,20 +2729,20 @@ def _render_logo_lockup(
     ty_w = inner_w - sw_strip_w - round(20 * scale)
     parts.extend(
         [
-            f'  <rect x="{ty_x:.1f}" y="{sw_top}" width="{ty_w:.1f}" height="{sw_h}" rx="{min(6, r)}" '
-            f'fill="{pal.dark_card if is_dark else pal.surface}" stroke="{rule_col}" stroke-width="1" />',
-            f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(24 * scale)}" '
+            (f'  <rect x="{ty_x:.1f}" y="{sw_top}" width="{ty_w:.1f}" height="{sw_h}" rx="{min(6, r)}" '
+            f'fill="{pal.dark_card if is_dark else pal.surface}" stroke="{rule_col}" stroke-width="1" />'),
+            (f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(24 * scale)}" '
             f'font-family="{_esc(pal.font_heading)}" font-size="{round(12 * scale)}" font-weight="700" '
-            f'fill="{fg_main}">Display: {_esc(pal.heading_font_label[:22])}</text>',
-            f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(43 * scale)}" '
+            f'fill="{fg_main}">Display: {_esc(pal.heading_font_label[:22])}</text>'),
+            (f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(43 * scale)}" '
             f'font-family="{_esc(pal.font_body)}" font-size="{round(11 * scale)}" '
-            f'fill="{fg_muted}">Body: {_esc(pal.body_font_label[:24])}</text>',
-            f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(59 * scale)}" '
+            f'fill="{fg_muted}">Body: {_esc(pal.body_font_label[:24])}</text>'),
+            (f'  <text x="{ty_x + round(14 * scale):.1f}" y="{sw_top + round(59 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" '
-            f'fill="{fg_muted}">Mono: {_esc(pal.mono_font_label[:22])}</text>',
-            f'  <text x="{pad}" y="{H - round(12 * scale)}" font-family="{_esc(pal.font_mono)}" '
+            f'fill="{fg_muted}">Mono: {_esc(pal.mono_font_label[:22])}</text>'),
+            (f'  <text x="{pad}" y="{H - round(12 * scale)}" font-family="{_esc(pal.font_mono)}" '
             f'font-size="{round(9.5 * scale)}" fill="{fg_muted}">'
-            f'{_esc(brand.identity.name)}  ·  Primary {pal.primary}  ·  Accent {pal.accent}</text>',
+            f'{_esc(brand.identity.name)}  ·  Primary {pal.primary}  ·  Accent {pal.accent}</text>'),
         ]
     )
 
@@ -2705,7 +2788,8 @@ def _deep_sanitize_svg(brand: BrandMaster, svg_content: str) -> str:
             try:
                 if hx == bad_norm or delta_e_00(hx, bad_norm) <= 2.2:
                     return _norm_hex(c.text_primary) if bad_norm == "#000000" else _norm_hex(c.primary)
-            except Exception:
+            except (ValueError, TypeError) as exc:
+                logger.debug("Skipping hex remediation check for %s vs %s: %s", hx, bad_norm, exc)
                 continue
         return match.group(0)
 
@@ -2780,36 +2864,176 @@ def _verify_svg_contrast(pal: _SvgPalette, surface_theme: Literal["light", "dark
 
 
 # ---------------------------------------------------------------------------
-# 6. Public Entrypoint — `generate_branded_svg`
+# 6. Public Entrypoints — Plan, Refine, Render & `generate_branded_svg`
 # ---------------------------------------------------------------------------
 
 
-def generate_branded_svg(
+def plan_branded_svg_scene(
     brand: BrandMaster,
     prompt: str,
     *,
     category: SvgCategory = "auto",
-    aspect_ratio: str = "16:10",
     surface_theme: Literal["auto", "light", "dark"] = "auto",
-    asset_id: str | None = None,
-    output_dir: str | Path | None = None,
     model_override: str | None = None,
     brand_path: str | Path | None = None,
-    record_memory: bool = True,
-) -> GeneratedSvgAsset:
-    """Generate, sanitize, DESIGN.md-lint, and CIEDE2000-verify a publication-grade branded SVG asset."""
-    ctx = build_brand_design_context(brand, brand_path=brand_path, query=prompt)
-    pal = _compile_svg_palette(brand, ctx)
+    ctx: BrandDesignContext | None = None,
+) -> tuple[SvgScenePlan, str, str]:
+    """Plan a structured `SvgScenePlan` for Plan Gate preview before vector rendering."""
+    resolved_ctx = ctx or build_brand_design_context(brand, brand_path=brand_path, query=prompt)
     resolved_category = route_svg_category(brand, prompt, requested=category)
-    width, height = _resolve_viewbox(aspect_ratio)
-    plan, model_used, mode = plan_svg_scene(
+    return plan_svg_scene(
         brand=brand,
-        ctx=ctx,
+        ctx=resolved_ctx,
         prompt=prompt,
         category=resolved_category,
         surface_theme=surface_theme,
         model_override=model_override,
     )
+
+
+def _scrub_scene_plan_text(brand: BrandMaster, ctx: BrandDesignContext, text: str) -> str:
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    for bad_phrase in ctx.voice_guardrails.get("banned_phrases", []):
+        if bad_phrase and bad_phrase.strip():
+            cleaned = re.sub(rf"\b{re.escape(bad_phrase.strip())}\b", "verified", cleaned, flags=re.IGNORECASE)
+    for bad_hex in ctx.avoid_colors:
+        if bad_hex and bad_hex.strip():
+            cleaned = re.sub(re.escape(bad_hex.strip()), "", cleaned, flags=re.IGNORECASE)
+    safe_font = _resolve_non_avoided_font_name(brand, "heading")
+    for bad_font in ctx.avoid_fonts:
+        if bad_font and bad_font.strip():
+            cleaned = re.sub(rf"\b{re.escape(bad_font.strip())}\b", safe_font, cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip(" ·,-")
+
+
+def refine_svg_scene_plan(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    plan: SvgScenePlan,
+    directives: list[dict[str, Any]],
+    human_feedback: str = "",
+    *,
+    model_override: str | None = None,
+) -> SvgScenePlan:
+    """Surgically refine an `SvgScenePlan` from Vision QA directives or human feedback (live Gemini + offline fallback)."""
+    from src.agents.gemini_client import generate_structured, is_gemini_configured
+
+    model_name = model_override or DEFAULT_SVG_PLANNER_MODEL
+    if is_gemini_configured():
+        avoid_colors_str = ", ".join(ctx.avoid_colors) or "none"
+        avoid_fonts_str = ", ".join(ctx.avoid_fonts) or "none"
+        system_prompt = (
+            f"You are the Neon SVG Studio art director refining an `SvgScenePlan` for {brand.identity.name}. "
+            f"Address only the targeted Vision QA directives and human feedback while keeping category='{plan.category}' "
+            f"unless explicitly changed. Keep title <= 8 crisp words, subtitle <= 14 words, and 3-4 concrete nodes "
+            f"with keys 'label', 'metric', 'detail'. Never emit banned phrases "
+            f"({', '.join(ctx.voice_guardrails.get('banned_phrases', [])[:8]) or 'none'}), "
+            f"rejected colors ({avoid_colors_str}), or rejected fonts ({avoid_fonts_str})."
+        )
+        user_prompt = (
+            f"Current SvgScenePlan:\n{plan.model_dump_json(indent=2)}\n\n"
+            f"QA Directives:\n{directives}\n\n"
+            f"Human Feedback: {human_feedback or 'None'}\n\n"
+            f"Verified Metrics: {ctx.verified_metrics[:4]}"
+        )
+        refined = generate_structured(
+            model_name=model_name,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            schema=SvgScenePlan,
+            temperature=0.2,
+        )
+        if isinstance(refined, SvgScenePlan):
+            if not refined.nodes or len(refined.nodes) < 3:
+                refined.nodes = list(plan.nodes)
+            refined.title = _scrub_scene_plan_text(brand, ctx, refined.title) or plan.title
+            refined.subtitle = _scrub_scene_plan_text(brand, ctx, refined.subtitle) or plan.subtitle
+            refined.callout_label = _scrub_scene_plan_text(brand, ctx, refined.callout_label) or plan.callout_label
+            return refined
+
+    updated = plan.model_copy(deep=True)
+    directive_blob = " ".join(
+        str(d.get("description") or d.get("message") or d.get("remediation") or d.get("instruction") or "")
+        for d in (directives or [])
+        if isinstance(d, dict)
+    ).lower()
+    feedback_clean = _scrub_scene_plan_text(brand, ctx, human_feedback)
+    combined_lower = f"{directive_blob} {feedback_clean.lower()}"
+
+    if any(k in combined_lower for k in ("dark mode", "dark theme", "dark surface", "switch to dark")):
+        updated.surface_theme = "dark"
+    elif any(k in combined_lower for k in ("light mode", "light theme", "light canvas", "switch to light")):
+        updated.surface_theme = "light"
+
+    if any(k in combined_lower for k in ("overflow", "shorter", "concise", "headline", "crowding", "clip")):
+        words = updated.title.split()
+        if len(words) > 6:
+            updated.title = " ".join(words[:6]).rstrip(",;:-—")
+        sub_words = updated.subtitle.split()
+        if len(sub_words) > 12:
+            updated.subtitle = " ".join(sub_words[:12]).rstrip(",;:-—")
+
+    if ctx.verified_metrics and (not updated.accent_metric or "metric" in combined_lower):
+        updated.accent_metric = ctx.verified_metrics[0]["value"]
+        updated.callout_label = ctx.verified_metrics[0]["label"][:48]
+
+    for directive in directives or []:
+        if not isinstance(directive, dict):
+            continue
+        field_name = str(directive.get("field") or directive.get("target") or "").strip()
+        val = directive.get("replacement") or directive.get("value")
+        if field_name in {"title", "subtitle", "kicker", "accent_metric", "callout_label", "visual_motif"} and isinstance(val, str) and val.strip():
+            setattr(updated, field_name, _scrub_scene_plan_text(brand, ctx, val))
+
+    if feedback_clean and not any(
+        k in feedback_clean.lower()
+        for k in ("dark mode", "dark theme", "light mode", "light theme")
+    ):
+        if any(k in feedback_clean.lower() for k in ("title", "headline")):
+            cleaned_title = _clean_prompt_to_headline(feedback_clean, brand)
+            if cleaned_title:
+                updated.title = cleaned_title
+        else:
+            updated.subtitle = feedback_clean[:108]
+
+    updated.title = _scrub_scene_plan_text(brand, ctx, updated.title) or plan.title
+    updated.subtitle = _scrub_scene_plan_text(brand, ctx, updated.subtitle) or plan.subtitle
+    updated.kicker = _scrub_scene_plan_text(brand, ctx, updated.kicker) or plan.kicker
+    updated.callout_label = _scrub_scene_plan_text(brand, ctx, updated.callout_label) or plan.callout_label
+    normalized_nodes: list[dict[str, str]] = []
+    for idx, node in enumerate(updated.nodes[:4]):
+        normalized_nodes.append(
+            {
+                "label": _scrub_scene_plan_text(brand, ctx, str(node.get("label") or f"Stage 0{idx + 1}"))[:38],
+                "metric": _scrub_scene_plan_text(brand, ctx, str(node.get("metric") or f"0{idx + 1}"))[:20],
+                "detail": _scrub_scene_plan_text(brand, ctx, str(node.get("detail") or ""))[:88],
+            }
+        )
+    if len(normalized_nodes) >= 3:
+        updated.nodes = normalized_nodes
+    return updated
+
+
+def render_branded_svg_from_plan(
+    brand: BrandMaster,
+    plan: SvgScenePlan,
+    prompt: str = "",
+    *,
+    aspect_ratio: str = "16:10",
+    asset_id: str | None = None,
+    output_dir: str | Path | None = None,
+    model_used: str = DEFAULT_SVG_PLANNER_MODEL,
+    mode: str = "deterministic_studio_svg",
+    brand_path: str | Path | None = None,
+    ctx: BrandDesignContext | None = None,
+    record_memory: bool = True,
+) -> GeneratedSvgAsset:
+    """Render, sanitize, lint, rasterize, and pixel-audit a branded SVG asset from a planned `SvgScenePlan`."""
+    resolved_prompt = (prompt or plan.title or brand.identity.name).strip()
+    resolved_ctx = ctx or build_brand_design_context(brand, brand_path=brand_path, query=resolved_prompt)
+    pal = _compile_svg_palette(brand, resolved_ctx)
+    resolved_category = plan.category
+    width, height = _resolve_viewbox(aspect_ratio)
 
     resolved_asset_id = asset_id or f"svg-{brand.brand_id}-{resolved_category[:6]}-{uuid.uuid4().hex[:8]}"
     uid = re.sub(r"[^a-zA-Z0-9_-]", "", resolved_asset_id)[-12:] or uuid.uuid4().hex[:8]
@@ -2822,7 +3046,7 @@ def generate_branded_svg(
         "social_card": _render_social_card,
         "logo_lockup": _render_logo_lockup,
     }
-    raw_svg = renderers[resolved_category](brand, ctx, pal, plan, width, height, uid)
+    raw_svg = renderers[resolved_category](brand, resolved_ctx, pal, plan, width, height, uid)
 
     # Mandatory Sanitization + DESIGN.md Lint + Auto-Remediation Loop
     svg_markup = _deep_sanitize_svg(brand, raw_svg)
@@ -2835,7 +3059,7 @@ def generate_branded_svg(
             brand, svg_markup, artifact_label=f"{resolved_asset_id}.svg"
         )
 
-    seb_passed, _seb_findings = _evaluate_svg_sebastian_rules(brand, ctx, svg_markup)
+    seb_passed, _seb_findings = _evaluate_svg_sebastian_rules(brand, resolved_ctx, svg_markup)
     contrast_ok = _verify_svg_contrast(pal, plan.surface_theme)
 
     # Write SVG to disk
@@ -2849,12 +3073,38 @@ def generate_branded_svg(
     try:
         rel = out_path.resolve().relative_to(DEFAULT_OUTPUT_DIR.resolve())
         svg_url = f"/outputs/{rel.as_posix()}"
-    except Exception:
+    except ValueError:
         svg_url = f"/outputs/assets/{out_path.name}"
+
+    # Rasterize SVG preview to PNG & run deterministic Pillow pixel audit for Vision QA
+    raster_preview_path: str | None = None
+    raster_preview_url: str | None = None
+    vision_qa: dict[str, Any] = {}
+    try:
+        png_path = rasterize_svg_to_png(out_path, width=1024)
+        if png_path is not None and png_path.is_file():
+            raster_preview_path = str(png_path)
+            try:
+                rel_png = png_path.resolve().relative_to(DEFAULT_OUTPUT_DIR.resolve())
+                raster_preview_url = f"/outputs/{rel_png.as_posix()}"
+            except ValueError:
+                raster_preview_url = f"/outputs/assets/{png_path.name}"
+            pixel_audit = audit_raster_image_pixels(
+                png_path,
+                avoid_hexes=resolved_ctx.avoid_colors,
+            )
+            vision_qa = {
+                "pixel_audit": pixel_audit.model_dump(mode="json"),
+                "passed": pixel_audit.passed,
+                "score": pixel_audit.score,
+                "issues": list(pixel_audit.issues),
+            }
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("SVG raster preview / pixel audit skipped for %s: %s", out_path, exc)
 
     enriched = build_enriched_visual_prompt(
         brand,
-        prompt,
+        resolved_prompt,
         kind=f"svg_{resolved_category}",
         surface_theme=plan.surface_theme,
     )
@@ -2884,8 +3134,8 @@ def generate_branded_svg(
                     f"— DESIGN.md lint {lint_report.score}/100, Sebastian rules={'PASS' if seb_passed else 'FAIL'}."
                 ),
             )
-        except Exception:
-            pass
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("Qontext artifact memory recording skipped for %s: %s", resolved_asset_id, exc)
 
     return GeneratedSvgAsset(
         asset_id=resolved_asset_id,
@@ -2900,8 +3150,51 @@ def generate_branded_svg(
         svg_path=str(out_path),
         svg_url=svg_url,
         svg_markup=svg_markup,
+        raster_preview_path=raster_preview_path,
+        raster_preview_url=raster_preview_url,
+        vision_qa=vision_qa,
+        scene_plan=plan.model_dump(mode="json"),
         tokens_bound=tokens_bound,
         design_md_lint=lint_report.model_dump(mode="json"),
         sebastian_rules_passed=seb_passed,
         contrast_verified=contrast_ok,
+    )
+
+
+def generate_branded_svg(
+    brand: BrandMaster,
+    prompt: str,
+    *,
+    category: SvgCategory = "auto",
+    aspect_ratio: str = "16:10",
+    surface_theme: Literal["auto", "light", "dark"] = "auto",
+    asset_id: str | None = None,
+    output_dir: str | Path | None = None,
+    model_override: str | None = None,
+    brand_path: str | Path | None = None,
+    record_memory: bool = True,
+) -> GeneratedSvgAsset:
+    """Generate, sanitize, DESIGN.md-lint, rasterize, and CIEDE2000-verify a publication-grade branded SVG asset."""
+    ctx = build_brand_design_context(brand, brand_path=brand_path, query=prompt)
+    plan, model_used, mode = plan_branded_svg_scene(
+        brand=brand,
+        prompt=prompt,
+        category=category,
+        surface_theme=surface_theme,
+        model_override=model_override,
+        brand_path=brand_path,
+        ctx=ctx,
+    )
+    return render_branded_svg_from_plan(
+        brand=brand,
+        plan=plan,
+        prompt=prompt,
+        aspect_ratio=aspect_ratio,
+        asset_id=asset_id,
+        output_dir=output_dir,
+        model_used=model_used,
+        mode=mode,
+        brand_path=brand_path,
+        ctx=ctx,
+        record_memory=record_memory,
     )

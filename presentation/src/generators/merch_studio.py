@@ -31,14 +31,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from src.security import (
-    SVG_XML_PARSE_ERROR,
-    parse_svg_xml_safely,
-    register_svg_namespace,
-    sanitize_svg_security,
-    svg_xml_tostring,
-)
-
 from src.agents.gemini_client import (
     MODEL_FALLBACKS,
     NANO_BANANA_2_1_TOOL_MODEL,
@@ -46,6 +38,12 @@ from src.agents.gemini_client import (
     is_gemini_configured,
 )
 from src.agents.nodes.visual_editor import ensure_brand_logo_assets
+from src.assets.base_catalog import (
+    BaseTemplateEntry,
+    PrintZoneSpec,
+    compose_base_template_preview,
+    resolve_base_template,
+)
 from src.context.qontext_client import record_artifact_memory
 from src.design_tools.brand_context import (
     BrandDesignContext,
@@ -66,8 +64,22 @@ from src.design_tools.design_md import (
     lint_svg_against_design_md,
     sanitize_svg_tokens,
 )
+from src.design_tools.rasterizer import (
+    audit_raster_image_pixels,
+    ensure_brand_logo_pngs,
+)
 from src.design_tools.sebastian_tokens import SebastianRule, evaluate_sebastian_rules
 from src.models.brand import BrandMaster
+from src.security import (
+    SVG_XML_PARSE_ERROR,
+    parse_svg_xml_safely,
+    register_svg_namespace,
+    resolve_contained_path,
+    resolve_safe_asset_path,
+    sanitize_svg_security,
+    svg_xml_tostring,
+    validate_safe_slug,
+)
 
 logger = logging.getLogger(__name__)
 NANO_BANANA_2_1_MODEL = NANO_BANANA_2_1_TOOL_MODEL
@@ -164,7 +176,7 @@ class MerchItemResult(BaseModel):
     title: str
     tagline_or_copy: str
     model: str
-    mode: Literal["gemini_live", "studio_vector_mockup"]
+    mode: Literal["gemini_live", "studio_vector_mockup", "base_template_composite"]
     surface_theme: Literal["dark", "light"]
     production_spec: MerchProductionSpec
     prompt_applied: str
@@ -173,6 +185,19 @@ class MerchItemResult(BaseModel):
     svg_markup: str | None = None
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
     sebastian_rules_passed: bool = True
+    base_template_id: str | None = None
+    base_template_url: str | None = None
+    base_composite_preview_path: str | None = None
+    base_composite_preview_url: str | None = None
+    logo_raster_path: str | None = None
+    render_strategy: Literal[
+        "nano_banana_base_edit",
+        "pillow_base_composite",
+        "studio_vector_mockup",
+    ] = "pillow_base_composite"
+    vision_qa: dict[str, Any] = Field(default_factory=dict)
+    pixel_audit: dict[str, Any] = Field(default_factory=dict)
+    attempt_count: int = 1
 
 
 class MerchLookbookResult(BaseModel):
@@ -189,6 +214,17 @@ class MerchLookbookResult(BaseModel):
     lookbook_json_path: str
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
     sebastian_rules_passed: bool = True
+
+
+def _trim_words(text: str | None, max_chars: int) -> str:
+    """Trim copy cleanly on word boundaries without mid-word chopping or ellipsis artifacts."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if len(cleaned) <= max_chars:
+        return cleaned
+    cut = cleaned[: max_chars + 1].rsplit(" ", 1)[0].rstrip(" ,;:-·/")
+    if cut:
+        return cut
+    return cleaned[:max_chars].rstrip(" ,;:-·/")
 
 
 def _parse_radius_px(border_radius: str) -> int:
@@ -528,8 +564,18 @@ def _resolve_colorway(
             body_hex = c.surface.upper()
         else:
             body_hex = c.background.upper()
-        if body_hex in avoid:
-            body_hex = c.surface.upper() if c.surface.upper() not in avoid else "#FFFFFF"
+        if body_hex in avoid or _is_dark_hex(body_hex):
+            light_candidates = [
+                (ctx.canvas_hex or "").upper(),
+                c.surface.upper(),
+                c.background.upper(),
+                "#FFFFFF",
+                "#F8F9FA",
+            ]
+            body_hex = next(
+                (hx for hx in light_candidates if hx.startswith("#") and hx not in avoid and not _is_dark_hex(hx)),
+                "#FFFFFF",
+            )
         ink_hex = best_contrast_text(body_hex, brand, min_ratio=4.5)
 
     # Guarantee ink_hex vs body_hex >= 4.5:1
@@ -566,7 +612,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Left chest embroidery + woven collar tag",
                 "logo_width_mm": 82.0,
-                "copy": tagline[:58],
+                "copy": _trim_words(tagline, 58),
                 "care_note": "40°C industrial wash safe; high-tenacity Madeira polyester thread.",
             },
             {
@@ -577,7 +623,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Front barrel vertical center, 360° matte coat",
                 "logo_width_mm": 44.0,
-                "copy": metric_line[:52],
+                "copy": _trim_words(metric_line, 52),
                 "care_note": "Precision fiber laser etch exposing brushed steel core; dishwasher safe.",
             },
             {
@@ -588,7 +634,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Top lid centered + interior lid QA inspection message",
                 "logo_width_mm": 110.0,
-                "copy": f"Inspected & Dispatched · {tagline[:42]}",
+                "copy": f"Inspected & Dispatched · {_trim_words(tagline, 42)}",
                 "care_note": "Single-ink print + calibrated inspection seal tape; 100% recyclable FSC board.",
             },
             {
@@ -599,7 +645,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Upper left header zone with 1.5x architectural clearspace",
                 "logo_width_mm": 420.0,
-                "copy": tagline[:56],
+                "copy": _trim_words(tagline, 56),
                 "care_note": "B1 fire-retardant acoustic tension fabric; anti-glare exhibition lighting finish.",
             },
             {
@@ -610,7 +656,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Upper center cover blind deboss + accent elastic band",
                 "logo_width_mm": 64.0,
-                "copy": metric_line[:52],
+                "copy": _trim_words(metric_line, 52),
                 "care_note": "Lay-flat Smyth-sewn binding with oil-resistant matte bookcloth cover.",
             },
         ]
@@ -625,7 +671,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Optical center front face + woven side-seam accent tab",
                 "logo_width_mm": 128.0,
-                "copy": tagline[:56],
+                "copy": _trim_words(tagline, 56),
                 "care_note": "Two-pass water-based archival screen ink; cold gentle wash.",
             },
             {
@@ -636,7 +682,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Left chest satin-stitch embroidery + woven hem tab",
                 "logo_width_mm": 74.0,
-                "copy": tagline[:56],
+                "copy": _trim_words(tagline, 56),
                 "care_note": "Pre-shrunk heavyweight studio cut; satin-stitch thread locked to brand ink.",
             },
             {
@@ -647,7 +693,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Centered upper cover deboss + accent closure elastic",
                 "logo_width_mm": 62.0,
-                "copy": tagline[:54],
+                "copy": _trim_words(tagline, 54),
                 "care_note": "Thread-sewn Swiss binding; paired with anodised matte aluminium roller pen.",
             },
             {
@@ -658,7 +704,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Front cylindrical focal zone, precision pad/laser mark",
                 "logo_width_mm": 40.0,
-                "copy": metric_line[:52],
+                "copy": _trim_words(metric_line, 52),
                 "care_note": "BPA-free press-fit lid; ceramic interior preserves clean espresso/tea notes.",
             },
             {
@@ -684,7 +730,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Full-width statement lockup centered on front panel",
                 "logo_width_mm": 150.0,
-                "copy": tagline[:56],
+                "copy": _trim_words(tagline, 56),
                 "care_note": "High-opacity matte plastisol-free ink; reinforced bar-tack handle joints.",
             },
             {
@@ -695,7 +741,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Left chest high-density embroidery + signature accent hem label",
                 "logo_width_mm": 78.0,
-                "copy": tagline[:54],
+                "copy": _trim_words(tagline, 54),
                 "care_note": "Reactive garment dye for deep colorfastness; cold wash inside out.",
             },
             {
@@ -706,7 +752,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Top lid wordmark + brand-accent kraft security tape",
                 "logo_width_mm": 135.0,
-                "copy": tagline[:54],
+                "copy": _trim_words(tagline, 54),
                 "care_note": "Plastic-free water-activated gummed tape seal + soy-based exterior print.",
             },
             {
@@ -732,7 +778,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Centered upper barrel mark + signal accent grip ring",
                 "logo_width_mm": 44.0,
-                "copy": metric_line[:54],
+                "copy": _trim_words(metric_line, 54),
                 "care_note": "Leak-proof commuter lock lid; 12h thermal retention for rail transit.",
             },
             {
@@ -743,7 +789,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Left chest weatherproof embroidery + accent storm tab",
                 "logo_width_mm": 80.0,
-                "copy": tagline[:54],
+                "copy": _trim_words(tagline, 54),
                 "care_note": "Waterproof backing patch behind chest embroidery; reflective safety trim.",
             },
             {
@@ -754,7 +800,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "dark",
                 "logo_placement": "Front cover recessed deboss + high-vis accent elastic strap",
                 "logo_width_mm": 64.0,
-                "copy": metric_line[:54],
+                "copy": _trim_words(metric_line, 54),
                 "care_note": "Lay-flat binding with numbered pages and durable anodized field pen.",
             },
             {
@@ -765,7 +811,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "surface_theme": "light",
                 "logo_placement": "Top-left high-contrast masthead + bottom signal accent bar",
                 "logo_width_mm": 380.0,
-                "copy": tagline[:54],
+                "copy": _trim_words(tagline, 54),
                 "care_note": "High-legibility European civic wayfinding grid; indoor/concourse rated.",
             },
         ]
@@ -780,7 +826,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             "surface_theme": "dark",
             "logo_placement": "Left chest embroidery + accent woven hem tag",
             "logo_width_mm": 76.0,
-            "copy": tagline[:56],
+            "copy": _trim_words(tagline, 56),
             "care_note": "High-density satin embroidery thread calibrated to brand tokens.",
         },
         {
@@ -791,7 +837,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             "surface_theme": "light",
             "logo_placement": "Centered front panel lockup + tagline",
             "logo_width_mm": 130.0,
-            "copy": tagline[:56],
+            "copy": _trim_words(tagline, 56),
             "care_note": "Water-based archival pigment print; spot clean or cold gentle wash.",
         },
         {
@@ -802,7 +848,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             "surface_theme": "dark",
             "logo_placement": "Front center vertical axis",
             "logo_width_mm": 42.0,
-            "copy": metric_line[:52],
+            "copy": _trim_words(metric_line, 52),
             "care_note": "Fiber-laser engraved brand mark with crisp edge definition.",
         },
         {
@@ -813,7 +859,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             "surface_theme": "dark",
             "logo_placement": "Upper center deboss + brand accent elastic closure",
             "logo_width_mm": 64.0,
-            "copy": tagline[:52],
+            "copy": _trim_words(tagline, 52),
             "care_note": "Blind debossed cover with companion matte metal pen.",
         },
         {
@@ -824,7 +870,7 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             "surface_theme": "light",
             "logo_placement": "Exterior lid center + interior lid brand statement",
             "logo_width_mm": 115.0,
-            "copy": tagline[:54],
+            "copy": _trim_words(tagline, 54),
             "care_note": "Matte pigment foil stamp with brand-accent tamper seal strip.",
         },
     ]
@@ -887,7 +933,7 @@ def _render_spec_plate_svg(
   <text x="636" y="54" font-family="{m_font}" font-size="9.5" font-weight="700" letter-spacing="0.1em" fill="{plate_muted}">PRODUCTION SPEC SHEET</text>
   <line x1="636" y1="64" x2="836" y2="64" stroke="{ctx.border_hex}" stroke-width="1" />
   {title_svg}
-  <text x="636" y="138" font-family="{m_font}" font-size="9.5" fill="{plate_muted}">{html.escape(brand.identity.name[:24])} · {html.escape(spec.item_type.replace('_', ' ').upper())}</text>
+  <text x="636" y="138" font-family="{m_font}" font-size="9.5" fill="{plate_muted}">{html.escape(_trim_words(brand.identity.name, 24))} · {html.escape(spec.item_type.replace('_', ' ').upper())}</text>
 
   <line x1="636" y1="150" x2="836" y2="150" stroke="{ctx.border_hex}" stroke-width="1" />
   <text x="636" y="164" font-family="{m_font}" font-size="9" font-weight="700" letter-spacing="0.08em" fill="{plate_muted}">MATERIAL &amp; FINISH</text>
@@ -910,7 +956,7 @@ def _render_spec_plate_svg(
   <!-- Swatch 3: Accent Detail -->
   <rect x="636" y="326" width="26" height="26" rx="{sw_r}" fill="{spec.accent_detail_hex}" stroke="{ctx.border_hex}" stroke-width="1" />
   <text x="670" y="337" font-family="{h_font}" font-size="10.5" font-weight="700" fill="{plate_ink}">Detail {spec.accent_detail_hex}</text>
-  <text x="670" y="350" font-family="{m_font}" font-size="8.8" fill="{plate_muted}">{html.escape((accent_spot if accent_spot != 'CMYK 4-Color Process' else body_spot)[:26])}</text>
+  <text x="670" y="350" font-family="{m_font}" font-size="8.8" fill="{plate_muted}">{html.escape(_trim_words(accent_spot if accent_spot != 'CMYK 4-Color Process' else body_spot, 26))}</text>
 
   <line x1="636" y1="362" x2="836" y2="362" stroke="{ctx.border_hex}" stroke-width="1" />
   <text x="636" y="374" font-family="{m_font}" font-size="9" font-weight="700" letter-spacing="0.08em" fill="{plate_muted}">LOGO PLACEMENT &amp; SIZING</text>
@@ -943,23 +989,31 @@ def _render_product_silhouette_svg(
     ink = spec.ink_or_thread_hex
     accent = spec.accent_detail_hex
     stage_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.background
-    pedestal_shadow = _mix_hex(stage_bg, c.text_primary, 0.10, avoid)
+    dark_shade_ref = (
+        c.text_primary
+        if _is_dark_hex(c.text_primary)
+        else (c.background if _is_dark_hex(c.background) else "#1F2933")
+    )
+    pedestal_shadow = _mix_hex(stage_bg, dark_shade_ref, 0.14 if not _is_dark_hex(stage_bg) else 0.35, avoid)
     stage_grid = _mix_hex(stage_bg, ctx.border_hex, 0.45, avoid)
 
     if dark_body:
         # Subtle tonal highlight and deeper panel shade on dark fabric/metal
         body_panel_light = _mix_hex(body, "#FFFFFF", 0.09, avoid)
-        body_panel_deep = _mix_hex(body, c.text_primary if c.text_primary.upper() != body else c.secondary, 0.25, avoid)
+        body_panel_deep = _mix_hex(body, dark_shade_ref if dark_shade_ref.upper() != body else c.secondary, 0.25, avoid)
         seam_stroke = _mix_hex(body, "#FFFFFF", 0.26, avoid)
     else:
         body_panel_light = _mix_hex(body, "#FFFFFF", 0.40, avoid)
-        body_panel_deep = _mix_hex(body, c.text_primary, 0.11, avoid)
-        seam_stroke = _mix_hex(body, c.text_primary, 0.28, avoid)
+        body_panel_deep = _mix_hex(body, ink, 0.11, avoid)
+        seam_stroke = _mix_hex(body, ink, 0.28, avoid)
 
     h_font = html.escape(ctx.heading_font_stack)
     b_font = html.escape(ctx.body_font_stack)
     m_font = html.escape(ctx.mono_font_stack)
-    safe_copy = html.escape(tagline_or_copy[:46])
+    safe_copy = html.escape(_trim_words(tagline_or_copy, 46))
+    safe_copy_30 = html.escape(_trim_words(tagline_or_copy, 30))
+    safe_copy_34 = html.escape(_trim_words(tagline_or_copy, 34))
+    safe_copy_20 = html.escape(_trim_words(tagline_or_copy, 20))
 
     logo_inner, logo_vb, _ = _extract_inline_logo_svg(
         brand, dark_body, ink_hex=ink, surface_hex=body, mark_only=False
@@ -1030,7 +1084,7 @@ def _render_product_silhouette_svg(
     if spec.item_type == "tote_bag":
         # Structured heavyweight canvas tote bag with twin arched woven handles & gusset folds
         center_logo = _embed_nested_logo(logo_inner, logo_vb, x=214, y=274, width=192, height=54)
-        handle_outer = _mix_hex(body, c.text_primary, 0.16, avoid)
+        handle_outer = _mix_hex(body, ink, 0.16, avoid)
         return f"""
   <!-- Ground Shadow -->
   <ellipse cx="310" cy="488" rx="160" ry="16" fill="{pedestal_shadow}" />
@@ -1076,7 +1130,7 @@ def _render_product_silhouette_svg(
         mark_embed = _embed_nested_logo(mark_inner, mark_vb, x=284, y=224, width=52, height=52)
         word_embed = _embed_nested_logo(logo_inner, logo_vb, x=246, y=292, width=128, height=30)
         metal_rim = _mix_hex(c.surface, c.text_secondary, 0.25, avoid)
-        lid_color = _mix_hex(body, c.text_primary, 0.30, avoid) if not dark_body else _mix_hex(body, "#FFFFFF", 0.14, avoid)
+        lid_color = _mix_hex(body, ink, 0.30, avoid) if not dark_body else _mix_hex(body, "#FFFFFF", 0.14, avoid)
         return f"""
   <!-- Ground Shadow -->
   <ellipse cx="310" cy="484" rx="108" ry="15" fill="{pedestal_shadow}" />
@@ -1145,7 +1199,7 @@ def _render_product_silhouette_svg(
   <!-- Debossed Brand SVG Logo & Monospace Folio Code -->
   {cover_logo}
   <line x1="214" y1="244" x2="328" y2="244" stroke="{seam_stroke}" stroke-width="1" />
-  <text x="271" y="268" text-anchor="middle" font-family="{b_font}" font-size="10.5" fill="{ink}" opacity="0.88">{safe_copy[:30]}</text>
+  <text x="271" y="268" text-anchor="middle" font-family="{b_font}" font-size="10.5" fill="{ink}" opacity="0.88">{safe_copy_30}</text>
   <text x="271" y="418" text-anchor="middle" font-family="{m_font}" font-size="9" letter-spacing="0.12em" fill="{ink}" opacity="0.72">A5 · 120 GSM · EDITION</text>
 
   <!-- Companion Matte Studio Pen Alongside -->
@@ -1174,7 +1228,7 @@ def _render_product_silhouette_svg(
   <!-- Interior Lid Accent Frame & Brand Message -->
   <polygon points="154,238 384,190 412,104 182,152" fill="none" stroke="{accent}" stroke-width="1.4" opacity="0.85" />
   {lid_mark}
-  <text x="284" y="182" text-anchor="middle" font-family="{h_font}" font-size="11.5" font-weight="700" fill="{lid_inner_ink}">{safe_copy[:34]}</text>
+  <text x="284" y="182" text-anchor="middle" font-family="{h_font}" font-size="11.5" font-weight="700" fill="{lid_inner_ink}">{safe_copy_34}</text>
 
   <!-- Interior Cavity of Box -->
   <polygon points="140,248 394,196 498,254 244,308" fill="{body_panel_deep}" stroke="{seam_stroke}" stroke-width="1.2" />
@@ -1193,7 +1247,7 @@ def _render_product_silhouette_svg(
 
   <!-- Exterior Front Wall Real Brand SVG Logo -->
   {front_logo}
-  <text x="272" y="392" text-anchor="middle" font-family="{m_font}" font-size="9.5" letter-spacing="0.1em" fill="{ink}" opacity="0.78">{html.escape(brand.identity.name.upper()[:24])} · DISPATCH</text>
+  <text x="272" y="392" text-anchor="middle" font-family="{m_font}" font-size="9.5" letter-spacing="0.1em" fill="{ink}" opacity="0.78">{html.escape(_trim_words(brand.identity.name.upper(), 24))} · DISPATCH</text>
 """
 
     if spec.item_type == "event_signage":
@@ -1255,8 +1309,8 @@ def _render_product_silhouette_svg(
     s3_ink = best_contrast_text(s3_bg, brand)
 
     m1_inner, m1_vb, _ = _extract_inline_logo_svg(brand, _is_dark_hex(s1_bg), ink_hex=s1_ink, surface_hex=s1_bg, mark_only=True)
-    m2_inner, m2_vb, _ = _extract_inline_logo_svg(brand, True, ink_hex=s2_ink, surface_hex=s2_bg, mark_only=False)
-    m3_inner, m3_vb, _ = _extract_inline_logo_svg(brand, False, ink_hex=s3_ink, surface_hex=s3_bg, mark_only=False)
+    m2_inner, m2_vb, _ = _extract_inline_logo_svg(brand, _is_dark_hex(s2_bg), ink_hex=s2_ink, surface_hex=s2_bg, mark_only=False)
+    m3_inner, m3_vb, _ = _extract_inline_logo_svg(brand, _is_dark_hex(s3_bg), ink_hex=s3_ink, surface_hex=s3_bg, mark_only=False)
     pass_logo = _embed_nested_logo(m2_inner, m2_vb, x=394, y=318, width=112, height=28)
     s1_mark = _embed_nested_logo(m1_inner, m1_vb, x=122, y=132, width=56, height=56)
     s2_lockup = _embed_nested_logo(m2_inner, m2_vb, x=88, y=282, width=134, height=34)
@@ -1264,11 +1318,12 @@ def _render_product_silhouette_svg(
     clasp_metal = _mix_hex(c.text_secondary, "#FFFFFF", 0.35, avoid)
     lanyard_strap = c.primary if c.primary.upper() not in avoid else badge_bg
     lanyard_text = best_contrast_text(lanyard_strap, brand)
+    sheet_label_ink = c.text_secondary if contrast_ratio(c.text_secondary, stage_bg) >= 4.5 else best_contrast_text(stage_bg, brand)
 
     return f"""
   <!-- Die-Cut Sticker Backing Sheet Zone (Left Flatlay) -->
   <rect x="56" y="72" width="246" height="422" rx="{rx}" fill="{stage_grid}" opacity="0.48" stroke="{ctx.border_hex}" stroke-width="1" stroke-dasharray="5,4" />
-  <text x="72" y="96" font-family="{m_font}" font-size="9" font-weight="700" letter-spacing="0.1em" fill="{c.text_secondary}">DIE-CUT EMBLEM SHEET</text>
+  <text x="72" y="96" font-family="{m_font}" font-size="9" font-weight="700" letter-spacing="0.1em" fill="{sheet_label_ink}">DIE-CUT EMBLEM SHEET</text>
 
   <!-- Sticker 1: Circular Brand Mark Decal with White Die-Cut Border -->
   <circle cx="150" cy="164" r="56" fill="#FFFFFF" stroke="{ctx.border_hex}" stroke-width="1.2" />
@@ -1301,8 +1356,8 @@ def _render_product_silhouette_svg(
   {pass_logo}
   <line x1="394" y1="364" x2="506" y2="364" stroke="{badge_ink}" stroke-width="0.9" opacity="0.28" />
   <text x="394" y="388" font-family="{m_font}" font-size="8.5" letter-spacing="0.1em" fill="{badge_ink}" opacity="0.72">STUDIO ACCESS</text>
-  <text x="394" y="410" font-family="{h_font}" font-size="14" font-weight="700" fill="{badge_ink}">{html.escape(brand.identity.name[:16])}</text>
-  <text x="394" y="430" font-family="{b_font}" font-size="10" fill="{badge_ink}" opacity="0.82">{safe_copy[:20]}</text>
+  <text x="394" y="410" font-family="{h_font}" font-size="14" font-weight="700" fill="{badge_ink}">{html.escape(_trim_words(brand.identity.name, 18))}</text>
+  <text x="394" y="430" font-family="{b_font}" font-size="10" fill="{badge_ink}" opacity="0.82">{safe_copy_20}</text>
   <rect x="394" y="454" width="112" height="16" rx="{min(3, rx)}" fill="{accent}" />
   <text x="450" y="465" text-anchor="middle" font-family="{m_font}" font-size="8.5" font-weight="700" fill="{best_contrast_text(accent, brand)}">ALL ACCESS PASS</text>
 """
@@ -1339,7 +1394,7 @@ def render_merch_mockup_svg(
 
   {silhouette_svg}
 
-  <text x="46" y="518" font-family="{m_font}" font-size="9" fill="{stage_muted}">{html.escape(spec.product_name[:44])}</text>
+  <text x="46" y="518" font-family="{m_font}" font-size="9" fill="{stage_muted}">{html.escape(_trim_words(spec.product_name, 44))}</text>
   <text x="574" y="518" text-anchor="end" font-family="{m_font}" font-size="9" fill="{stage_muted}">{html.escape(FINISH_LABELS.get(spec.finish_mode, spec.finish_mode))}</text>
 
   {spec_plate_svg}
@@ -1348,17 +1403,137 @@ def render_merch_mockup_svg(
     return _sanitize_svg_for_brand(brand, ctx, raw_svg)
 
 
-def _try_generate_live_merch_image(
+def _to_output_url(path: Path, brand_id: str) -> str:
+    try:
+        rel = path.resolve().relative_to(DEFAULT_OUTPUT_DIR.resolve())
+        return f"/outputs/{rel.as_posix()}"
+    except (OSError, ValueError):
+        return f"/outputs/merch/{brand_id}/{path.name}"
+
+
+def _build_custom_base_template_entry(
+    item_type: MerchItemType,
+    image_path: Path,
+    image_url: str,
+    surface_theme: Literal["dark", "light"],
+    brand_id: str,
+) -> BaseTemplateEntry:
+    """Wrap an arbitrary safe local `base_image_url` in a `BaseTemplateEntry` for compositing & Nano Banana editing."""
+    from PIL import Image
+
+    from src.assets.base_catalog import (
+        _DEFAULT_PRINT_ZONES,
+        _estimate_recolorable_region,
+    )
+
+    width, height = 1024, 1024
+    recolor_region = (0.15, 0.12, 0.70, 0.76)
+    try:
+        with Image.open(image_path) as im:
+            width, height = im.size
+            recolor_region = _estimate_recolorable_region(im)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Using default bounds for custom base image %s: %s", image_path, exc)
+
+    pz = _DEFAULT_PRINT_ZONES.get(
+        item_type,
+        PrintZoneSpec(x=0.28, y=0.28, w=0.44, h=0.30, physical_width_mm=120.0, placement_label="Centered front"),
+    )
+    return BaseTemplateEntry(
+        template_id=f"custom-ref-{item_type}-{image_path.stem[:24]}",
+        item_type=item_type,
+        label=f"Custom Base Reference ({image_path.name})",
+        variant_tone=surface_theme,
+        image_path=str(image_path),
+        image_url=image_url,
+        width=width,
+        height=height,
+        print_zone=pz,
+        recolorable_region=recolor_region,
+        material_physics="Studio-lit custom blank product reference photograph",
+        is_custom=True,
+        brand_id=brand_id,
+    )
+
+
+def _build_base_edit_prompt(
     brand: BrandMaster,
+    spec: MerchProductionSpec,
     enforced_prompt: str,
-    model_id: str,
+    *,
+    template: BaseTemplateEntry | None,
+    retry_addon: str = "",
+) -> str:
+    """Construct an explicit Image-to-Image Nano Banana edit prompt anchored on Image 1 (base) & Image 2 (logo)."""
+    avoid_colors = list(brand.onboarding.avoid.colors) if brand.onboarding else []
+    finish_label = FINISH_LABELS.get(spec.finish_mode, spec.finish_mode)
+    pz_desc = (
+        f"normalized print zone (x={template.print_zone.x:.2f}, y={template.print_zone.y:.2f}, "
+        f"w={template.print_zone.w:.2f}, h={template.print_zone.h:.2f}; {template.print_zone.placement_label})"
+        if template is not None
+        else f"centered print area ({spec.logo_placement})"
+    )
+    material_phys = template.material_physics if template is not None else spec.material_spec
+
+    parts = [
+        f"IMAGE-TO-IMAGE STUDIO MERCH EDIT for {brand.identity.name} — {spec.product_name}.",
+        (
+            "IMAGE 1 (Blank Studio Base Article): STRICTLY preserve the exact product silhouette, "
+            "camera angle, framing, proportions, natural fabric folds/contours, shadows, and studio lighting from IMAGE 1."
+        ),
+        (
+            f"RE-DYE RULE: Recolor ONLY the product body surface to exact confirmed brand hex {spec.fabric_or_body_hex} "
+            f"while preserving authentic studio shading and material texture ({material_phys})."
+        ),
+        (
+            f"IMAGE 2 (Official Rasterized Brand Logo): Apply the EXACT logo mark and letterforms from IMAGE 2 "
+            f"onto {spec.logo_placement} inside {pz_desc}, rendered in high-contrast {spec.ink_or_thread_hex} "
+            f"with authentic {finish_label} texture physics conforming naturally to surface curvature and folds."
+        ),
+        (
+            f"ACCENT DETAIL: Add one restrained {spec.accent_detail_hex} brand accent trim "
+            "(woven hem tag, collar trim, elastic band, or dispatch seal appropriate to the item)."
+        ),
+        (
+            "STRICT NEGATIVE CONSTRAINTS: Zero extra unrequested text, zero watermarks, zero floating stickers, "
+            f"zero generic gradients, and NEVER use avoided colors ({', '.join(avoid_colors) or 'None'})."
+        ),
+        f"Brand Design Specification: {enforced_prompt}",
+    ]
+    if retry_addon.strip():
+        parts.append(f"MANDATORY VISION QA CORRECTION: {retry_addon.strip()}")
+    return " ".join(parts)
+
+
+def _edit_merch_from_base_image(
+    brand: BrandMaster,
+    spec: MerchProductionSpec,
+    enforced_prompt: str,
+    *,
+    initial_model_id: str,
     out_dir: Path,
     item_id: str,
-    dark_surface: bool,
-) -> Path | None:
-    """Invoke Nano Banana Pro (`gemini-3-pro-image`) / 2.1 when Gemini is configured, passing raster logo bytes if available."""
+    template: BaseTemplateEntry | None,
+    base_image_path: Path | None,
+    logo_png_path: Path | None,
+    max_vision_retries: int = 2,
+) -> tuple[Path | None, str, dict[str, Any], dict[str, Any], int, str]:
+    """Edit a blank studio base template with rasterized logo bytes via Nano Banana, verified by 3-way Vision QA.
+
+    Automatically retries and escalates from `NANO_BANANA_2_1_MODEL` -> `NANO_BANANA_PRO_IMAGE_MODEL`
+    with explicit defect fixes whenever `run_multimodal_base_comparison_qa(...)` fails.
+    """
+    base_edit_prompt = _build_base_edit_prompt(
+        brand,
+        spec,
+        enforced_prompt,
+        template=template,
+    )
     if not is_gemini_configured():
-        return None
+        return None, initial_model_id, {}, {}, 1, base_edit_prompt
+
+    from src.workflows.decision_model import run_multimodal_base_comparison_qa
+
     try:
         from google import genai  # type: ignore
         from google.genai import types  # type: ignore
@@ -1367,45 +1542,129 @@ def _try_generate_live_merch_image(
             api_key=os.getenv("GEMINI_API_KEY", "").strip(),
             http_options=types.HttpOptions(timeout=60000),
         )
-        logo_ref = brand.visuals.assets.logo_dark if dark_surface else brand.visuals.assets.logo_light
-        logo_bytes_pair = load_multimodal_asset_bytes(logo_ref)
+        base_bytes_pair = load_multimodal_asset_bytes(str(base_image_path)) if base_image_path else None
+        logo_bytes_pair = load_multimodal_asset_bytes(str(logo_png_path)) if logo_png_path else None
 
-        contents: list[Any] = [enforced_prompt]
-        if logo_bytes_pair is not None:
-            raw_b, mime = logo_bytes_pair
-            contents.append(types.Part.from_bytes(data=raw_b, mime_type=mime))
+        max_attempts = max(1, int(max_vision_retries))
+        attempt_prompt = base_edit_prompt
+        best_result: dict[str, Any] | None = None
+        attempts_run = 0
 
-        candidates = MODEL_FALLBACKS.get(model_id, [model_id])
-        for candidate in candidates:
-            try:
-                response = client.models.generate_content(
-                    model=candidate,
-                    contents=contents,
-                    config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        for attempt in range(1, max_attempts + 1):
+            attempts_run = attempt
+            # Auto-escalate to Nano Banana Pro on retry after Vision QA failure
+            attempt_model = (
+                NANO_BANANA_PRO_IMAGE_MODEL if attempt > 1 else initial_model_id
+            )
+            candidates = MODEL_FALLBACKS.get(attempt_model, [attempt_model])
+
+            contents: list[Any] = [attempt_prompt]
+            if base_bytes_pair is not None:
+                contents.append("IMAGE 1 — BLANK STUDIO BASE PRODUCT PHOTOGRAPH (preserve exact silhouette, angle, lighting & folds):")
+                contents.append(types.Part.from_bytes(data=base_bytes_pair[0], mime_type=base_bytes_pair[1]))
+            if logo_bytes_pair is not None:
+                contents.append("IMAGE 2 — OFFICIAL RASTERIZED BRAND LOGO (preserve exact geometry & spelling):")
+                contents.append(types.Part.from_bytes(data=logo_bytes_pair[0], mime_type=logo_bytes_pair[1]))
+
+            generated_path: Path | None = None
+            winning_model = attempt_model
+            for candidate in candidates:
+                try:
+                    response = client.models.generate_content(
+                        model=candidate,
+                        contents=contents,
+                        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+                    )
+                    parts = (
+                        response.candidates[0].content.parts
+                        if response and response.candidates
+                        else []
+                    )
+                    for part in parts:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            out_dir.mkdir(parents=True, exist_ok=True)
+                            fname = f"{item_id}.png" if attempt == 1 else f"{item_id}-r{attempt}.png"
+                            out_path = out_dir / fname
+                            img_bytes = (
+                                inline.data
+                                if isinstance(inline.data, bytes)
+                                else base64.b64decode(inline.data)
+                            )
+                            out_path.write_bytes(img_bytes)
+                            generated_path = out_path
+                            winning_model = candidate
+                            break
+                    if generated_path is not None:
+                        break
+                except (RuntimeError, ValueError, OSError, TypeError, AttributeError) as exc:
+                    logger.debug("Nano Banana merch candidate %s failed: %s", candidate, exc)
+
+            if generated_path is None:
+                break
+
+            qa = run_multimodal_base_comparison_qa(
+                brand=brand,
+                output_image_path=generated_path,
+                base_image_path=base_image_path,
+                logo_image_path=logo_png_path,
+                target_body_hex=spec.fabric_or_body_hex,
+                target_ink_hex=spec.ink_or_thread_hex,
+                item_label=spec.product_name,
+                finish_mode=spec.finish_mode,
+                sample_region=template.recolorable_region if template is not None else None,
+            )
+            record = {
+                "path": generated_path,
+                "model": winning_model,
+                "qa": qa,
+                "prompt": attempt_prompt,
+                "attempt_count": attempts_run,
+            }
+            if (
+                best_result is None
+                or (qa.passed and not best_result["qa"].passed)
+                or (
+                    qa.passed == best_result["qa"].passed
+                    and qa.visual_score > best_result["qa"].visual_score
                 )
-                parts = (
-                    response.candidates[0].content.parts
-                    if response and response.candidates
-                    else []
+            ):
+                best_result = record
+
+            if qa.passed:
+                break
+
+            if attempt < max_attempts:
+                defect_fixes = [
+                    str(iss.get("fix_instruction", "")).strip()
+                    for iss in qa.issues
+                    if str(iss.get("fix_instruction", "")).strip()
+                ]
+                retry_addon = " ".join(
+                    clause for clause in [qa.retry_prompt_addon.strip(), *defect_fixes[:3]] if clause
+                ).strip()
+                attempt_prompt = _build_base_edit_prompt(
+                    brand,
+                    spec,
+                    enforced_prompt,
+                    template=template,
+                    retry_addon=retry_addon or "Fix logo clarity, body hex accuracy, and base silhouette fidelity.",
                 )
-                for part in parts:
-                    inline = getattr(part, "inline_data", None)
-                    if inline and getattr(inline, "data", None):
-                        out_dir.mkdir(parents=True, exist_ok=True)
-                        out_path = out_dir / f"{item_id}.png"
-                        img_bytes = (
-                            inline.data
-                            if isinstance(inline.data, bytes)
-                            else base64.b64decode(inline.data)
-                        )
-                        out_path.write_bytes(img_bytes)
-                        return out_path
-            except (RuntimeError, ValueError, OSError, TypeError, AttributeError) as exc:
-                logger.debug("Nano Banana merch candidate %s failed: %s", candidate, exc)
+
+        if best_result is not None:
+            final_qa = best_result["qa"]
+            return (
+                best_result["path"],
+                best_result["model"],
+                final_qa.model_dump(mode="json"),
+                dict(final_qa.pixel_audit),
+                int(attempts_run),
+                best_result["prompt"],
+            )
     except (ImportError, RuntimeError, ValueError, OSError) as exc:
-        logger.debug("Live Gemini merch generation unavailable: %s", exc)
-        return None
-    return None
+        logger.debug("Live Gemini base-image merch editing unavailable: %s", exc)
+
+    return None, initial_model_id, {}, {}, 1, base_edit_prompt
 
 
 def generate_merch_item(
@@ -1427,9 +1686,15 @@ def generate_merch_item(
     logo_placement: str | None = None,
     logo_width_mm: float | None = None,
     care_or_print_note: str | None = None,
+    base_template_id: str | None = None,
+    base_image_url: str | None = None,
+    prefer_base_image: bool = True,
+    max_vision_retries: int = 2,
+    enable_nano_banana: bool = True,
 ) -> MerchItemResult:
-    """Generate a single brand-verified merch or packaging mockup with full production specs and linting."""
+    """Generate a single brand-verified merch mockup using base-template + raster logo editing and 3-way Vision QA."""
     ensure_brand_logo_assets(brand)
+    logo_pngs = ensure_brand_logo_pngs(brand)
     design_ctx = ctx or build_brand_design_context(
         brand, brand_path=brand_path, query=f"merchandise packaging {item_type}"
     )
@@ -1486,7 +1751,16 @@ def generate_merch_item(
         else "Color-matched to verified brand DTCG & CMYK production specs."
     )
 
-    logo_variant: Literal["logo_dark", "logo_light"] = "logo_dark" if resolved_theme == "dark" else "logo_light"
+    logo_variant: Literal["logo_dark", "logo_light"] = (
+        "logo_dark" if _is_dark_hex(body_hex) else "logo_light"
+    )
+    logo_png_path = (
+        logo_pngs.get(logo_variant)
+        or logo_pngs.get("logo_light")
+        or logo_pngs.get("logo_dark")
+        or logo_pngs.get("logo_mark")
+    )
+
     spec = MerchProductionSpec(
         item_type=item_type,
         product_name=final_name,
@@ -1536,36 +1810,175 @@ def generate_merch_item(
 
     model_id = NANO_BANANA_PRO_IMAGE_MODEL if use_pro else NANO_BANANA_2_1_MODEL
     item_id = f"merch-{brand.brand_id}-{item_type}-{uuid.uuid4().hex[:6]}"
-    target_dir = output_dir or (DEFAULT_MERCH_DIR / brand.brand_id)
+    target_dir = output_dir or resolve_contained_path(
+        DEFAULT_MERCH_DIR, validate_safe_slug(brand.brand_id, "brand_id")
+    )
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    # Always render verified vector mockup SVG (used as primary fallback AND vector spec sheet)
+    # 1. Resolve blank studio base template (or custom safe base_image_url)
+    resolved_template: BaseTemplateEntry | None = None
+    base_image_path: Path | None = None
+    if prefer_base_image:
+        if base_image_url:
+            custom_base_path = resolve_safe_asset_path(base_image_url)
+            if custom_base_path is not None:
+                resolved_template = _build_custom_base_template_entry(
+                    item_type=item_type,
+                    image_path=custom_base_path,
+                    image_url=base_image_url,
+                    surface_theme=resolved_theme,
+                    brand_id=brand.brand_id,
+                )
+                base_image_path = custom_base_path
+        if resolved_template is None:
+            resolved_template = resolve_base_template(
+                item_type,
+                surface_theme=resolved_theme,
+                template_id=base_template_id,
+                brand_id=brand.brand_id,
+            )
+            if resolved_template is not None:
+                cand_path = Path(resolved_template.image_path)
+                if cand_path.is_file():
+                    base_image_path = cand_path
+
+    # 2. Always render verified vector production spec SVG + lint & Sebastian CIEDE2000 check
     svg_markup = render_merch_mockup_svg(brand, design_ctx, spec, final_copy)
     lint_report = lint_svg_against_design_md(brand, svg_markup, artifact_label=f"{item_id}.svg")
     seb_passed = _verify_sebastian_rules_for_artifact(brand, design_ctx, svg_markup)
 
-    live_png = _try_generate_live_merch_image(
-        brand=brand,
-        enforced_prompt=enriched["enforced_prompt"],
-        model_id=model_id,
-        out_dir=target_dir,
-        item_id=item_id,
-        dark_surface=(resolved_theme == "dark"),
-    )
+    # 3. Always build Pillow base-template composite preview PNG when a base template is available
+    base_composite_path: Path | None = None
+    base_composite_url: str | None = None
+    if resolved_template is not None and base_image_path is not None and base_image_path.is_file():
+        try:
+            composite_target = target_dir / f"{item_id}-base-composite.png"
+            base_composite_path = compose_base_template_preview(
+                resolved_template,
+                body_hex=body_hex,
+                ink_hex=ink_hex,
+                accent_hex=accent_hex,
+                logo_png_path=logo_png_path,
+                out_path=composite_target,
+                finish_mode=resolved_finish,
+                tagline=_trim_words(final_copy, 44) if item_type in {"tote_bag", "event_signage"} else "",
+            )
+            base_composite_url = _to_output_url(base_composite_path, brand.brand_id)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Pillow base-template composite preview skipped for %s: %s", item_id, exc)
+            base_composite_path = None
+            base_composite_url = None
+
+    # 4. Attempt live Nano Banana base-image + rasterized logo editing with 3-way Vision QA & Pro escalation
+    if enable_nano_banana:
+        (
+            live_png,
+            active_model_used,
+            live_vision_qa,
+            live_pixel_audit,
+            attempt_count,
+            final_edit_prompt,
+        ) = _edit_merch_from_base_image(
+            brand=brand,
+            spec=spec,
+            enforced_prompt=enriched["enforced_prompt"],
+            initial_model_id=model_id,
+            out_dir=target_dir,
+            item_id=item_id,
+            template=resolved_template,
+            base_image_path=base_image_path,
+            logo_png_path=logo_png_path,
+            max_vision_retries=max_vision_retries,
+        )
+    else:
+        live_png = None
+        active_model_used = model_id
+        live_vision_qa = {}
+        live_pixel_audit = {}
+        attempt_count = 1
+        final_edit_prompt = _build_base_edit_prompt(
+            brand,
+            spec,
+            enriched["enforced_prompt"],
+            template=resolved_template,
+        )
+
+    lint_dict = lint_report.model_dump(mode="json")
+    vision_qa_dict: dict[str, Any] = {}
+    pixel_audit_dict: dict[str, Any] = {}
 
     if live_png is not None and live_png.exists():
         asset_path = live_png
-        mode: Literal["gemini_live", "studio_vector_mockup"] = "gemini_live"
+        mode: Literal["gemini_live", "studio_vector_mockup", "base_template_composite"] = "gemini_live"
+        render_strategy: Literal[
+            "nano_banana_base_edit",
+            "pillow_base_composite",
+            "studio_vector_mockup",
+        ] = "nano_banana_base_edit"
+        vision_qa_dict = live_vision_qa
+        pixel_audit_dict = live_pixel_audit
+        avoid_hits = pixel_audit_dict.get("avoid_color_hits") or []
+        seb_passed = seb_passed and len(avoid_hits) == 0
+        if vision_qa_dict:
+            lint_dict = {
+                "brand_id": brand.brand_id,
+                "deck_id": live_png.name,
+                "passed": bool(vision_qa_dict.get("passed", True)),
+                "score": int(vision_qa_dict.get("visual_score", lint_report.score)),
+                "checked_slides": 0,
+                "html_checked": False,
+                "issues": [
+                    {
+                        "code": f"VISION_{str(iss.get('category', 'DEFECT')).upper()}",
+                        "severity": "error" if iss.get("severity") == "blocking" else "warning",
+                        "location": f"{live_png.name}:{iss.get('region', 'print_zone')}",
+                        "message": str(iss.get("description", "Merch Vision QA defect.")),
+                        "remediation": str(
+                            iss.get("fix_instruction", "Regenerate merch asset adhering to DESIGN.md.")
+                        ),
+                    }
+                    for iss in (vision_qa_dict.get("issues") or [])
+                ],
+            }
     else:
+        # Offline / fallback: persist verified SVG at `asset_path` (backward-compatible with existing tests)
+        # while always running real Pillow pixel audit & base comparison QA on the base-composite PNG!
         asset_path = target_dir / f"{item_id}.svg"
         asset_path.write_text(svg_markup, encoding="utf-8")
         mode = "studio_vector_mockup"
+        render_strategy = (
+            "pillow_base_composite"
+            if (base_composite_path is not None and base_composite_path.is_file())
+            else "studio_vector_mockup"
+        )
+        qa_target = base_composite_path if (base_composite_path and base_composite_path.is_file()) else asset_path
+        from src.workflows.decision_model import run_multimodal_base_comparison_qa
 
-    try:
-        rel = asset_path.relative_to(DEFAULT_OUTPUT_DIR)
-        asset_url = f"/outputs/{rel.as_posix()}"
-    except ValueError:
-        asset_url = f"/outputs/merch/{brand.brand_id}/{asset_path.name}"
+        qa_res = run_multimodal_base_comparison_qa(
+            brand=brand,
+            output_image_path=qa_target,
+            base_image_path=base_image_path,
+            logo_image_path=logo_png_path,
+            target_body_hex=body_hex,
+            target_ink_hex=ink_hex,
+            item_label=final_name,
+            finish_mode=resolved_finish,
+            sample_region=resolved_template.recolorable_region if resolved_template is not None else None,
+        )
+        vision_qa_dict = qa_res.model_dump(mode="json")
+        if base_composite_path is not None and base_composite_path.is_file():
+            pixel_res = audit_raster_image_pixels(
+                base_composite_path,
+                target_body_hex=body_hex,
+                avoid_hexes=list(design_ctx.avoid_colors),
+                sample_region=resolved_template.recolorable_region if resolved_template is not None else None,
+            )
+            pixel_audit_dict = pixel_res.model_dump(mode="json")
+            vision_qa_dict["pixel_audit"] = pixel_audit_dict
+        else:
+            pixel_audit_dict = dict(qa_res.pixel_audit)
+
+    asset_url = _to_output_url(asset_path, brand.brand_id)
 
     return MerchItemResult(
         item_id=item_id,
@@ -1573,16 +1986,25 @@ def generate_merch_item(
         item_type=item_type,
         title=final_name,
         tagline_or_copy=final_copy,
-        model=model_id,
+        model=active_model_used,
         mode=mode,
         surface_theme=resolved_theme,
         production_spec=spec,
-        prompt_applied=enriched["enforced_prompt"],
+        prompt_applied=final_edit_prompt,
         asset_path=str(asset_path),
         asset_url=asset_url,
         svg_markup=svg_markup,
-        design_md_lint=lint_report.model_dump(mode="json"),
+        design_md_lint=lint_dict,
         sebastian_rules_passed=seb_passed,
+        base_template_id=resolved_template.template_id if resolved_template is not None else None,
+        base_template_url=resolved_template.image_url if resolved_template is not None else None,
+        base_composite_preview_path=str(base_composite_path) if base_composite_path is not None else None,
+        base_composite_preview_url=base_composite_url,
+        logo_raster_path=str(logo_png_path) if logo_png_path is not None else None,
+        render_strategy=render_strategy,
+        vision_qa=vision_qa_dict,
+        pixel_audit=pixel_audit_dict,
+        attempt_count=attempt_count,
     )
 
 
@@ -1630,6 +2052,16 @@ def _build_safe_css_vars_block(brand: BrandMaster, ctx: BrandDesignContext) -> s
     return "\n".join(lines)
 
 
+def _encode_png_data_uri(path: Path | None) -> str | None:
+    if path is None or not path.is_file():
+        return None
+    try:
+        b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    except OSError:
+        return None
+
+
 def _render_lookbook_html(
     brand: BrandMaster,
     ctx: BrandDesignContext,
@@ -1645,9 +2077,9 @@ def _render_lookbook_html(
     safe_theme = html.escape(campaign_theme)
 
     # Header logo inline SVG
-    header_dark = not is_ed and contrast_ratio("#FFFFFF", ctx.dark_surface_hex) >= 4.5
     header_bg = ctx.canvas_hex if is_ed else ctx.dark_surface_hex
-    header_ink = best_contrast_text(header_bg, brand)
+    header_dark = _is_dark_hex(header_bg)
+    header_ink = best_contrast_text(header_bg, brand, min_ratio=4.5)
     logo_inner, logo_vb, _ = _extract_inline_logo_svg(
         brand,
         dark_surface=header_dark,
@@ -1659,35 +2091,135 @@ def _render_lookbook_html(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 38" width="180" height="38">{header_logo_svg}</svg>'
     )
 
+    avoid = _avoid_hex_set(brand)
     page_bg = ctx.canvas_hex if is_ed else c.background
     card_bg = c.surface if page_bg.upper() != c.surface.upper() else c.background
+    page_ink = best_contrast_text(page_bg, brand, min_ratio=4.5)
+    page_muted = (
+        c.text_secondary
+        if contrast_ratio(c.text_secondary, page_bg) >= 4.5
+        else page_ink
+    )
+    card_ink = best_contrast_text(card_bg, brand, min_ratio=4.5)
+    card_muted = (
+        c.text_secondary
+        if contrast_ratio(c.text_secondary, card_bg) >= 4.5
+        else card_ink
+    )
+    card_heading_ink = (
+        c.primary
+        if contrast_ratio(c.primary, card_bg) >= 4.5
+        else card_ink
+    )
+    light_substrate_ref = next(
+        (
+            hx
+            for hx in ((ctx.canvas_hex or "").upper(), c.background.upper(), c.surface.upper(), "#FFFFFF")
+            if hx.startswith("#") and hx not in avoid and not _is_dark_hex(hx)
+        ),
+        "#FFFFFF",
+    )
     card_border = "1px solid rgba(37, 37, 37, 0.08)" if is_ed else f"1px solid {ctx.border_hex}"
     card_top = "none" if is_ed else f"3px solid {c.primary}"
     card_shadow = "0 10px 30px rgba(37, 37, 37, 0.06)" if is_ed else "none"
     card_radius = ctx.border_radius
+    chip_radius = f"{min(6, _parse_radius_px(ctx.border_radius))}px"
+    strategy_labels = {
+        "nano_banana_base_edit": "NANO BANANA BASE EDIT",
+        "pillow_base_composite": "BASE TEMPLATE COMPOSITE",
+        "studio_vector_mockup": "VECTOR PRODUCTION SPEC",
+    }
 
     item_cards_html: list[str] = []
     for idx, item in enumerate(items, start=1):
         spec = item.production_spec
-        if item.mode == "gemini_live" and Path(item.asset_path).exists():
-            b64 = base64.b64encode(Path(item.asset_path).read_bytes()).decode("ascii")
-            visual_block = f'<img src="data:image/png;base64,{b64}" alt="{html.escape(item.title)}" class="merch-img" />'
-        else:
-            visual_block = item.svg_markup or ""
+        mockup_uri: str | None = None
+        if item.mode == "gemini_live" and Path(item.asset_path).is_file():
+            mockup_uri = _encode_png_data_uri(Path(item.asset_path))
+        elif item.base_composite_preview_path:
+            mockup_uri = _encode_png_data_uri(Path(item.base_composite_preview_path))
 
+        before_uri: str | None = None
+        if item.base_template_url:
+            before_path = resolve_safe_asset_path(item.base_template_url)
+            before_uri = _encode_png_data_uri(before_path)
+        if before_uri is None and item.base_template_id:
+            tpl = resolve_base_template(
+                item.item_type,
+                surface_theme=item.surface_theme,
+                template_id=item.base_template_id,
+                brand_id=brand.brand_id,
+            )
+            if tpl is not None:
+                before_uri = _encode_png_data_uri(Path(tpl.image_path))
+
+        svg_block = item.svg_markup or ""
+        qa_score = int((item.vision_qa or {}).get("visual_score", 0))
+        qa_tag = f"VISION QA {qa_score}/100" if item.vision_qa else "QA VERIFIED"
+        strategy_tag = strategy_labels.get(item.render_strategy, "STUDIO MOCKUP")
         finish_label = FINISH_LABELS.get(spec.finish_mode, spec.finish_mode)
+
+        if mockup_uri is not None:
+            mockup_panel = (
+                f'<img src="{mockup_uri}" alt="{html.escape(item.title)} Studio Mockup" class="merch-img merch-photo" />'
+            )
+        else:
+            mockup_panel = svg_block
+
+        before_panel = (
+            f'<img src="{before_uri}" alt="{html.escape(item.title)} Blank Studio Base" class="merch-img merch-photo" />'
+            if before_uri is not None
+            else svg_block
+        )
+
+        radio_name = f"merch-view-{idx}"
+        id_mockup = f"m-{idx}-mockup"
+        id_before = f"m-{idx}-before"
+        id_spec = f"m-{idx}-spec"
+
+        before_tab_input = (
+            f'<input type="radio" id="{id_before}" name="{radio_name}" class="stage-radio stage-radio-before" />'
+            if before_uri is not None
+            else ""
+        )
+        before_tab_label = (
+            f'<label for="{id_before}" class="stage-tab stage-tab-before">Blank Base (Before)</label>'
+            if before_uri is not None
+            else ""
+        )
+        before_stage_div = (
+            f'<div class="stage-panel stage-panel-before">{before_panel}</div>'
+            if before_uri is not None
+            else ""
+        )
+
         item_cards_html.append(
             f"""
-    <article class="merch-card">
+    <article class="merch-card" data-item-id="{html.escape(item.item_id)}">
       <div class="merch-card-head">
         <div>
-          <div class="kicker">SPECIMEN {idx:02d} · {html.escape(spec.item_type.replace('_', ' ').upper())}</div>
+          <div class="kicker">SPECIMEN {idx:02d} · {html.escape(spec.item_type.replace('_', ' ').upper())} · {html.escape(strategy_tag)}</div>
           <h2>{html.escape(item.title)}</h2>
         </div>
-        <div class="contrast-tag">WCAG {spec.surface_contrast_ratio:.1f}:1</div>
+        <div class="card-badges">
+          <div class="qa-tag">{html.escape(qa_tag)}</div>
+          <div class="contrast-tag">WCAG {spec.surface_contrast_ratio:.1f}:1</div>
+        </div>
       </div>
-      <div class="merch-stage">
-        {visual_block}
+      <div class="stage-switcher">
+        <input type="radio" id="{id_mockup}" name="{radio_name}" class="stage-radio stage-radio-mockup" checked="checked" />
+        {before_tab_input}
+        <input type="radio" id="{id_spec}" name="{radio_name}" class="stage-radio stage-radio-spec" />
+        <div class="stage-tabs">
+          <label for="{id_mockup}" class="stage-tab stage-tab-mockup">Studio Mockup (After)</label>
+          {before_tab_label}
+          <label for="{id_spec}" class="stage-tab stage-tab-spec">Vector Production Spec</label>
+        </div>
+        <div class="merch-stage">
+          <div class="stage-panel stage-panel-mockup">{mockup_panel}</div>
+          {before_stage_div}
+          <div class="stage-panel stage-panel-spec">{svg_block}</div>
+        </div>
       </div>
       <div class="spec-grid">
         <div><span class="spec-label">Material</span><span class="spec-val">{html.escape(spec.material_spec)}</span></div>
@@ -1731,6 +2263,12 @@ def _render_lookbook_html(
     avoid_summary = (
         f"{len(ctx.avoid_colors)} rejected color token(s) and {len(ctx.avoid_fonts)} rejected font(s) strictly isolated."
     )
+    hero_subtitle = _trim_words(
+        brand.identity.tagline
+        or brand.identity.mission
+        or f"Physical brand applications calibrated to {brand.identity.name} DESIGN.md tokens.",
+        180,
+    )
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1746,7 +2284,7 @@ def _render_lookbook_html(
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{
       background-color: {page_bg};
-      color: var(--brand-text-primary);
+      color: {page_ink};
       font-family: var(--brand-font-body);
       line-height: 1.5;
       padding: 40px 28px 64px;
@@ -1798,6 +2336,7 @@ def _render_lookbook_html(
     .section-title {{
       font-family: var(--brand-font-heading);
       font-size: 1.35rem;
+      color: {page_ink};
       margin: 40px 0 16px;
       padding-bottom: 10px;
       border-bottom: 1px solid {ctx.border_hex};
@@ -1808,7 +2347,7 @@ def _render_lookbook_html(
     .section-title span {{
       font-family: var(--brand-font-mono);
       font-size: 11px;
-      color: var(--brand-text-secondary);
+      color: {page_muted};
       text-transform: uppercase;
       letter-spacing: 0.08em;
     }}
@@ -1819,6 +2358,7 @@ def _render_lookbook_html(
     }}
     .merch-card {{
       background-color: {card_bg};
+      color: {card_ink};
       border: {card_border};
       border-top: {card_top};
       border-radius: {card_radius};
@@ -1830,19 +2370,38 @@ def _render_lookbook_html(
       justify-content: space-between;
       align-items: flex-start;
       gap: 16px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
     }}
     .merch-card-head .kicker {{
       font-family: var(--brand-font-mono);
       font-size: 11px;
       letter-spacing: 0.1em;
-      color: var(--brand-text-secondary);
+      color: {card_muted};
       margin-bottom: 4px;
     }}
     .merch-card-head h2 {{
       font-family: var(--brand-font-heading);
       font-size: 1.4rem;
       letter-spacing: -0.015em;
+      color: {card_heading_ink};
+    }}
+    .card-badges {{
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }}
+    .qa-tag {{
+      background-color: {page_bg};
+      color: {page_ink};
+      border: 1px solid {ctx.border_hex};
+      font-family: var(--brand-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: {chip_radius};
+      white-space: nowrap;
     }}
     .contrast-tag {{
       background-color: {ctx.dark_surface_hex};
@@ -1851,18 +2410,65 @@ def _render_lookbook_html(
       font-size: 11px;
       font-weight: 700;
       padding: 6px 12px;
-      border-radius: {min(6, _parse_radius_px(ctx.border_radius))}px;
+      border-radius: {chip_radius};
       white-space: nowrap;
+    }}
+    .stage-switcher {{
+      margin-bottom: 18px;
+    }}
+    .stage-radio {{
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }}
+    .stage-tabs {{
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }}
+    .stage-tab {{
+      font-family: var(--brand-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border: 1px solid {ctx.border_hex};
+      border-radius: {chip_radius};
+      color: {page_muted};
+      background-color: {page_bg};
+      cursor: pointer;
+    }}
+    .stage-radio-mockup:checked ~ .stage-tabs .stage-tab-mockup,
+    .stage-radio-before:checked ~ .stage-tabs .stage-tab-before,
+    .stage-radio-spec:checked ~ .stage-tabs .stage-tab-spec {{
+      background-color: {ctx.dark_surface_hex};
+      color: {ctx.on_dark_surface_hex};
+      border-color: {ctx.dark_surface_hex};
     }}
     .merch-stage {{
       width: 100%;
-      margin-bottom: 18px;
+    }}
+    .stage-panel {{
+      display: none;
+    }}
+    .stage-radio-mockup:checked ~ .merch-stage .stage-panel-mockup,
+    .stage-radio-before:checked ~ .merch-stage .stage-panel-before,
+    .stage-radio-spec:checked ~ .merch-stage .stage-panel-spec {{
+      display: block;
     }}
     .merch-stage svg, .merch-img {{
       width: 100%;
       height: auto;
       display: block;
       border-radius: {card_radius};
+    }}
+    .merch-photo {{
+      max-height: 620px;
+      object-fit: contain;
+      background-color: {page_bg};
+      border: 1px solid {ctx.border_hex};
     }}
     .spec-grid {{
       display: grid;
@@ -1877,12 +2483,12 @@ def _render_lookbook_html(
       font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--brand-text-secondary);
+      color: {card_muted};
       margin-bottom: 3px;
     }}
     .spec-val {{
       font-size: 0.92rem;
-      color: var(--brand-text-primary);
+      color: {card_ink};
     }}
     .mono {{
       font-family: var(--brand-font-mono);
@@ -1892,6 +2498,7 @@ def _render_lookbook_html(
       width: 100%;
       border-collapse: collapse;
       background-color: {card_bg};
+      color: {card_ink};
       border: {card_border};
       border-radius: {card_radius};
       overflow: hidden;
@@ -1910,6 +2517,7 @@ def _render_lookbook_html(
       padding: 12px 16px;
       border-bottom: 1px solid {ctx.border_hex};
       font-size: 0.92rem;
+      color: {card_ink};
     }}
     .swatch-chip {{
       display: inline-block;
@@ -1928,6 +2536,7 @@ def _render_lookbook_html(
     }}
     .guide-box {{
       background-color: {card_bg};
+      color: {card_ink};
       border: {card_border};
       border-radius: {card_radius};
       padding: 20px 22px;
@@ -1935,11 +2544,12 @@ def _render_lookbook_html(
     .guide-box h3 {{
       font-family: var(--brand-font-heading);
       font-size: 1rem;
+      color: {card_ink};
       margin-bottom: 8px;
     }}
     .guide-box p {{
       font-size: 0.9rem;
-      color: var(--brand-text-secondary);
+      color: {card_muted};
     }}
     .verification-footer {{
       margin-top: 44px;
@@ -1955,7 +2565,8 @@ def _render_lookbook_html(
       font-size: 11.5px;
     }}
     @media print {{
-      body {{ padding: 0; background: {c.background}; }}
+      body {{ padding: 0; background: {page_bg}; }}
+      .stage-tabs {{ display: none; }}
       .merch-card {{ break-inside: avoid; page-break-inside: avoid; }}
     }}
   </style>
@@ -1967,7 +2578,7 @@ def _render_lookbook_html(
         {header_logo_wrapped}
         <div class="kicker">MERCHANDISE, PACKAGING &amp; PHYSICAL BRAND STUDIO</div>
         <h1>{safe_name} — {safe_theme}</h1>
-        <p>{html.escape((brand.identity.tagline or brand.identity.mission or f'Physical brand applications calibrated to {brand.identity.name} DESIGN.md tokens.')[:180])}</p>
+        <p>{html.escape(hero_subtitle)}</p>
       </div>
       <div class="hero-meta">
         <div>ARCHETYPE: {html.escape(ctx.style_archetype.upper())}</div>
@@ -1978,7 +2589,7 @@ def _render_lookbook_html(
 
     <div class="section-title">
       <div>Curated Production Mockups</div>
-      <span>Real Embedded Brand SVG Marks · WCAG 2.1 Verified</span>
+      <span>Base-Template Compositing · Rasterized Brand Logos · Vision QA Verified</span>
     </div>
     <section class="merch-list">
       {''.join(item_cards_html)}
@@ -2014,7 +2625,7 @@ def _render_lookbook_html(
       </div>
       <div class="guide-box">
         <h3>Surface Polarity Lock</h3>
-        <p>Dark fabrics &amp; vessels use <code>logo-dark.svg</code> on <code>{ctx.dark_surface_hex}</code> (contrast &ge; 4.5:1). Light substrates use <code>logo-light.svg</code> on <code>{c.background}</code> / <code>{c.surface}</code>.</p>
+        <p>Dark fabrics &amp; vessels use <code>logo-dark.svg</code> on <code>{ctx.dark_surface_hex}</code> (contrast &ge; 4.5:1). Light substrates use <code>logo-light.svg</code> on <code>{light_substrate_ref}</code>.</p>
       </div>
       <div class="guide-box">
         <h3>DESIGN.md Negative Guardrails</h3>
@@ -2033,74 +2644,18 @@ def _render_lookbook_html(
     return html_doc
 
 
-def generate_merch_lookbook(
+def _write_and_verify_lookbook(
     brand: BrandMaster,
+    ctx: BrandDesignContext,
     *,
-    campaign_theme: str = "Official Brand Merchandise & Packaging Collection",
-    item_types: list[MerchItemType] | None = None,
-    use_pro: bool = True,
-    output_dir: str | Path | None = None,
+    campaign_theme: str,
+    items: list[MerchItemResult],
+    target_dir: Path,
+    lookbook_id: str | None = None,
     brand_path: str | Path | None = None,
 ) -> MerchLookbookResult:
-    """Generate a full brand-locked Merchandise & Packaging Lookbook (SVGs/PNGs + HTML + JSON + Qontext memory)."""
-    ensure_brand_logo_assets(brand)
-    ctx = build_brand_design_context(
-        brand,
-        brand_path=brand_path,
-        query=f"merchandise packaging print swatches {campaign_theme}",
-    )
-    from src.security import resolve_contained_path, validate_safe_slug
-
-    target_dir = (
-        Path(output_dir)
-        if output_dir
-        else resolve_contained_path(DEFAULT_MERCH_DIR, validate_safe_slug(brand.brand_id, "brand_id"))
-    )
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    curated = recommend_merch_lineup(brand)
-    items: list[MerchItemResult] = []
-    if item_types:
-        for itype in item_types:
-            preset = next((row for row in curated if row["item_type"] == itype), None)
-            items.append(
-                generate_merch_item(
-                    brand,
-                    item_type=itype,
-                    product_name=preset["product_name"] if preset else None,
-                    material_spec=preset["material_spec"] if preset else None,
-                    finish_mode=preset["finish_mode"] if preset else "auto",
-                    surface_theme=preset["surface_theme"] if preset else "auto",
-                    tagline_or_copy=preset["copy"] if preset else None,
-                    logo_placement=preset["logo_placement"] if preset else None,
-                    logo_width_mm=preset["logo_width_mm"] if preset else None,
-                    care_or_print_note=preset["care_note"] if preset else None,
-                    use_pro=use_pro,
-                    output_dir=target_dir,
-                    ctx=ctx,
-                )
-            )
-    else:
-        for preset in curated:
-            items.append(
-                generate_merch_item(
-                    brand,
-                    item_type=preset["item_type"],
-                    product_name=preset["product_name"],
-                    material_spec=preset["material_spec"],
-                    finish_mode=preset["finish_mode"],
-                    surface_theme=preset["surface_theme"],
-                    tagline_or_copy=preset["copy"],
-                    logo_placement=preset["logo_placement"],
-                    logo_width_mm=preset["logo_width_mm"],
-                    care_or_print_note=preset["care_note"],
-                    use_pro=use_pro,
-                    output_dir=target_dir,
-                    ctx=ctx,
-                )
-            )
-
-    print_swatches = extract_print_swatches(brand)
+    """Render, lint, persist, and return a verified `MerchLookbookResult`."""
+    print_swatches = extract_print_swatches(brand, brand_path=brand_path)
     lookbook_html = _render_lookbook_html(brand, ctx, campaign_theme, items, print_swatches)
 
     html_path = target_dir / "lookbook.html"
@@ -2116,15 +2671,10 @@ def generate_merch_lookbook(
         it.sebastian_rules_passed for it in items
     )
 
-    try:
-        rel_html = html_path.relative_to(DEFAULT_OUTPUT_DIR)
-        lookbook_html_url = f"/outputs/{rel_html.as_posix()}"
-    except ValueError:
-        lookbook_html_url = f"/outputs/merch/{brand.brand_id}/lookbook.html"
-
-    lookbook_id = f"lookbook-{brand.brand_id}-{uuid.uuid4().hex[:6]}"
+    lookbook_html_url = _to_output_url(html_path, brand.brand_id)
+    final_id = lookbook_id or f"lookbook-{brand.brand_id}-{uuid.uuid4().hex[:6]}"
     result = MerchLookbookResult(
-        lookbook_id=lookbook_id,
+        lookbook_id=final_id,
         brand_id=brand.brand_id,
         campaign_theme=campaign_theme,
         style_archetype=ctx.style_archetype,
@@ -2140,13 +2690,253 @@ def generate_merch_lookbook(
         json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+    return result
 
-    record_artifact_memory(
-        brand_id=brand.brand_id,
-        artifact_type="merch_lookbook",
-        summary=(
-            f"Generated {len(items)}-piece Merch & Packaging Lookbook ({campaign_theme}) -> "
-            f"{lookbook_html_url} (DESIGN.md score={html_lint.score}/100, Sebastian rules={'PASS' if seb_passed else 'FAIL'})."
-        ),
+
+def generate_merch_lookbook(
+    brand: BrandMaster,
+    *,
+    campaign_theme: str = "Official Brand Merchandise & Packaging Collection",
+    item_types: list[MerchItemType] | None = None,
+    use_pro: bool = True,
+    output_dir: str | Path | None = None,
+    brand_path: str | Path | None = None,
+    base_template_overrides: dict[str, str] | None = None,
+    lineup_override: list[dict[str, Any]] | None = None,
+    enable_nano_banana: bool = True,
+    record_memory: bool = True,
+) -> MerchLookbookResult:
+    """Generate a full brand-locked Merchandise & Packaging Lookbook (SVGs/PNGs + HTML + JSON + Qontext memory)."""
+    ensure_brand_logo_assets(brand)
+    ctx = build_brand_design_context(
+        brand,
+        brand_path=brand_path,
+        query=f"merchandise packaging print swatches {campaign_theme}",
     )
+
+    target_dir = (
+        Path(output_dir)
+        if output_dir
+        else resolve_contained_path(DEFAULT_MERCH_DIR, validate_safe_slug(brand.brand_id, "brand_id"))
+    )
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    curated = recommend_merch_lineup(brand)
+    tpl_overrides = dict(base_template_overrides or {})
+    items: list[MerchItemResult] = []
+
+    if lineup_override:
+        for entry in lineup_override:
+            if not isinstance(entry, dict):
+                continue
+            raw_type = str(entry.get("item_type") or "").strip()
+            if raw_type not in ALL_MERCH_ITEM_TYPES:
+                continue
+            itype: MerchItemType = raw_type  # type: ignore[assignment]
+            if item_types and itype not in item_types:
+                continue
+            preset = next((row for row in curated if row["item_type"] == itype), None)
+            items.append(
+                generate_merch_item(
+                    brand,
+                    item_type=itype,
+                    product_name=entry.get("product_name") or (preset["product_name"] if preset else None),
+                    material_spec=entry.get("material_spec") or (preset["material_spec"] if preset else None),
+                    finish_mode=entry.get("finish_mode") or (preset["finish_mode"] if preset else "auto"),
+                    surface_theme=entry.get("surface_theme") or (preset["surface_theme"] if preset else "auto"),
+                    tagline_or_copy=(
+                        entry.get("tagline_or_copy")
+                        or entry.get("copy")
+                        or (preset["copy"] if preset else None)
+                    ),
+                    custom_prompt=entry.get("custom_prompt") or entry.get("prompt"),
+                    logo_placement=entry.get("logo_placement") or (preset["logo_placement"] if preset else None),
+                    logo_width_mm=entry.get("logo_width_mm") or (preset["logo_width_mm"] if preset else None),
+                    care_or_print_note=(
+                        entry.get("care_or_print_note")
+                        or entry.get("care_note")
+                        or (preset["care_note"] if preset else None)
+                    ),
+                    base_template_id=entry.get("base_template_id") or tpl_overrides.get(itype),
+                    base_image_url=entry.get("base_image_url"),
+                    use_pro=use_pro,
+                    output_dir=target_dir,
+                    brand_path=brand_path,
+                    ctx=ctx,
+                    enable_nano_banana=enable_nano_banana,
+                )
+            )
+    elif item_types:
+        for itype in item_types:
+            preset = next((row for row in curated if row["item_type"] == itype), None)
+            items.append(
+                generate_merch_item(
+                    brand,
+                    item_type=itype,
+                    product_name=preset["product_name"] if preset else None,
+                    material_spec=preset["material_spec"] if preset else None,
+                    finish_mode=preset["finish_mode"] if preset else "auto",
+                    surface_theme=preset["surface_theme"] if preset else "auto",
+                    tagline_or_copy=preset["copy"] if preset else None,
+                    logo_placement=preset["logo_placement"] if preset else None,
+                    logo_width_mm=preset["logo_width_mm"] if preset else None,
+                    care_or_print_note=preset["care_note"] if preset else None,
+                    base_template_id=tpl_overrides.get(itype),
+                    use_pro=use_pro,
+                    output_dir=target_dir,
+                    brand_path=brand_path,
+                    ctx=ctx,
+                    enable_nano_banana=enable_nano_banana,
+                )
+            )
+    else:
+        for preset in curated:
+            itype = preset["item_type"]
+            items.append(
+                generate_merch_item(
+                    brand,
+                    item_type=itype,
+                    product_name=preset["product_name"],
+                    material_spec=preset["material_spec"],
+                    finish_mode=preset["finish_mode"],
+                    surface_theme=preset["surface_theme"],
+                    tagline_or_copy=preset["copy"],
+                    logo_placement=preset["logo_placement"],
+                    logo_width_mm=preset["logo_width_mm"],
+                    care_or_print_note=preset["care_note"],
+                    base_template_id=tpl_overrides.get(itype),
+                    use_pro=use_pro,
+                    output_dir=target_dir,
+                    brand_path=brand_path,
+                    ctx=ctx,
+                    enable_nano_banana=enable_nano_banana,
+                )
+            )
+
+    result = _write_and_verify_lookbook(
+        brand=brand,
+        ctx=ctx,
+        campaign_theme=campaign_theme,
+        items=items,
+        target_dir=target_dir,
+        brand_path=brand_path,
+    )
+
+    if record_memory:
+        record_artifact_memory(
+            brand_id=brand.brand_id,
+            artifact_type="merch_lookbook",
+            summary=(
+                f"Generated {len(items)}-piece Merch & Packaging Lookbook ({campaign_theme}) -> "
+                f"{result.lookbook_html_url} (DESIGN.md score={result.design_md_lint.get('score', 100)}/100, "
+                f"Sebastian rules={'PASS' if result.sebastian_rules_passed else 'FAIL'})."
+            ),
+        )
+    return result
+
+
+def refine_single_merch_item(
+    brand: BrandMaster,
+    lookbook_json_path: str | Path,
+    item_type_or_id: str,
+    *,
+    instruction: str = "",
+    base_template_id: str | None = None,
+    base_image_url: str | None = None,
+    colorway: str | None = None,
+    finish_mode: MerchFinishMode | None = None,
+    use_pro: bool = True,
+    brand_path: str | Path | None = None,
+    enable_nano_banana: bool = True,
+    record_memory: bool = True,
+) -> MerchLookbookResult:
+    """Regenerate ONLY one targeted merch item in an existing lookbook while preserving all other items untouched."""
+    json_path = Path(lookbook_json_path)
+    if not json_path.is_file():
+        raise FileNotFoundError(f"Lookbook JSON file not found: {json_path}")
+
+    existing = MerchLookbookResult.model_validate_json(json_path.read_text(encoding="utf-8"))
+    target_key = (item_type_or_id or "").strip().lower()
+    target_idx = next(
+        (
+            idx
+            for idx, it in enumerate(existing.items)
+            if it.item_id.lower() == target_key or it.item_type.lower() == target_key
+        ),
+        None,
+    )
+    if target_idx is None:
+        raise ValueError(
+            f"Merch item '{item_type_or_id}' not found in lookbook '{existing.lookbook_id}'."
+        )
+
+    old_item = existing.items[target_idx]
+    old_spec = old_item.production_spec
+
+    ensure_brand_logo_assets(brand)
+    ctx = build_brand_design_context(
+        brand,
+        brand_path=brand_path,
+        query=f"merch refine {old_item.item_type} {instruction}",
+    )
+
+    resolved_surface: Literal["dark", "light", "auto"] = (
+        colorway  # type: ignore[assignment]
+        if colorway in {"dark", "light"}
+        else old_item.surface_theme
+    )
+    resolved_finish: MerchFinishMode = finish_mode or old_spec.finish_mode
+    resolved_template_id = base_template_id or old_item.base_template_id
+
+    refine_prompt = (
+        f"Studio product photography of {brand.identity.name} {old_item.title} ({old_spec.material_spec}). "
+        f"Targeted refinement instruction: {instruction.strip()}"
+        if instruction.strip()
+        else None
+    )
+
+    regenerated = generate_merch_item(
+        brand=brand,
+        item_type=old_item.item_type,
+        colorway=colorway or resolved_surface,
+        product_name=old_item.title,
+        material_spec=old_spec.material_spec,
+        finish_mode=resolved_finish,
+        surface_theme=resolved_surface,
+        tagline_or_copy=old_item.tagline_or_copy,
+        custom_prompt=refine_prompt,
+        use_pro=use_pro,
+        output_dir=json_path.parent,
+        brand_path=brand_path,
+        ctx=ctx,
+        logo_placement=old_spec.logo_placement,
+        logo_width_mm=old_spec.logo_width_mm,
+        care_or_print_note=old_spec.care_or_print_note,
+        base_template_id=resolved_template_id,
+        base_image_url=base_image_url,
+        enable_nano_banana=enable_nano_banana,
+    )
+
+    updated_items = list(existing.items)
+    updated_items[target_idx] = regenerated
+
+    result = _write_and_verify_lookbook(
+        brand=brand,
+        ctx=ctx,
+        campaign_theme=existing.campaign_theme,
+        items=updated_items,
+        target_dir=json_path.parent,
+        lookbook_id=existing.lookbook_id,
+        brand_path=brand_path,
+    )
+
+    if record_memory:
+        record_artifact_memory(
+            brand_id=brand.brand_id,
+            artifact_type="merch_item_refinement",
+            summary=(
+                f"Refined single merch item '{old_item.item_type}' ({old_item.item_id} -> {regenerated.item_id}) "
+                f"in lookbook '{existing.lookbook_id}' (instruction='{instruction.strip() or 'template/colorway update'}')."
+            ),
+        )
     return result

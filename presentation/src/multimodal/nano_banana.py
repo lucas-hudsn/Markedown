@@ -41,6 +41,7 @@ from src.design_tools.brand_context import (
     build_brand_design_context,
     build_enriched_visual_prompt,
     pick_dark_surface,
+    resolve_local_asset_path,
 )
 from src.design_tools.consistency_tools import contrast_ratio
 from src.design_tools.design_md import lint_svg_against_design_md
@@ -101,6 +102,11 @@ class HarmonizedAssetItem(BaseModel):
     prompt_applied: str
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
     sebastian_rules_passed: bool = True
+    before_image_url: str | None = None
+    base_template_id: str | None = None
+    vision_qa: dict[str, Any] = Field(default_factory=dict)
+    pixel_audit: dict[str, Any] = Field(default_factory=dict)
+    attempt_count: int = 1
 
 
 class HarmonizeScrapedAssetsResult(BaseModel):
@@ -130,6 +136,11 @@ class LogoCompositeResult(BaseModel):
     asset_url: str
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
     sebastian_rules_passed: bool = True
+    before_image_url: str | None = None
+    base_template_id: str | None = None
+    vision_qa: dict[str, Any] = Field(default_factory=dict)
+    pixel_audit: dict[str, Any] = Field(default_factory=dict)
+    attempt_count: int = 1
 
 
 class MicroEditVisualResult(BaseModel):
@@ -153,6 +164,21 @@ class MicroEditVisualResult(BaseModel):
     asset_url: str
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
     sebastian_rules_passed: bool = True
+    before_image_url: str | None = None
+    base_template_id: str | None = None
+    vision_qa: dict[str, Any] = Field(default_factory=dict)
+    pixel_audit: dict[str, Any] = Field(default_factory=dict)
+    attempt_count: int = 1
+
+
+def _run_base_qa(
+    brand: BrandMaster,
+    output_image_path: str | Path,
+    **kwargs: Any,
+) -> Any:
+    from src.workflows.decision_model import run_multimodal_base_comparison_qa
+
+    return run_multimodal_base_comparison_qa(brand, output_image_path, **kwargs)
 
 
 def _infer_merch_item_for_logo_mode(logo_mode: LogoModeType, prompt: str) -> MerchItemType:
@@ -171,6 +197,22 @@ def _infer_merch_item_for_logo_mode(logo_mode: LogoModeType, prompt: str) -> Mer
     if any(k in low for k in ("sticker", "lanyard", "badge", "pass")):
         return "sticker_lanyard"
     return "packaging_box"
+
+
+def _is_dark_surface(hex_color: str) -> bool:
+    return contrast_ratio("#FFFFFF", hex_color) > contrast_ratio("#1F2933", hex_color)
+
+
+def _resolve_light_surface(brand: BrandMaster, ctx: BrandDesignContext) -> str:
+    c = brand.visuals.colors
+    avoid = _avoid_hex_set(brand)
+    bg = c.background.upper()
+    if not _is_dark_surface(bg) and bg not in avoid:
+        return bg
+    canvas = (ctx.canvas_hex or "").strip().upper()
+    if canvas.startswith("#") and canvas not in avoid and not _is_dark_surface(canvas):
+        return canvas
+    return "#FFFFFF" if "#FFFFFF" not in avoid else "#F8F9FA"
 
 
 def _render_harmonized_showcase_svg(
@@ -193,25 +235,38 @@ def _render_harmonized_showcase_svg(
     m_font = html.escape(ctx.mono_font_stack)
 
     is_dark_frame = "dark" in frame_style.lower()
-    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
-    frame_bg = ctx.dark_surface_hex if is_dark_frame else c.background
-    frame_ink = best_contrast_text(frame_bg, brand)
+    light_bg = _resolve_light_surface(brand, ctx)
+    light_card = (
+        c.surface
+        if (not _is_dark_surface(c.surface) and c.surface.upper() != light_bg.upper())
+        else ("#FFFFFF" if light_bg.upper() != "#FFFFFF" and "#FFFFFF" not in avoid else _mix_hex(light_bg, "#101010", 0.04, avoid))
+    )
+    outer_bg = (
+        ctx.canvas_hex
+        if (ctx.is_editorial_modern and not _is_dark_surface(ctx.canvas_hex))
+        else (c.surface if not _is_dark_surface(c.surface) else light_bg)
+    )
+    frame_bg = ctx.dark_surface_hex if is_dark_frame else light_bg
+    frame_is_dark = _is_dark_surface(frame_bg)
+    frame_ink = best_contrast_text(frame_bg, brand, min_ratio=4.5)
     chrome_bg = (
         _mix_hex(frame_bg, "#FFFFFF", 0.08, avoid)
-        if is_dark_frame
-        else (c.surface if c.surface.upper() != frame_bg.upper() else ctx.canvas_hex)
+        if frame_is_dark
+        else light_card
     )
-    chrome_ink = best_contrast_text(chrome_bg, brand)
-    card_bg = _mix_hex(frame_bg, "#FFFFFF", 0.06, avoid) if is_dark_frame else c.surface
-    card_ink = best_contrast_text(card_bg, brand)
+    chrome_ink = best_contrast_text(chrome_bg, brand, min_ratio=4.5)
+    card_bg = _mix_hex(frame_bg, "#FFFFFF", 0.06, avoid) if frame_is_dark else light_card
+    card_ink = best_contrast_text(card_bg, brand, min_ratio=4.5)
     accent = c.accent if c.accent.upper() not in avoid else c.primary
 
     # Real embedded brand SVG logo in header or subtle watermark
+    logo_bg = chrome_bg if logo_mode != "subtle_watermark" else frame_bg
+    logo_ink = chrome_ink if logo_mode != "subtle_watermark" else frame_ink
     logo_inner, logo_vb, _ = _extract_inline_logo_svg(
         brand,
-        dark_surface=is_dark_frame,
-        ink_hex=chrome_ink if logo_mode != "subtle_watermark" else frame_ink,
-        surface_hex=chrome_bg if logo_mode != "subtle_watermark" else frame_bg,
+        dark_surface=_is_dark_surface(logo_bg),
+        ink_hex=logo_ink,
+        surface_hex=logo_bg,
     )
     header_logo = (
         _embed_nested_logo(logo_inner, logo_vb, x=66, y=60, width=148, height=28)
@@ -240,7 +295,7 @@ def _render_harmonized_showcase_svg(
     safe_style = html.escape(frame_style[:46])
     btn_fg = best_contrast_text(accent, brand)
     if contrast_ratio(btn_fg, accent) < 4.5:
-        btn_bg = ctx.dark_surface_hex if not is_dark_frame else c.background
+        btn_bg = ctx.dark_surface_hex if not frame_is_dark else light_bg
         btn_fg = best_contrast_text(btn_bg, brand)
     else:
         btn_bg = accent
@@ -330,10 +385,16 @@ def _render_editorial_logo_showcase_svg(
     b_font = html.escape(ctx.body_font_stack)
     m_font = html.escape(ctx.mono_font_stack)
 
-    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
-    dark_surf = surface_theme == "dark"
-    panel_bg = _mix_hex(surface_hex, "#FFFFFF" if dark_surf else c.text_primary, 0.08, avoid)
-    panel_ink = best_contrast_text(panel_bg, brand)
+    light_outer = _resolve_light_surface(brand, ctx)
+    outer_bg = (
+        ctx.canvas_hex
+        if (ctx.is_editorial_modern and not _is_dark_surface(ctx.canvas_hex))
+        else (c.surface if not _is_dark_surface(c.surface) else light_outer)
+    )
+    dark_surf = _is_dark_surface(surface_hex)
+    panel_mix_target = "#FFFFFF" if dark_surf else ink_hex
+    panel_bg = _mix_hex(surface_hex, panel_mix_target, 0.08, avoid)
+    panel_ink = best_contrast_text(panel_bg, brand, min_ratio=4.5)
     accent = c.accent if c.accent.upper() not in avoid else c.primary
 
     logo_inner, logo_vb, _ = _extract_inline_logo_svg(
@@ -431,16 +492,41 @@ def _render_micro_edit_frame_svg(
     b_font = html.escape(ctx.body_font_stack)
     m_font = html.escape(ctx.mono_font_stack)
 
-    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
-    canvas_bg = c.background
-    canvas_ink = best_contrast_text(canvas_bg, brand)
+    canvas_bg = _resolve_light_surface(brand, ctx)
+    canvas_is_dark = _is_dark_surface(canvas_bg)
+    canvas_ink = best_contrast_text(canvas_bg, brand, min_ratio=4.5)
+    canvas_muted = (
+        c.text_secondary
+        if contrast_ratio(c.text_secondary, canvas_bg) >= 4.5
+        else canvas_ink
+    )
+    outer_bg = (
+        ctx.canvas_hex
+        if (ctx.is_editorial_modern and not _is_dark_surface(ctx.canvas_hex))
+        else (
+            c.surface
+            if not _is_dark_surface(c.surface)
+            else ("#FFFFFF" if canvas_bg.upper() != "#FFFFFF" and "#FFFFFF" not in avoid else _mix_hex(canvas_bg, canvas_ink, 0.05, avoid))
+        )
+    )
+    focal_bg = (
+        c.surface
+        if (not _is_dark_surface(c.surface) and c.surface.upper() != canvas_bg.upper())
+        else ("#FFFFFF" if canvas_bg.upper() != "#FFFFFF" and "#FFFFFF" not in avoid else _mix_hex(canvas_bg, canvas_ink, 0.04, avoid))
+    )
+    focal_ink = best_contrast_text(focal_bg, brand, min_ratio=4.5)
+    focal_muted = (
+        c.text_secondary
+        if contrast_ratio(c.text_secondary, focal_bg) >= 4.5
+        else focal_ink
+    )
     side_bg = ctx.dark_surface_hex
     side_ink = ctx.on_dark_surface_hex
     accent = c.accent if c.accent.upper() not in avoid else c.primary
 
     logo_inner, logo_vb, _ = _extract_inline_logo_svg(
         brand,
-        dark_surface=False,
+        dark_surface=canvas_is_dark,
         ink_hex=canvas_ink,
         surface_hex=canvas_bg,
     )
@@ -477,26 +563,26 @@ def _render_micro_edit_frame_svg(
   {embedded_logo}
   <line x1="64" y1="104" x2="542" y2="104" stroke="{ctx.border_hex}" stroke-width="1" />
 
-  <text x="64" y="138" font-family="{m_font}" font-size="10" font-weight="700" letter-spacing="0.12em" fill="{c.text_secondary}">STUDIO CANVAS MICRO-EDIT APPLIED</text>
+  <text x="64" y="138" font-family="{m_font}" font-size="10" font-weight="700" letter-spacing="0.12em" fill="{canvas_muted}">STUDIO CANVAS MICRO-EDIT APPLIED</text>
   {inst_svg}
 
   <!-- Focal Subject Framing Preview -->
-  <rect x="64" y="280" width="478" height="148" rx="{rx}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1.1" />
+  <rect x="64" y="280" width="478" height="148" rx="{rx}" fill="{focal_bg}" stroke="{ctx.border_hex}" stroke-width="1.1" />
   <rect x="64" y="280" width="6" height="148" fill="{accent}" />
   <rect x="92" y="304" width="168" height="100" rx="{min(6, rx)}" fill="{side_bg}" />
   <rect x="112" y="324" width="128" height="14" rx="{min(3, rx)}" fill="{accent}" />
   <rect x="112" y="350" width="96" height="10" rx="{min(2, rx)}" fill="{side_ink}" opacity="0.72" />
   <rect x="112" y="370" width="76" height="10" rx="{min(2, rx)}" fill="{side_ink}" opacity="0.38" />
-  <text x="284" y="330" font-family="{h_font}" font-size="14" font-weight="700" fill="{canvas_ink}">In-Place Edit Verified</text>
-  <text x="284" y="354" font-family="{b_font}" font-size="11.5" fill="{c.text_secondary}">Core subject geometry and brand</text>
-  <text x="284" y="372" font-family="{b_font}" font-size="11.5" fill="{c.text_secondary}">tokens locked without drift.</text>
+  <text x="284" y="330" font-family="{h_font}" font-size="14" font-weight="700" fill="{focal_ink}">In-Place Edit Verified</text>
+  <text x="284" y="354" font-family="{b_font}" font-size="11.5" fill="{focal_muted}">Core subject geometry and brand</text>
+  <text x="284" y="372" font-family="{b_font}" font-size="11.5" fill="{focal_muted}">tokens locked without drift.</text>
   <rect x="284" y="388" width="234" height="16" rx="{min(3, rx)}" fill="{c.primary}" opacity="0.14" />
 
   <!-- Palette Lock Row -->
   <rect x="64" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.primary}" />
   <rect x="94" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.secondary}" />
   <rect x="124" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.accent}" />
-  <text x="160" y="469" font-family="{m_font}" font-size="10" fill="{c.text_secondary}">{c.primary} · {c.secondary} · {c.accent}</text>
+  <text x="160" y="469" font-family="{m_font}" font-size="10" fill="{canvas_muted}">{c.primary} · {c.secondary} · {c.accent}</text>
 
   <!-- Right Preserved Constraints Plate -->
   <rect x="590" y="34" width="254" height="472" rx="{rx}" fill="{side_bg}" />
@@ -569,8 +655,22 @@ def harmonize_scraped_assets(
             logo_mode=logo_mode,
         )
 
-        lint_dict: dict[str, Any] = {}
-        seb_passed = True
+        lint_dict: dict[str, Any] = dict(raw_result.get("design_md_lint") or {})
+        seb_passed = bool(raw_result.get("sebastian_rules_passed", True))
+        vision_qa_dict: dict[str, Any] = dict(raw_result.get("vision_qa") or {})
+        pixel_audit_dict: dict[str, Any] = dict(raw_result.get("pixel_audit") or {})
+        before_url: str | None = raw_result.get("before_image_url") or src_url
+        resolved_tpl_id: str | None = raw_result.get("base_template_id")
+        attempts = int(raw_result.get("attempt_count", 1))
+        target_surface_hex = (
+            ctx.dark_surface_hex
+            if surface_theme == "dark"
+            else _resolve_light_surface(brand, ctx)
+        )
+        target_ink_hex = best_contrast_text(target_surface_hex, brand, min_ratio=4.5)
+        logo_polarity: Literal["dark", "light"] = "dark" if _is_dark_surface(target_surface_hex) else "light"
+        selected_logo = _select_logo_for_theme(brand, surface=logo_polarity) or raw_result.get("logo_asset_used")
+
         if raw_result["mode"] == "studio_svg_fallback":
             svg_path, svg_content = _render_harmonized_showcase_svg(
                 brand=brand,
@@ -586,8 +686,19 @@ def harmonize_scraped_assets(
             lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
             lint_dict = lint_report.model_dump(mode="json")
             seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
+            qa_res = _run_base_qa(
+                brand=brand,
+                output_image_path=svg_path,
+                base_image_path=resolve_local_asset_path(before_url),
+                logo_image_path=resolve_local_asset_path(selected_logo) if logo_mode != "none" else None,
+                target_body_hex=target_surface_hex,
+                target_ink_hex=target_ink_hex,
+                item_label=f"harmonized_asset_{idx}",
+                finish_mode=logo_mode,
+            )
+            vision_qa_dict = qa_res.model_dump(mode="json")
+            pixel_audit_dict = dict(qa_res.pixel_audit)
 
-        selected_logo = _select_logo_for_theme(brand, surface=surface_theme) or raw_result.get("logo_asset_used")
         item = HarmonizedAssetItem(
             asset_id=raw_result["asset_id"],
             source_image_url=src_url,
@@ -607,6 +718,11 @@ def harmonize_scraped_assets(
             prompt_applied=enriched["enforced_prompt"],
             design_md_lint=lint_dict,
             sebastian_rules_passed=seb_passed,
+            before_image_url=before_url,
+            base_template_id=resolved_tpl_id,
+            vision_qa=vision_qa_dict,
+            pixel_audit=pixel_audit_dict,
+            attempt_count=attempts,
         )
         harmonized_items.append(item)
         if item.harmonized_asset_url not in brand.visuals.assets.generated_assets:
@@ -647,20 +763,28 @@ def composite_brand_logo(
     surface_theme: Literal["dark", "light"] = "dark",
     image_url: str | None = None,
     use_pro: bool = True,
+    base_template_id: str | None = None,
 ) -> LogoCompositeResult:
     """Use Case 2 — Creative Logo Application & Compositing with contrast-safe surfaces and real SVG logos."""
     ensure_brand_logo_assets(brand)
     ctx = build_brand_design_context(brand, query=f"logo compositing {logo_mode} {prompt}")
 
     model_id = NANO_BANANA_PRO_MODEL if use_pro else NANO_BANANA_MODEL
-    selected_logo = _select_logo_for_theme(brand, surface=surface_theme)
+
+    # Contrast-safe surface & ink selection (handles bright primaries AND dark-theme brands like telli #101010!)
+    surface_hex = (
+        pick_dark_surface(brand)
+        if surface_theme == "dark"
+        else _resolve_light_surface(brand, ctx)
+    )
+    surface_is_dark = _is_dark_surface(surface_hex)
+    logo_polarity: Literal["dark", "light"] = "dark" if surface_is_dark else "light"
+    selected_logo = _select_logo_for_theme(brand, surface=logo_polarity)
     if not selected_logo:
         selected_logo = (
-            brand.visuals.assets.logo_dark if surface_theme == "dark" else brand.visuals.assets.logo_light
-        ) or f"/outputs/assets/brand/{brand.brand_id}/logo-{surface_theme}.svg"
+            brand.visuals.assets.logo_dark if surface_is_dark else brand.visuals.assets.logo_light
+        ) or f"/outputs/assets/brand/{brand.brand_id}/logo-{logo_polarity}.svg"
 
-    # Contrast-safe surface & ink selection (works for bright primaries like Zalando #FF6900 & DB #ED1C24!)
-    surface_hex = pick_dark_surface(brand) if surface_theme == "dark" else brand.visuals.colors.background.upper()
     fg_hex = best_contrast_text(surface_hex, brand, min_ratio=4.5)
     cr = round(contrast_ratio(fg_hex, surface_hex), 2)
 
@@ -683,10 +807,16 @@ def composite_brand_logo(
         image_url=image_url,
         use_pro=use_pro,
         logo_mode=logo_mode,
+        base_template_id=base_template_id,
     )
 
-    lint_dict: dict[str, Any] = {}
-    seb_passed = True
+    lint_dict: dict[str, Any] = dict(raw_result.get("design_md_lint") or {})
+    seb_passed = bool(raw_result.get("sebastian_rules_passed", True))
+    vision_qa_dict: dict[str, Any] = dict(raw_result.get("vision_qa") or {})
+    pixel_audit_dict: dict[str, Any] = dict(raw_result.get("pixel_audit") or {})
+    before_url: str | None = raw_result.get("before_image_url") or image_url
+    resolved_tpl_id: str | None = raw_result.get("base_template_id") or base_template_id
+    attempts = int(raw_result.get("attempt_count", 1))
 
     if raw_result["mode"] == "studio_svg_fallback":
         if logo_mode in {"apparel_stitch", "product_emboss"}:
@@ -701,12 +831,19 @@ def composite_brand_logo(
                 use_pro=use_pro,
                 output_dir=DEFAULT_ASSETS_DIR,
                 ctx=ctx,
+                base_template_id=base_template_id,
+                base_image_url=image_url,
             )
             raw_result["asset_path"] = merch_item.asset_path
             raw_result["asset_url"] = f"/outputs/assets/{Path(merch_item.asset_path).name}"
             cr = merch_item.production_spec.surface_contrast_ratio
             lint_dict = merch_item.design_md_lint
             seb_passed = merch_item.sebastian_rules_passed
+            vision_qa_dict = dict(merch_item.vision_qa)
+            pixel_audit_dict = dict(merch_item.pixel_audit)
+            before_url = merch_item.base_template_url or before_url
+            resolved_tpl_id = merch_item.base_template_id or resolved_tpl_id
+            attempts = merch_item.attempt_count
         else:
             svg_path, svg_content = _render_editorial_logo_showcase_svg(
                 brand=brand,
@@ -724,6 +861,18 @@ def composite_brand_logo(
             lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
             lint_dict = lint_report.model_dump(mode="json")
             seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
+            qa_res = _run_base_qa(
+                brand=brand,
+                output_image_path=svg_path,
+                base_image_path=resolve_local_asset_path(before_url),
+                logo_image_path=resolve_local_asset_path(selected_logo) if logo_mode != "none" else None,
+                target_body_hex=surface_hex,
+                target_ink_hex=fg_hex,
+                item_label=f"logo_composite_{logo_mode}",
+                finish_mode=logo_mode,
+            )
+            vision_qa_dict = qa_res.model_dump(mode="json")
+            pixel_audit_dict = dict(qa_res.pixel_audit)
 
     record_artifact_memory(
         brand_id=brand.brand_id,
@@ -749,6 +898,11 @@ def composite_brand_logo(
         asset_url=raw_result["asset_url"],
         design_md_lint=lint_dict,
         sebastian_rules_passed=seb_passed,
+        before_image_url=before_url,
+        base_template_id=resolved_tpl_id,
+        vision_qa=vision_qa_dict,
+        pixel_audit=pixel_audit_dict,
+        attempt_count=attempts,
     )
 
 
@@ -763,6 +917,7 @@ def micro_edit_visual(
     model_override: str | None = None,
     slide_id: str | None = None,
     save_as_visual_rule: bool = True,
+    base_template_id: str | None = None,
 ) -> MicroEditVisualResult:
     """Use Case 3 — Conversational Micro-Edits in Ivan's Dashboard with `DESIGN.md` linting & Qontext persistence."""
     ensure_brand_logo_assets(brand)
@@ -794,6 +949,7 @@ def micro_edit_visual(
         image_url=image_url,
         use_pro=use_pro,
         logo_mode=logo_mode,
+        base_template_id=base_template_id,
     )
     selected_model = (
         model_override
@@ -806,8 +962,17 @@ def micro_edit_visual(
     )
     raw_result["model"] = selected_model
 
-    lint_dict: dict[str, Any] = {}
-    seb_passed = True
+    lint_dict: dict[str, Any] = dict(raw_result.get("design_md_lint") or {})
+    seb_passed = bool(raw_result.get("sebastian_rules_passed", True))
+    vision_qa_dict: dict[str, Any] = dict(raw_result.get("vision_qa") or {})
+    pixel_audit_dict: dict[str, Any] = dict(raw_result.get("pixel_audit") or {})
+    before_url: str | None = raw_result.get("before_image_url") or image_url
+    resolved_tpl_id: str | None = raw_result.get("base_template_id") or base_template_id
+    attempts = int(raw_result.get("attempt_count", 1))
+    target_surface_hex = _resolve_light_surface(brand, ctx)
+    target_ink_hex = best_contrast_text(target_surface_hex, brand, min_ratio=4.5)
+    logo_polarity: Literal["dark", "light"] = "dark" if _is_dark_surface(target_surface_hex) else "light"
+    selected_logo = _select_logo_for_theme(brand, surface=logo_polarity) or raw_result.get("logo_asset_used")
 
     if raw_result["mode"] == "studio_svg_fallback":
         svg_path, svg_content = _render_micro_edit_frame_svg(
@@ -824,6 +989,18 @@ def micro_edit_visual(
         lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
         lint_dict = lint_report.model_dump(mode="json")
         seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
+        qa_res = _run_base_qa(
+            brand=brand,
+            output_image_path=svg_path,
+            base_image_path=resolve_local_asset_path(before_url),
+            logo_image_path=resolve_local_asset_path(selected_logo) if logo_mode != "none" else None,
+            target_body_hex=target_surface_hex,
+            target_ink_hex=target_ink_hex,
+            item_label=f"micro_edit_{raw_result['asset_id']}",
+            finish_mode=logo_mode,
+        )
+        vision_qa_dict = qa_res.model_dump(mode="json")
+        pixel_audit_dict = dict(qa_res.pixel_audit)
 
     if save_as_visual_rule:
         updated_brand = patch_brand(
@@ -842,7 +1019,6 @@ def micro_edit_visual(
     )
 
     colors = brand.visuals.colors
-    selected_logo = _select_logo_for_theme(brand, surface="light") or raw_result.get("logo_asset_used")
     return MicroEditVisualResult(
         asset_id=raw_result["asset_id"],
         brand_id=brand.brand_id,
@@ -862,4 +1038,9 @@ def micro_edit_visual(
         asset_url=raw_result["asset_url"],
         design_md_lint=lint_dict,
         sebastian_rules_passed=seb_passed,
+        before_image_url=before_url,
+        base_template_id=resolved_tpl_id,
+        vision_qa=vision_qa_dict,
+        pixel_audit=pixel_audit_dict,
+        attempt_count=attempts,
     )

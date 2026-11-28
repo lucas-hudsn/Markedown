@@ -20,7 +20,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -42,6 +42,7 @@ from src.design_tools.design_md import (
     lint_svg_against_design_md,
     sanitize_svg_tokens,
 )
+from src.design_tools.rasterizer import rasterize_svg_to_png
 from src.design_tools.sebastian_tokens import evaluate_sebastian_rules
 from src.models.brand import BrandMaster
 from src.models.presentation import Slide
@@ -49,7 +50,11 @@ from src.multimodal.model_registry import (
     GEMINI_4_NEON_MODEL,
     ThinkingLevel,
 )
-from src.security import resolve_contained_path, resolve_safe_asset_path, validate_safe_slug
+from src.security import (
+    resolve_contained_path,
+    resolve_safe_asset_path,
+    validate_safe_slug,
+)
 
 
 def _ensure_brand_logos(brand: BrandMaster) -> None:
@@ -869,6 +874,16 @@ def critique_visual_artifact(
         if brand.identity.name.lower() in svg_text.lower() or 'id="logo' in svg_text.lower():
             logo_status = "brand_mark_present"
 
+        # 1d. Rasterize SVG to cached PNG so live Gemini Vision receives real pixels
+        try:
+            png_path = rasterize_svg_to_png(resolved, width=1024)
+            if png_path is not None and png_path.is_file():
+                png_bytes = png_path.read_bytes()
+                if len(png_bytes) >= 32:
+                    raster_data = (png_bytes, "image/png")
+        except OSError as exc:
+            logger.debug("SVG rasterization for multimodal vision critic skipped: %s", exc)
+
     # 2. Inspect raster artifacts (PNG / JPEG / WEBP)
     elif suffix in {".png", ".jpg", ".jpeg", ".webp"}:
         raster_data = load_multimodal_asset_bytes(str(resolved))
@@ -982,4 +997,34 @@ def critique_visual_artifact(
         snapshot_url=_to_outputs_url(resolved),
         summary=summary,
         issues=issues,
+    )
+
+
+def critique_merch_mockup_comparison(
+    brand: BrandMaster,
+    output_image_path: str | Path,
+    *,
+    base_image_path: str | Path | None = None,
+    logo_image_path: str | Path | None = None,
+    target_body_hex: str | None = None,
+    target_ink_hex: str | None = None,
+    item_label: str = "merch_item",
+    finish_mode: str = "screen_print",
+    sample_region: tuple[float, float, float, float] | None = None,
+    model_override: str | None = None,
+) -> Any:
+    """Convenience wrapper comparing a merch mockup against its base photo and brand logo."""
+    from src.workflows.decision_model import run_multimodal_base_comparison_qa
+
+    return run_multimodal_base_comparison_qa(
+        brand,
+        output_image_path,
+        base_image_path=base_image_path,
+        logo_image_path=logo_image_path,
+        target_body_hex=target_body_hex,
+        target_ink_hex=target_ink_hex,
+        item_label=item_label,
+        finish_mode=finish_mode,
+        sample_region=sample_region,
+        model_override=model_override,
     )

@@ -16,6 +16,7 @@ Handles:
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import uuid
 from pathlib import Path
@@ -28,10 +29,13 @@ from src.agents.gemini_client import (
     is_gemini_configured,
 )
 from src.agents.state import PresentationState
+from src.assets.base_catalog import resolve_base_template
 from src.design_tools.brand_context import (
+    best_contrast_text,
     build_enriched_visual_prompt,
     is_editorial_modern_brand,
     load_multimodal_asset_bytes,
+    pick_dark_surface,
     resolve_local_asset_path,
 )
 from src.generators.svg_studio import (
@@ -39,6 +43,8 @@ from src.generators.svg_studio import (
     generate_branded_svg,
 )
 from src.models.brand import BrandMaster
+
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ASSETS_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "assets"
@@ -71,7 +77,7 @@ def feather_cover_image_to_canvas(
             # Create a 16:9 crop/resize at 1440x810 for crisp full-bleed composition
             target_w, target_h = 1440, 810
             scale = max(target_w / w, target_h / h)
-            resized = rgb.resize((int(round(w * scale)), int(round(h * scale))), Image.Resampling.LANCZOS)
+            resized = rgb.resize((round(w * scale), round(h * scale)), Image.Resampling.LANCZOS)
             rw, rh = resized.size
             left = max(0, (rw - target_w) // 2)
             top = max(0, (rh - target_h) // 2)
@@ -97,7 +103,7 @@ def feather_cover_image_to_canvas(
                 else:
                     t = (x - x0) / span
                     # Smoothstep cosine curve for natural atmospheric mist transition
-                    alpha = int(round(255 * 0.5 * (1.0 + math.cos(math.pi * t))))
+                    alpha = round(255 * 0.5 * (1.0 + math.cos(math.pi * t)))
                 px[x, 0] = alpha
             full_mask = mask_strip.resize((target_w, target_h), Image.Resampling.NEAREST)
             canvas.paste(cropped, (0, 0), full_mask)
@@ -105,7 +111,7 @@ def feather_cover_image_to_canvas(
             feathered_path = image_path.with_name(f"{image_path.stem}-feathered.png")
             canvas.convert("RGB").save(feathered_path, format="PNG", optimize=True)
             return feathered_path
-    except Exception:
+    except Exception:  # noqa: BLE001
         return image_path
 
 
@@ -133,8 +139,31 @@ def ensure_brand_logo_assets(brand: BrandMaster) -> None:
             setattr(
                 brand.visuals.assets,
                 attr_name,
-                f"/outputs/assets/brand/{brand.brand_id}/{filename}",
+                f"/outputs/assets/brand/{safe_brand_id}/{filename}",
             )
+
+
+def _is_dark_surface_hex(hex_color: str) -> bool:
+    from src.design_tools.consistency_tools import contrast_ratio
+
+    return contrast_ratio("#FFFFFF", hex_color) > contrast_ratio("#1F2933", hex_color)
+
+
+def _resolve_light_surface_hex(brand: BrandMaster, canvas_hex: str | None = None) -> str:
+    c = brand.visuals.colors
+    avoid = {
+        hx.strip().upper()
+        for hx in (brand.onboarding.avoid.colors if brand.onboarding else [])
+        if hx and hx.strip()
+    }
+    bg = c.background.upper()
+    if not _is_dark_surface_hex(bg) and bg not in avoid:
+        return bg
+    if canvas_hex:
+        cand = canvas_hex.strip().upper()
+        if cand.startswith("#") and cand not in avoid and not _is_dark_surface_hex(cand):
+            return cand
+    return "#FFFFFF" if "#FFFFFF" not in avoid else "#F8F9FA"
 
 
 LOGO_APPLICATION_STYLES: dict[str, str] = {
@@ -183,27 +212,69 @@ def edit_visual_asset(
     use_pro: bool = False,
     logo_mode: str = "auto",
     feather_to_canvas_hex: str | None = None,
+    base_template_id: str | None = None,
+    max_vision_retries: int = 2,
 ) -> dict[str, Any]:
-    """Run Nano Banana 2.1 (`gemini-nano-banana-2.1` / `gemini-3.1-flash-image`) or Pro (`gemini-3-pro-image`) visual generation."""
+    """Run Nano Banana 2.1 / Pro visual editing with base-template attachment, raster logo bytes, and 3-way Vision QA."""
+    from src.workflows.decision_model import run_multimodal_base_comparison_qa
+
+    ensure_brand_logo_assets(brand)
     model_id = NANO_BANANA_PRO_MODEL if use_pro else NANO_BANANA_MODEL
-    candidates = MODEL_FALLBACKS.get(model_id, [model_id])
-    logo_url = _select_logo_for_theme(brand, "light")
+    is_dark_hint = "dark" in (prompt or "").lower()
+    target_body_hex = (
+        pick_dark_surface(brand)
+        if is_dark_hint
+        else _resolve_light_surface_hex(brand, canvas_hex=brand._resolve_canvas_hex())
+    )
+    surface_hint = "dark" if _is_dark_surface_hex(target_body_hex) else "light"
+    logo_url = _select_logo_for_theme(brand, surface_hint)
     logo_instruction = LOGO_APPLICATION_STYLES.get(logo_mode, LOGO_APPLICATION_STYLES["auto"])
+
+    before_image_url: str | None = image_url
+    base_image_path: Path | None = resolve_local_asset_path(image_url) if image_url else None
+    resolved_template_id: str | None = base_template_id
+    resolved_template = None
+    if base_template_id and not image_url:
+        resolved_template = resolve_base_template(
+            item_type="",
+            surface_theme=surface_hint,
+            template_id=base_template_id,
+            brand_id=brand.brand_id,
+        )
+        if resolved_template is not None:
+            before_image_url = resolved_template.image_url
+            base_image_path = Path(resolved_template.image_path)
+            resolved_template_id = resolved_template.template_id
 
     prompt_pack = build_enriched_visual_prompt(
         brand,
         prompt,
         kind="visual",
+        surface_theme=surface_hint,
         logo_mode=logo_mode,
         include_design_md=True,
     )
+    base_edit_clause = ""
+    if resolved_template is not None:
+        pz = resolved_template.print_zone
+        base_edit_clause = (
+            f" Base Template Edit Lock ({resolved_template.template_id} — {resolved_template.label}): "
+            "Preserve the exact product/scene silhouette, camera angle, shadows, lighting, and folds from IMAGE 1. "
+            f"Place the exact logo from IMAGE 2 cleanly inside '{pz.placement_label}' "
+            f"(normalized zone x={pz.x:.2f}, y={pz.y:.2f}, w={pz.w:.2f}, h={pz.h:.2f}) "
+            f"matching material physics ({resolved_template.material_physics})."
+        )
     logo_clause = (
         f" Creative Logo Integration ({logo_mode} using {logo_url}): {logo_instruction}"
         if (logo_mode != "none" and logo_url)
         else ""
     )
-    enriched_prompt = f"{prompt_pack['enforced_prompt']}{logo_clause}"
+    enriched_prompt = f"{prompt_pack['enforced_prompt']}{base_edit_clause}{logo_clause}"
     asset_id = f"nb2-{brand.brand_id}-{uuid.uuid4().hex[:8]}"
+
+    target_ink_hex = best_contrast_text(target_body_hex, brand, min_ratio=4.5)
+    resolved_logo_path = resolve_local_asset_path(logo_url) if (logo_mode != "none" and logo_url) else None
+    sample_region = resolved_template.recolorable_region if resolved_template is not None else None
 
     if is_gemini_configured():
         try:
@@ -214,70 +285,168 @@ def edit_visual_asset(
                 api_key=os.getenv("GEMINI_API_KEY", "").strip(),
                 http_options=types.HttpOptions(timeout=60000),
             )
-            contents_parts: list[Any] = [enriched_prompt]
-            source_bytes = load_multimodal_asset_bytes(image_url)
-            if source_bytes is not None:
-                raw_img, mime_type = source_bytes
-                contents_parts.append(types.Part.from_bytes(data=raw_img, mime_type=mime_type))
-            if logo_mode != "none" and logo_url:
-                logo_bytes = load_multimodal_asset_bytes(logo_url)
+            source_ref = str(base_image_path) if base_image_path is not None else image_url
+            source_bytes = load_multimodal_asset_bytes(source_ref) if source_ref else None
+            logo_bytes = (
+                load_multimodal_asset_bytes(logo_url)
+                if (logo_mode != "none" and logo_url)
+                else None
+            )
+
+            max_attempts = max(1, int(max_vision_retries))
+            attempt_prompt = enriched_prompt
+            best_live: dict[str, Any] | None = None
+            attempts_run = 0
+
+            for attempt in range(1, max_attempts + 1):
+                attempts_run = attempt
+                attempt_model = (
+                    NANO_BANANA_PRO_MODEL if (use_pro or attempt > 1) else NANO_BANANA_MODEL
+                )
+                candidates = MODEL_FALLBACKS.get(attempt_model, [attempt_model])
+
+                contents_parts: list[Any] = [attempt_prompt]
+                if source_bytes is not None:
+                    raw_img, mime_type = source_bytes
+                    contents_parts.append("IMAGE 1 — BASE TEMPLATE / SOURCE IMAGE (preserve silhouette, framing & lighting):")
+                    contents_parts.append(types.Part.from_bytes(data=raw_img, mime_type=mime_type))
                 if logo_bytes is not None:
                     raw_logo, logo_mime = logo_bytes
+                    contents_parts.append("IMAGE 2 — OFFICIAL BRAND LOGO (preserve exact geometry & spelling):")
                     contents_parts.append(types.Part.from_bytes(data=raw_logo, mime_type=logo_mime))
 
-            for candidate_model in candidates:
-                try:
-                    response = client.models.generate_content(
-                        model=candidate_model,
-                        contents=contents_parts if len(contents_parts) > 1 else enriched_prompt,
-                        config=types.GenerateContentConfig(
-                            response_modalities=["IMAGE"],
-                        ),
-                    )
-                    parts = (
-                        response.candidates[0].content.parts
-                        if response and response.candidates
-                        else []
-                    )
-                    for part in parts:
-                        inline = getattr(part, "inline_data", None)
-                        if inline and getattr(inline, "data", None):
-                            DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-                            ext = "png"
-                            out_path = DEFAULT_ASSETS_DIR / f"{asset_id}.{ext}"
-                            raw_bytes = (
-                                inline.data
-                                if isinstance(inline.data, bytes)
-                                else base64.b64decode(inline.data)
-                            )
-                            out_path.write_bytes(raw_bytes)
-                            if feather_to_canvas_hex:
-                                out_path = feather_cover_image_to_canvas(
-                                    out_path, canvas_hex=feather_to_canvas_hex
+                out_path: Path | None = None
+                winning_model = attempt_model
+                for candidate_model in candidates:
+                    try:
+                        response = client.models.generate_content(
+                            model=candidate_model,
+                            contents=contents_parts if len(contents_parts) > 1 else attempt_prompt,
+                            config=types.GenerateContentConfig(
+                                response_modalities=["IMAGE"],
+                            ),
+                        )
+                        parts = (
+                            response.candidates[0].content.parts
+                            if response and response.candidates
+                            else []
+                        )
+                        for part in parts:
+                            inline = getattr(part, "inline_data", None)
+                            if inline and getattr(inline, "data", None):
+                                DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+                                fname = f"{asset_id}.png" if attempt == 1 else f"{asset_id}-r{attempt}.png"
+                                candidate_path = DEFAULT_ASSETS_DIR / fname
+                                raw_bytes = (
+                                    inline.data
+                                    if isinstance(inline.data, bytes)
+                                    else base64.b64decode(inline.data)
                                 )
-                            return {
-                                "asset_id": asset_id,
-                                "model": candidate_model,
-                                "mode": "gemini_live",
-                                "logo_mode": logo_mode,
-                                "logo_asset_used": logo_url,
-                                "source_image": image_url,
-                                "prompt_applied": enriched_prompt,
-                                "asset_path": str(out_path),
-                                "asset_url": f"/outputs/assets/{out_path.name}",
-                                "design_md_lint": {
-                                    "brand_id": brand.brand_id,
-                                    "deck_id": out_path.name,
-                                    "passed": True,
-                                    "score": 100,
-                                    "issues": [],
-                                },
-                                "sebastian_rules_passed": True,
-                            }
-                except Exception:
-                    continue
-        except Exception:
-            pass
+                                candidate_path.write_bytes(raw_bytes)
+                                if feather_to_canvas_hex:
+                                    candidate_path = feather_cover_image_to_canvas(
+                                        candidate_path, canvas_hex=feather_to_canvas_hex
+                                    )
+                                out_path = candidate_path
+                                winning_model = candidate_model
+                                break
+                        if out_path is not None:
+                            break
+                    except Exception as exc:  # noqa: BLE001
+                        logger.debug("Nano Banana visual candidate %s failed: %s", candidate_model, exc)
+                        continue
+
+                if out_path is None:
+                    break
+
+                qa = run_multimodal_base_comparison_qa(
+                    brand=brand,
+                    output_image_path=out_path,
+                    base_image_path=base_image_path,
+                    logo_image_path=resolved_logo_path,
+                    target_body_hex=target_body_hex,
+                    target_ink_hex=target_ink_hex,
+                    item_label=resolved_template.label if resolved_template else asset_id,
+                    finish_mode=logo_mode,
+                    sample_region=sample_region,
+                )
+                candidate_record = {
+                    "out_path": out_path,
+                    "model": winning_model,
+                    "qa": qa,
+                    "prompt_applied": attempt_prompt,
+                    "attempt_count": attempts_run,
+                }
+                if (
+                    best_live is None
+                    or (qa.passed and not best_live["qa"].passed)
+                    or (
+                        qa.passed == best_live["qa"].passed
+                        and qa.visual_score > best_live["qa"].visual_score
+                    )
+                ):
+                    best_live = candidate_record
+
+                if qa.passed:
+                    break
+
+                if attempt < max_attempts:
+                    defect_fixes = [
+                        str(iss.get("fix_instruction", "")).strip()
+                        for iss in qa.issues
+                        if str(iss.get("fix_instruction", "")).strip()
+                    ]
+                    addon = " ".join(
+                        part for part in [qa.retry_prompt_addon.strip(), *defect_fixes[:3]] if part
+                    ).strip()
+                    if addon:
+                        attempt_prompt = f"{enriched_prompt} | MANDATORY QA RETRY FIXES (Attempt {attempt + 1}): {addon}"
+
+            if best_live is not None:
+                final_path: Path = best_live["out_path"]
+                final_qa = best_live["qa"]
+                pixel_audit_dict = dict(final_qa.pixel_audit)
+                avoid_hits = pixel_audit_dict.get("avoid_color_hits") or []
+                lint_issues = [
+                    {
+                        "code": f"VISION_{str(iss.get('category', 'DEFECT')).upper()}",
+                        "severity": "error" if iss.get("severity") == "blocking" else "warning",
+                        "location": f"{final_path.name}:{iss.get('region', 'canvas')}",
+                        "message": str(iss.get("description", "Visual QA defect detected.")),
+                        "remediation": str(
+                            iss.get("fix_instruction", "Regenerate asset adhering strictly to DESIGN.md.")
+                        ),
+                    }
+                    for iss in final_qa.issues
+                ]
+                return {
+                    "asset_id": asset_id,
+                    "model": best_live["model"],
+                    "mode": "gemini_live",
+                    "logo_mode": logo_mode,
+                    "logo_asset_used": logo_url,
+                    "source_image": image_url,
+                    "before_image_url": before_image_url,
+                    "base_template_id": resolved_template_id,
+                    "prompt_applied": best_live["prompt_applied"],
+                    "asset_path": str(final_path),
+                    "asset_url": f"/outputs/assets/{final_path.name}",
+                    "design_md_lint": {
+                        "brand_id": brand.brand_id,
+                        "deck_id": final_path.name,
+                        "passed": bool(final_qa.passed),
+                        "score": int(final_qa.visual_score),
+                        "checked_slides": 0,
+                        "html_checked": False,
+                        "issues": lint_issues,
+                    },
+                    "sebastian_rules_passed": len(avoid_hits) == 0,
+                    "vision_qa": final_qa.model_dump(mode="json"),
+                    "pixel_audit": pixel_audit_dict,
+                    "attempt_count": int(attempts_run),
+                }
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Live Nano Banana visual editing unavailable: %s", exc)
 
     generated = generate_branded_svg(
         brand=brand,
@@ -289,6 +458,17 @@ def edit_visual_asset(
         output_dir=DEFAULT_ASSETS_DIR,
         record_memory=False,
     )
+    fallback_qa = run_multimodal_base_comparison_qa(
+        brand=brand,
+        output_image_path=generated.svg_path,
+        base_image_path=base_image_path,
+        logo_image_path=resolved_logo_path,
+        target_body_hex=target_body_hex,
+        target_ink_hex=target_ink_hex,
+        item_label=resolved_template.label if resolved_template else asset_id,
+        finish_mode=logo_mode,
+        sample_region=sample_region,
+    )
     return {
         "asset_id": asset_id,
         "model": model_id,
@@ -296,12 +476,17 @@ def edit_visual_asset(
         "logo_mode": logo_mode,
         "logo_asset_used": logo_url,
         "source_image": image_url,
+        "before_image_url": before_image_url,
+        "base_template_id": resolved_template_id,
         "prompt_applied": enriched_prompt,
         "asset_path": generated.svg_path,
         "asset_url": generated.svg_url,
         "svg_category": generated.category,
         "design_md_lint": generated.design_md_lint,
         "sebastian_rules_passed": generated.sebastian_rules_passed,
+        "vision_qa": fallback_qa.model_dump(mode="json"),
+        "pixel_audit": dict(fallback_qa.pixel_audit),
+        "attempt_count": 1,
     }
 
 

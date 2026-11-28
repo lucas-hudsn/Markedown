@@ -23,11 +23,23 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.agents.gemini_client import GEMINI_4_CARBON_TOOL_MODEL, generate_structured
 from src.agents.state import PresentationState
 from src.context.qontext_client import record_artifact_memory
-from src.design_tools.brand_context import BrandDesignContext, build_brand_design_context
+from src.design_tools.brand_context import (
+    BrandDesignContext,
+    build_brand_design_context,
+)
 from src.models.brand import BrandMaster
 from src.models.presentation import SlideDeck
 
-ArtifactType = Literal["presentation", "collateral", "landing_page", "document", "merch"]
+ArtifactType = Literal[
+    "presentation",
+    "collateral",
+    "landing_page",
+    "document",
+    "merch",
+    "visual",
+    "svg",
+    "motion",
+]
 
 METRIC_PROOF_RE = re.compile(
     r"(?:[><±+]\s*)?\d[\d.,]*(?:\s*(?:%|x|×|mm|ms|s|wks|weeks|hrs|hours|km/h|\+|M|K|€|\$|EUR|USD|ISO|DIN))",
@@ -67,13 +79,11 @@ class AppealDimensionScores(BaseModel):
 
     @property
     def weighted_score(self) -> int:
-        return int(
-            round(
-                self.hook_clarity_3s * 0.25
-                + self.value_prop_specificity * 0.30
-                + self.brand_and_buyer_trust * 0.20
-                + self.cta_friction * 0.25
-            )
+        return round(
+            self.hook_clarity_3s * 0.25
+            + self.value_prop_specificity * 0.30
+            + self.brand_and_buyer_trust * 0.20
+            + self.cta_friction * 0.25
         )
 
 
@@ -448,10 +458,14 @@ def _evaluate_deterministic_fallback(
         )
 
     dim_avg = AppealDimensionScores(
-        hook_clarity_3s=int(round(sum(v.scores.hook_clarity_3s for v in verdicts) / len(verdicts))),
-        value_prop_specificity=int(round(sum(v.scores.value_prop_specificity for v in verdicts) / len(verdicts))),
-        brand_and_buyer_trust=int(round(sum(v.scores.brand_and_buyer_trust for v in verdicts) / len(verdicts))),
-        cta_friction=int(round(sum(v.scores.cta_friction for v in verdicts) / len(verdicts))),
+        hook_clarity_3s=round(sum(v.scores.hook_clarity_3s for v in verdicts) / len(verdicts)),
+        value_prop_specificity=round(
+            sum(v.scores.value_prop_specificity for v in verdicts) / len(verdicts)
+        ),
+        brand_and_buyer_trust=round(
+            sum(v.scores.brand_and_buyer_trust for v in verdicts) / len(verdicts)
+        ),
+        cta_friction=round(sum(v.scores.cta_friction for v in verdicts) / len(verdicts)),
     )
     overall = dim_avg.weighted_score
     has_blocker = any(r.severity == "blocker" for r in rewrites)
@@ -552,10 +566,14 @@ def evaluate_market_appeal(
     else:
         verdicts = llm_out.personas
         dim_avg = AppealDimensionScores(
-            hook_clarity_3s=int(round(sum(v.scores.hook_clarity_3s for v in verdicts) / len(verdicts))),
-            value_prop_specificity=int(round(sum(v.scores.value_prop_specificity for v in verdicts) / len(verdicts))),
-            brand_and_buyer_trust=int(round(sum(v.scores.brand_and_buyer_trust for v in verdicts) / len(verdicts))),
-            cta_friction=int(round(sum(v.scores.cta_friction for v in verdicts) / len(verdicts))),
+            hook_clarity_3s=round(sum(v.scores.hook_clarity_3s for v in verdicts) / len(verdicts)),
+            value_prop_specificity=round(
+                sum(v.scores.value_prop_specificity for v in verdicts) / len(verdicts)
+            ),
+            brand_and_buyer_trust=round(
+                sum(v.scores.brand_and_buyer_trust for v in verdicts) / len(verdicts)
+            ),
+            cta_friction=round(sum(v.scores.cta_friction for v in verdicts) / len(verdicts)),
         )
         overall = dim_avg.weighted_score
         has_blocker = any(r.severity == "blocker" for r in llm_out.rewrites)

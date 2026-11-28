@@ -1,0 +1,329 @@
+{
+  "version": "1.0",
+  "templates": [
+    {
+      "template_id": "apparel-tshirt-light",
+      "item_type": "apparel",
+      "label": "Heavyweight Crewneck T-Shirt (Light Studio Blank)",
+      "variant_tone": "light",
+      "image_path": "merch/apparel-tshirt-light.png",
+      "image_url": "/base-templates/merch/apparel-tshirt-light.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.33,
+        "y": 0.28,
+        "w": 0.34,
+        "h": 0.24,
+        "physical_width_mm": 120.0,
+        "placement_label": "Centered upper chest"
+      },
+      "recolorable_region": [
+        0.09,
+        0.13,
+        0.82,
+        0.78
+      ],
+      "material_physics": "Heavyweight 260gsm combed ring-spun matte cotton jersey with ribbed crewneck collar and natural studio folds",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "apparel-tshirt-dark",
+      "item_type": "apparel",
+      "label": "Heavyweight Crewneck T-Shirt (Dark Studio Blank)",
+      "variant_tone": "dark",
+      "image_path": "merch/apparel-tshirt-dark.png",
+      "image_url": "/base-templates/merch/apparel-tshirt-dark.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.33,
+        "y": 0.28,
+        "w": 0.34,
+        "h": 0.24,
+        "physical_width_mm": 120.0,
+        "placement_label": "Centered upper chest"
+      },
+      "recolorable_region": [
+        0.09,
+        0.13,
+        0.82,
+        0.78
+      ],
+      "material_physics": "Heavyweight 260gsm matte charcoal cotton jersey with ribbed collar and soft diffused studio lighting",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "apparel-hoodie-dark",
+      "item_type": "apparel",
+      "label": "Heavyweight Pullover Hoodie (Dark Studio Blank)",
+      "variant_tone": "dark",
+      "image_path": "merch/apparel-hoodie-dark.png",
+      "image_url": "/base-templates/merch/apparel-hoodie-dark.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.34,
+        "y": 0.3,
+        "w": 0.32,
+        "h": 0.22,
+        "physical_width_mm": 115.0,
+        "placement_label": "Centered chest above kangaroo pocket"
+      },
+      "recolorable_region": [
+        0.08,
+        0.06,
+        0.84,
+        0.86
+      ],
+      "material_physics": "Heavyweight 440gsm brushed loopback fleece pullover hoodie with ribbed cuffs, hem, and kangaroo pocket",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "tote-canvas-light",
+      "item_type": "tote_bag",
+      "label": "Heavyweight Canvas Tote Bag (Light Studio Blank)",
+      "variant_tone": "light",
+      "image_path": "merch/tote-canvas-light.png",
+      "image_url": "/base-templates/merch/tote-canvas-light.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.29,
+        "y": 0.45,
+        "w": 0.42,
+        "h": 0.28,
+        "physical_width_mm": 165.0,
+        "placement_label": "Centered front panel"
+      },
+      "recolorable_region": [
+        0.2,
+        0.1,
+        0.6,
+        0.82
+      ],
+      "material_physics": "14oz unbleached heavyweight cotton duck canvas tote with reinforced X-stitched webbing handles",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "tote-canvas-dark",
+      "item_type": "tote_bag",
+      "label": "Heavyweight Canvas Tote Bag (Dark Studio Blank)",
+      "variant_tone": "dark",
+      "image_path": "merch/tote-canvas-dark.png",
+      "image_url": "/base-templates/merch/tote-canvas-dark.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.29,
+        "y": 0.45,
+        "w": 0.42,
+        "h": 0.28,
+        "physical_width_mm": 165.0,
+        "placement_label": "Centered front panel"
+      },
+      "recolorable_region": [
+        0.2,
+        0.1,
+        0.6,
+        0.82
+      ],
+      "material_physics": "14oz matte charcoal heavyweight cotton duck canvas tote with reinforced X-stitched webbing handles",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "drinkware-tumbler-dark",
+      "item_type": "drinkware",
+      "label": "Insulated Matte Steel Tumbler (Dark Studio Blank)",
+      "variant_tone": "dark",
+      "image_path": "merch/drinkware-tumbler-dark.png",
+      "image_url": "/base-templates/merch/drinkware-tumbler-dark.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.38,
+        "y": 0.38,
+        "w": 0.24,
+        "h": 0.24,
+        "physical_width_mm": 58.0,
+        "placement_label": "Centered cylindrical vertical face"
+      },
+      "recolorable_region": [
+        0.36,
+        0.215,
+        0.28,
+        0.65
+      ],
+      "material_physics": "Powder-coated matte stainless steel insulated tumbler with cylindrical softbox specular highlight and matte black sipping lid",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "drinkware-mug-light",
+      "item_type": "drinkware",
+      "label": "Matte Stoneware Ceramic Mug (Light Studio Blank)",
+      "variant_tone": "light",
+      "image_path": "merch/drinkware-mug-light.png",
+      "image_url": "/base-templates/merch/drinkware-mug-light.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.3,
+        "y": 0.39,
+        "w": 0.3,
+        "h": 0.26,
+        "physical_width_mm": 72.0,
+        "placement_label": "Centered ceramic cylinder face"
+      },
+      "recolorable_region": [
+        0.25,
+        0.23,
+        0.56,
+        0.57
+      ],
+      "material_physics": "Satin-matte off-white stoneware ceramic studio mug with sculptural C-handle and soft cylindrical wrap lighting",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "notebook-linen-dark",
+      "item_type": "notebook_stationery",
+      "label": "Linen Hardcover Studio Notebook (Dark Blank)",
+      "variant_tone": "dark",
+      "image_path": "merch/notebook-linen-dark.png",
+      "image_url": "/base-templates/merch/notebook-linen-dark.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.31,
+        "y": 0.28,
+        "w": 0.36,
+        "h": 0.24,
+        "physical_width_mm": 88.0,
+        "placement_label": "Upper center hardcover deboss zone"
+      },
+      "recolorable_region": [
+        0.22,
+        0.11,
+        0.54,
+        0.77
+      ],
+      "material_physics": "Fine-weave matte linen hardcover bookcloth with debossed French-groove spine hinge, cream page edges, and vertical elastic band",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "packaging-mailer-light",
+      "item_type": "packaging_box",
+      "label": "Architectural Corrugated Mailer Box (Light Blank)",
+      "variant_tone": "light",
+      "image_path": "merch/packaging-mailer-light.png",
+      "image_url": "/base-templates/merch/packaging-mailer-light.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.24,
+        "y": 0.27,
+        "w": 0.5,
+        "h": 0.3,
+        "physical_width_mm": 160.0,
+        "placement_label": "Centered top lid presentation surface"
+      },
+      "recolorable_region": [
+        0.13,
+        0.2,
+        0.75,
+        0.6
+      ],
+      "material_physics": "Matte-laminated E-flute corrugated architectural presentation mailer box with crisp fold creases and front thumb cutout",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "signage-backdrop-light",
+      "item_type": "event_signage",
+      "label": "Tension-Fabric Exhibition Backdrop (Light Blank)",
+      "variant_tone": "light",
+      "image_path": "merch/signage-backdrop-light.png",
+      "image_url": "/base-templates/merch/signage-backdrop-light.png",
+      "width": 1280,
+      "height": 800,
+      "print_zone": {
+        "x": 0.22,
+        "y": 0.22,
+        "w": 0.56,
+        "h": 0.4,
+        "physical_width_mm": 1400.0,
+        "placement_label": "Eye-level centered hero canvas"
+      },
+      "recolorable_region": [
+        0.11,
+        0.13,
+        0.78,
+        0.68
+      ],
+      "material_physics": "Taut matte dye-sublimated exhibition tension fabric stretched inside a brushed anodized aluminum freestanding frame",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "kit-lanyard-stickers",
+      "item_type": "sticker_lanyard",
+      "label": "Event Lanyard, Credential Pass & Matte Stickers Kit",
+      "variant_tone": "light",
+      "image_path": "merch/kit-lanyard-stickers.png",
+      "image_url": "/base-templates/merch/kit-lanyard-stickers.png",
+      "width": 1024,
+      "height": 1024,
+      "print_zone": {
+        "x": 0.19,
+        "y": 0.49,
+        "w": 0.28,
+        "h": 0.24,
+        "physical_width_mm": 72.0,
+        "placement_label": "Credential badge front center"
+      },
+      "recolorable_region": [
+        0.16,
+        0.39,
+        0.34,
+        0.47
+      ],
+      "material_physics": "Woven matte polyester lanyard with brushed silver swivel clasp, heavyweight uncoated credential pass, and matte vinyl die-cut stickers",
+      "is_custom": false,
+      "brand_id": null
+    },
+    {
+      "template_id": "device-laptop-desk",
+      "item_type": "landing_hero",
+      "label": "Sleek Aluminum Laptop on Architectural Studio Desk",
+      "variant_tone": "neutral",
+      "image_path": "devices/device-laptop-desk.png",
+      "image_url": "/base-templates/devices/device-laptop-desk.png",
+      "width": 1280,
+      "height": 800,
+      "print_zone": {
+        "x": 0.26,
+        "y": 0.22,
+        "w": 0.48,
+        "h": 0.4,
+        "physical_width_mm": 240.0,
+        "placement_label": "Centered laptop hero viewport"
+      },
+      "recolorable_region": [
+        0.198,
+        0.154,
+        0.604,
+        0.604
+      ],
+      "material_physics": "CNC-machined anodized aluminum laptop with obsidian glass display bezel resting on a warm architectural stone desk shelf",
+      "is_custom": false,
+      "brand_id": null
+    }
+  ]
+}

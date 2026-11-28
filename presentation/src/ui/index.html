@@ -59,6 +59,7 @@
         <button type="button" class="plain nav-item" data-nav="artifacts">
           <span class="nav-step">4</span>
           <span class="nav-text">Artifacts Gallery</span>
+          <span class="nav-pending-badge hidden" id="nav-pending-count" title="Pending human approvals">0</span>
           <span class="nav-count" id="nav-artifact-count">0</span>
         </button>
 
@@ -328,31 +329,49 @@
             <div>
               <div class="sync-line">
                 <span class="dot" style="background: var(--color-accent)"></span>
-                <span>LangGraph · Gemini Suite · DESIGN.md Token Lock · Qontext Memory</span>
+                <span>Unified LangGraph Engine · Gemini Decision Router · DESIGN.md Token Lock · HITL Gates</span>
               </div>
               <h1>Creation Studio</h1>
-              <div class="lede">Generate brand-locked presentations, documents, collateral, landing pages, merch lookbooks, SVGs, and edited visuals for <b id="studio-brand-label">the active brand</b>.</div>
+              <div class="lede">Generate brand-locked presentations, documents, collateral, landing pages, merch lookbooks, SVGs, edited visuals, and motion reels for <b id="studio-brand-label">the active brand</b>.</div>
             </div>
           </section>
 
-          <!-- Studio Mode Tabs -->
-          <div class="seg" role="tablist" aria-label="Generator type" id="studio-tabs">
-            <button type="button" class="plain seg-opt" data-studio-tab="presentation" aria-checked="true">Slide Deck</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="document" aria-checked="false">Business Document</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="collateral" aria-checked="false">Sales Collateral</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="landing" aria-checked="false">Landing Page</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="merch" aria-checked="false">Merch Lookbook</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="svg" aria-checked="false">Neon SVG</button>
-            <button type="button" class="plain seg-opt" data-studio-tab="visual" aria-checked="false">Nano Banana Edit</button>
+          <!-- Pending Human Reviews Inbox Callout -->
+          <section class="pending-inbox-bar hidden" id="studio-pending-inbox" aria-live="polite"></section>
+
+          <!-- Studio Mode Tabs + Unified Review Mode Control -->
+          <div class="studio-toolbar">
+            <div class="seg" role="tablist" aria-label="Generator type" id="studio-tabs">
+              <button type="button" class="plain seg-opt" data-studio-tab="presentation" aria-checked="true">Slide Deck</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="document" aria-checked="false">Business Document</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="collateral" aria-checked="false">Sales Collateral</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="landing" aria-checked="false">Landing Page</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="merch" aria-checked="false">Merch Lookbook</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="svg" aria-checked="false">Neon SVG</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="visual" aria-checked="false">Nano Banana Edit</button>
+              <button type="button" class="plain seg-opt" data-studio-tab="motion" aria-checked="false">Motion Reel</button>
+            </div>
+
+            <div class="review-mode-bar">
+              <div class="review-mode-row">
+                <span class="eyebrow">Review Mode</span>
+                <div class="seg seg-sm" role="radiogroup" aria-label="Workflow review mode" id="studio-review-mode">
+                  <button type="button" class="plain seg-opt" data-review-mode="autonomous" aria-checked="true">Autonomous</button>
+                  <button type="button" class="plain seg-opt" data-review-mode="final_approval" aria-checked="false">Final Approval</button>
+                  <button type="button" class="plain seg-opt" data-review-mode="staged_checkpoints" aria-checked="false">Staged Checkpoints</button>
+                </div>
+              </div>
+              <div class="muted small-copy" id="studio-review-mode-helper">Gemini Decision Router auto-repairs up to 2x &amp; publishes high-confidence outputs; auto-escalates low confidence or blockers to you.</div>
+            </div>
           </div>
 
           <div class="studio-layout">
-            <!-- Left: Generator Form -->
+            <!-- Left: Generator Form + Unified 8-Stage Stepper -->
             <div class="panel studio-controls">
               <!-- TAB: PRESENTATION -->
               <form class="studio-form" id="form-presentation" data-panel="presentation">
                 <div class="panel-title">LangGraph Presentation Generator</div>
-                <p class="muted small-copy">Streams all 8 agent nodes live (Context → DESIGN.md → Planner → Designer → Nano Banana → Brand Critic → HTML Deck → Qontext).</p>
+                <p class="muted small-copy">Runs the unified 8-stage workflow with DESIGN.md linting, Vision QA, Market Appeal critique, and Gemini Decision routing.</p>
                 <div class="field">
                   <label for="pres-prompt">Presentation goal &amp; audience</label>
                   <textarea class="input" id="pres-prompt" rows="3" required>Executive product capabilities pitch deck highlighting measurable customer outcomes and rollout timeline</textarea>
@@ -376,28 +395,28 @@
                   </div>
                 </div>
                 <button type="submit" class="btn btn-primary" id="btn-gen-presentation">Generate Presentation</button>
-
-                <!-- Live SSE Stepper -->
-                <div class="sse-stepper hidden" id="pres-stepper">
-                  <div class="eyebrow">LangGraph Live Stream</div>
-                  <div class="stepper-nodes" id="pres-stepper-nodes"></div>
-                </div>
               </form>
 
               <!-- TAB: BUSINESS DOCUMENT -->
               <form class="studio-form hidden" id="form-document" data-panel="document">
                 <div class="panel-title">Business Document Generator</div>
-                <p class="muted small-copy">Deterministic A4 &amp; digital business templates driven by Sebastian’s DTCG tokens and document plan.</p>
+                <p class="muted small-copy">Deterministic A4 &amp; digital business templates driven by Sebastian’s DTCG tokens, commercial math checks, and document plan.</p>
                 <div class="field">
                   <label for="doc-type">Document type</label>
                   <select class="input" id="doc-type">
                     <option value="offer">Commercial Offer / Proposal</option>
+                    <option value="sales-proposal">Sales Proposal</option>
+                    <option value="order-form">Order Form</option>
+                    <option value="freight-quote">Freight Quote</option>
+                    <option value="invoice">Commercial Invoice</option>
                     <option value="datasheet">Technical Datasheet</option>
-                    <option value="invoice">Invoice</option>
-                    <option value="delivery-note">Delivery Note</option>
-                    <option value="quality-plan">Quality Plan</option>
+                    <option value="product-sheet">Product Specification Sheet</option>
+                    <option value="delivery-note">Delivery Note &amp; Packing Manifest</option>
+                    <option value="quality-plan">Quality Assurance Control Plan</option>
                     <option value="business-letter">Business Letter</option>
                     <option value="email-signature">HTML Email Signature</option>
+                    <option value="one-pager">Executive One-Pager</option>
+                    <option value="brochure">Company Overview Brochure</option>
                   </select>
                 </div>
                 <div class="field">
@@ -410,7 +429,7 @@
               <!-- TAB: SALES COLLATERAL -->
               <form class="studio-form hidden" id="form-collateral" data-panel="collateral">
                 <div class="panel-title">A4 Sales Collateral</div>
-                <p class="muted small-copy">Print-ready one-pagers, competitor battlecards, and customer case studies verified by the 4-Gate Firewall.</p>
+                <p class="muted small-copy">Print-ready one-pagers, competitor battlecards, and customer case studies verified by the 4-Gate Firewall &amp; Market Appeal Critic.</p>
                 <div class="field">
                   <label for="coll-type">Collateral format</label>
                   <select class="input" id="coll-type">
@@ -433,7 +452,7 @@
               <!-- TAB: LANDING PAGE -->
               <form class="studio-form hidden" id="form-landing" data-panel="landing">
                 <div class="panel-title">Responsive HTML5 Landing Page</div>
-                <p class="muted small-copy">Complete brand-locked campaign page with hero, proof metrics, use cases, and lead capture form.</p>
+                <p class="muted small-copy">Complete brand-locked campaign page with hero, proof metrics, use cases, optional device hero visual, and lead capture form.</p>
                 <div class="field">
                   <label for="lp-goal">Campaign goal</label>
                   <input class="input" id="lp-goal" value="Enterprise product launch and demo booking" />
@@ -442,17 +461,85 @@
                   <label for="lp-focus">Key highlight or audience (optional)</label>
                   <input class="input" id="lp-focus" placeholder="e.g. Zero-latency AI operations for European enterprises" />
                 </div>
+                <div class="field">
+                  <label class="toggle-line">
+                    <input type="checkbox" id="lp-hero-visual" checked />
+                    <span>Include Nano Banana Device Hero Visual (<code>device-laptop-desk</code>)</span>
+                  </label>
+                </div>
                 <button type="submit" class="btn btn-primary">Generate Landing Page</button>
               </form>
 
               <!-- TAB: MERCH LOOKBOOK -->
               <form class="studio-form hidden" id="form-merch" data-panel="merch">
                 <div class="panel-title">Merch Studio Lookbook</div>
-                <p class="muted small-copy">Generates contoured brand silhouettes (apparel, tote, drinkware, stationery, packaging, signage) with Hex, CMYK &amp; Pantone production specs.</p>
+                <p class="muted small-copy">Composites brand identity onto curated blank studio product articles (or your custom photos) with Hex, CMYK &amp; Pantone production specs.</p>
                 <div class="field">
                   <label for="merch-theme">Campaign or event theme</label>
                   <input class="input" id="merch-theme" value="Annual Summit &amp; Customer Welcome Kit" />
                 </div>
+
+                <div class="field">
+                  <div class="field-head-row">
+                    <label>Included merch item types</label>
+                    <label class="toggle-line small-toggle">
+                      <input type="checkbox" id="merch-nanobanana" checked />
+                      <span>Nano Banana compositing</span>
+                    </label>
+                  </div>
+                  <div class="merch-item-toggles" id="merch-item-toggles"></div>
+                </div>
+
+                <div class="field">
+                  <div class="field-head-row">
+                    <label>Blank Studio Base Articles (click to override)</label>
+                    <span class="muted small-copy" id="merch-override-summary">Auto-matched</span>
+                  </div>
+                  <div class="base-picker-grid" id="merch-base-picker">
+                    <div class="muted small-copy">Loading curated studio blanks…</div>
+                  </div>
+                </div>
+
+                <!-- Inline Upload Blank Product Photo -->
+                <details class="inline-upload-box" id="merch-upload-details">
+                  <summary class="inline-upload-summary">+ Upload Blank Product Photo</summary>
+                  <div class="inline-upload-body">
+                    <div class="field">
+                      <label for="merch-upload-file">Blank photo (PNG, JPEG, WebP)</label>
+                      <input type="file" class="input input-file" id="merch-upload-file" accept="image/png,image/jpeg,image/webp" />
+                    </div>
+                    <div class="form-row-2">
+                      <div class="field">
+                        <label for="merch-upload-item-type">Item category</label>
+                        <select class="input" id="merch-upload-item-type">
+                          <option value="apparel">Apparel</option>
+                          <option value="tote_bag">Tote Bag</option>
+                          <option value="drinkware">Drinkware</option>
+                          <option value="notebook_stationery">Notebook &amp; Stationery</option>
+                          <option value="packaging_box">Packaging Box</option>
+                          <option value="event_signage">Event Signage</option>
+                          <option value="sticker_lanyard">Lanyard &amp; Stickers</option>
+                          <option value="landing_hero">Device Hero</option>
+                          <option value="slide_visual">Slide Visual</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="merch-upload-tone">Surface tone</label>
+                        <select class="input" id="merch-upload-tone">
+                          <option value="neutral">Neutral</option>
+                          <option value="light">Light</option>
+                          <option value="dark">Dark</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="merch-upload-label">Template label</label>
+                      <input class="input" id="merch-upload-label" placeholder="e.g. Organic Cotton Zip Hoodie (Studio Blank)" />
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-merch-upload">Upload Blank Photo</button>
+                  </div>
+                </details>
+
                 <button type="submit" class="btn btn-primary">Generate Merch Lookbook</button>
               </form>
 
@@ -492,7 +579,14 @@
               <!-- TAB: NANO BANANA VISUAL EDIT -->
               <form class="studio-form hidden" id="form-visual" data-panel="visual">
                 <div class="panel-title">Nano Banana Visual Editor</div>
-                <p class="muted small-copy">Conversational image styling &amp; creative logo compositing anchored to the active brand’s hex palette.</p>
+                <p class="muted small-copy">Conversational image styling &amp; creative logo compositing anchored to the active brand’s hex palette and optional real blank base templates.</p>
+                <div class="field">
+                  <label for="vis-base-template">Optional blank base template</label>
+                  <select class="input" id="vis-base-template">
+                    <option value="">None (generate fresh studio scene)</option>
+                  </select>
+                  <div class="vis-base-thumb hidden" id="vis-base-thumb"></div>
+                </div>
                 <div class="field">
                   <label for="vis-prompt">Visual direction or edit instruction</label>
                   <textarea class="input" id="vis-prompt" rows="3" required>Studio product hero scene on a clean architectural pedestal with subtle brand-accent rim lighting</textarea>
@@ -519,9 +613,62 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Run Visual Studio</button>
               </form>
+
+              <!-- TAB: MOTION REEL -->
+              <form class="studio-form hidden" id="form-motion" data-panel="motion">
+                <div class="panel-title">Motion Reel &amp; 3D World Studio</div>
+                <p class="muted small-copy">Veo 3 kinetic cover loops, 5s merch product turntables, and Genie 4 3D showroom stages locked to brand palette &amp; motion curves.</p>
+                <div class="field">
+                  <label for="motion-mode">Motion format</label>
+                  <select class="input" id="motion-mode">
+                    <option value="title_slide_loop">Title Slide Loop (Veo 3 Cover)</option>
+                    <option value="merch_product_reel">Merch Product Reel (5s Turntable)</option>
+                    <option value="genie_4_world_stage">Genie 4 World Stage (3D Showroom)</option>
+                  </select>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="motion-aspect">Aspect ratio</label>
+                    <select class="input" id="motion-aspect">
+                      <option value="16:9" selected>16:9 (Widescreen)</option>
+                      <option value="9:16">9:16 (Vertical Reel)</option>
+                      <option value="1:1">1:1 (Square Social)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="motion-duration">Duration (sec)</label>
+                    <input type="number" class="input" id="motion-duration" min="3" max="8" value="5" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="motion-prompt">Motion direction &amp; camera brief</label>
+                  <textarea class="input" id="motion-prompt" rows="3" required>5-second smooth studio camera sweep showcasing brand geometry, tactile surface texture, and refined kinetic typography</textarea>
+                </div>
+                <div class="field">
+                  <label for="motion-source-url">Optional source mockup URL (Merch or Visual asset)</label>
+                  <input class="input" id="motion-source-url" placeholder="/outputs/merch/... or pick approved asset below" />
+                  <div class="motion-bind-row">
+                    <select class="input input-compact grow" id="motion-source-picker" aria-label="Pick approved Merch or Visual mockup">
+                      <option value="">Pick an approved Merch / Visual asset…</option>
+                    </select>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-motion-use-latest">Bind Latest</button>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="btn-gen-motion">Generate Motion Reel</button>
+              </form>
+
+              <!-- Unified 8-Stage Pipeline Stepper (shared across ALL 8 pipelines) -->
+              <div class="sse-stepper hidden" id="workflow-stepper">
+                <div class="stepper-head">
+                  <div class="eyebrow">8-Stage Agentic Pipeline</div>
+                  <span class="tag tag-neutral hidden" id="workflow-stepper-badge"></span>
+                </div>
+                <div class="muted small-copy ellipsis" id="workflow-stepper-meta"></div>
+                <div class="stepper-nodes" id="workflow-stepper-nodes"></div>
+              </div>
             </div>
 
-            <!-- Right: Live Interactive Preview Canvas -->
+            <!-- Right: Live Interactive Preview Canvas + Decision Scorecard + HITL Drawer -->
             <div class="panel studio-canvas">
               <div class="panel-head">
                 <div>
@@ -536,17 +683,23 @@
                 </div>
               </div>
 
+              <!-- Validation & Gemini Decision Scorecard -->
+              <div class="decision-scorecard hidden" id="studio-decision-card"></div>
+
               <div class="preview-frame-shell" id="studio-frame-shell">
                 <div class="preview-empty" id="studio-preview-empty">
                   <div class="eyebrow">Ready to generate</div>
                   <h3>Your live rendered artifact appears here</h3>
-                  <p class="muted">Every presentation, document, landing page, merch lookbook, and vector SVG is compiled on-brand using <code>DESIGN.md</code> and rendered directly inside this workspace.</p>
+                  <p class="muted">Every presentation, document, landing page, merch lookbook, SVG, edited visual, and motion reel runs through the unified 8-stage LangGraph pipeline &amp; Gemini Decision Router.</p>
                 </div>
                 <iframe class="preview-iframe hidden" id="studio-preview-iframe" title="Generated artifact preview"></iframe>
                 <div class="preview-img-wrap hidden" id="studio-preview-img-wrap">
                   <img id="studio-preview-img" alt="Generated visual" />
                 </div>
               </div>
+
+              <!-- Interactive HITL Checkpoint Drawer -->
+              <div class="hitl-drawer hidden" id="studio-hitl-drawer"></div>
 
               <!-- Slide Regeneration Bar (shown when previewing a presentation deck) -->
               <form class="slide-regen-bar hidden" id="studio-slide-regen">
@@ -581,14 +734,19 @@
             <button type="button" class="btn btn-dark" data-nav="studio">+ New Artifact</button>
           </section>
 
+          <!-- Pending Human Reviews Inbox Callout -->
+          <section class="pending-inbox-bar hidden" id="gallery-pending-inbox" aria-live="polite"></section>
+
           <div class="seg" role="radiogroup" aria-label="Filter artifacts by category" id="gallery-filters">
             <button type="button" class="plain seg-opt" data-cat="All" aria-checked="true">All</button>
+            <button type="button" class="plain seg-opt" data-cat="Pending" aria-checked="false">Pending Approvals</button>
             <button type="button" class="plain seg-opt" data-cat="Decks" aria-checked="false">Decks</button>
             <button type="button" class="plain seg-opt" data-cat="Documents" aria-checked="false">Documents</button>
             <button type="button" class="plain seg-opt" data-cat="Collateral" aria-checked="false">Collateral</button>
             <button type="button" class="plain seg-opt" data-cat="Landing Pages" aria-checked="false">Landing Pages</button>
             <button type="button" class="plain seg-opt" data-cat="Merch" aria-checked="false">Merch</button>
             <button type="button" class="plain seg-opt" data-cat="Visuals" aria-checked="false">Visuals</button>
+            <button type="button" class="plain seg-opt" data-cat="Motion" aria-checked="false">Motion</button>
             <button type="button" class="plain seg-opt" data-cat="Brand Kits" aria-checked="false">Brand Kits</button>
           </div>
 
@@ -726,7 +884,12 @@
         <a class="btn btn-secondary btn-sm" id="modal-open-tab" href="#" target="_blank" rel="noreferrer">Open ↗</a>
         <button type="button" class="btn btn-secondary btn-icon" id="modal-close" aria-label="Close preview">×</button>
       </div>
+      <div class="decision-scorecard hidden" id="modal-decision-card"></div>
       <iframe class="modal-iframe" id="modal-iframe" title="Full-screen artifact preview"></iframe>
+      <div class="modal-img-wrap hidden" id="modal-img-wrap">
+        <img id="modal-img" alt="Artifact preview image" />
+      </div>
+      <div class="hitl-drawer hidden" id="modal-hitl-drawer"></div>
       <form class="slide-regen-bar hidden" id="modal-slide-regen">
         <select class="input input-compact" id="modal-slide-select" aria-label="Slide to refine"></select>
         <input class="input input-compact grow" id="modal-slide-instruction" placeholder="Conversational slide refinement…" />
