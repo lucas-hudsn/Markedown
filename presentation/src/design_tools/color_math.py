@@ -21,7 +21,10 @@ LAB = tuple[float, float, float]  # L*, a*, b*
 def rgb_to_hex(rgb: RGB) -> str:
     """Convert normalized 0..1 `(r, g, b)` to uppercase `#RRGGBB`."""
     r, g, b = rgb
-    h = lambda v: f"{round(min(1.0, max(0.0, v)) * 255):02X}"
+
+    def h(v: float) -> str:
+        return f"{round(min(1.0, max(0.0, v)) * 255):02X}"
+
     return f"#{h(r)}{h(g)}{h(b)}"
 
 
@@ -79,7 +82,9 @@ def hex_to_lab(hex_str: str) -> LAB:
     y = (0.2126729 * r + 0.7151522 * g + 0.0721750 * b) / 1.00000
     z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883
 
-    f = lambda t: _cbrt(t) if t > (216.0 / 24389.0) else ((24389.0 / 27.0) * t + 16.0) / 116.0
+    def f(t: float) -> float:
+        return _cbrt(t) if t > (216.0 / 24389.0) else ((24389.0 / 27.0) * t + 16.0) / 116.0
+
     fx, fy, fz = f(x), f(y), f(z)
     return (116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
 

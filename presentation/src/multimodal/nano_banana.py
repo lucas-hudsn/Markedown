@@ -20,20 +20,14 @@ from __future__ import annotations
 
 import html
 import os
-import uuid
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from src.agents.gemini_client import (
     NANO_BANANA_MODEL,
     NANO_BANANA_PRO_MODEL,
-)
-from src.multimodal.model_registry import (
-    NANO_BANANA_2_1_MODEL,
-    NANO_BANANA_LITE_IMAGE_MODEL,
-    NANO_BANANA_PRO_IMAGE_MODEL,
 )
 from src.agents.nodes.visual_editor import (
     LOGO_APPLICATION_STYLES,
@@ -44,6 +38,11 @@ from src.context.brand_store import patch_brand
 from src.context.qontext_client import record_artifact_memory, sync_brand_to_qontext
 from src.design_tools.consistency_tools import contrast_ratio, validate_visual_prompt
 from src.models.brand import BrandMaster, BrandPatchRequest
+from src.multimodal.model_registry import (
+    NANO_BANANA_2_1_MODEL,
+    NANO_BANANA_LITE_IMAGE_MODEL,
+    NANO_BANANA_PRO_IMAGE_MODEL,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ASSETS_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "assets"
@@ -148,8 +147,6 @@ def _render_edition_a_svg(
     DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     c = brand.visuals.colors
     t = brand.visuals.typography
-    bg_start = c.primary if surface_theme == "dark" else c.background
-    bg_end = c.secondary if surface_theme == "dark" else c.surface
     fg_main = "#FFFFFF" if surface_theme == "dark" else c.text_primary
     fg_sub = "#E2E8F0" if surface_theme == "dark" else c.text_secondary
     card_bg = "#0F172A" if surface_theme == "dark" else c.surface

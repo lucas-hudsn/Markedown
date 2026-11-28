@@ -16,12 +16,9 @@ Exposes modular endpoints for all 4 Phase 2 Gemini Editions:
 
 from __future__ import annotations
 
-import json
-import os
-from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from src.context.brand_store import load_brand

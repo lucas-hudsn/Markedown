@@ -1,7 +1,7 @@
 {
   "brand_id": "mustermann-prazisionstechnik",
   "source_url": "https://mustermann-praezision.example.de",
-  "updated_at": "2026-11-28T16:12:22Z",
+  "updated_at": "2026-11-28T17:08:38Z",
   "meta": {
     "schema_version": "markedown.brand/v2.0",
     "brand_version": "3.1.0",
@@ -671,6 +671,7 @@
     "typography": {
       "heading_font": "Helvetica Neue",
       "body_font": "Georgia",
+      "editorial_font": null,
       "mono_font": "JetBrains Mono",
       "scale": {
         "h1": "30pt",
@@ -1273,12 +1274,15 @@
   "onboarding": {
     "note": "Gold-standard complete brand profile combining MuPDF-measured tokens from example-document.pdf with curated company, visual asset, print, and governance specifications (used as target blueprint to reverse-engineer automated onboarding).",
     "summary": "Mustermann Pr\u00e4zisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "vision": null,
     "sector": {
       "sector": "Manufacturing, wholesale and industrial",
       "family": "Manufacturing",
       "category": "Machine shop",
       "confidence": 0.95
     },
+    "palette": [],
+    "type_scale": [],
     "document_plan": [
       {
         "id": "offer",

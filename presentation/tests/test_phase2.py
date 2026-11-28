@@ -408,6 +408,7 @@ def test_skills_registry_tool_trace_and_planned_documents() -> None:
 def test_dynamic_new_brand_from_json_zero_ai_slop(tmp_path: Path) -> None:
     """Verify loading a completely new brand from JSON produces an authentic, zero-AI-slop Brand Kit, Deck & Document."""
     import json
+
     from src.agents.graph import run_presentation_workflow
     from src.design_tools.design_md import lint_artifact_against_design_md
     from src.design_tools.kit_builder import build_brand_design_kit
@@ -421,7 +422,7 @@ def test_dynamic_new_brand_from_json_zero_ai_slop(tmp_path: Path) -> None:
         "updated_at": "2026-11-28T16:00:00Z",
         "identity": {
             "name": "Kessler Tragwerksplanung",
-            "tagline": null if False else None,
+            "tagline": None,
             "mission": None,
             "target_audience": None,
             "tone_of_voice": ["precise", "architectural", "restrained"],

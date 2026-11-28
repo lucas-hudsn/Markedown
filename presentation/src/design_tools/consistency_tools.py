@@ -64,7 +64,7 @@ def suggest_accessible_hex(
         return foreground_hex.upper()
 
     r, g, b = _hex_to_rgb(foreground_hex)
-    h, l, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+    h, lightness, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
     bg_lum = relative_luminance(background_hex)
 
     # Darken if background is light, lighten if background is dark
@@ -73,7 +73,7 @@ def suggest_accessible_hex(
     best_ratio = contrast_ratio(foreground_hex, background_hex)
 
     for step in range(1, 50):
-        candidate_l = max(0.0, min(1.0, l + direction * (step * 0.02)))
+        candidate_l = max(0.0, min(1.0, lightness + direction * (step * 0.02)))
         cr, cg, cb = colorsys.hls_to_rgb(h, candidate_l, s)
         candidate_hex = _rgb_to_hex((int(cr * 255), int(cg * 255), int(cb * 255)))
         ratio = contrast_ratio(candidate_hex, background_hex)

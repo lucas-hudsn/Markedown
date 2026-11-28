@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
@@ -750,7 +749,7 @@ def compile_design_md(
 
 # DESIGN.md — {brand.identity.name} (`{brand.brand_id}`)
 
-> **Executable Brand Design System for Markedown Agents & Interactive Canvas**  
+> **Executable Brand Design System for Markedown Agents & Interactive Canvas**
 > **Schema:** `design.md/v1` · **Style Archetype:** `{layout.style_archetype}` · **Density:** `{layout.density}` · **WCAG Score:** `{wcag.accessibility_score}/100`
 
 ## 1. Brand & Aesthetic Philosophy

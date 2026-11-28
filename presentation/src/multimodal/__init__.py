@@ -59,6 +59,14 @@ from src.multimodal.vision_critic import (
 )
 
 __all__ = [
+    "GEMINI_3_5_FLASH_LITE_MODEL",
+    "GEMINI_4_ARGON_MODEL",
+    "GEMINI_4_CARBON_MODEL",
+    "GEMINI_4_HYDROGEN_MODEL",
+    "GEMINI_4_NEON_MODEL",
+    "GEMINI_OMNI_FLASH_MODEL",
+    "GEMINI_SUITE_CATALOG",
+    "GENIE_4_WORLD_MODEL",
     "HarmonizeScrapedAssetsResult",
     "INLINE_TWEAK_ACTIONS",
     "InlineCopyTweakRequest",
@@ -68,6 +76,10 @@ __all__ = [
     "LiveVoiceSessionResult",
     "LogoCompositeResult",
     "MicroEditVisualResult",
+    "NANO_BANANA_2_1_MODEL",
+    "NANO_BANANA_LITE_IMAGE_MODEL",
+    "NANO_BANANA_PRO_IMAGE_MODEL",
+    "ThinkingLevel",
     "VEO_3_MODEL",
     "VeoMotionRequest",
     "VeoMotionResult",
@@ -76,6 +88,7 @@ __all__ = [
     "composite_brand_logo",
     "critique_slide_visual_multimodal",
     "generate_veo_motion_asset",
+    "get_phase2_model_catalog",
     "harmonize_scraped_assets",
     "micro_edit_visual",
     "run_live_voice_advisor_turn",

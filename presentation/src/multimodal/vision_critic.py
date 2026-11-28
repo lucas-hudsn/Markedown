@@ -19,15 +19,20 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from src.agents.gemini_client import CRITIC_MODEL, generate_structured, is_gemini_configured
+from src.agents.gemini_client import (
+    generate_structured,
+    is_gemini_configured,
+)
+from src.design_tools.consistency_tools import (
+    contrast_ratio,
+    suggest_accessible_hex,
+)
+from src.models.brand import BrandMaster
+from src.models.presentation import Slide
 from src.multimodal.model_registry import (
-    GEMINI_4_CARBON_MODEL,
     GEMINI_4_NEON_MODEL,
     ThinkingLevel,
 )
-from src.design_tools.consistency_tools import HEX_COLOR_RE, contrast_ratio, suggest_accessible_hex
-from src.models.brand import BrandMaster
-from src.models.presentation import Slide
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_VISION_SNAPSHOTS_DIR = (

@@ -220,7 +220,7 @@ def _build_slide_from_outline_item(
                 {"value": ">10,000,000", "label": "calls placed for our customers"},
             ]
         else:
-            headline_accent = f"Trusted by leading teams worldwide."
+            headline_accent = "Trusted by leading teams worldwide."
             big_metrics = [
                 {"value": "100+", "label": "enterprise deployments"},
                 {"value": "99.9%", "label": "verified consistency"},

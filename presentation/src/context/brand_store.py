@@ -12,13 +12,18 @@ from typing import Any
 from src.models.brand import BrandMaster, BrandPatchRequest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = PROJECT_ROOT.parent
 ONBOARDING_EXAMPLE_BRAND_PATH = (
-    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-master_brand.json"
+    REPO_ROOT / "onboarding" / "data" / "examples" / "example-master_brand.json"
 )
 ONBOARDING_EXAMPLE_PROFILE_PATH = (
-    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
+    REPO_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
 )
-LIVE_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "master_brand.json"
+LIVE_MASTER_BRAND_PATH = (
+    REPO_ROOT / "data" / "master_brand.json"
+    if (REPO_ROOT / "data" / "master_brand.json").exists()
+    else PROJECT_ROOT / "data" / "master_brand.json"
+)
 SAMPLE_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "sample_master_brand.json"
 
 

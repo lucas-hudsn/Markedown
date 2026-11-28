@@ -28,11 +28,12 @@ from pydantic import BaseModel, Field
 
 from src.agents.gemini_client import generate_structured, is_gemini_configured
 from src.context.qontext_client import query_brand_context, record_artifact_memory
-from src.design_tools.consistency_tools import audit_color_accessibility, validate_visual_prompt
+from src.design_tools.consistency_tools import (
+    audit_color_accessibility,
+    validate_visual_prompt,
+)
 from src.models.brand import BrandMaster
 from src.multimodal.model_registry import (
-    GEMINI_4_CARBON_MODEL,
-    GEMINI_OMNI_FLASH_MODEL,
     GENIE_4_WORLD_MODEL,
 )
 

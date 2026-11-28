@@ -21,7 +21,10 @@ from typing import Any
 from src.agents.gemini_client import CRITIC_MODEL, generate_structured
 from src.agents.state import PresentationState
 from src.agents.tool_use_engine import invoke_verify_sebastian_rules_tool
-from src.design_tools.consistency_tools import audit_color_accessibility, lint_copy_consistency
+from src.design_tools.consistency_tools import (
+    audit_color_accessibility,
+    lint_copy_consistency,
+)
 from src.design_tools.design_md import lint_artifact_against_design_md
 from src.models.brand import BrandMaster
 from src.models.presentation import BrandCritique, SlideDeck, SlideViolation

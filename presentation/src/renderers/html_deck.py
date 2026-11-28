@@ -31,7 +31,7 @@ import os
 from pathlib import Path
 
 from src.models.brand import BrandMaster
-from src.models.presentation import Slide, SlideCard, SlideDeck
+from src.models.presentation import Slide, SlideDeck
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs")

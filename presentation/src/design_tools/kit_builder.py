@@ -21,7 +21,10 @@ import os
 from pathlib import Path
 from typing import Any
 
-from src.design_tools.consistency_tools import WCAGAuditReport, audit_color_accessibility
+from src.design_tools.consistency_tools import (
+    WCAGAuditReport,
+    audit_color_accessibility,
+)
 from src.design_tools.design_md import save_and_lint_design_md
 from src.design_tools.sebastian_tokens import (
     CompiledDesignTokenBundle,
@@ -30,9 +33,10 @@ from src.design_tools.sebastian_tokens import (
 from src.models.brand import BrandMaster
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_KITS_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "brand_kits"
 ONBOARDING_EXAMPLE_PROFILE = (
-    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
+    REPO_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
 )
 
 

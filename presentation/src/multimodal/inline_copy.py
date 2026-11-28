@@ -20,12 +20,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from src.agents.gemini_client import LITE_MODEL, generate_structured, is_gemini_configured
+from src.agents.gemini_client import (
+    generate_structured,
+    is_gemini_configured,
+)
 from src.context.qontext_client import query_brand_context
 from src.models.brand import BrandMaster
 from src.multimodal.model_registry import (
     GEMINI_3_5_FLASH_LITE_MODEL,
-    GEMINI_4_HYDROGEN_MODEL,
 )
 
 InlineTweakAction = Literal[

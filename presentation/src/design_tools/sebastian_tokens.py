@@ -26,14 +26,13 @@ from src.design_tools.color_math import (
     derive_oklch_companion_tokens,
     hex_to_lab,
     hex_to_oklch,
-    is_neutral,
-    wcag_contrast,
 )
 from src.models.brand import BrandMaster
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_ONBOARDING_PROFILE_PATH = (
-    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
+    REPO_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
 )
 HEX_PATTERN = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 
