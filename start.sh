@@ -2,6 +2,7 @@
 # Unified Markedown Demo Launcher — boots all 3 tracks behind one streamlined app at http://localhost:8000
 # Usage:
 #   ./start.sh              # Start Engine (:8000), Onboarding (:3100), and Platform (:3200)
+#   ./start.sh --with-db    # Also ensure local ClickHouse Docker container (:8123) is started
 #   ./start.sh --install    # Install missing node_modules automatically before starting
 #   ./start.sh --engine-only # Start only the Unified App + Agentic Engine (:8000)
 
@@ -10,13 +11,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUTO_INSTALL=0
 ENGINE_ONLY=0
+START_DB=0
 
 for arg in "$@"; do
   case "$arg" in
     --install) AUTO_INSTALL=1 ;;
     --engine-only) ENGINE_ONLY=1 ;;
+    --with-db) START_DB=1 ;;
     -h|--help)
-      echo "Usage: ./start.sh [--install] [--engine-only]"
+      echo "Usage: ./start.sh [--with-db] [--install] [--engine-only]"
+      echo "  --with-db      Ensure ClickHouse container (:8123) is running via docker compose"
       echo "  --install      Run npm install in onboarding/ and platform/ if node_modules are missing"
       echo "  --engine-only  Start only the Unified App & Agentic Engine on http://localhost:8000"
       exit 0
@@ -67,6 +71,23 @@ echo "================================================================"
 echo "  Starting Markedown Unified Platform"
 echo "================================================================"
 
+export CLICKHOUSE_URL="${CLICKHOUSE_URL:-http://localhost:8123}"
+export CLICKHOUSE_USER="${CLICKHOUSE_USER:-markedown}"
+export CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-markedown}"
+export CLICKHOUSE_DATABASE="${CLICKHOUSE_DATABASE:-markedown}"
+export MODEL_PROVIDER="${MODEL_PROVIDER:-gemini}"
+export AGENT_ENGINE_URL="${AGENT_ENGINE_URL:-http://127.0.0.1:8000}"
+
+# Optional ClickHouse auto-detection / startup
+if curl -sf "${CLICKHOUSE_URL}/ping" >/dev/null 2>&1; then
+  echo "[db       :8123] ClickHouse online at ${CLICKHOUSE_URL} (shared live mode)"
+elif [[ "$START_DB" -eq 1 ]] && command -v docker >/dev/null 2>&1; then
+  echo "[db       :8123] Starting ClickHouse via docker compose..."
+  (cd "$ROOT_DIR" && docker compose up -d clickhouse) || echo "[db       :8123] Docker unavailable — continuing in local fallback mode"
+else
+  echo "[db       :8123] ClickHouse not running — running in hybrid local fallback mode (pass --with-db to start Docker ClickHouse)"
+fi
+
 # Track 3 + Unified App Shell (port 8000)
 echo "[engine   :8000] Launching FastAPI Unified App & Agentic Engine..."
 (
@@ -78,13 +99,14 @@ echo "[engine   :8000] Launching FastAPI Unified App & Agentic Engine..."
 PIDS+=($!)
 
 if [[ "$ENGINE_ONLY" -eq 0 ]]; then
-  # Track 1: Sebastian's Voice Onboarding (port 3100)
+  # Track 1: Voice-Guided Onboarding (port 3100)
   if [[ -d "$ROOT_DIR/onboarding/node_modules" ]]; then
-    echo "[onboard  :3100] Launching Voice-Guided Onboarding..."
+    echo "[onboard  :3100] Launching Voice-Guided Onboarding (provider=${MODEL_PROVIDER})..."
     (
       cd "$ROOT_DIR/onboarding"
       MASTER_BRAND_PATH="../data/master_brand.json" \
       AGENT_ENGINE_URL="http://127.0.0.1:8000" \
+      MODEL_PROVIDER="${MODEL_PROVIDER}" \
       npm run dev
     ) &
     PIDS+=($!)
@@ -92,11 +114,12 @@ if [[ "$ENGINE_ONLY" -eq 0 ]]; then
     echo "[onboard  :3100] Skipped (node_modules missing — run ./start.sh --install)"
   fi
 
-  # Track 2: Ivan's Brand Platform & Copilot (port 3200)
+  # Track 2: Brand Platform & Copilot (port 3200)
   if [[ -d "$ROOT_DIR/platform/node_modules" ]]; then
     echo "[platform :3200] Launching Interactive Brand Platform & Copilot..."
     (
       cd "$ROOT_DIR/platform"
+      AGENT_ENGINE_URL="http://127.0.0.1:8000" \
       npm run dev
     ) &
     PIDS+=($!)

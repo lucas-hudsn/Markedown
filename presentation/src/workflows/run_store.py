@@ -17,6 +17,10 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+from src.context.clickhouse_store import (
+    upsert_artifact_to_db,
+    upsert_workflow_run_to_db,
+)
 from src.security import (
     DEFAULT_OUTPUT_DIR,
     resolve_contained_path,
@@ -183,6 +187,53 @@ class WorkflowRunStore:
                     ),
                 )
                 conn.commit()
+
+        # Best-effort live sync to shared ClickHouse database (graceful no-op when offline)
+        try:
+            payload = record.model_dump(mode="json")
+            upsert_workflow_run_to_db(payload)
+            if record.status in {"completed", "awaiting_final_approval"} and record.artifacts:
+                preview_url = (
+                    record.artifacts.get("preview_url")
+                    or record.artifacts.get("html_preview_url")
+                    or record.artifacts.get("html_url")
+                    or record.artifacts.get("asset_url")
+                    or ""
+                )
+                score = int(
+                    (record.validation_summary or {}).get("composite_score")
+                    or (record.validation_summary or {}).get("overall_score")
+                    or 90
+                )
+                art_title = str(
+                    record.artifacts.get("title")
+                    or record.artifacts.get("name")
+                    or f"{record.brand_name} {record.pipeline_type.replace('_', ' ').title()}"
+                )
+                html_snippet = ""
+                html_path_raw = record.artifacts.get("html_path") or record.artifacts.get("path")
+                if isinstance(html_path_raw, str) and html_path_raw.endswith((".html", ".svg")):
+                    p = Path(html_path_raw)
+                    if p.is_file() and p.stat().st_size <= 450_000:
+                        html_snippet = p.read_text(encoding="utf-8", errors="ignore")
+                upsert_artifact_to_db(
+                    record.brand_id,
+                    {
+                        "id": str(record.artifacts.get("artifact_id") or record.run_id),
+                        "name": art_title,
+                        "type": record.pipeline_type.replace("_", " ").title(),
+                        "score": score,
+                        "status": "Approved" if record.status == "completed" else "In review",
+                        "summary": str(record.artifacts.get("summary") or f"Generated via {record.pipeline_type} workflow ({record.run_id})."),
+                        "previewUrl": str(preview_url),
+                        "html": html_snippet or None,
+                        "imageUrl": str(record.artifacts.get("asset_url") or "") or None,
+                        "runId": record.run_id,
+                        "pipelineType": record.pipeline_type,
+                    },
+                )
+        except Exception:
+            pass
 
         return record
 

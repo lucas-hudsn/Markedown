@@ -40,8 +40,15 @@ from src.context.brand_store import (
     PROJECT_ROOT,
     REPO_ROOT,
     SAMPLE_MASTER_BRAND_PATH,
+    TELLI_MASTER_BRAND_PATH,
     load_brand,
+    load_brand_by_id,
     save_brand,
+)
+from src.context.clickhouse_store import (
+    get_clickhouse_status,
+    list_brands_from_db,
+    upsert_brand_to_db,
 )
 from src.context.qontext_client import get_qontext_client, sync_brand_to_qontext
 from src.design_tools.consistency_tools import audit_color_accessibility
@@ -163,6 +170,9 @@ def _discover_brand_files() -> list[tuple[Path, str]]:
 
     if ONBOARDING_EXAMPLE_BRAND_PATH.is_file():
         candidates.append((ONBOARDING_EXAMPLE_BRAND_PATH.resolve(), "Onboarding Specimen"))
+
+    if TELLI_MASTER_BRAND_PATH.is_file():
+        candidates.append((TELLI_MASTER_BRAND_PATH.resolve(), "Gold-Standard Brand"))
 
     if SAMPLE_MASTER_BRAND_PATH.is_file():
         candidates.append((SAMPLE_MASTER_BRAND_PATH.resolve(), "Sample Brand"))
@@ -765,6 +775,7 @@ def workspace_status_endpoint() -> dict[str, Any]:
         "active_brand_id": active_brand.brand_id,
         "active_brand_name": active_brand.identity.name,
         "active_brand_path": _relative_repo_path(active_path),
+        "clickhouse": get_clickhouse_status(),
         "services": {
             "engine": {
                 "online": True,
@@ -782,6 +793,7 @@ def workspace_status_endpoint() -> dict[str, Any]:
             },
             "onboarding": onboarding_probe,
             "platform": platform_probe,
+            "clickhouse": get_clickhouse_status(),
         },
         "counts": {
             "brands": len(brands),
@@ -804,18 +816,14 @@ def workspace_brands_endpoint() -> dict[str, Any]:
 
     seen_ids: set[str] = set()
     brands_out: list[dict[str, Any]] = []
+    active_brand_id = load_brand(active_path).brand_id if active_path.is_file() else ""
 
-    for path, source_label in discovered:
-        try:
-            brand = load_brand(path)
-        except (OSError, ValueError, ValidationError) as exc:
-            logger.warning("Skipping unreadable brand file %s: %s", path.name, exc)
-            continue
-
-        if brand.brand_id in seen_ids:
-            continue
-        seen_ids.add(brand.brand_id)
-
+    def _serialize_brand_summary(
+        brand: BrandMaster,
+        source_label: str,
+        brand_path_str: str,
+        is_active: bool,
+    ) -> dict[str, Any]:
         ob = brand.onboarding
         palette_hexes: list[str] = []
         if ob and ob.palette:
@@ -836,44 +844,101 @@ def workspace_brands_endpoint() -> dict[str, Any]:
         kit_dir = DEFAULT_KITS_DIR / validate_safe_slug(brand.brand_id, "brand_id")
         has_kit = (kit_dir / "component-library.html").is_file()
 
+        completeness_obj = getattr(ob, "completeness", None) if ob else None
+        if completeness_obj is not None and hasattr(completeness_obj, "overall_score"):
+            completeness_pct = int(completeness_obj.overall_score)
+        elif isinstance(completeness_obj, dict) and "overall_score" in completeness_obj:
+            completeness_pct = int(completeness_obj["overall_score"])
+        else:
+            completeness_pct = _compute_completeness(brand)
+
+        return {
+            "brand_id": brand.brand_id,
+            "name": brand.identity.name,
+            "tagline": brand.identity.tagline or (ob.summary if ob else None),
+            "mission": brand.identity.mission,
+            "source_url": brand.source_url,
+            "brand_path": brand_path_str,
+            "source_label": source_label,
+            "updated_at": brand.updated_at,
+            "active": is_active,
+            "completeness_pct": completeness_pct,
+            "completeness": (
+                completeness_obj.model_dump(mode="json")
+                if hasattr(completeness_obj, "model_dump")
+                else completeness_obj
+            ),
+            "palette": palette_hexes,
+            "colors": brand.visuals.colors.model_dump(mode="json"),
+            "typography": {
+                "heading_font": brand.visuals.typography.heading_font,
+                "body_font": brand.visuals.typography.body_font,
+                "mono_font": brand.visuals.typography.mono_font,
+            },
+            "logo_url": safe_logo or None,
+            "sector": ob.sector.model_dump(mode="json") if (ob and ob.sector) else None,
+            "rule_set_version": ob.rule_set_version if ob else 1,
+            "sources_count": len(ob.sources) if ob else 0,
+            "rules_count": len(brand.learned_preferences.presentation_rules),
+            "avoid_count": (len(ob.avoid.colors) + len(ob.avoid.fonts) if ob else 0),
+            "document_plan": (
+                [d.model_dump(mode="json") for d in ob.document_plan] if ob else []
+            ),
+            "has_design_kit": has_kit,
+            "workbench_url": (
+                f"/outputs/brand_kits/{brand.brand_id}/component-library.html" if has_kit else None
+            ),
+            "artifact_count": artifact_counts.get(brand.brand_id, 0),
+        }
+
+    # 1. Discover brands from live ClickHouse first (graceful empty list when offline)
+    db_brands = list_brands_from_db()
+    path_by_brand_id: dict[str, Path] = {}
+    for path, _ in discovered:
+        try:
+            loaded_id = load_brand(path).brand_id
+            path_by_brand_id.setdefault(loaded_id, path)
+        except Exception:
+            continue
+
+    for raw_db_brand in db_brands:
+        try:
+            brand = BrandMaster.model_validate(raw_db_brand)
+        except (ValueError, ValidationError):
+            continue
+        if brand.brand_id in seen_ids:
+            continue
+        seen_ids.add(brand.brand_id)
+        local_match = path_by_brand_id.get(brand.brand_id)
+        brand_path_str = _relative_repo_path(local_match) if local_match else f"clickhouse:{brand.brand_id}"
         brands_out.append(
-            {
-                "brand_id": brand.brand_id,
-                "name": brand.identity.name,
-                "tagline": brand.identity.tagline or (ob.summary if ob else None),
-                "mission": brand.identity.mission,
-                "source_url": brand.source_url,
-                "brand_path": _relative_repo_path(path),
-                "source_label": source_label,
-                "updated_at": brand.updated_at,
-                "active": path.resolve() == active_path,
-                "completeness_pct": _compute_completeness(brand),
-                "palette": palette_hexes,
-                "colors": brand.visuals.colors.model_dump(mode="json"),
-                "typography": {
-                    "heading_font": brand.visuals.typography.heading_font,
-                    "body_font": brand.visuals.typography.body_font,
-                    "mono_font": brand.visuals.typography.mono_font,
-                },
-                "logo_url": safe_logo or None,
-                "sector": ob.sector.model_dump(mode="json") if (ob and ob.sector) else None,
-                "rule_set_version": ob.rule_set_version if ob else 1,
-                "sources_count": len(ob.sources) if ob else 0,
-                "rules_count": len(brand.learned_preferences.presentation_rules),
-                "avoid_count": (
-                    len(ob.avoid.colors) + len(ob.avoid.fonts) if ob else 0
-                ),
-                "document_plan": (
-                    [d.model_dump(mode="json") for d in ob.document_plan] if ob else []
-                ),
-                "has_design_kit": has_kit,
-                "workbench_url": (
-                    f"/outputs/brand_kits/{brand.brand_id}/component-library.html"
-                    if has_kit
-                    else None
-                ),
-                "artifact_count": artifact_counts.get(brand.brand_id, 0),
-            }
+            _serialize_brand_summary(
+                brand=brand,
+                source_label="ClickHouse Live",
+                brand_path_str=brand_path_str,
+                is_active=(brand.brand_id == active_brand_id),
+            )
+        )
+
+    # 2. Merge remaining local filesystem fixtures
+    for path, source_label in discovered:
+        try:
+            brand = load_brand(path)
+        except (OSError, ValueError, ValidationError) as exc:
+            logger.warning("Skipping unreadable brand file %s: %s", path.name, exc)
+            continue
+
+        if brand.brand_id in seen_ids:
+            continue
+        seen_ids.add(brand.brand_id)
+
+        brands_out.append(
+            _serialize_brand_summary(
+                brand=brand,
+                source_label=source_label,
+                brand_path_str=_relative_repo_path(path),
+                is_active=(path.resolve() == active_path),
+            )
         )
 
     # Ensure at least one brand is marked active
@@ -890,17 +955,38 @@ def workspace_brands_endpoint() -> dict[str, Any]:
 class SelectBrandRequest(BaseModel):
     """Request payload for `POST /api/workspace/select-brand`."""
 
-    brand_path: str = Field(..., min_length=1, description="Repo-relative path to master_brand.json")
+    brand_path: str | None = Field(default=None, description="Repo-relative path to master_brand.json (or clickhouse:<id>)")
+    brand_id: str | None = Field(default=None, description="Optional brand_id to resolve from ClickHouse or local files")
     compile_kit: bool = Field(default=True, description="Ensure DESIGN.md & Brand Design Kit are compiled")
     sync_qontext: bool = Field(default=True, description="Sync selected brand into Qontext shared memory")
 
 
 @router.post("/select-brand")
 def workspace_select_brand_endpoint(request: SelectBrandRequest) -> dict[str, Any]:
-    """Set the active workspace brand, ensure its DESIGN.md kit is built, and sync Qontext."""
+    """Set the active workspace brand, ensure its DESIGN.md kit is built, and sync Qontext + ClickHouse."""
     global _ACTIVE_BRAND_PATH
-    resolved = resolve_safe_brand_path(request.brand_path)
-    brand = load_brand(resolved)
+    resolved: Path
+    brand: BrandMaster
+
+    if request.brand_path and request.brand_path.startswith("clickhouse:"):
+        target_id = validate_safe_slug(request.brand_path.split(":", 1)[1], "brand_id")
+        loaded = load_brand_by_id(target_id)
+        if loaded is None:
+            raise HTTPException(status_code=404, detail=f"Brand '{target_id}' not found in ClickHouse.")
+        brand = loaded
+        resolved = save_brand(brand, path=LIVE_MASTER_BRAND_PATH)
+    elif request.brand_path:
+        resolved = resolve_safe_brand_path(request.brand_path)
+        brand = load_brand(resolved)
+    elif request.brand_id:
+        loaded = load_brand_by_id(request.brand_id)
+        if loaded is None:
+            raise HTTPException(status_code=404, detail=f"Brand '{request.brand_id}' not found.")
+        brand = loaded
+        resolved = save_brand(brand, path=LIVE_MASTER_BRAND_PATH)
+    else:
+        raise HTTPException(status_code=400, detail="Provide brand_path or brand_id.")
+
     _ACTIVE_BRAND_PATH = resolved
 
     design_kit: dict[str, Any] | None = None
@@ -909,6 +995,7 @@ def workspace_select_brand_endpoint(request: SelectBrandRequest) -> dict[str, An
 
     wcag = audit_color_accessibility(brand)
     qontext_receipt = sync_brand_to_qontext(brand) if request.sync_qontext else None
+    upsert_brand_to_db(brand)
 
     return {
         "status": "selected",

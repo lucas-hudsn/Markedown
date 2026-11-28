@@ -59,6 +59,11 @@ from src.context.brand_store import (
     patch_brand,
     save_brand,
 )
+from src.context.clickhouse_store import (
+    get_clickhouse_status,
+    upsert_artifact_to_db,
+    upsert_brand_to_db,
+)
 from src.context.qontext_client import (
     get_qontext_client,
     record_artifact_memory,
@@ -262,12 +267,13 @@ class VisualEditRequest(BaseModel):
 
 @app.get("/api/health")
 def get_health() -> dict[str, Any]:
-    """Return service health and configured Gemini model suite."""
+    """Return service health, ClickHouse connectivity, and configured Gemini model suite."""
     qontext = get_qontext_client()
     return {
         "status": "ok",
         "gemini_live_configured": is_gemini_configured(),
         "qontext_remote_configured": qontext.is_remote_configured,
+        "clickhouse": get_clickhouse_status(),
         "models": {
             "planner": PLANNER_MODEL,
             "designer": DESIGNER_MODEL,
@@ -329,6 +335,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
     design_kit["design_md_diff"] = diff_report.model_dump(mode="json")
 
     qontext_receipt = sync_brand_to_qontext(brand)
+    upsert_brand_to_db(brand)
     if diff_report.has_changes:
         record_artifact_memory(
             brand_id=brand.brand_id,
@@ -670,6 +677,25 @@ def generate_presentation_endpoint(
     deck = final_state["deck"]
     critique = final_state["critique"]
     artifacts = final_state["rendered_artifacts"]
+    try:
+        html_path = Path(str(artifacts.get("html_path", "")))
+        html_text = html_path.read_text(encoding="utf-8", errors="ignore") if html_path.is_file() and html_path.stat().st_size <= 450_000 else None
+        upsert_artifact_to_db(
+            deck.brand_id,
+            {
+                "id": deck.deck_id,
+                "name": deck.title,
+                "type": f"Pitch deck · {len(deck.slides)} slides",
+                "score": int(critique.score),
+                "status": "Approved" if critique.passed else "Needs fixes",
+                "summary": deck.subtitle or request.prompt[:160],
+                "criticFindings": [v.message for v in critique.violations[:8]],
+                "previewUrl": f"/outputs/{deck.deck_id}/deck.html",
+                "html": html_text,
+            },
+        )
+    except Exception:
+        pass
 
     response_payload: dict[str, Any] = {
         "status": "completed",
@@ -788,6 +814,24 @@ def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
         summary=f"Edited visual ({result['model']}): '{request.prompt}' -> {result['asset_url']}",
         new_rules=[request.prompt] if request.save_as_visual_rule else None,
     )
+    try:
+        upsert_artifact_to_db(
+            brand.brand_id,
+            {
+                "id": Path(str(result.get("asset_url", "visual"))).stem,
+                "name": f"{brand.identity.name} Studio Visual",
+                "type": f"Visual · {result.get('model', 'Nano Banana')}",
+                "score": 95,
+                "status": "Approved",
+                "summary": request.prompt[:160],
+                "imageUrl": result.get("asset_url"),
+                "previewUrl": result.get("asset_url"),
+                "prompt": request.prompt,
+                "model": result.get("model"),
+            },
+        )
+    except Exception:
+        pass
 
     # Optionally bind to a slide in the latest deck if slide_id is provided
     if request.slide_id:
