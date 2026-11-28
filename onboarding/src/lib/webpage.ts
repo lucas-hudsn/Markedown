@@ -111,6 +111,7 @@ export async function openPage<T>(input: string, fn: (page: PageSession) => Prom
     await send("Page.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: VIEW.width, height: VIEW.height, deviceScaleFactor: 1, mobile: false });
     const loaded = cdp.waitFor("Page.loadEventFired", sessionId, 25_000);
+    loaded.catch(() => {}); // if navigation fails below, nobody waits for this any more: its timeout must not go unhandled
     const nav = await send("Page.navigate", { url: url.toString() });
     if (nav.errorText) throw new Error(`The page did not load (${nav.errorText}).`);
     await loaded.catch(() => {}); // a slow page is still measured after the timeout

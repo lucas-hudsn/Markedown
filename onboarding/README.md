@@ -90,6 +90,7 @@ Next.js server on the laptop (localhost:3100)
   ├─ office.ts ..................... PowerPoint and Word files: theme, slide masters, styles and the text set with them
   ├─ logo.ts ....................... logo candidates: a mark that repeats in a PDF, the image in a website's home link
   ├─ guide-rules.ts ................ a brand guide's text: sentences that direct something
+  ├─ discover.ts ................... from one website address: brand guide, design system, press pages
   ├─ headless Chrome ............... web pages: computed fonts, colours, backgrounds, declared values,
   │                                   named CSS variables, @font-face, buttons, corner radii
   ├─ analyze.ts .................... evidence → tokens → A/B questions (ΔE00, shares, thresholds)
@@ -102,6 +103,8 @@ Next.js server on the laptop (localhost:3100)
 ```
 
 **Code measures, models only label.** No model ever writes a colour or a font value. Every model call must answer inside a fixed JSON schema and gets no tools. Web text and page images are treated as untrusted data.
+
+**Finding the sources.** "Find my brand pages" takes one website address. It opens the homepage once, reads its links and its head, asks for `robots.txt`, probes sub-domains such as `brand.` and `styleguide.`, reads the sitemap, and tries a few paths (`/brand`, `/press` ...) only if a random address proves the site answers 404 for pages it does not have. At most 30 requests, four at a time, `robots.txt` respected, no cookies. The result is a list to tick; nothing is read before the owner says so. A page behind a login and a PDF are listed, greyed: a PDF is never downloaded by the app, the owner drops it in. Only the homepage's own links are followed, so a guide two clicks deep is not found.
 
 **Logo.** Code finds and crops the candidates; the vision model is shown up to six crops and answers with a number, or "none". The crop, a vector copy where there is one, and the address of a web asset are stored. `assets.logo_light` is the mark for light backgrounds (a dark or coloured mark), `logo_dark` the one for dark backgrounds (a light mark); that reading of the two contract keys is ours. `favicon` is the icon the website names in its head. A logo is marked `picked_by_model` until a person has confirmed it; there is no confirm button yet.
 
@@ -228,6 +231,10 @@ The format catalogue has 12 archetypes (letter, agreement, report, one-pager, sl
 
 Page sizes, margins and the blocks of each format are conventions from the catalogue, not measurements of the brand. A divider line that would not show on the page (a surface colour equal to the background) is replaced by a tint of the text colour and marked as computed.
 
+### The richer format: `?v=2`
+
+`GET /api/master-brand?sessionId=…&v=2` returns the same contract keys, never `null` where a fixed rule can fill them, plus a token tree in DTCG 2025.10 form (brand colours and ramps, roles, component tokens for slides, documents, tables, buttons, cards and charts), modes (light and dark, screen and print), fonts, assets, voice, rules and a quality score. Every token says how it got there. The schema is `research/spark/schema/master_brand.v2.schema.json`; `&compact=1` leaves out evidence lists and ramps. A telli export is about 105 kB (85 kB compact): a reader that puts the brand file into a prompt must leave `tokens` out. Radius, archetype and density that onboarding did not find take the generation engine's own defaults there and are marked `defaulted`.
+
 ## Output 2: the full brand file
 
 `GET /api/profile?sessionId=…` returns everything behind it. Object and field names follow BUILD_PLAN §4.
@@ -295,6 +302,8 @@ Checked on 28 Nov for the second batch (same machine):
 - PowerPoint and Word: 166 planted and hostile checks pass; a real university template gives its two brand colours and typefaces.
 - Logo: the right mark on 19 of 22 PDFs and 5 of 5 websites in the module's own test (its prompt was tuned on those files, so expect less elsewhere); one crop checked by eye in the app.
 - Guide rules: all four rules an audit found missing for telli now come out; an offer page and a homepage give none.
+- Source finding on six live sites in the module's own test: a guide-grade source on 5 of 6 (three of them openable without a login), a press page on 5 of 6. In the browser for telli: three pages found, ticked, read, and the sample slide drawn from them.
+- The v2 format: 15 of 15 sessions and constructed cases validate against the schema in the module's test; a live telli export through the route validates too.
 - Third batch: with a budget of one, the example's second question is parked and comes back with "Ask me" (script); "Looks right" in the browser confirmed four values and the logo and left the two open questions alone; the sample slide renders in the proof card and in the colour question.
 - The "Rules your guide states" card in the browser: three candidates from the example, "Confirm all", three confirmed; dropping one rule was done through the route from a script.
 

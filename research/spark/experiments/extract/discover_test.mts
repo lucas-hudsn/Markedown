@@ -10,6 +10,10 @@ import { fileURLToPath } from "node:url";
 const repo = process.env.ONBOARDING ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../onboarding");
 const d = await import(path.join(repo, "src/lib/discover.ts"));
 
+// webpage.ts leaves a 25 s timer behind when a page fails to navigate (the fake ".invalid" sites below do);
+// its late rejection is not this test's subject. Anything else unhandled still fails the run.
+process.on("unhandledRejection", (err) => { if (!/loadEventFired timed out/.test(String(err))) throw err; });
+
 let checks = 0;
 const ok = (value: unknown, label: string) => { assert.ok(value, label); checks++; };
 const eq = (a: unknown, b: unknown, label: string) => { assert.deepStrictEqual(a, b, label); checks++; };
@@ -253,3 +257,4 @@ if (args.includes("--live")) {
     }
   }
 }
+process.exit(0); // do not wait for timers left behind by pages that failed to open

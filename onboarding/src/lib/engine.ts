@@ -495,6 +495,38 @@ function officeLabel(session: Session, office: "pptx" | "docx"): PageLabel {
   return { page: 1, doc_type: "other", doc_type_label: office === "pptx" ? "Presentation deck" : "Word document", confidence: 1, note: office === "pptx" ? "A PowerPoint file." : "A Word file; its kind is not labelled." };
 }
 
+/** Several web pages in one go: the pages the owner ticked in the list of found sources. Analysed once, at the end. */
+export async function ingestUrls(session: Session, urls: string[]): Promise<EngineResult> {
+  const added: SourceFile[] = [];
+  const failed: string[] = [];
+  for (const url of [...new Set(urls)].slice(0, 8)) {
+    try {
+      const measured = await measurePage(url);
+      if (session.files.some((f) => f.sha256 === measured.sha256)) continue;
+      added.push(await register(session, measured));
+    } catch (err) {
+      console.error("[engine] page failed:", url, err instanceof Error ? err.message : err);
+      failed.push(url.replace(/^https?:\/\//, "").slice(0, 50));
+    }
+  }
+  if (!added.length) return finish(session, [failed.length ? `I couldn't read ${failed.length === 1 ? "that page" : "those pages"}.` : "I already have those pages."]);
+  const byType = new Map<string, number>();
+  for (const f of added) {
+    const l = f.labels[0];
+    if (l && l.doc_type !== "other") byType.set(plain(l.doc_type_label), (byType.get(plain(l.doc_type_label)) ?? 0) + 1);
+  }
+  const types = [...byType.entries()].map(([t, n]) => `${n} as ${t}`);
+  const declared = added.reduce((s, f) => s + f.stats.declared, 0);
+  return afterIngest(
+    session,
+    added,
+    `I read ${added.length} web ${added.length === 1 ? "page" : "pages"}` +
+      (types.length ? ` and sorted ${added.length === 1 ? "it" : "them"}: ${list(types)}.` : ".") +
+      (declared ? ` Together they state ${declared} values in writing.` : "") +
+      (failed.length ? ` I could not read ${list(failed)}.` : ""),
+  );
+}
+
 const article = (label: string) => `${/^([aeio]|u(?!ni|se|ti)|AI\b)/i.test(plain(label)) && !/^one\b/i.test(plain(label)) ? "an" : "a"} ${plain(label)}`;
 
 type PageFacts = { pages: number; size?: [number, number]; text?: string };

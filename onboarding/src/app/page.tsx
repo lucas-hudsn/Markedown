@@ -176,6 +176,8 @@ export default function Page() {
         `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, url }),
       ),
+    urls: (urls: string[]) =>
+      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model on the Spark`, post("/api/upload", { sessionId: session.id, urls })),
     example: () =>
       session &&
       run(
@@ -233,7 +235,7 @@ export default function Page() {
             )}
             <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
             {session.company && session.step !== "company" && (
-              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
+              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onUrls={actions.urls} onExample={actions.example} />
             )}
             {session.company && session.files.length > 0 && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />

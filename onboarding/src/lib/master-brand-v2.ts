@@ -69,7 +69,7 @@ const RULES: Record<string, string> = {
   "generator.default.v1": "No evidence: the value the generation engine falls back to today (radius 8 px, minimal-technical, balanced, slide padding 48 × 64 px, 20 mm page margin), written down so it is visible and can be overridden.",
   "component.role-binding.v1": "Component part bound to the role of the same meaning: slide and document on background, card on surface, table header on the tinted panel, button on primary, chart on surface.",
   "component.hairline.v1": "Rules and frames: a 1 px solid line in the hairline colour.",
-  "theme.dark.primary-surface.v1": "Dark theme when the sources show none: the generation engine's dark slide, primary as background and its text colour on top; muted text and panels from the primary ramp.",
+  "theme.dark.primary-surface.v1": "Dark theme when the sources show none: the generation engine's dark slide, primary as background and its text colour on top; panels one ramp step darker; muted text the first of ramp steps 200, 100, 50 that reaches 4.5:1, else the text colour.",
   "tagline.website-headline.v1": "Tagline: a stated tagline, else the largest headline on the company website.",
   "summary.model.v1": "Company summary written by the local model from web research. The only model-written text in the file.",
 };
@@ -220,15 +220,15 @@ function mapStatus(s: string | undefined, leader?: Token): { status: Status | nu
 }
 
 /** What the session knows about a token: how sure, from how many sources, who confirmed it. */
-function tokenFacts(t: Token | undefined, compact: boolean, withEvidence = true): Partial<Prov> {
+function tokenFacts(t: Token | undefined, compact: boolean, lists = true): Partial<Prov> {
   if (!t) return {};
   const sources = new Set((t.score_breakdown[0]?.sources ?? []).map((s) => s.replace(/ p\.\d+$/, ""))).size;
   const others = t.score_breakdown.slice(1, 4).map((c) => ({ value: c.value, share: round(c.share, 4), declared: c.declared }));
   return clean({
     confidence: round(Math.min(1, Math.max(0, t.confidence)), 4),
     sources,
-    evidence: withEvidence && !compact && t.evidence.length ? t.evidence.slice(0, 5) : undefined,
-    alternatives: !compact && others.length ? others : undefined,
+    evidence: lists && !compact && t.evidence.length ? t.evidence.slice(0, 5) : undefined,
+    alternatives: lists && !compact && others.length ? others : undefined,
     flexible: t.status === "flexible" ? true : undefined,
     needs_confirmation: t.status === "question" || t.status === "conflict" ? true : undefined,
     confirmed_by: t.confirmed_by,
@@ -244,7 +244,9 @@ type Palette = { group: Record<string, Tok>; hex: Record<string, string>; byToke
 function printOf(systems: Record<string, string> | undefined) {
   if (!systems) return {};
   const cmyk = (systems.cmyk ?? "").split("/").map(Number);
-  const named = systems.pantone ? `PANTONE ${systems.pantone.replace(/^pantone\s*/i, "")}` : systems.hks ? `HKS ${systems.hks.replace(/^hks\s*/i, "")}` : systems.ral ? `RAL ${systems.ral.replace(/^ral\s*/i, "")}` : systems.ncs ? `NCS ${systems.ncs.replace(/^ncs\s*/i, "")}` : undefined;
+  // one spot name, the system written in front of it once: "PANTONE 2728 C", "HKS 43", "RAL 5002"
+  const system = (["pantone", "hks", "ral", "ncs"] as const).find((k) => systems[k]);
+  const named = system ? `${system.toUpperCase()} ${systems[system].replace(new RegExp(`^${system}\\s*`, "i"), "")}` : undefined;
   const hasCmyk = cmyk.length === 4 && cmyk.every((n) => Number.isFinite(n) && n >= 0 && n <= 100);
   const written = !!named || hasCmyk; // printed in the source; an ink name alone was read from the file's colour space
   if (!written && !systems.spot_ink) return { v1: { print: systems } };
@@ -253,7 +255,12 @@ function printOf(systems: Record<string, string> | undefined) {
 
 function brandPalette(ob: Onboarding | null, session: Session, compact: boolean): Palette {
   const out: Palette = { group: {}, hex: {}, byToken: {}, print: {} };
-  const entries = ob?.palette ?? session.tokens.filter((t) => t.$type === "color" && t.status !== "accident").map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status }));
+  // v1's palette; without the onboarding block, the same list straight from the session
+  const entries =
+    ob?.palette ??
+    session.tokens
+      .filter((t) => t.$type === "color" && t.status !== "accident")
+      .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status }));
   const names = entries.map((e) => e.name);
   for (const e of entries) {
     if (!isHex(e.value)) continue;
@@ -318,7 +325,7 @@ function resolveRoles(v1: V1, ob: Onboarding | null, session: Session, palette: 
     const target = brandPath(hex, t?.path ?? r.token);
     return {
       hex,
-      // the evidence sits on the brand colour the role points at; it is repeated here only when there is none
+      // evidence and runners-up sit on the brand colour the role points at; they are repeated here only when there is none
       prov: { status: m.status ?? "measured", ...tokenFacts(t, compact, !target), ...m.extra, ...(m.status === "derived" && target ? { from: [target] } : {}), ...(m.status ? {} : { note: "v1 gave this value without a status." }) },
       target,
       v1: m.v1,
@@ -331,6 +338,8 @@ function resolveRoles(v1: V1, ob: Onboarding | null, session: Session, palette: 
     return value;
   };
   const blackOrWhite = (against: string) => onColor(against, []);
+  // a value computed only from fallbacks is itself a fallback; "derived" is kept for what rests on something of the brand's
+  const rests = (...on: Role[]): Status => (on.every((r) => r.prov.status === "defaulted") ? "defaulted" : "derived");
 
   const text = got["on-surface"];
   const background =
@@ -344,7 +353,7 @@ function resolveRoles(v1: V1, ob: Onboarding | null, session: Session, palette: 
         ? { hex: blackOrWhite(background.hex), prov: { status: "derived", rule: "on-color.own-first.v1", from: ["color.role.background"], needs_confirmation: true } }
         : { hex: "#000000", prov: { status: "defaulted", rule: "role.default.paper-ink.v1", needs_confirmation: true } },
     );
-  const surface = got.surface ?? filled("surface", { hex: background.hex, prov: { status: "derived", rule: "role.surface.repeat-background.v1", from: ["color.role.background"] }, target: "color.role.background" });
+  const surface = got.surface ?? filled("surface", { hex: background.hex, prov: { status: rests(background), rule: "role.surface.repeat-background.v1", from: ["color.role.background"] }, target: "color.role.background" });
   // A primary nobody settled: the brand's first declared colour with a hue, else its text colour. Never a stock colour.
   const firstHue = Object.entries(palette.group).find(([k, t]) => !isNeutral(palette.hex[k]) && ["declared", "confirmed"].includes(provOf(t).status));
   const primary =
@@ -353,12 +362,12 @@ function resolveRoles(v1: V1, ob: Onboarding | null, session: Session, palette: 
       "primary",
       firstHue
         ? { hex: palette.hex[firstHue[0]], prov: { status: "derived", rule: "role.primary.palette-order.v1", from: [`color.brand.${firstHue[0]}`], role_assumed: true, needs_confirmation: true }, target: `color.brand.${firstHue[0]}` }
-        : { hex: onSurface.hex, prov: { status: "derived", rule: "role.primary.repeat-text.v1", from: ["color.role.on-surface"], needs_confirmation: true }, target: "color.role.on-surface" },
+        : { hex: onSurface.hex, prov: { status: rests(onSurface), rule: "role.primary.repeat-text.v1", from: ["color.role.on-surface"], needs_confirmation: true }, target: "color.role.on-surface" },
     );
-  const repeatPrimary = (role: "secondary" | "accent"): Role => ({ hex: primary.hex, prov: { status: "derived", rule: `role.${role}.repeat-primary.v1`, from: ["color.role.primary"] }, target: "color.role.primary" });
+  const repeatPrimary = (role: "secondary" | "accent"): Role => ({ hex: primary.hex, prov: { status: rests(primary), rule: `role.${role}.repeat-primary.v1`, from: ["color.role.primary"] }, target: "color.role.primary" });
   const muted =
     got["on-surface-variant"] ??
-    filled("on-surface-variant", { hex: mutedText(onSurface.hex, background.hex), prov: { status: "derived", rule: "role.muted.mix-toward-background.v1", from: ["color.role.on-surface", "color.role.background"] } });
+    filled("on-surface-variant", { hex: mutedText(onSurface.hex, background.hex), prov: { status: rests(onSurface, background), rule: "role.muted.mix-toward-background.v1", from: ["color.role.on-surface", "color.role.background"] } });
   return {
     background,
     "on-surface": onSurface,
@@ -371,7 +380,7 @@ function resolveRoles(v1: V1, ob: Onboarding | null, session: Session, palette: 
 }
 
 /** Everything about the base colours the later steps need: hex per role, the ramps, which way "towards the page" is. */
-type Colors = { hex: Record<string, string>; ramps: Record<string, Ramp & { seed: string; rule: string }>; darkPage: boolean; compact: boolean; palette: Palette };
+type Colors = { hex: Record<string, string>; ramps: Record<string, Ramp & { seed: string; rule: string }>; darkPage: boolean; compact: boolean; palette: Palette; chart: string[] };
 
 /** A step of a ramp: an alias while ramps are written out, the plain value in the compact form. */
 function rampStep(c: Colors, name: string, step: string): { value: unknown; from: string[]; hex: string } {
@@ -393,28 +402,32 @@ function onToken(fill: string, fillHex: string, own: { path: string; hex: string
   return { token: tok("color", mine ? alias(mine.path) : colorValue(hex), { status: "derived", rule: "on-color.own-first.v1", from: [fill], contrast: c, ...flag }), hex };
 }
 
-/** Chart colours from the brand's own palette, each at 3:1 or more on the chart surface. */
-function chartSeries(c: Colors, surface: string): { hex: string; from: string; native: boolean }[] {
-  const lighter = hexToOklch(surface).L < 0.5; // on a dark surface a colour gains contrast by getting lighter
-  const fit = (hex: string): string | null => {
-    if (contrast(hex, surface) >= 3) return hex.toUpperCase();
-    const o = hexToOklch(hex);
-    for (let L = o.L; L >= 0 && L <= 1; L += lighter ? 0.01 : -0.01) {
-      const moved = oklchToHex(L, o.C, o.h);
-      if (contrast(moved, surface) >= 3) return moved;
-    }
-    return null;
-  };
+type Series = { hex: string; from: string; native: boolean };
+
+/** A colour moved along its own hue until it reaches 3:1 on the surface: darker on a light one, lighter on a dark one. */
+function fitToSurface(hex: string, surface: string): string | null {
+  if (contrast(hex, surface) >= 3) return hex.toUpperCase();
+  const o = hexToOklch(hex);
+  const step = hexToOklch(surface).L < 0.5 ? 0.01 : -0.01;
+  for (let L = o.L; L >= 0 && L <= 1; L += step) {
+    const moved = oklchToHex(L, o.C, o.h);
+    if (contrast(moved, surface) >= 3) return moved;
+  }
+  return null;
+}
+
+/** Chart colours from the brand's own palette, each at 3:1 or more on the chart surface. One colour gives one series. */
+function chartSeries(c: Colors, surface: string): Series[] {
   const pool = [
     { from: "color.role.primary", hex: c.hex.primary },
     { from: "color.role.accent", hex: c.hex.accent },
     ...Object.entries(c.palette.hex).filter(([, hex]) => hexToOklch(hex).C >= 0.05).map(([k, hex]) => ({ from: `color.brand.${k}`, hex })),
   ]
-    .map((x) => ({ ...x, fitted: fit(x.hex) }))
+    .map((x) => ({ ...x, fitted: fitToSurface(x.hex, surface) }))
     .filter((x): x is { from: string; hex: string; fitted: string } => !!x.fitted);
   const chosen: typeof pool = [];
   const gap = (x: (typeof pool)[number]) => Math.min(...chosen.map((o) => okDistance(x.fitted, o.fitted)));
-  for (const lead of pool.slice(0, 2)) if (["color.role.primary", "color.role.accent"].includes(lead.from) && (!chosen.length || gap(lead) >= 0.08)) chosen.push(lead);
+  for (const lead of pool.filter((x) => x.from.startsWith("color.role."))) if (!chosen.length || gap(lead) >= 0.08) chosen.push(lead);
   for (const native of [true, false]) {
     // first the colours that pass as they are, then the ones that had to be moved
     const rest = pool.filter((x) => x.from.startsWith("color.brand.") && same(x.fitted, x.hex) === native);
@@ -428,9 +441,9 @@ function chartSeries(c: Colors, surface: string): { hex: string; from: string; n
   return chosen.map((x) => ({ hex: x.fitted, from: x.from, native: same(x.fitted, x.hex) }));
 }
 
-function chartTokens(c: Colors, surface: string): Record<string, Tok> {
+function chartTokens(series: Series[], surface: string): Record<string, Tok> {
   return Object.fromEntries(
-    chartSeries(c, surface).map((s, i) => [
+    series.map((s, i) => [
       String(i + 1),
       tok("color", s.native ? alias(s.from) : colorValue(s.hex), {
         status: "derived",
@@ -449,7 +462,7 @@ function buildColors(v1: V1, ob: Onboarding | null, roles: Record<RoleName, Role
   for (const r of ROLES) hex[r.role] = roles[r.role].hex.toUpperCase();
   const bg = hexToOklch(hex.background);
   const tint = bg.C >= 0.003 ? { seed: "color.role.background", hue: bg.h, chroma: bg.C } : { seed: "color.role.primary", hue: hexToOklch(hex.primary).h, chroma: isNeutral(hex.primary) ? 0 : 0.008 };
-  const c: Colors = { hex, ramps: {}, darkPage: bg.L < hexToOklch(hex["on-surface"]).L, compact, palette };
+  const c: Colors = { hex, ramps: {}, darkPage: bg.L < hexToOklch(hex["on-surface"]).L, compact, palette, chart: [] };
   c.ramps.neutral = { ...ramp(hex.background, { anchor: false, hue: tint.hue, chroma: tint.chroma }), seed: tint.seed, rule: "neutral.tint.v1" };
   // a brand colour gets a ramp; a grey "primary" (a brand without a hue) would only repeat the neutral ramp
   if (!isNeutral(hex.primary)) c.ramps.primary = { ...ramp(hex.primary), seed: "color.role.primary", rule: "ramp.oklch.v1" };
@@ -502,7 +515,9 @@ function buildColors(v1: V1, ob: Onboarding | null, roles: Record<RoleName, Role
       Object.fromEntries(Object.entries(r.steps).map(([k, h]) => [k, tok("color", k === r.anchor ? alias(r.seed) : colorValue(h), { status: "derived", rule: r.rule, from: [r.seed], note: k === r.anchor ? "anchor: the seed itself" : undefined })])),
     ]),
   );
-  return { tree: { brand: palette.group, ...(compact ? {} : { ramp: rampGroups }), role, chart: chartTokens(c, hex.surface) }, c };
+  const series = chartSeries(c, hex.surface);
+  c.chart = series.map((s) => s.from);
+  return { tree: { brand: palette.group, ...(compact ? {} : { ramp: rampGroups }), role, chart: chartTokens(series, hex.surface) }, c };
 }
 
 // ------------------------------------------------------------------------------------ fonts
@@ -520,7 +535,18 @@ function stackOf(family: string): string[] {
   return GENERIC.test(family) || cls === "unknown" ? [family] : cls === "sans-serif" ? [family, "system-ui", "sans-serif"] : [family, cls];
 }
 
-const WEIGHT_NAMES: [string, number, string][] = [["thin", 100, "thin"], ["extralight", 200, "extra-light"], ["light", 300, "light"], ["regular", 400, "regular"], ["medium", 500, "medium"], ["semibold", 600, "semi-bold"], ["bold", 700, "bold"], ["extrabold", 800, "extra-bold"], ["black", 900, "black"]];
+/** [name as fonts spell it, CSS weight, DTCG name] */
+const WEIGHT_NAMES: [string, number, string][] = [
+  ["thin", 100, "thin"],
+  ["extralight", 200, "extra-light"],
+  ["light", 300, "light"],
+  ["regular", 400, "regular"],
+  ["medium", 500, "medium"],
+  ["semibold", 600, "semi-bold"],
+  ["bold", 700, "bold"],
+  ["extrabold", 800, "extra-bold"],
+  ["black", 900, "black"],
+];
 /** "Bold, up to 30 pt" or "5.22 Bol, up to 8 pt": the weight a measured font row names, if it names exactly one. */
 function weightInDetail(detail: string | undefined): number | null {
   const word = /^(?:[\d.]+ )?([A-Za-z]{2,}),/.exec(detail ?? "")?.[1].toLowerCase();
@@ -551,7 +577,8 @@ function buildFonts(v1: V1, ob: Onboarding | null, session: Session, compact: bo
       const m = mapStatus(fs[field], tk);
       // v1 exports the face the brand's type scale states for its top heading; the token may lead to another one
       const facts = tk?.value === name ? tokenFacts(tk, compact) : tk ? { alternatives: [{ value: tk.value, note: `the evidence for font.${role} leads to this family` }] } : {};
-      set(role, name, tok("fontFamily", stackOf(name), { status: m.status ?? "measured", ...facts, ...m.extra, note: stackOf(name).length > 1 ? "Entries after the first are generic fallbacks (font.class.from-name.v1), not brand facts." : undefined }, label, m.v1 ? { status: m.v1, field } : undefined));
+      const note = stackOf(name).length > 1 ? "Entries after the first are generic fallbacks (font.class.from-name.v1), not brand facts." : undefined;
+      set(role, name, tok("fontFamily", stackOf(name), { status: m.status ?? "measured", ...facts, ...m.extra, note }, label, m.v1 ? { status: m.v1, field } : undefined));
       continue;
     }
     const twin = t[`${other[role]}_font`];
@@ -565,8 +592,9 @@ function buildFonts(v1: V1, ob: Onboarding | null, session: Session, compact: bo
     const m = mapStatus(fs["visuals.typography.mono_font"]);
     set("mono", t.mono_font, tok("fontFamily", stackOf(t.mono_font), { status: m.status ?? "measured", ...m.extra }, "Numbers, code", m.v1 ? { status: m.v1, field: "visuals.typography.mono_font" } : undefined));
   } else {
-    set("mono", first.body, tok("fontFamily", alias("font.family.body"), { status: "derived", rule: "font.mono.fallback-body.v1", from: ["font.family.body"] }, "Numbers, code"));
-    changes.push({ field: "visuals.typography.mono_font", v1_value: null, v1_status: fs["visuals.typography.mono_font"] ?? null, value: first.body, status: "derived", rule: "font.mono.fallback-body.v1" });
+    const rests: Status = status.body === "defaulted" ? "defaulted" : "derived";
+    set("mono", first.body, tok("fontFamily", alias("font.family.body"), { status: rests, rule: "font.mono.fallback-body.v1", from: ["font.family.body"] }, "Numbers, code"));
+    changes.push({ field: "visuals.typography.mono_font", v1_value: null, v1_status: fs["visuals.typography.mono_font"] ?? null, value: first.body, status: rests, rule: "font.mono.fallback-body.v1" });
   }
   // the top heading in another face than the heading family (the owner chose the heading face, the type scale states a display face)
   const top = ob?.typography_roles?.h1?.font;
@@ -681,7 +709,15 @@ function buildType(v1: V1, ob: Onboarding | null, session: Session, fonts: Fonts
   }
   const size = (k: string) => levels.get(k)?.px;
   const fill = (k: "h1" | "h2" | "body", value: number, rule: string, from: string[], fromBrand: boolean) =>
-    levels.set(k, { key: k, family: alias(`font.family.${k === "body" ? "body" : "heading"}`), px: half(value), weight: 400, line: 1.2, prov: { status: fromBrand ? "derived" : "defaulted", rule, from: fromBrand ? from : undefined, needs_confirmation: true }, missing: ["fontWeight", "lineHeight", "letterSpacing"] });
+    levels.set(k, {
+      key: k,
+      family: alias(`font.family.${k === "body" ? "body" : "heading"}`),
+      px: half(value),
+      weight: 400,
+      line: 1.2,
+      prov: { status: fromBrand ? "derived" : "defaulted", rule, from: fromBrand ? from : undefined, needs_confirmation: true },
+      missing: ["fontWeight", "lineHeight", "letterSpacing"],
+    });
   if (!levels.has("body")) {
     const [h1, h2] = [size("h1"), size("h2")];
     if (h1 && h2 && h2 < h1) fill("body", (h2 * h2) / h1, "type.level.geometric.v1", ["type.h1", "type.h2"], true);
@@ -704,7 +740,17 @@ function buildType(v1: V1, ob: Onboarding | null, session: Session, fonts: Fonts
     const fitted = ladder.length >= 2 ? (ladder[ladder.length - 1] / ladder[0]) ** (1 / (ladder.length - 1)) : null;
     const ratio = fitted ? [1.125, 1.2, 1.25, 1.333, 1.414, 1.5, 1.618].reduce((a, b) => (Math.abs(b - fitted) < Math.abs(a - fitted) ? b : a)) : 1.2;
     const b = levels.get("body")!;
-    levels.set("body-sm", { key: "body-sm", label: "Small print, footnotes", family: b.family, px: half(body / ratio), weight: b.weight, line: b.line, prov: { status: bodyIsBrand ? "derived" : "defaulted", rule: "type.ratio-fit.v1", from: ["type.body"], params: clean({ fitted_step: fitted ? round(fitted, 4) : undefined, snapped_ratio: ratio, ladder_px: ladder }) }, missing: b.missing });
+    const params = clean({ fitted_step: fitted ? round(fitted, 4) : undefined, snapped_ratio: ratio, ladder_px: ladder });
+    levels.set("body-sm", {
+      key: "body-sm",
+      label: "Small print, footnotes",
+      family: b.family,
+      px: half(body / ratio),
+      weight: b.weight,
+      line: b.line,
+      prov: { status: bodyIsBrand ? "derived" : "defaulted", rule: "type.ratio-fit.v1", from: ["type.body"], params },
+      missing: b.missing,
+    });
   }
   return levels;
 }
@@ -724,8 +770,9 @@ function radiusTokens(v1: V1, ob: Onboarding | null, changes: Change[]): Record<
   const len = parseLength(raw);
   const v1s = (ob?.field_status as Record<string, string> | undefined)?.["visuals.layout_preferences.border_radius"];
   const m = mapStatus(v1s);
+  const said = m.v1 ? { status: m.v1, field: "visuals.layout_preferences.border_radius" } : undefined;
   const md = len
-    ? tok("dimension", dim(toPx(len)), { status: m.status ?? "measured", ...m.extra, original: len.unit === "px" ? undefined : { ...len } }, "Corner radius of boxes", m.v1 ? { status: m.v1, field: "visuals.layout_preferences.border_radius" } : undefined)
+    ? tok("dimension", dim(toPx(len)), { status: m.status ?? "measured", ...m.extra, original: len.unit === "px" ? undefined : { ...len } }, "Corner radius of boxes", said)
     : tok("dimension", dim(8), { status: "defaulted", rule: "generator.default.v1", needs_confirmation: true, note: raw ? `v1 gave "${raw}", which is not a length in px.` : undefined }, "Corner radius of boxes");
   const value = (md.$value as { value: number }).value;
   if (!len || len.unit !== "px") changes.push({ field: "visuals.layout_preferences.border_radius", v1_value: raw ?? null, v1_status: v1s ?? null, value: px(value), status: provOf(md).status, rule: len ? "unit.to-px.v1" : "generator.default.v1" });
@@ -745,7 +792,8 @@ function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: numb
   const scaled = (key: string, description: string) => {
     const l = levels.get(key)!;
     const size = Math.round(l.px * k);
-    return tok("typography", { ...(typeToken(l).$value as Node), fontSize: dim(size) }, { status: "derived", rule: "slide.scale.v1", from: [`type.${key}`], params: { k: round(k, 4) }, original: { value: round(size * 0.75), unit: "pt", note: "size on a 960 x 540 pt PPTX slide" } }, description);
+    const inPoints = { value: round(size * 0.75), unit: "pt", note: "size on a 960 x 540 pt PPTX slide" };
+    return tok("typography", { ...(typeToken(l).$value as Node), fontSize: dim(size) }, { status: "derived", rule: "slide.scale.v1", from: [`type.${key}`], params: { k: round(k, 4) }, original: inPoints }, description);
   };
   const fixed = (value: number, rule: string, original?: Node) => tok("dimension", dim(value), { status: "defaulted", rule, original });
   const hairline = () => tok("border", { color: alias("color.role.outline-variant"), width: dim(1), style: "solid" }, { status: "derived", rule: "component.hairline.v1", from: ["color.role.outline-variant"], defaulted_fields: ["width", "style"] });
@@ -758,23 +806,31 @@ function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: numb
 
   // the button as the website shows it (v1 `shape`), else bound to the primary colour
   const seen = ob?.shape?.main_button;
-  const refFor = (hex: string) => {
-    const r = ["primary", "secondary", "accent", "on-surface", "background", "surface"].find((x) => same(c.hex[x], hex));
-    return r ? alias(`color.role.${r}`) : colorValue(hex);
-  };
-  const fill = seen && isHex(seen.fill) ? seen.fill.toUpperCase() : c.hex.primary;
-  const label = seen && isHex(seen.fill) ? (isHex(seen.text) ? seen.text.toUpperCase() : onColor(fill, [c.hex["on-surface"], c.hex.background, c.hex.surface])) : c.hex["on-primary"];
+  const seenFill = seen && isHex(seen.fill) ? seen.fill.toUpperCase() : null;
+  const seenText = seen && seenFill && isHex(seen.text) ? seen.text.toUpperCase() : null;
+  const fill = seenFill ?? c.hex.primary;
+  const fillRole = ["primary", "secondary", "accent"].find((x) => same(c.hex[x], fill));
+  const label = seenText ?? (fillRole ? c.hex[`on-${fillRole}`] : onColor(fill, [c.hex["on-surface"], c.hex.background, c.hex.surface]));
+  const pairs = fillRole && same(label, c.hex[`on-${fillRole}`]); // the text is that fill's own text colour: say so, and it follows the theme
   const measured: Prov = { status: "measured", note: seen ? `The filled button the company's website shows most (${seen.seen} times).` : undefined };
   const shapeRadius = ob?.shape?.button_radius;
   const button: Node = {
-    background: seen && isHex(seen.fill) ? tok("color", refFor(fill), measured) : bind("color.role.primary", "color"),
-    color:
-      seen && isHex(seen.fill) && isHex(seen.text)
-        ? tok("color", refFor(label), { ...measured, contrast: contrastOf(label, fill, "component.button.background") })
-        : tok("color", seen && isHex(seen.fill) ? colorValue(label) : alias("color.role.on-primary"), { status: "derived", rule: seen && isHex(seen.fill) ? "on-color.own-first.v1" : "component.role-binding.v1", from: [seen && isHex(seen.fill) ? "component.button.background" : "color.role.on-primary"], contrast: contrastOf(label, fill, "component.button.background") }),
+    background: seenFill ? tok("color", fillRole ? alias(`color.role.${fillRole}`) : colorValue(fill), measured) : bind("color.role.primary", "color"),
+    color: tok(
+      "color",
+      pairs ? alias(`color.role.on-${fillRole}`) : colorValue(label),
+      seenText
+        ? { ...measured, contrast: contrastOf(label, fill, "component.button.background") }
+        : { status: "derived", rule: fillRole ? "component.role-binding.v1" : "on-color.own-first.v1", from: [fillRole ? `color.role.on-${fillRole}` : "component.button.background"], contrast: contrastOf(label, fill, "component.button.background") },
+    ),
     type: bind(`type.${levels.has("h6") ? "h6" : "body"}`, "typography"),
-    radius: shapeRadius === "pill" ? tok("dimension", alias("radius.full"), { status: "measured", note: "The website's buttons are pill-shaped." }) : parseLength(shapeRadius) ? tok("dimension", dim(toPx(parseLength(shapeRadius)!)), { status: "measured" }) : bind("radius.md", "dimension"),
-    ...(seen && isHex(seen.border) ? { border: tok("border", { color: refFor(seen.border), width: dim(1), style: "solid" }, { ...measured, defaulted_fields: ["width", "style"] }) } : {}),
+    radius:
+      shapeRadius === "pill"
+        ? tok("dimension", alias("radius.full"), { status: "measured", note: "The website's buttons are pill-shaped." })
+        : parseLength(shapeRadius)
+          ? tok("dimension", dim(toPx(parseLength(shapeRadius)!)), { status: "measured" })
+          : bind("radius.md", "dimension"),
+    ...(seen && isHex(seen.border) ? { border: tok("border", { color: colorValue(seen.border), width: dim(1), style: "solid" }, { ...measured, defaulted_fields: ["width", "style"] }) } : {}),
   };
   return {
     slide: {
@@ -833,7 +889,8 @@ function darkContext(c: Colors, given: Record<string, { hex: string; token: Tok 
   }
   if (!role["on-surface-variant"]) {
     hex["on-surface-variant"] = mutedText(hex["on-surface"], hex.background);
-    role["on-surface-variant"] = tok("color", colorValue(hex["on-surface-variant"]), { status: "derived", rule: "role.muted.mix-toward-background.v1", from: ["color.role.on-surface", "color.role.background"], contrast: contrastOf(hex["on-surface-variant"], hex.background, "color.role.background") });
+    const reads = contrastOf(hex["on-surface-variant"], hex.background, "color.role.background");
+    role["on-surface-variant"] = tok("color", colorValue(hex["on-surface-variant"]), { status: "derived", rule: "role.muted.mix-toward-background.v1", from: ["color.role.on-surface", "color.role.background"], contrast: reads });
   }
   const own = [{ path: "color.role.on-surface", hex: hex["on-surface"] }, { path: "color.role.background", hex: hex.background }, { path: "color.role.surface", hex: hex.surface }];
   for (const fill of ["primary", "secondary", "accent", "success"]) {
@@ -852,7 +909,13 @@ function darkContext(c: Colors, given: Record<string, { hex: string; token: Tok 
     const hair = rampStep(c, "neutral", "800");
     role["outline-variant"] = tok("color", hair.value, { status: "derived", rule: "role.outline-variant.v1", from: hair.from });
   }
-  return { color: { role, chart: chartTokens({ ...c, hex }, hex.surface) } };
+  // the same series in the same order, each fitted to the dark surface, so "series 3" is one colour family in both themes
+  const series = c.chart.map((from) => {
+    const was = from.startsWith("color.role.") ? hex[from.slice("color.role.".length)] : c.palette.hex[from.slice("color.brand.".length)];
+    const fitted = fitToSurface(was, hex.surface) ?? was;
+    return { from, hex: fitted, native: same(fitted, was) };
+  });
+  return { color: { role, chart: chartTokens(series, hex.surface) } };
 }
 
 function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
@@ -867,7 +930,10 @@ function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
     for (const [name, value] of Object.entries(set)) {
       const role = DARK_ROLE[name];
       if (!role || !isHex(value)) unmapped[name] = value;
-      else given[role] = { hex: value, token: tok("color", colorValue(value), { status: "measured", needs_confirmation: true, note: "From the dark colour set in the website's stylesheet (a variable named for this role)." }, undefined, { status: "css_variable", scope: "dark", role: name }) };
+      else {
+        const prov: Prov = { status: "measured", needs_confirmation: true, note: "From the dark colour set in the website's stylesheet (a variable named for this role)." };
+        given[role] = { hex: value, token: tok("color", colorValue(value), prov, undefined, { status: "css_variable", scope: "dark", role: name }) };
+      }
     }
     const dark = darkContext(c, given, base);
     if (Object.keys(unmapped).length) dark.$extensions = { [NS_V1]: { unmapped_dark_values: unmapped } };
@@ -877,15 +943,17 @@ function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
     const step = (name: string) => rampStep(c, "primary", name);
     const part = (s: ReturnType<typeof rampStep>, extra: Partial<Prov> = {}) => ({ hex: s.hex, token: tok("color", s.value, { ...d, from: s.from, ...extra }) });
     const panel = step(c.ramps.primary.anchor === "800" ? "900" : "800");
-    const mutedStep = step("200");
+    // muted text: the lightest-but-one step that still reads on the primary; if none does, the text colour itself
+    const mutedStep = ["200", "100", "50"].map(step).find((x) => contrast(x.hex, c.hex.primary) >= 4.5);
+    const text = { hex: c.hex["on-primary"], token: tok("color", colorValue(c.hex["on-primary"]), { ...d, from: ["color.role.on-primary"], contrast: contrastOf(c.hex["on-primary"], c.hex.primary, "color.role.background") }) };
     const dark = darkContext(
       c,
       {
         background: { hex: c.hex.primary, token: tok("color", alias("color.role.primary"), { ...d, from: ["color.role.primary"] }) },
         // a plain value: an alias to on-primary would loop, because on-primary points back at the text colour here
-        "on-surface": { hex: c.hex["on-primary"], token: tok("color", colorValue(c.hex["on-primary"]), { ...d, from: ["color.role.on-primary"], contrast: contrastOf(c.hex["on-primary"], c.hex.primary, "color.role.background") }) },
+        "on-surface": text,
         surface: part(panel),
-        "on-surface-variant": part(mutedStep, { contrast: contrastOf(mutedStep.hex, c.hex.primary, "color.role.background") }),
+        "on-surface-variant": mutedStep ? part(mutedStep, { contrast: contrastOf(mutedStep.hex, c.hex.primary, "color.role.background") }) : text,
         "outline-variant": part(step("600")),
       },
       base,
@@ -905,7 +973,11 @@ function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
   if (Object.keys(c.palette.print).length) print.$extensions = { [NS]: { print_notations: c.palette.print, note: "CMYK and spot values the sources state, by colour. They are never converted from sRGB." } };
   return {
     theme,
-    medium: { default: "screen", description: "Screen sizes are px. Print repeats the document styles with their size in pt; CMYK and spot values sit in $extensions.print of a colour, only where a source states them.", contexts: { screen: {}, print } },
+    medium: {
+      default: "screen",
+      description: "Screen sizes are px. Print repeats the document styles with their size in pt; CMYK and spot values sit in $extensions.print of a colour, only where a source states them.",
+      contexts: { screen: {}, print },
+    },
   };
 }
 
@@ -947,7 +1019,16 @@ function buildVoice(v1: V1, ob: Onboarding | null, session: Session): Node {
   const stated = (value: string | null | undefined, field: string, quote = false): Node => {
     if (!value) return { value: null, status: "not_found" };
     const m = mapStatus(fs[field]);
-    return clean({ value, status: (m.status ?? "measured") as TextStatus, quote: quote && m.status === "declared" ? value : undefined, rule: m.extra.rule, needs_confirmation: m.extra.needs_confirmation, note: m.extra.note, source_name: m.v1 === "guide_text" ? sourceName : undefined, v1_status: m.v1 });
+    return clean({
+      value,
+      status: (m.status ?? "measured") as TextStatus,
+      quote: quote && m.status === "declared" ? value : undefined,
+      rule: m.extra.rule,
+      needs_confirmation: m.extra.needs_confirmation,
+      note: m.extra.note,
+      source_name: m.v1 === "guide_text" ? sourceName : undefined,
+      v1_status: m.v1,
+    });
   };
   const tone = mapStatus(fs["identity.tone_of_voice"]);
   return {
@@ -979,9 +1060,36 @@ function buildStyle(v1: V1, ob: Onboarding | null, changes: Change[]): { archety
   return { archetype: one("style_archetype", ARCHETYPES, "minimal-technical"), density: one("density", DENSITIES, "balanced") };
 }
 
-const CHECK_TYPES = ["color_equals", "palette_only", "color_role_forbidden", "contrast_min", "font_family", "font_weight_in", "font_size_min", "logo", "banned_terms", "required_strings", "heading_case", "sentence_length_max", "max_items", "max_words", "theme_required", "judge_prompt"];
-const CATALOGUE: Record<string, string> = { color_equals: "C1", palette_only: "C1", color_role_forbidden: "C17", contrast_min: "C3", font_family: "C6a", font_size_min: "C6c", logo: "C7", banned_terms: "C8", required_strings: "C14", heading_case: "C16", sentence_length_max: "C18" };
-const TOKEN_V2: Record<string, string> = { "color.text": "color.role.on-surface", "color.primary": "color.role.primary", "color.secondary": "color.role.secondary", "color.accent": "color.role.accent", "color.background": "color.role.background", "color.surface": "color.role.surface", "font.heading": "font.family.heading", "font.body": "font.family.body" };
+/** The check types the schema knows, each with its id in the check catalogue (BUILD_PLAN §8) where it has one. */
+const CHECKS: Record<string, string | null> = {
+  color_equals: "C1",
+  palette_only: "C1",
+  color_role_forbidden: "C17",
+  contrast_min: "C3",
+  font_family: "C6a",
+  font_weight_in: null,
+  font_size_min: "C6c",
+  logo: "C7",
+  banned_terms: "C8",
+  required_strings: "C14",
+  heading_case: "C16",
+  sentence_length_max: "C18",
+  max_items: null,
+  max_words: null,
+  theme_required: null,
+  judge_prompt: null,
+};
+/** A session token's path → the v2 token a rule about it checks. Other colours are found under color.brand. */
+const TOKEN_V2: Record<string, string> = {
+  "color.text": "color.role.on-surface",
+  "color.primary": "color.role.primary",
+  "color.secondary": "color.role.secondary",
+  "color.accent": "color.role.accent",
+  "color.background": "color.role.background",
+  "color.surface": "color.role.surface",
+  "font.heading": "font.family.heading",
+  "font.body": "font.family.body",
+};
 
 /** The session's rules with the check spelled out, plus one computed rule per text-on-fill pair that holds. */
 function buildRules(session: Session, c: Colors): Node[] {
@@ -990,7 +1098,7 @@ function buildRules(session: Session, c: Colors): Node[] {
     const { type: was, ...spec } = r.check_spec as { type?: unknown; token?: unknown } & Record<string, unknown>;
     const v1Type = typeof was === "string" ? was : "";
     // a sentence copied from a guide has no exact check yet: a person, then a judge, reads it
-    const type = CHECK_TYPES.includes(v1Type) ? v1Type : "judge_prompt";
+    const type = v1Type in CHECKS ? v1Type : "judge_prompt";
     const id = r.id.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+/, "") || `rule-${i + 1}`;
     if (typeof spec.token === "string") spec.token = TOKEN_V2[spec.token] ?? (c.palette.byToken[spec.token] ? `color.brand.${c.palette.byToken[spec.token]}` : spec.token);
     const examples = (polarity: "good" | "bad") => session.exemplars.filter((e) => e.polarity === polarity && e.rule_ids.includes(r.id)).map((e) => ({ content: e.content, why: e.why }));
@@ -1002,7 +1110,7 @@ function buildRules(session: Session, c: Colors): Node[] {
       rationale: r.rationale || "No reason was recorded.",
       scope: r.scope,
       severity: r.severity,
-      check: { kind: r.check_kind, type, params: { ...(type === v1Type ? {} : { prompt: r.statement }), ...spec, v1: kept }, catalogue: CATALOGUE[type] ?? null },
+      check: { kind: r.check_kind, type, params: { ...(type === v1Type ? {} : { prompt: r.statement }), ...spec, v1: kept }, catalogue: CHECKS[type] },
       status: r.status,
       source: v1Type === "guide_statement" ? "extraction" : "onboarding",
       version: r.version >= 1 ? r.version : undefined,
@@ -1032,6 +1140,25 @@ function buildRules(session: Session, c: Colors): Node[] {
     }];
   });
   return [...own, ...computed];
+}
+
+/**
+ * A value computed only from fallbacks is itself a fallback. "derived" stays for values that rest on something
+ * of the brand's; a token whose every input is "defaulted" is marked "defaulted" too, down the whole chain.
+ */
+function demoteDerived(trees: Node[]): void {
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [, t] of walkTokens(trees[0])) {
+      const p = provOf(t);
+      if (p.status !== "derived" || !p.from?.length) continue;
+      const inputs = p.from.flatMap((f) => [...walkTokens(trees.map((tree) => getNode(tree, f)).find((n) => n !== undefined))].map(([, x]) => provOf(x).status));
+      if (inputs.length && inputs.every((s) => s === "defaulted")) {
+        p.status = "defaulted";
+        changed = true;
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------------------------------ quality score
@@ -1065,7 +1192,7 @@ const PAIRS: [string, string, number][] = [
   ...[1, 2, 3, 4, 5, 6].map((n): [string, string, number] => [`component.chart.series.${n}`, "component.chart.background", 3]),
 ];
 
-type Parts = { tokens: Node; modes: Node; fonts: Node[]; visuals: Node; voice: Node; assets: Node; style: { archetype: Node; density: Node }; rules: Node[]; palette: Palette; openQuestions: number; compact: boolean };
+type Parts = { tokens: Node; modes: Node; fonts: Node[]; visuals: Node; voice: Node; assets: Node; style: { archetype: Node; density: Node }; rules: Node[]; palette: Palette; unsettled: { open: number; parked: number }; compact: boolean };
 
 /** Every pair of PAIRS in every theme. The compact form lists a pair of colours once, however many tokens show it. */
 function contrastRows(p: Parts): Node[] {
@@ -1093,7 +1220,10 @@ function consistencyChecks(p: Parts): { id: string; pass: boolean; detail?: stri
   const base = p.tokens;
   const flat = p.visuals as { colors: Record<string, string>; typography: { heading_font: string; body_font: string; mono_font: string; h1_font: string; scale: Record<string, string> } };
   const contexts = Object.values(p.modes as Record<string, { contexts: Record<string, Node> }>).flatMap((m) => Object.values(m.contexts));
-  const broken = [[] as Node[], ...contexts.map((ctx) => [ctx])].flatMap((over) => [...walkTokens(over[0] ?? base)].flatMap(([path, t]) => aliasesIn(t.$value).filter((a) => resolveValue(a, [...over, base]) === undefined).map((a) => `${path} → ${a}`)));
+  // the base tree on its own, then every mode context laid over it
+  const broken = [[base], ...contexts.map((ctx) => [ctx, base])].flatMap((trees) =>
+    [...walkTokens(trees[0])].flatMap(([path, t]) => aliasesIn(t.$value).filter((a) => resolveValue(a, trees) === undefined).map((a) => `${path} → ${a}`)),
+  );
   const first = (role: string) => (resolveValue(`font.family.${role}`, [base]) as string[] | undefined)?.[0];
   const flatMismatch = [
     ...ROLES.filter((r) => !same(flat.colors[r.flat], hexAt(`color.role.${r.role}`, [base]))).map((r) => `colors.${r.flat}`),
@@ -1117,7 +1247,8 @@ function consistencyChecks(p: Parts): { id: string; pass: boolean; detail?: stri
   const check = (id: string, problems: string[], detail?: string) => ({ id, pass: !problems.length, ...(problems.length ? { detail: detail ?? problems.slice(0, 6).join("; ") } : {}) });
   return [
     check("aliases_resolve", broken),
-    check("no_open_questions", p.openQuestions ? [`${p.openQuestions} open`] : []),
+    // parked questions were not asked: their leading value is exported unconfirmed, so they count as open here
+    check("no_open_questions", p.unsettled.open + p.unsettled.parked ? [`${p.unsettled.open} open, ${p.unsettled.parked} parked`] : []),
     check("flat_matches_tokens", flatMismatch),
     check("type_scale_monotonic", sizes.some((s, i) => (i > 0 && s >= sizes[i - 1]) || s < bodySize) ? [`headings ${sizes.join(" > ")} px, body ${bodySize} px`] : []),
     check("no_near_duplicate_primitives", twins, `${twins.length} pair(s) of brand colours closer than 2 ΔE00: ${twins.slice(0, 6).join(", ")}`),
@@ -1217,7 +1348,8 @@ function buildQuality(p: Parts): Node {
 function flatVisuals(v1: V1, c: Colors, tokens: Node, fonts: Fonts, levels: Map<string, Level>, style: { archetype: Node; density: Node }, ob: Onboarding | null, changes: Change[]): Node {
   const fs = (ob?.field_status ?? {}) as Record<string, string>;
   const colors: Node = {};
-  for (const r of ROLES) colors[r.flat] = isHex(v1.visuals.colors[r.flat]) ? v1.visuals.colors[r.flat] : c.hex[r.role];
+  // v1's key order; ROLES is in the order the fallbacks need
+  for (const flat of ["primary", "secondary", "accent", "background", "surface", "text_primary", "text_secondary"] as const) colors[flat] = isHex(v1.visuals.colors[flat]) ? v1.visuals.colors[flat] : c.hex[ROLES.find((r) => r.flat === flat)!.role];
   for (const extra of ["on-primary", "on-secondary", "on-accent", "surface-container", "outline", "outline-variant", "success"]) if (c.hex[extra]) colors[extra.replace(/-/g, "_")] = c.hex[extra];
   colors.chart = Object.keys((getNode(tokens, "color.chart") ?? {}) as Node).map((n) => hexAt(`color.chart.${n}`, [tokens]));
 
@@ -1272,6 +1404,8 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
     component: buildComponents(c, levels, Object.keys(color.chart as Node).length, ob),
   };
   const modes = buildModes(c, tokens, ob);
+  demoteDerived([tokens]);
+  for (const mode of Object.values(modes) as { contexts: Record<string, Node> }[]) for (const ctx of Object.values(mode.contexts)) demoteDerived([ctx, tokens]);
   const style = buildStyle(v1, ob, changes);
   const visuals = flatVisuals(v1, c, tokens, fonts, levels, style, ob, changes);
   const voice = buildVoice(v1, ob, session);
@@ -1287,10 +1421,14 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
   const fieldStatus: Record<string, string> = { ...((ob?.field_status ?? {}) as Record<string, string>) };
   const derived: Record<string, string> = { ...(ob?.derived ?? {}) };
   for (const ch of changes) {
-    if (ch.field.startsWith("visuals.")) fieldStatus[ch.field] = ch.status;
-    if (ch.rule && ch.status !== ch.v1_status) derived[ch.field] = RULES[ch.rule];
+    // a unit conversion keeps the status v1 gave the value; only a field v2 had to fill gets a new one
+    if (!ch.field.startsWith("visuals.") || (ch.v1_status && ch.v1_status !== "not_found")) continue;
+    fieldStatus[ch.field] = ch.status;
+    if (ch.rule) derived[ch.field] = RULES[ch.rule];
   }
-  const quality = buildQuality({ tokens, modes, fonts: fonts.registry, visuals, voice, assets, style, rules, palette, openQuestions: ob?.open_questions ?? session.questions.filter((q) => q.status === "open").length, compact });
+  const count = (status: string) => session.questions.filter((q) => q.status === status).length;
+  const unsettled = { open: ob?.open_questions ?? count("open"), parked: ob?.parked_questions?.length ?? count("parked") };
+  const quality = buildQuality({ tokens, modes, fonts: fonts.registry, visuals, voice, assets, style, rules, palette, unsettled, compact });
 
   const doc: Record<string, unknown> = {
     $schema: "https://markedown.local/schema/master_brand.v2.schema.json",
@@ -1303,7 +1441,9 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
     learned_preferences: v1.learned_preferences,
     onboarding: {
       ...(ob ?? {}),
-      note: `${ob?.note ?? ""} v2: the flat values are never empty where the schema forbids it; what v2 filled or converted is listed in v2_changes, and tokens[...].$extensions says how each value got here.`.trim(),
+      note:
+        `${ob?.note ?? ""} v2: the flat values are never empty where the schema forbids it, and flat sizes are px (1 pt = 4/3 px); ` +
+        "what v2 filled or converted is listed in v2_changes with the v1 value, and tokens[...].$extensions says how each value got here.",
       field_status: fieldStatus,
       derived,
       v2_changes: changes,

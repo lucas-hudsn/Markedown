@@ -137,8 +137,7 @@ export type Robots = { allow: string[]; disallow: string[]; sitemaps: string[]; 
 /** The rules for user-agent "*" plus every Sitemap line. Groups for named crawlers are ignored. */
 export function parseRobots(text: string): Robots {
   const out: Robots = { allow: [], disallow: [], sitemaps: [], delay: 0 };
-  let agents: string[] = [];
-  let inRules = false;
+  let agents: string[] = [], inRules = false;
   for (const raw of text.split(/\r?\n/).slice(0, 5000)) {
     const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(raw.replace(/\s+#.*$|^#.*$/, "").trim());
     if (!m) continue;
@@ -271,8 +270,7 @@ async function request(ctx: Ctx, target: string, mode: "head" | "peek" | "text",
 
 /** True when an answer is the site's catch-all page again: same status, and the same final address or the same size. */
 export function looksLikeControl(hit: Pick<Reply, "status" | "url" | "length">, control: Pick<Reply, "status" | "url" | "length"> | null): boolean {
-  if (!control || hit.status !== control.status) return false;
-  return normaliseUrl(hit.url) === normaliseUrl(control.url) || (hit.length !== null && hit.length > 0 && hit.length === control.length);
+  return !!control && hit.status === control.status && (normaliseUrl(hit.url) === normaliseUrl(control.url) || (hit.length !== null && hit.length > 0 && hit.length === control.length));
 }
 
 async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -289,8 +287,7 @@ const PAGE_SCRIPT = `(() => {
   const anchors = [];
   for (const a of Array.from(document.querySelectorAll('a[href]')).slice(0, 3000)) {
     if (typeof a.href !== 'string' || !/^https?:/i.test(a.href)) continue;
-    const img = a.querySelector('img[alt]');
-    const text = clean(a.innerText) || clean(a.getAttribute('aria-label')) || clean(a.getAttribute('title')) || clean(img && img.alt);
+    const text = clean(a.innerText) || clean(a.getAttribute('aria-label')) || clean(a.getAttribute('title')) || clean((a.querySelector('img[alt]') || {}).alt);
     const zone = a.closest('footer, [role="contentinfo"], [class*="footer" i], [id*="footer" i]') ? 'footer' : a.closest('header, nav, [role="banner"], [role="navigation"]') ? 'header' : 'body';
     anchors.push({ href: a.href, text, zone });
   }
@@ -431,7 +428,7 @@ export async function discoverSources(input: string, opts: { maxRequests?: numbe
   }
 
   // 5. Well-known paths, only where a wrong address really gets a 404 and only for kinds still missing.
-  if (!control) notes.push("The site did not answer a plain request in time, so address guesses were skipped.");
+  if (!control) notes.push("The site did not answer a plain request, so address guesses were skipped.");
   else if (control.status < 400) notes.push("The site answers 200 for any address, so path guesses were ignored.");
   else if (control.status !== 404 && control.status !== 410) notes.push(`The site refuses automated requests (status ${control.status}), so path guesses were skipped.`);
   else if (!robotsAllows(robots, "/")) notes.push("robots.txt asks automated readers to stay out, so no addresses were guessed.");
@@ -452,7 +449,6 @@ export async function discoverSources(input: string, opts: { maxRequests?: numbe
   if (ctx.exhausted) notes.push(`The request budget (${ctx.max}) ran out before every guess was checked.`);
   const sources = rank([...found].map(([key, c]) => ({ ...c, score: Math.min(1, Math.round((c.score + (routes.get(key)!.size > 1 ? 0.03 : 0)) * 100) / 100) })));
   const guides = sources.filter((s) => /^(brand-guide|design-system|hosted-portal)$/.test(s.kind) && s.score >= 0.6);
-  if (!guides.some((s) => s.measurable || s.gated)) // a gated portal already has its own note
-    notes.push("No public brand guideline was found. If you have one as a PDF, upload it.");
+  if (!guides.some((s) => s.measurable || s.gated)) notes.push("No public brand guideline was found. If you have one as a PDF, upload it."); // a gated portal has its own note
   return { domain, sources, notes, requests: ctx.used };
 }

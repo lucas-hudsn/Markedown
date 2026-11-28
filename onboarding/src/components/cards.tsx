@@ -196,7 +196,85 @@ export function PlanCard(props: {
 
 // ------------------------------------------------------------------------------- 3 upload
 
-export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (files: File[]) => void; onUrl: (url: string) => void; onExample: () => void }) {
+type Found = { url: string; kind: string; title: string; why: string; score: number; gated: boolean; measurable: boolean; default_on: boolean };
+
+/**
+ * "Find my brand sources": one website address in, a list of pages to tick. Nothing is read before the
+ * owner says so. A page behind a login and a PDF are listed, greyed, with what to do about them.
+ */
+function SourceFinder(props: { session: Session; busy: boolean; onUrls: (urls: string[]) => void }) {
+  const [site, setSite] = useState(props.session.company?.website ?? "");
+  const [state, setState] = useState<"idle" | "looking" | "done">("idle");
+  const [found, setFound] = useState<{ domain: string; sources: Found[]; notes: string[]; requests: number } | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
+  const have = new Set(props.session.files.map((f) => f.url).filter(Boolean));
+  const look = async () => {
+    setState("looking");
+    setError("");
+    try {
+      const res = await fetch("/api/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: props.session.id, url: site.trim() }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      setFound(data);
+      setTicked(new Set((data.sources as Found[]).filter((s) => s.default_on && s.measurable).map((s) => s.url)));
+    } catch (err) {
+      setFound(null);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    setState("done");
+  };
+  const toggle = (url: string) => setTicked((old) => (old.has(url) ? new Set([...old].filter((u) => u !== url)) : new Set([...old, url])));
+  const chosen = [...ticked].filter((u) => !have.has(u));
+  return (
+    <div className="finder">
+      <form className="row center" onSubmit={(e) => (e.preventDefault(), site.trim() && void look())}>
+        <input className="grow" placeholder="Your website, and I look for your brand pages" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Website to search for brand pages" />
+        <button disabled={props.busy || state === "looking" || !site.trim()}>{state === "looking" ? "Looking …" : "Find my brand pages"}</button>
+      </form>
+      {error && <p className="hint">{error}</p>}
+      {found && (
+        <>
+          <p className="hint">
+            {found.sources.length ? `Found on ${found.domain}, in ${found.requests} requests. Tick what I should read.` : `Nothing found on ${found.domain}.`}
+          </p>
+          <ul style={{ listStyle: "none", padding: 0, margin: "8px 0", textAlign: "left" }}>
+            {found.sources.map((s) => (
+              <li key={s.url} style={{ padding: "6px 0", opacity: s.measurable ? 1 : 0.6 }}>
+                <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                  <input type="checkbox" disabled={!s.measurable || have.has(s.url)} checked={ticked.has(s.url) || have.has(s.url)} onChange={() => toggle(s.url)} style={{ marginTop: 4 }} />
+                  <span>
+                    <b>{s.title || s.url}</b> <span className="count">· {s.kind.replace(/-/g, " ")}</span>
+                    <br />
+                    <span className="count">
+                      <a href={s.url} target="_blank" rel="noreferrer">
+                        {s.url.replace(/^https?:\/\//, "").slice(0, 70)}
+                      </a>{" "}
+                      · {s.why}
+                      {have.has(s.url) ? " · already read" : s.gated ? " · behind a login: export it as a PDF and drop it in" : !s.measurable ? " · a file: download it and drop it in" : ""}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {found.notes.map((n) => (
+            <p className="hint" key={n}>
+              {n}
+            </p>
+          ))}
+          <div className="row center">
+            <button disabled={props.busy || !chosen.length} onClick={() => props.onUrls(chosen)}>
+              {chosen.length ? `Read ${chosen.length === 1 ? "this page" : `these ${chosen.length} pages`}` : "Nothing ticked"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (files: File[]) => void; onUrl: (url: string) => void; onUrls: (urls: string[]) => void; onExample: () => void }) {
   const { files, id, step } = props.session;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -241,6 +319,7 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
           <input className="grow" placeholder="Or a web page: your brand portal, your homepage …" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Web page address" />
           <button disabled={props.busy || !url.trim()}>Read page</button>
         </form>
+        <SourceFinder session={props.session} busy={props.busy} onUrls={props.onUrls} />
         <p className="hint">Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is.</p>
       </div>
       {files.map((f) => (
