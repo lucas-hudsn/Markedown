@@ -33,12 +33,22 @@ console.log("2 company");
 }));
 if (!session.company) throw new Error("the company was not classified; is the Spark reachable?");
 
-console.log("3 document plan: the user says yes to what the guide asked about");
+console.log("3 upload the example document");
+{
+  // the specimen itself, whatever EXAMPLE_SET says
+  const form = new FormData();
+  form.set("sessionId", sessionId);
+  form.set("file", new Blob([await fs.readFile(path.join(root, "data", "examples", "example-document.pdf"))], { type: "application/pdf" }), "example-document.pdf");
+  const res = await fetch(base + "/api/upload", { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`/api/upload: ${data.error ?? res.status}`);
+  for (const line of data.say ?? []) console.log("  guide:", line);
+  session = data.session;
+}
+
+console.log("4 documents: the user says yes to what the guide asked about");
 ({ session } = await call("/api/agent", { sessionId, text: "Yes, both please.", via: "text" }));
 if (session.step === "plan") ({ session } = await call("/api/agent", { sessionId, text: "No, that's everything.", via: "text" }));
-
-console.log("4 upload the example document");
-({ session } = await call("/api/upload", { sessionId, example: true }));
 
 console.log("5 decisions: the brand guide is right both times");
 for (const q of session.questions.filter((x) => x.status === "open")) {
@@ -56,3 +66,14 @@ const master = await (await fetch(`${base}/api/master-brand?sessionId=${sessionI
 const masterOut = path.join(root, "data", "examples", "example-master_brand.json");
 await fs.writeFile(masterOut, master);
 console.log(`wrote ${path.relative(root, masterOut)}`);
+
+// One design system per planned document: index.json plus a file each.
+{
+  const all = await (await fetch(`${base}/api/design-systems?sessionId=${sessionId}&all=1`)).json();
+  const dsDir = path.join(path.join(root, "data", "examples"), "design-systems");
+  await fs.rm(dsDir, { recursive: true, force: true });
+  await fs.mkdir(dsDir, { recursive: true });
+  await fs.writeFile(path.join(dsDir, "index.json"), JSON.stringify(all.index, null, 2) + "\n");
+  for (const [id, doc] of Object.entries(all.documents)) await fs.writeFile(path.join(dsDir, `${id}.json`), JSON.stringify(doc, null, 2) + "\n");
+  console.log(`wrote ${path.relative(root, dsDir)}/: index.json and ${all.index.count} design systems`);
+}

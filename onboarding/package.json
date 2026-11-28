@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "example": "node scripts/run-example.mjs",
     "example:pdf": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --no-pdf-header-footer --print-to-pdf=data/examples/example-document.pdf data/examples/example-document.html",
-    "check:color": "node scripts/check-color.mjs"
+    "check:color": "node scripts/check-color.mjs",
+    "check:voice": "node scripts/check-voice.mjs",
+    "example:local": "node scripts/run-local-example.mjs",
+    "try": "node scripts/run-files.mjs"
   },
   "dependencies": {
     "mupdf": "1.28.6",

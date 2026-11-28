@@ -1,4 +1,4 @@
-import { ingest, ingestExample } from "@/lib/engine";
+import { ingest, ingestExample, ingestUrl } from "@/lib/engine";
 import { bad, json, sessionFrom } from "@/lib/http";
 
 export const maxDuration = 300;
@@ -10,7 +10,8 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const session = await sessionFrom(body.sessionId);
     if (!session) return bad("session not found", 404);
-    if (!body.example) return bad("send a file, or { example: true }");
+    if (typeof body.url === "string" && body.url.trim()) return json(await ingestUrl(session, body.url.trim().slice(0, 500)));
+    if (!body.example) return bad("send a file, { url }, or { example: true }");
     return json(await ingestExample(session));
   }
   const form = await req.formData().catch(() => null);

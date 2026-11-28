@@ -39,6 +39,8 @@ export type Company = {
     answer?: string;
     sources: ResearchSource[];
     error?: string;
+    website?: string; // the company's own site: the one the user typed, or the search result on a domain named like the company
+    brand_pages?: ResearchSource[]; // pages on that site about the brand itself (brand kit, press kit, style guide)
   };
 };
 
@@ -47,6 +49,7 @@ export type PlanItem = {
   label: string;
   why: string;
   origin: "core" | "sector" | "sector-maybe" | "suggested" | "user";
+  archetype?: string; // the format this document takes (letter, slides, one-pager ...), see data/document-archetypes.json
   selected: boolean;
   asked: boolean; // the guide has asked about it out loud
   covered_by: string[]; // file ids whose pages were labelled as this type
@@ -63,6 +66,8 @@ export type PageLabel = {
 export type SourceFile = {
   id: string;
   name: string;
+  kind?: "pdf" | "web"; // a PDF file or a web page read with a headless browser
+  url?: string;
   bytes: number;
   sha256: string;
   pages: number;
@@ -70,13 +75,19 @@ export type SourceFile = {
   thumbs: string[]; // file names under the session's upload folder
   labels: PageLabel[];
   stats: { colors: number; fonts: number; declared: number };
+  picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
+  found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
 };
 
 export type Evidence = {
   id: string;
   source_ref: string; // file id
   source_name: string;
-  location: string; // "p.1"
+  source_type?: string; // what the page was labelled as, e.g. "Brand guideline"
+  source_doc_type?: string; // the label's id, e.g. "brand-guideline"
+  source_pages?: number; // measured pages of the source; a source counts once however long it is
+  noise?: number; // 0..1; 0.8 for a brand guide's own styling that it never names
+  location: string; // "p.1", or "web page"
   page: number;
   kind: "color" | "font";
   role: string; // heading | body | fill | declared | ...
@@ -84,9 +95,9 @@ export type Evidence = {
   raw_value: string; // "#0050D8" or "Helvetica Neue"
   detail?: string; // e.g. "Bold 30 pt", label next to a declared value
   sample?: string; // text set in this value
-  extractor: "mupdf" | "regex";
+  extractor: "mupdf" | "computed" | "regex" | "pixels"; // PDF measurement, computed styles of a web page, a value found in the text, or colours counted in the pixels of a picture page
   declared: boolean;
-  approx: boolean;
+  approx: boolean; // true for pixel counts: a picture gives the colour to within compression noise
   visible: boolean;
   authority: number; // from the page label: guideline 0.9, other documents 0.4
 };
@@ -203,4 +214,6 @@ export type Health = {
   gradium: { configured: boolean; voice_id: string; language: string };
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
+  design_systems_path: string | null; // folder that gets one design system JSON per planned document, in <brand_id>/
+  example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
 };

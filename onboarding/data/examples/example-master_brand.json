@@ -1,7 +1,7 @@
 {
   "brand_id": "mustermann-prazisionstechnik",
   "source_url": null,
-  "updated_at": "2026-11-28T12:46:34.262Z",
+  "updated_at": "2026-11-28T14:24:40.680Z",
   "identity": {
     "name": "Mustermann Präzisionstechnik",
     "tagline": null,
@@ -18,7 +18,7 @@
       "background": "#FFFFFF",
       "surface": null,
       "text_primary": "#1F2933",
-      "text_secondary": "#5B6672"
+      "text_secondary": null
     },
     "typography": {
       "heading_font": "Helvetica Neue",
@@ -51,14 +51,42 @@
     "visual_edit_rules": []
   },
   "onboarding": {
-    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Type sizes are print points measured in the uploaded files.",
-    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders and mechanical engineering firms.",
+    "vision": null,
     "sector": {
       "sector": "Manufacturing, wholesale and industrial",
       "family": "Manufacturing",
       "category": "Machine shop",
       "confidence": 0.95
     },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": "Signal Blue",
+        "value": "#0050D8",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.accent",
+        "name": "Amber",
+        "value": "#FFB000",
+        "status": "declared"
+      },
+      {
+        "token": "color.text",
+        "name": "Graphite",
+        "value": "#1F2933",
+        "status": "declared"
+      },
+      {
+        "token": "color.background",
+        "name": "Paper",
+        "value": "#FFFFFF",
+        "status": "declared"
+      }
+    ],
+    "type_scale": null,
     "document_plan": [
       {
         "id": "offer",
@@ -119,17 +147,17 @@
     "field_status": {
       "visuals.colors.primary": "confirmed",
       "visuals.colors.secondary": "not_found",
-      "visuals.colors.accent": "measured",
-      "visuals.colors.background": "measured",
-      "visuals.colors.text_primary": "measured",
+      "visuals.colors.accent": "declared",
+      "visuals.colors.background": "declared",
       "visuals.colors.surface": "not_found",
-      "visuals.colors.text_secondary": "measured",
-      "visuals.typography.heading_font": "confirmed",
-      "visuals.typography.body_font": "measured",
-      "visuals.typography.mono_font": "not_found",
+      "visuals.colors.text_primary": "declared",
+      "visuals.colors.text_secondary": "not_found",
       "visuals.typography.scale.h1": "measured",
       "visuals.typography.scale.h2": "not_found",
       "visuals.typography.scale.body": "measured",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "declared",
+      "visuals.typography.mono_font": "not_found",
       "identity.tagline": "not_found",
       "identity.mission": "not_found",
       "identity.target_audience": "not_found",
@@ -147,10 +175,14 @@
       ]
     },
     "open_questions": 0,
+    "open_question_details": [],
     "sources": [
       {
         "name": "example-document.pdf",
+        "kind": "pdf",
+        "url": null,
         "pages": 2,
+        "labelled_as": "brand-guideline",
         "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694"
       }
     ],

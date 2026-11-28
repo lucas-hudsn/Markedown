@@ -12,11 +12,11 @@ export function GuidePanel(props: {
   setVoiceOn: (v: boolean) => void;
   onSay: (text: string) => void;
   onMic: () => void;
-  onStop: () => void;
   onReplay: (lines: string[]) => void;
 }) {
   const { session, voice, busy } = props;
   const [text, setText] = useState("");
+  const [typing, setTyping] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const turns = session.transcript;
 
@@ -28,32 +28,37 @@ export function GuidePanel(props: {
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
-  }, [turns.length]);
+  }, [turns.length, voice.partial]);
 
+  const hasVoice = voice.mode !== "text";
   const state = busy ? "thinking" : voice.speaking ? "speaking" : voice.listening ? "listening" : "idle";
-  const status = busy
-    ? busy
+  // One button does everything: talk, interrupt, mute.
+  const headline = busy
+    ? "One moment"
     : voice.speaking
       ? "Speaking"
       : voice.listening
-        ? "Listening … just talk"
-        : voice.mode === "text"
-          ? "Your turn · type below"
-          : "Your turn · turn the mic on, or type";
+        ? "Listening. Just talk."
+        : voice.micOn
+          ? "Microphone on"
+          : "Press the mic and talk";
+  const hint = busy
+    ? busy
+    : voice.speaking
+      ? "Press the mic to interrupt."
+      : voice.listening
+        ? "I answer when you stop. Press the mic to mute."
+        : "You don't need to press anything to send.";
+  const showTyping = !hasVoice || typing || !!voice.error;
 
   return (
     <section className="guide">
       <div className="guide-head">
-        <div className={`orb ${state}`} style={{ ["--level" as string]: voice.level }} aria-hidden>
-          <span />
-          <span />
-          <span />
-        </div>
         <div>
           <h2>Your guide</h2>
-          <p className={`status-line ${state}`}>{status}</p>
+          <p className="status-line">{hasVoice ? (voice.mode === "gradium" ? "Voice · Gradium realtime" : "Voice · browser") : "Voice is off · type your answers"}</p>
         </div>
-        <label className="switch small" title="Guide speaks out loud">
+        <label className="switch small" title="Turn the guide's voice and the microphone on or off">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
           <span>Voice</span>
         </label>
@@ -85,35 +90,59 @@ export function GuidePanel(props: {
 
       {voice.error && <p className="voice-error">{voice.error}</p>}
 
-      <form
-        className="say"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!text.trim() || busy) return;
-          props.onSay(text.trim());
-          setText("");
-        }}
-      >
-        {voice.mode !== "text" && (
-          <button type="button" className={`mic ${voice.micOn ? "on" : ""}`} onClick={props.onMic} title={voice.micOn ? "Turn the microphone off" : "Turn the microphone on"} aria-pressed={voice.micOn}>
-            <MicIcon />
+      {hasVoice && (
+        <div className={`voicebar ${state}`}>
+          <button
+            type="button"
+            className={`mic-big ${state} ${voice.micOn ? "on" : ""}`}
+            style={{ ["--level" as string]: voice.level }}
+            onClick={props.onMic}
+            aria-pressed={voice.micOn}
+            aria-label={voice.speaking ? "Interrupt the guide" : voice.micOn ? "Mute the microphone" : "Turn the microphone on"}
+          >
+            {state === "thinking" ? (
+              <span className="dots">
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              <MicIcon off={!voice.micOn && !voice.speaking} />
+            )}
           </button>
-        )}
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholderFor(session)} aria-label="Answer the guide" />
-        {voice.speaking ? (
-          <button type="button" onClick={props.onStop}>
-            Stop
-          </button>
-        ) : (
+          <div className="voicebar-text">
+            <strong>{headline}</strong>
+            <span>{hint}</span>
+          </div>
+        </div>
+      )}
+
+      {showTyping ? (
+        <form
+          className="say"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim() || busy) return;
+            props.onSay(text.trim());
+            setText("");
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholderFor(session)} aria-label="Answer the guide" autoFocus={typing} />
           <button className="primary" disabled={!text.trim() || !!busy}>
             Send
           </button>
-        )}
-      </form>
-      {voice.mode !== "text" && !voice.speaking && latest.length > 0 && !busy && (
-        <button className="link replay" onClick={() => props.onReplay(latest)}>
-          Say that again
-        </button>
+        </form>
+      ) : (
+        <div className="guide-links">
+          <button className="link" onClick={() => setTyping(true)}>
+            Type instead
+          </button>
+          {!voice.speaking && latest.length > 0 && !busy && (
+            <button className="link" onClick={() => props.onReplay(latest)}>
+              Say that again
+            </button>
+          )}
+        </div>
       )}
     </section>
   );
@@ -121,17 +150,18 @@ export function GuidePanel(props: {
 
 function placeholderFor(s: Session): string {
   if (s.step === "company") return "e.g. “We’re Mustermann Präzisionstechnik”";
+  if (s.step === "upload") return "e.g. “example”, a web address, or “finish”";
   if (s.step === "plan") return "e.g. “Yes, and we also need a safety data sheet”";
   if (s.step === "decide") return "e.g. “A”, or “the one from the brand guide”";
-  if (s.step === "upload") return "e.g. “example”, or “finish”";
   return "Ask or tell the guide something";
 }
 
-function MicIcon() {
+function MicIcon({ off }: { off?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {off && <path d="M4 4l16 16" />}
     </svg>
   );
 }

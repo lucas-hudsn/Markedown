@@ -12,6 +12,7 @@ type ChatOptions = {
   images?: string[]; // base64 PNG/JPEG, no data: prefix
   schema?: Record<string, unknown>; // JSON schema; the model may only answer in this shape
   timeoutMs?: number;
+  maxTokens?: number; // hard cap on the answer; a model that runs past it has failed (default 400)
   log?: ModelCall[]; // the call is appended here
 };
 
@@ -45,7 +46,8 @@ export async function sparkChat<T = unknown>(opts: ChatOptions): Promise<{ text:
         think: false,
         keep_alive: "15m",
         ...(opts.schema ? { format: opts.schema } : {}),
-        options: { temperature: 0, num_ctx: 8192 },
+        // num_predict stops a runaway answer: some models emit endless whitespace under a JSON schema.
+        options: { temperature: 0, num_ctx: 8192, num_predict: opts.maxTokens ?? 400 },
         messages,
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
@@ -55,10 +57,13 @@ export async function sparkChat<T = unknown>(opts: ChatOptions): Promise<{ text:
       message?: { content?: string };
       load_duration?: number;
       eval_count?: number;
+      done_reason?: string;
     };
     call.output = data.message?.content ?? "";
     call.load_ms = Math.round((data.load_duration ?? 0) / 1e6);
     call.eval_tokens = data.eval_count;
+    if (data.done_reason === "length") throw new Error(`the model ran past its limit of ${opts.maxTokens ?? 400} tokens without finishing`);
+    if (!call.output.trim()) throw new Error("the model returned an empty answer");
     call.ok = true;
   } catch (err) {
     call.error = err instanceof Error ? err.message : String(err);

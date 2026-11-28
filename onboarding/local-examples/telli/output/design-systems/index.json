@@ -1,0 +1,120 @@
+{
+  "schema": "markedown.design-system-index/v0.1",
+  "generated_at": "2026-11-28T15:42:11.274Z",
+  "brand_id": "telli",
+  "brand_name": "telli",
+  "rule_set_version": 2,
+  "count": 10,
+  "documents": [
+    {
+      "id": "offer",
+      "label": "Offer / quote",
+      "file": "offer.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "invoice",
+      "label": "Invoice",
+      "file": "invoice.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "business-letter",
+      "label": "Business letter",
+      "file": "business-letter.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation deck",
+      "file": "presentation.json",
+      "archetype": "slides",
+      "medium": "screen",
+      "format": "16:9",
+      "has_example": true,
+      "drift_in_examples": 4,
+      "ready": true
+    },
+    {
+      "id": "email-signature",
+      "label": "Email signature",
+      "file": "email-signature.json",
+      "archetype": "email",
+      "medium": "screen",
+      "format": "600 px column",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "sales-proposal",
+      "label": "Sales proposal",
+      "file": "sales-proposal.json",
+      "archetype": "report",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "order-form",
+      "label": "Order form / quote",
+      "file": "order-form.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "one-pager",
+      "label": "One-pager",
+      "file": "one-pager.json",
+      "archetype": "one-pager",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "pitch-deck",
+      "label": "Pitch / sales deck",
+      "file": "pitch-deck.json",
+      "archetype": "slides",
+      "medium": "screen",
+      "format": "16:9",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "saas-agreement",
+      "label": "SaaS agreement / terms",
+      "file": "saas-agreement.json",
+      "archetype": "agreement",
+      "medium": "print",
+      "format": "A4",
+      "has_example": true,
+      "drift_in_examples": 4,
+      "ready": true
+    }
+  ]
+}

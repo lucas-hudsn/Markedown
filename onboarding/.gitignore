@@ -6,3 +6,8 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Example sets for real brands: the manifest (links) and the generated output are shared.
+# Files downloaded from someone else's site stay local by default. The few PDFs the telli example and
+# demo read are committed on purpose (git add -f); see local-examples/telli/README.md.
+local-examples/*/documents/

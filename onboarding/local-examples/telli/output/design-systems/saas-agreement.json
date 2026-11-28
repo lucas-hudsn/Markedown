@@ -1,0 +1,616 @@
+{
+  "schema": "markedown.design-system/v0.1",
+  "generated_at": "2026-11-28T15:42:11.274Z",
+  "brand": {
+    "id": "telli",
+    "name": "telli",
+    "rule_set_version": 2
+  },
+  "document": {
+    "id": "saas-agreement",
+    "label": "SaaS agreement / terms",
+    "why": "Software firms sign one per customer.",
+    "origin": "sector-maybe",
+    "archetype": {
+      "id": "agreement",
+      "label": "Agreement or terms"
+    },
+    "medium": "print",
+    "page": {
+      "format": "A4",
+      "width": 210,
+      "height": 297,
+      "unit": "mm",
+      "orientation": "portrait",
+      "margins": {
+        "top": 25,
+        "right": 25,
+        "bottom": 25,
+        "left": 25
+      },
+      "columns": 1
+    },
+    "priced": false,
+    "has_example": true
+  },
+  "colors": {
+    "text": {
+      "value": "#252525",
+      "token": "color.text",
+      "name": "Brand black",
+      "status": "confirmed"
+    },
+    "background": {
+      "value": "#FCFAF5",
+      "token": "color.background",
+      "name": "Offwhite",
+      "status": "declared"
+    },
+    "surface": {
+      "value": "#FFFFFF",
+      "token": "color.surface",
+      "name": "White",
+      "status": "declared"
+    },
+    "primary": {
+      "value": "#004FE1",
+      "token": "color.primary",
+      "name": "Hero blue",
+      "status": "declared"
+    },
+    "secondary": {
+      "value": "#2C72F5",
+      "token": "color.medium-blue",
+      "name": "Medium blue",
+      "status": "palette_order"
+    },
+    "accent": {
+      "value": "#FF480B",
+      "token": "color.accent",
+      "name": "Orange",
+      "status": "declared"
+    },
+    "on-primary": {
+      "value": "#FFFFFF",
+      "token": null,
+      "name": "White",
+      "status": "computed: best contrast on color.primary (6.6:1)"
+    },
+    "on-accent": {
+      "value": "#252525",
+      "token": "color.text",
+      "name": "Brand black",
+      "status": "computed: best contrast on color.accent (4.5:1)"
+    }
+  },
+  "palette": [
+    {
+      "token": "color.primary",
+      "name": "Hero blue",
+      "value": "#004FE1"
+    },
+    {
+      "token": "color.medium-blue",
+      "name": "Medium blue",
+      "value": "#2C72F5"
+    },
+    {
+      "token": "color.light-blue",
+      "name": "Light blue",
+      "value": "#CFE1FF"
+    },
+    {
+      "token": "color.accent",
+      "name": "Orange",
+      "value": "#FF480B"
+    },
+    {
+      "token": "color.light-orange",
+      "name": "Light orange",
+      "value": "#FF926D"
+    },
+    {
+      "token": "color.purple",
+      "name": "Purple",
+      "value": "#C78CF5"
+    },
+    {
+      "token": "color.light-purple",
+      "name": "Light purple",
+      "value": "#DBADFF"
+    },
+    {
+      "token": "color.dark-green",
+      "name": "Dark green",
+      "value": "#304F2E"
+    },
+    {
+      "token": "color.green",
+      "name": "Green",
+      "value": "#50BE49"
+    },
+    {
+      "token": "color.soft",
+      "name": "Soft",
+      "value": "#FFC1AD"
+    },
+    {
+      "token": "color.soft-2",
+      "name": "Soft",
+      "value": "#EBD2FF"
+    },
+    {
+      "token": "color.soft-3",
+      "name": "Soft",
+      "value": "#ADEDA9"
+    },
+    {
+      "token": "color.text",
+      "name": "Brand black",
+      "value": "#252525"
+    },
+    {
+      "token": "color.background",
+      "name": "Offwhite",
+      "value": "#FCFAF5"
+    },
+    {
+      "token": "color.surface",
+      "name": "White",
+      "value": "#FFFFFF"
+    },
+    {
+      "token": "color.tan",
+      "name": "Tan",
+      "value": "#F1EFE9"
+    }
+  ],
+  "typography": {
+    "unit": "pt",
+    "body_size": "10pt",
+    "roles": {
+      "title": {
+        "font": "Tiempos Text",
+        "size": "22pt",
+        "weight": 400,
+        "line_height": 1.06,
+        "source": "the brand's “Heading 1” in brand.telli.com/typography, kept in proportion and capped at 2.2× body for this format"
+      },
+      "h1": {
+        "font": "ABC Diatype",
+        "size": "14pt",
+        "weight": 400,
+        "line_height": 1.11,
+        "source": "the brand's “Heading 2” in brand.telli.com/typography, kept in proportion and capped at 1.4× body for this format"
+      },
+      "h2": {
+        "font": "ABC Diatype",
+        "size": "11.5pt",
+        "weight": 500,
+        "line_height": 1.19,
+        "source": "the brand's “Heading 4” in brand.telli.com/typography, kept in proportion and capped at 1.15× body for this format"
+      },
+      "lead": {
+        "font": "ABC Diatype",
+        "size": "11pt",
+        "weight": 400,
+        "line_height": 1.39,
+        "source": "the brand's “Body large” in brand.telli.com/typography, kept in proportion and capped at 1.1× body for this format"
+      },
+      "body": {
+        "font": "ABC Diatype",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.38,
+        "source": "the brand's “Body” in brand.telli.com/typography, in proportion to a 10pt body"
+      },
+      "small": {
+        "font": "ABC Diatype",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.9× body); the brand's type scale has no size for this role"
+      },
+      "caption": {
+        "font": "ABC Diatype",
+        "size": "7.5pt",
+        "weight": 500,
+        "line_height": 1.42,
+        "source": "the brand's “Eyebrow” in brand.telli.com/typography, in proportion to a 10pt body"
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "header",
+      "label": "Header",
+      "required": true,
+      "holds": [
+        "logo",
+        "document name"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "label": "Title",
+      "required": true,
+      "holds": [
+        "name of the agreement",
+        "version or date"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "Tiempos Text",
+        "size": "22pt",
+        "weight": 400,
+        "line_height": 1.06
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "parties",
+      "label": "Parties",
+      "required": false,
+      "holds": [
+        "who agrees with whom"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.38
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "clause-heading",
+      "label": "Clause heading",
+      "required": true,
+      "holds": [
+        "number",
+        "heading"
+      ],
+      "type_role": "h2",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "11.5pt",
+        "weight": 500,
+        "line_height": 1.19
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "clause",
+      "label": "Clause text",
+      "required": true,
+      "holds": [
+        "numbered paragraphs"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.38
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "definition",
+      "label": "Definitions and tables",
+      "required": false,
+      "holds": [
+        "term",
+        "meaning"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#DAD8D4",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "label": "Signature block",
+      "required": false,
+      "holds": [
+        "place",
+        "date",
+        "name",
+        "signature line"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.38
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "label": "Footer",
+      "required": true,
+      "holds": [
+        "version",
+        "page x of y",
+        "legal entity"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "7.5pt",
+        "weight": 500,
+        "line_height": 1.42
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#DAD8D4",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "brand": [
+      {
+        "id": "color-text-value",
+        "statement": "Use #252525 for the text colour (Brand black); avoid #000000.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.text",
+          "expected": "#252525",
+          "banned": [
+            "#000000"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "font-body-value",
+        "statement": "Set body text in ABC Diatype; avoid Arial.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.body",
+          "expected": "ABC Diatype",
+          "banned": [
+            "Arial"
+          ]
+        }
+      }
+    ],
+    "avoid": {
+      "colors": [
+        "#000000"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "format_guidance": [
+      "Text colour only; the primary colour appears in the logo and at most in links.",
+      "Clause headings differ from clause text by weight, not by colour.",
+      "Every page carries the version and the page number."
+    ]
+  },
+  "examples": [
+    {
+      "source": "telli-terms-of-service-en.pdf",
+      "kind": "pdf",
+      "url": null,
+      "pages": 16,
+      "measured": {
+        "heading_font": null,
+        "body_font": "Arial",
+        "text_color": "#000000",
+        "colors_with_hue": [
+          "#1155CC"
+        ]
+      },
+      "drift": [
+        {
+          "what": "body typeface",
+          "expected": "ABC Diatype",
+          "found": "Arial"
+        },
+        {
+          "what": "text colour",
+          "expected": "#252525",
+          "found": "#000000"
+        }
+      ]
+    },
+    {
+      "source": "telli-data-processing-agreement-en.pdf",
+      "kind": "pdf",
+      "url": null,
+      "pages": 12,
+      "measured": {
+        "heading_font": null,
+        "body_font": "Arial",
+        "text_color": "#000000",
+        "colors_with_hue": []
+      },
+      "drift": [
+        {
+          "what": "body typeface",
+          "expected": "ABC Diatype",
+          "found": "Arial"
+        },
+        {
+          "what": "text colour",
+          "expected": "#252525",
+          "found": "#000000"
+        }
+      ]
+    }
+  ],
+  "status": {
+    "ready": true,
+    "values": {
+      "confirmed": 2,
+      "declared": 1,
+      "measured": 0,
+      "flexible": 1,
+      "computed": 0,
+      "assumed": 0
+    },
+    "open_questions": [],
+    "drift_in_examples": 4,
+    "notes": []
+  },
+  "css_variables": {
+    "--brand-primary": "#004FE1",
+    "--brand-secondary": "#2C72F5",
+    "--brand-accent": "#FF480B",
+    "--brand-background": "#FCFAF5",
+    "--brand-surface": "#FFFFFF",
+    "--brand-text-primary": "#252525",
+    "--brand-on-primary": "#FFFFFF",
+    "--brand-on-accent": "#252525",
+    "--brand-font-heading": "'ABC Diatype', system-ui, sans-serif",
+    "--brand-font-title": "'Tiempos Text', system-ui, sans-serif",
+    "--brand-font-body": "'ABC Diatype', system-ui, sans-serif",
+    "--doc-size-title": "22pt",
+    "--doc-size-h1": "14pt",
+    "--doc-size-h2": "11.5pt",
+    "--doc-size-lead": "11pt",
+    "--doc-size-body": "10pt",
+    "--doc-size-small": "9pt",
+    "--doc-size-caption": "7.5pt"
+  }
+}

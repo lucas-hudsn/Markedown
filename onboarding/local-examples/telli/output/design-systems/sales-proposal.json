@@ -1,0 +1,619 @@
+{
+  "schema": "markedown.design-system/v0.1",
+  "generated_at": "2026-11-28T15:42:11.273Z",
+  "brand": {
+    "id": "telli",
+    "name": "telli",
+    "rule_set_version": 2
+  },
+  "document": {
+    "id": "sales-proposal",
+    "label": "Sales proposal",
+    "why": "Deals close on a written proposal.",
+    "origin": "sector",
+    "archetype": {
+      "id": "report",
+      "label": "Report or proposal"
+    },
+    "medium": "print",
+    "page": {
+      "format": "A4",
+      "width": 210,
+      "height": 297,
+      "unit": "mm",
+      "orientation": "portrait",
+      "margins": {
+        "top": 25,
+        "right": 22,
+        "bottom": 25,
+        "left": 22
+      },
+      "columns": 12
+    },
+    "priced": false,
+    "has_example": false
+  },
+  "colors": {
+    "text": {
+      "value": "#252525",
+      "token": "color.text",
+      "name": "Brand black",
+      "status": "confirmed"
+    },
+    "background": {
+      "value": "#FCFAF5",
+      "token": "color.background",
+      "name": "Offwhite",
+      "status": "declared"
+    },
+    "surface": {
+      "value": "#FFFFFF",
+      "token": "color.surface",
+      "name": "White",
+      "status": "declared"
+    },
+    "primary": {
+      "value": "#004FE1",
+      "token": "color.primary",
+      "name": "Hero blue",
+      "status": "declared"
+    },
+    "secondary": {
+      "value": "#2C72F5",
+      "token": "color.medium-blue",
+      "name": "Medium blue",
+      "status": "palette_order"
+    },
+    "accent": {
+      "value": "#FF480B",
+      "token": "color.accent",
+      "name": "Orange",
+      "status": "declared"
+    },
+    "on-primary": {
+      "value": "#FFFFFF",
+      "token": null,
+      "name": "White",
+      "status": "computed: best contrast on color.primary (6.6:1)"
+    },
+    "on-accent": {
+      "value": "#252525",
+      "token": "color.text",
+      "name": "Brand black",
+      "status": "computed: best contrast on color.accent (4.5:1)"
+    }
+  },
+  "palette": [
+    {
+      "token": "color.primary",
+      "name": "Hero blue",
+      "value": "#004FE1"
+    },
+    {
+      "token": "color.medium-blue",
+      "name": "Medium blue",
+      "value": "#2C72F5"
+    },
+    {
+      "token": "color.light-blue",
+      "name": "Light blue",
+      "value": "#CFE1FF"
+    },
+    {
+      "token": "color.accent",
+      "name": "Orange",
+      "value": "#FF480B"
+    },
+    {
+      "token": "color.light-orange",
+      "name": "Light orange",
+      "value": "#FF926D"
+    },
+    {
+      "token": "color.purple",
+      "name": "Purple",
+      "value": "#C78CF5"
+    },
+    {
+      "token": "color.light-purple",
+      "name": "Light purple",
+      "value": "#DBADFF"
+    },
+    {
+      "token": "color.dark-green",
+      "name": "Dark green",
+      "value": "#304F2E"
+    },
+    {
+      "token": "color.green",
+      "name": "Green",
+      "value": "#50BE49"
+    },
+    {
+      "token": "color.soft",
+      "name": "Soft",
+      "value": "#FFC1AD"
+    },
+    {
+      "token": "color.soft-2",
+      "name": "Soft",
+      "value": "#EBD2FF"
+    },
+    {
+      "token": "color.soft-3",
+      "name": "Soft",
+      "value": "#ADEDA9"
+    },
+    {
+      "token": "color.text",
+      "name": "Brand black",
+      "value": "#252525"
+    },
+    {
+      "token": "color.background",
+      "name": "Offwhite",
+      "value": "#FCFAF5"
+    },
+    {
+      "token": "color.surface",
+      "name": "White",
+      "value": "#FFFFFF"
+    },
+    {
+      "token": "color.tan",
+      "name": "Tan",
+      "value": "#F1EFE9"
+    }
+  ],
+  "typography": {
+    "unit": "pt",
+    "body_size": "10.5pt",
+    "roles": {
+      "title": {
+        "font": "Tiempos Text",
+        "size": "34pt",
+        "weight": 400,
+        "line_height": 1.06,
+        "source": "the brand's “Heading 1” in brand.telli.com/typography, in proportion to a 10.5pt body"
+      },
+      "h1": {
+        "font": "ABC Diatype",
+        "size": "21pt",
+        "weight": 400,
+        "line_height": 1.11,
+        "source": "the brand's “Heading 2” in brand.telli.com/typography, kept in proportion and capped at 2× body for this format"
+      },
+      "h2": {
+        "font": "ABC Diatype",
+        "size": "14.5pt",
+        "weight": 500,
+        "line_height": 1.19,
+        "source": "the brand's “Heading 4” in brand.telli.com/typography, kept in proportion and capped at 1.4× body for this format"
+      },
+      "lead": {
+        "font": "ABC Diatype",
+        "size": "12pt",
+        "weight": 400,
+        "line_height": 1.39,
+        "source": "the brand's “Body large” in brand.telli.com/typography, in proportion to a 10.5pt body"
+      },
+      "body": {
+        "font": "ABC Diatype",
+        "size": "10.5pt",
+        "weight": 400,
+        "line_height": 1.38,
+        "source": "the brand's “Body” in brand.telli.com/typography, in proportion to a 10.5pt body"
+      },
+      "small": {
+        "font": "ABC Diatype",
+        "size": "9.5pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.9× body); the brand's type scale has no size for this role"
+      },
+      "caption": {
+        "font": "ABC Diatype",
+        "size": "8pt",
+        "weight": 500,
+        "line_height": 1.42,
+        "source": "the brand's “Eyebrow” in brand.telli.com/typography, in proportion to a 10.5pt body"
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "cover",
+      "label": "Cover",
+      "required": true,
+      "holds": [
+        "title",
+        "who it is for",
+        "date",
+        "logo"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "Tiempos Text",
+        "size": "34pt",
+        "weight": 400,
+        "line_height": 1.06
+      },
+      "colors": {
+        "text": {
+          "role": "on-primary",
+          "token": null,
+          "value": "#FFFFFF"
+        },
+        "fill": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#004FE1"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on primary",
+          "ratio": 6.55,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "contents",
+      "label": "Contents",
+      "required": false,
+      "holds": [
+        "sections with page numbers"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "10.5pt",
+        "weight": 400,
+        "line_height": 1.38
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "section-heading",
+      "label": "Section heading",
+      "required": true,
+      "holds": [
+        "one line"
+      ],
+      "type_role": "h1",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "21pt",
+        "weight": 400,
+        "line_height": 1.11
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "sub-heading",
+      "label": "Sub-heading",
+      "required": false,
+      "holds": [
+        "one line"
+      ],
+      "type_role": "h2",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "14.5pt",
+        "weight": 500,
+        "line_height": 1.19
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "lead",
+      "label": "Lead paragraph",
+      "required": false,
+      "holds": [
+        "the section in two sentences"
+      ],
+      "type_role": "lead",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "12pt",
+        "weight": 400,
+        "line_height": 1.39
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "label": "Body text",
+      "required": true,
+      "holds": [
+        "paragraphs",
+        "lists"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "10.5pt",
+        "weight": 400,
+        "line_height": 1.38
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "figure",
+      "label": "Figure or table",
+      "required": false,
+      "holds": [
+        "chart, image or table",
+        "caption"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "8pt",
+        "weight": 500,
+        "line_height": 1.42
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        },
+        "header_fill": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#004FE1"
+        },
+        "header_text": {
+          "role": "on-primary",
+          "token": null,
+          "value": "#FFFFFF"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#DAD8D4",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        },
+        {
+          "pair": "header text on header fill",
+          "ratio": 6.55,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "callout",
+      "label": "Callout",
+      "required": false,
+      "holds": [
+        "one key number or quote"
+      ],
+      "type_role": "lead",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "12pt",
+        "weight": 400,
+        "line_height": 1.39
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        },
+        "fill": {
+          "role": "surface",
+          "token": "color.surface",
+          "value": "#FFFFFF"
+        },
+        "rule": {
+          "role": "accent",
+          "token": "color.accent",
+          "value": "#FF480B"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on surface",
+          "ratio": 15.33,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "label": "Footer",
+      "required": true,
+      "holds": [
+        "document title",
+        "page number"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "ABC Diatype",
+        "size": "8pt",
+        "weight": 500,
+        "line_height": 1.42
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#252525"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.69,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "brand": [
+      {
+        "id": "color-text-value",
+        "statement": "Use #252525 for the text colour (Brand black); avoid #000000.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.text",
+          "expected": "#252525",
+          "banned": [
+            "#000000"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "font-body-value",
+        "statement": "Set body text in ABC Diatype; avoid Arial.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.body",
+          "expected": "ABC Diatype",
+          "banned": [
+            "Arial"
+          ]
+        }
+      }
+    ],
+    "avoid": {
+      "colors": [
+        "#000000"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "format_guidance": [
+      "The cover is the only full-colour page.",
+      "One callout per spread at most.",
+      "Charts use the brand palette in the order it is declared."
+    ]
+  },
+  "examples": [],
+  "status": {
+    "ready": true,
+    "values": {
+      "confirmed": 2,
+      "declared": 3,
+      "measured": 0,
+      "flexible": 1,
+      "computed": 1,
+      "assumed": 0
+    },
+    "open_questions": [],
+    "drift_in_examples": 0,
+    "notes": [
+      "No example of this document was uploaded: the format is a convention, the values are the brand's."
+    ]
+  },
+  "css_variables": {
+    "--brand-primary": "#004FE1",
+    "--brand-secondary": "#2C72F5",
+    "--brand-accent": "#FF480B",
+    "--brand-background": "#FCFAF5",
+    "--brand-surface": "#FFFFFF",
+    "--brand-text-primary": "#252525",
+    "--brand-on-primary": "#FFFFFF",
+    "--brand-on-accent": "#252525",
+    "--brand-font-heading": "'ABC Diatype', system-ui, sans-serif",
+    "--brand-font-title": "'Tiempos Text', system-ui, sans-serif",
+    "--brand-font-body": "'ABC Diatype', system-ui, sans-serif",
+    "--doc-size-title": "34pt",
+    "--doc-size-h1": "21pt",
+    "--doc-size-h2": "14.5pt",
+    "--doc-size-lead": "12pt",
+    "--doc-size-body": "10.5pt",
+    "--doc-size-small": "9.5pt",
+    "--doc-size-caption": "8pt"
+  }
+}

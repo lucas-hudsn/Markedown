@@ -1,0 +1,131 @@
+{
+  "schema": "markedown.design-system-index/v0.1",
+  "generated_at": "2026-11-28T14:24:40.699Z",
+  "brand_id": "mustermann-prazisionstechnik",
+  "brand_name": "Mustermann Präzisionstechnik",
+  "rule_set_version": 2,
+  "count": 11,
+  "documents": [
+    {
+      "id": "offer",
+      "label": "Offer / quote",
+      "file": "offer.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": true,
+      "drift_in_examples": 2,
+      "ready": true
+    },
+    {
+      "id": "invoice",
+      "label": "Invoice",
+      "file": "invoice.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "business-letter",
+      "label": "Business letter",
+      "file": "business-letter.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation deck",
+      "file": "presentation.json",
+      "archetype": "slides",
+      "medium": "screen",
+      "format": "16:9",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "email-signature",
+      "label": "Email signature",
+      "file": "email-signature.json",
+      "archetype": "email",
+      "medium": "screen",
+      "format": "600 px column",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "datasheet",
+      "label": "Product datasheet",
+      "file": "datasheet.json",
+      "archetype": "one-pager",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "order-confirmation",
+      "label": "Order confirmation",
+      "file": "order-confirmation.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "delivery-note",
+      "label": "Delivery note (Lieferschein)",
+      "file": "delivery-note.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "product-catalogue",
+      "label": "Product catalogue",
+      "file": "product-catalogue.json",
+      "archetype": "list",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "technical-drawing",
+      "label": "Technical drawing",
+      "file": "technical-drawing.json",
+      "archetype": "report",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "quality-plan",
+      "label": "Quality plan",
+      "file": "quality-plan.json",
+      "archetype": "report",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    }
+  ]
+}

@@ -1,0 +1,385 @@
+{
+  "brand_id": "telli",
+  "source_url": "https://www.telli.com",
+  "updated_at": "2026-11-28T15:42:11.245Z",
+  "identity": {
+    "name": "telli",
+    "tagline": "Every customer call, handled by AI.",
+    "mission": "Bring intelligence and intention to every customer interaction.",
+    "target_audience": null,
+    "tone_of_voice": [],
+    "keywords": []
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#004FE1",
+      "secondary": "#2C72F5",
+      "accent": "#FF480B",
+      "background": "#FCFAF5",
+      "surface": "#FFFFFF",
+      "text_primary": "#252525",
+      "text_secondary": null
+    },
+    "typography": {
+      "heading_font": "ABC Diatype",
+      "body_font": "ABC Diatype",
+      "mono_font": null,
+      "scale": {
+        "h1": "52px",
+        "h2": "36px",
+        "body": "16px"
+      }
+    },
+    "assets": {
+      "logo_light": null,
+      "logo_dark": null,
+      "favicon": null,
+      "hero_images": [],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": null,
+      "style_archetype": null,
+      "density": null
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Use #252525 for the text colour (Brand black); avoid #000000.",
+      "Set body text in ABC Diatype; avoid Arial."
+    ],
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "Telli provides AI-powered voice agents and SaaS platforms to automate sales and customer service for B2C businesses.",
+    "vision": "A world where every interaction is worth having.",
+    "sector": {
+      "sector": "Technology, media and communications",
+      "family": "Software and digital products",
+      "category": "AI company",
+      "confidence": 0.98
+    },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": "Hero blue",
+        "value": "#004FE1",
+        "status": "declared"
+      },
+      {
+        "token": "color.medium-blue",
+        "name": "Medium blue",
+        "value": "#2C72F5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-blue",
+        "name": "Light blue",
+        "value": "#CFE1FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.accent",
+        "name": "Orange",
+        "value": "#FF480B",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-orange",
+        "name": "Light orange",
+        "value": "#FF926D",
+        "status": "declared"
+      },
+      {
+        "token": "color.purple",
+        "name": "Purple",
+        "value": "#C78CF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-purple",
+        "name": "Light purple",
+        "value": "#DBADFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.dark-green",
+        "name": "Dark green",
+        "value": "#304F2E",
+        "status": "declared"
+      },
+      {
+        "token": "color.green",
+        "name": "Green",
+        "value": "#50BE49",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft",
+        "name": "Soft",
+        "value": "#FFC1AD",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-2",
+        "name": "Soft",
+        "value": "#EBD2FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-3",
+        "name": "Soft",
+        "value": "#ADEDA9",
+        "status": "declared"
+      },
+      {
+        "token": "color.text",
+        "name": "Brand black",
+        "value": "#252525",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.background",
+        "name": "Offwhite",
+        "value": "#FCFAF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.surface",
+        "name": "White",
+        "value": "#FFFFFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.tan",
+        "name": "Tan",
+        "value": "#F1EFE9",
+        "status": "declared"
+      }
+    ],
+    "type_scale": [
+      {
+        "role": "Heading 1",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "52px",
+        "line_height": "55px"
+      },
+      {
+        "role": "Heading serif",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "40px",
+        "line_height": "44px"
+      },
+      {
+        "role": "Heading 2",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "36px",
+        "line_height": "40px"
+      },
+      {
+        "role": "Heading 3",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "32px",
+        "line_height": "35px"
+      },
+      {
+        "role": "Heading 4",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "26px",
+        "line_height": "31px"
+      },
+      {
+        "role": "Heading 5",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "20px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Heading 6",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "18px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Body large",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "18px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Body",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "16px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Eyebrow",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "12px",
+        "line_height": "17px"
+      }
+    ],
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": false
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": true
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "sales-proposal",
+        "label": "Sales proposal",
+        "has_example": false
+      },
+      {
+        "id": "order-form",
+        "label": "Order form / quote",
+        "has_example": false
+      },
+      {
+        "id": "one-pager",
+        "label": "One-pager",
+        "has_example": false
+      },
+      {
+        "id": "pitch-deck",
+        "label": "Pitch / sales deck",
+        "has_example": false
+      },
+      {
+        "id": "saas-agreement",
+        "label": "SaaS agreement / terms",
+        "has_example": true
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "declared",
+      "visuals.colors.secondary": "palette_order",
+      "visuals.colors.accent": "declared",
+      "visuals.colors.background": "declared",
+      "visuals.colors.surface": "declared",
+      "visuals.colors.text_primary": "confirmed",
+      "visuals.colors.text_secondary": "not_found",
+      "visuals.typography.scale.h1": "declared",
+      "visuals.typography.scale.h2": "declared",
+      "visuals.typography.scale.body": "declared",
+      "visuals.typography.heading_font": "flexible",
+      "visuals.typography.body_font": "confirmed",
+      "visuals.typography.mono_font": "not_found",
+      "identity.tagline": "website_headline",
+      "identity.mission": "declared",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.assets": "not_found",
+      "visuals.layout_preferences": "not_found"
+    },
+    "avoid": {
+      "colors": [
+        "#000000"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "open_questions": 0,
+    "open_question_details": [],
+    "sources": [
+      {
+        "name": "telli.com",
+        "kind": "web",
+        "url": "https://www.telli.com/",
+        "pages": 1,
+        "labelled_as": "website",
+        "sha256": "953b8010720ede6bb19fedfc24b140f941695e1cea3d4b01792461b767ac39da"
+      },
+      {
+        "name": "telli.com/brand-kit",
+        "kind": "web",
+        "url": "https://www.telli.com/brand-kit",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "43d1c1164ba52f672890f72d927b83695cd0691e07c9bd283745ce1c0a76f03c"
+      },
+      {
+        "name": "brand.telli.com/colors",
+        "kind": "web",
+        "url": "https://brand.telli.com/colors",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "d19368d30b505296943f36b7cbdc4ab7cfbe69a5a5439ed3e083241ce2167eec"
+      },
+      {
+        "name": "brand.telli.com/typography",
+        "kind": "web",
+        "url": "https://brand.telli.com/typography",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "79c8bdcba42b117a2d4d184ece8edc0790b060acf9918056c455818c6a6e796c"
+      },
+      {
+        "name": "brand.telli.com/story",
+        "kind": "web",
+        "url": "https://brand.telli.com/story",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "891aa27578733370c5cb3a41af678169e4246ce11a28add66032ffd90e51040c"
+      },
+      {
+        "name": "telli-terms-of-service-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 16,
+        "labelled_as": "saas-agreement",
+        "sha256": "6b64e3a6cd7f66c7c70ad33674e9752a64d7a165bbf123b2bb5bdb1a0da34230"
+      },
+      {
+        "name": "telli-data-processing-agreement-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 12,
+        "labelled_as": "saas-agreement",
+        "sha256": "b323fd6bf12d9a4b7157ef691dc0bd4b050860f78692638ec43317d3fb38775d"
+      },
+      {
+        "name": "telli-candidate-guide.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 13,
+        "labelled_as": "presentation",
+        "sha256": "f73c8b31cbc6f08c4159ed999f10ff0983e4c54369e4031853c8f85170b46501"
+      }
+    ],
+    "rule_set_version": 2
+  }
+}

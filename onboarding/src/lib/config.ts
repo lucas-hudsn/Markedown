@@ -8,7 +8,9 @@ export const config = {
     models: {
       reason: process.env.SPARK_MODEL_REASON ?? "qwen3.8:27b",
       fast: process.env.SPARK_MODEL_FAST ?? "qwen3.5:9b",
-      vision: process.env.SPARK_MODEL_VISION ?? "qwen3-vl:8b",
+      // gemma4:12b first: qwen3-vl:8b sometimes runs away under a JSON schema (seen 28 Nov on the Spark).
+      vision: process.env.SPARK_MODEL_VISION ?? "gemma4:12b",
+      visionFallback: process.env.SPARK_MODEL_VISION_FALLBACK ?? "qwen3-vl:8b",
     },
   },
   gradium: {
@@ -19,10 +21,19 @@ export const config = {
   tavily: {
     apiKey: process.env.TAVILY_API_KEY ?? "",
   },
+  /**
+   * After the web research the guide reads the company's own front page and brand pages as sources.
+   * Set READ_COMPANY_WEB=0 to switch that off (then only files and pages the user names are read).
+   */
+  readCompanyWeb: process.env.READ_COMPANY_WEB !== "0",
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
   /** Keep the team's master_brand.json up to date at this path (relative to onboarding/). */
   masterBrandPath: process.env.MASTER_BRAND_PATH ?? "../data/master_brand.json",
   /** Agentic Generation Engine API (Lucas's FastAPI + LangGraph + Qontext server). */
   agentEngineUrl: (process.env.AGENT_ENGINE_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
+  /** One design system JSON per planned document is written here, in <brand_id>/ (relative to onboarding/). */
+  designSystemsPath: process.env.DESIGN_SYSTEMS_PATH ?? ".data/design-systems",
+  /** Optional: an example set for a real brand in local-examples/<name>/example.json. */
+  exampleSet: process.env.EXAMPLE_SET ?? "",
   projectDir: process.cwd(),
 };
