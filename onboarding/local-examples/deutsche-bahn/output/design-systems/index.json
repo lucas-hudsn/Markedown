@@ -1,9 +1,9 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T16:41:17.973Z",
+  "generated_at": "2026-11-28T18:08:01.890Z",
   "brand_id": "deutsche-bahn",
   "brand_name": "Deutsche Bahn",
-  "rule_set_version": 3,
+  "rule_set_version": 4,
   "count": 10,
   "documents": [
     {
@@ -46,8 +46,8 @@
       "archetype": "slides",
       "medium": "screen",
       "format": "16:9",
-      "has_example": true,
-      "drift_in_examples": 8,
+      "has_example": false,
+      "drift_in_examples": 0,
       "ready": true
     },
     {
@@ -113,7 +113,7 @@
       "medium": "print",
       "format": "A4",
       "has_example": true,
-      "drift_in_examples": 7,
+      "drift_in_examples": 6,
       "ready": true
     }
   ]

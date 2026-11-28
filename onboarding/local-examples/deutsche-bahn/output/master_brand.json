@@ -1,7 +1,7 @@
 {
   "brand_id": "deutsche-bahn",
   "source_url": "https://www.deutschebahn.com",
-  "updated_at": "2026-11-28T16:41:17.860Z",
+  "updated_at": "2026-11-28T18:08:01.841Z",
   "identity": {
     "name": "Deutsche Bahn",
     "tagline": null,
@@ -15,24 +15,24 @@
       "primary": "#ED1C24",
       "secondary": "#5D6E2B",
       "accent": "#E3000F",
-      "background": "#F2F2F2",
-      "surface": "#FFFFFF",
+      "background": "#FFFFFF",
+      "surface": "#F2F2F2",
       "text_primary": "#231F20",
-      "text_secondary": "#6B696A"
+      "text_secondary": "#706D6E"
     },
     "typography": {
-      "heading_font": "DB Sans",
+      "heading_font": "DB Neo Sans",
       "body_font": "DB Neo Sans",
       "mono_font": null,
       "scale": {
-        "h1": "18pt",
+        "h1": "17.5pt",
         "h2": "10.5pt",
         "body": "7.5pt"
       }
     },
     "assets": {
-      "logo_light": "/api/file?sessionId=59feaaa7ccfb4996&name=f_7f667f4294a03167-logo.png",
-      "logo_dark": "/api/file?sessionId=59feaaa7ccfb4996&name=f_19c84894b738267e-logo.png",
+      "logo_light": "/api/file?sessionId=f59557bc47e9a2a0&name=f_c044221bfa0ab65b-logo.png",
+      "logo_dark": "/api/file?sessionId=f59557bc47e9a2a0&name=f_bcd8b72667d65618-logo.png",
       "favicon": null,
       "hero_images": [],
       "generated_assets": []
@@ -45,6 +45,7 @@
   },
   "learned_preferences": {
     "presentation_rules": [
+      "Set headings in DB Neo Sans; avoid DB Sans.",
       "Use #ED1C24 for the primary colour; avoid #FBD9C9.",
       "Set body text in DB Neo Sans; avoid DB Sans.",
       "Use #231F20 for the text colour; avoid #000000."
@@ -53,13 +54,13 @@
   },
   "onboarding": {
     "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
-    "summary": "Deutsche Bahn provides passenger and freight rail transportation, logistics, and railway infrastructure services across Europe.",
+    "summary": "Deutsche Bahn provides passenger and freight rail transportation services across Germany and Europe.",
     "vision": null,
     "sector": {
       "sector": "Transportation and logistics",
       "family": "Freight and warehousing",
       "category": "Rail freight service",
-      "confidence": 0.99
+      "confidence": 0.95
     },
     "palette": [
       {
@@ -98,13 +99,13 @@
       {
         "token": "color.background",
         "name": null,
-        "value": "#F2F2F2",
+        "value": "#FFFFFF",
         "status": "measured"
       },
       {
         "token": "color.surface",
         "name": null,
-        "value": "#FFFFFF",
+        "value": "#F2F2F2",
         "status": "measured"
       }
     ],
@@ -130,17 +131,6 @@
         "clear_space_in_mark_heights": 1.23,
         "vector_copy": false,
         "candidates_looked_at": 2
-      },
-      {
-        "source": "db-online-ticket-2026-09-redacted.pdf",
-        "how": "top left on page 1, vector shapes",
-        "picked_by": "model",
-        "confidence": 1,
-        "mark_is": "colour",
-        "background_seen": "#FFFFFF",
-        "clear_space_in_mark_heights": 0.09,
-        "vector_copy": true,
-        "candidates_looked_at": 3
       },
       {
         "source": "db-online-ticket-2015-11-redacted.pdf",
@@ -220,28 +210,6 @@
         "candidates_looked_at": 2
       },
       {
-        "source": "db-cargo-unternehmenspraesentation-2026-05-de.pdf",
-        "how": "middle left on page 1, vector shapes",
-        "picked_by": "model",
-        "confidence": 1,
-        "mark_is": "colour",
-        "background_seen": "#FFFFFF",
-        "clear_space_in_mark_heights": 1.01,
-        "vector_copy": true,
-        "candidates_looked_at": 4
-      },
-      {
-        "source": "db-investor-update-2026-09-deck.pdf",
-        "how": "repeats top right on 12 of the first 12 pages, vector shapes",
-        "picked_by": "model",
-        "confidence": 1,
-        "mark_is": "colour",
-        "background_seen": "#2C2C34",
-        "clear_space_in_mark_heights": 1.33,
-        "vector_copy": true,
-        "candidates_looked_at": 3
-      },
-      {
         "source": "db-daten-und-fakten-2023-de.pdf",
         "how": "top left on page 1, vector shapes",
         "picked_by": "model",
@@ -276,7 +244,7 @@
       {
         "id": "presentation",
         "label": "Presentation deck",
-        "has_example": true
+        "has_example": false
       },
       {
         "id": "email-signature",
@@ -320,7 +288,7 @@
       "visuals.typography.scale.h1": "measured",
       "visuals.typography.scale.h2": "measured",
       "visuals.typography.scale.body": "measured",
-      "visuals.typography.heading_font": "measured",
+      "visuals.typography.heading_font": "confirmed",
       "visuals.typography.body_font": "confirmed",
       "visuals.typography.mono_font": "not_found",
       "identity.tagline": "not_found",
@@ -362,22 +330,22 @@
       "contrast": [
         {
           "pair": "text_primary on background",
-          "ratio": 14.56,
-          "passes_aa": true
-        },
-        {
-          "pair": "text_secondary on background",
-          "ratio": 4.87,
-          "passes_aa": true
-        },
-        {
-          "pair": "text_primary on surface",
           "ratio": 16.3,
           "passes_aa": true
         },
         {
+          "pair": "text_secondary on background",
+          "ratio": 5.12,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_primary on surface",
+          "ratio": 14.56,
+          "passes_aa": true
+        },
+        {
           "pair": "primary on background",
-          "ratio": 3.91,
+          "ratio": 4.38,
           "passes_aa": false
         }
       ]
@@ -391,6 +359,7 @@
         "#000000"
       ],
       "fonts": [
+        "DB Sans",
         "DB Sans"
       ]
     },
@@ -423,14 +392,6 @@
         "pages": 2,
         "labelled_as": "invoice",
         "sha256": "a3f4e77a4a4abe3033c4ea53bd1dc80fa5bf0db3584be595be39c8c8dad556ed"
-      },
-      {
-        "name": "db-online-ticket-2026-09-redacted.pdf",
-        "kind": "pdf",
-        "url": null,
-        "pages": 2,
-        "labelled_as": "other",
-        "sha256": "ac6692970b9fd367ea5f98c8c18f9c3d6f5d568e3f75571ef098c15fd7c4edb3"
       },
       {
         "name": "db-online-ticket-2015-11-redacted.pdf",
@@ -469,7 +430,7 @@
         "kind": "pdf",
         "url": null,
         "pages": 1,
-        "labelled_as": "brochure",
+        "labelled_as": "other",
         "sha256": "bed40747c5c45da0c1050f9863b431e089cce3915c72c1c2943ded57aae17f14"
       },
       {
@@ -497,22 +458,6 @@
         "sha256": "d950c78a55a5c3170464925299b679eb5f08becf73921014715d8f3329445204"
       },
       {
-        "name": "db-cargo-unternehmenspraesentation-2026-05-de.pdf",
-        "kind": "pdf",
-        "url": null,
-        "pages": 33,
-        "labelled_as": "presentation",
-        "sha256": "389d42377138f9693f696e679f6ca24b693b2863d53d83604aabb7530e69d76a"
-      },
-      {
-        "name": "db-investor-update-2026-09-deck.pdf",
-        "kind": "pdf",
-        "url": null,
-        "pages": 25,
-        "labelled_as": "presentation",
-        "sha256": "a4959c6c2d7ed9d22ebf2a5b1e961db4f3ef86e0ce882807d734111006fd5935"
-      },
-      {
         "name": "db-daten-und-fakten-2023-de.pdf",
         "kind": "pdf",
         "url": null,
@@ -521,6 +466,6 @@
         "sha256": "bdfc4f3a3202c74efc17bb8a1a9d84502f90c3135d3efb6acebcc4efa3e84190"
       }
     ],
-    "rule_set_version": 3
+    "rule_set_version": 4
   }
 }

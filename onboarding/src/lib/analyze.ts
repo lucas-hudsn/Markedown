@@ -135,17 +135,19 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
     if (!m.css || (labelOf(file.labels, 1)?.doc_type ?? "") === "brand-guideline") continue;
     const label = labelOf(file.labels, 1);
     const measured = [...new Set([...m.runs.map((r) => r.color), ...m.fills.map((f) => f.color)])];
-    const hint = (role: string, value: string, detail: string) => {
+    const hint = (role: string, value: string, detail: string, extractor: Evidence["extractor"] = "css") => {
       if (isNeutral(value)) return; // "--primary: #252525" is the colour of a button, not a brand hue
       const seen = measured.find((hex) => deltaE00(hex, value) < 2);
       if (!seen) return; // a name for a colour the page never paints with says nothing
       push({
         source_ref: file.id, source_name: file.name, source_type: label?.doc_type_label ?? "", source_doc_type: label?.doc_type ?? "", source_pages: 1,
         location: "web page", page: 1, approx: false, visible: true, authority: AUTHORITY[label?.doc_type ?? ""] ?? AUTHORITY_DOCUMENT,
-        kind: "color", role: "hint", hint: role, salience: 0, raw_value: seen, detail, extractor: "css", declared: false,
+        kind: "color", role: "hint", hint: role, salience: 0, raw_value: seen, detail, extractor, declared: false,
       });
     };
     for (const v of m.css.vars) if (v.kind === "color" && v.scope === "root" && v.used && BRAND_ROLES.has(v.role)) hint(v.role, v.value, `named ${v.name} in the site's stylesheet`);
+    // experiment (FEATURE_BRAND_IMPORT): a brand scan (Firecrawl) names roles too. A model's naming: a hint, no weight.
+    for (const n of m.css.named ?? []) if (BRAND_ROLES.has(n.role)) hint(n.role, n.value, `named ${n.role} by ${n.by}`, "scan");
     const mainButton = m.css.buttons.filter((b) => b.fill && !isNeutral(b.fill)).sort((a, b) => b.count - a.count)[0];
     if (mainButton?.fill) hint("primary", mainButton.fill, `fills ${mainButton.count === 1 ? "the main button" : `${mainButton.count} buttons`} on the page`);
   }

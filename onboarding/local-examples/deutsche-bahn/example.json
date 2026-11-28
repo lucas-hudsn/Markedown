@@ -1,6 +1,6 @@
 {
   "name": "deutsche-bahn",
-  "note": "The documents-only run: a company with no brand guide to hand over. Onboarding gets 14 real documents and no web page. DB's brand portal is held back as the answer key (see reveal). The PDFs are Deutsche Bahn's own documents: they are not in this repo; see README.md in this folder for where to get them. The five files ending in -redacted.pdf are a customer's own invoices, tickets and voucher with name, address, numbers and barcodes removed.",
+  "note": "The documents-only run: a company with no brand guide to hand over. Onboarding gets 11 real documents and no web page. DB's brand portal is held back as the answer key (see reveal). Three more documents are on disk but not in the run, because they already contain the portal red #EC0016 (see extras). The PDFs are Deutsche Bahn's own documents: they are not in this repo; see README.md in this folder for where to get them. The files ending in -redacted.pdf are a customer's own invoices, tickets and voucher with name, address, numbers and barcodes removed.",
   "company": {
     "name": "Deutsche Bahn",
     "website": "https://www.deutschebahn.com"
@@ -15,11 +15,6 @@
       "file": "documents/db-bahncard-rechnung-2015-10-redacted.pdf",
       "type": "invoice",
       "get_it_from": "Same email, October 2015: the older letterhead with the \"DB BAHN\" logo. Personal details blacked out."
-    },
-    {
-      "file": "documents/db-online-ticket-2026-09-redacted.pdf",
-      "type": "ticket",
-      "get_it_from": "Email \"Buchungsbestätigung Deutsche Bahn\", attachment Ticket_….pdf (September 2026). Personal details, barcode and watermarks removed."
     },
     {
       "file": "documents/db-online-ticket-2015-11-redacted.pdf",
@@ -62,22 +57,32 @@
       "get_it_from": "https://www.dbcargo.com/resource/blob/13640144/616683a6fad30eff8c2421e138a7faf6/General-Terms-and-Conditions-of-DB-Cargo-AG-GTC-2026-data.pdf"
     },
     {
-      "file": "documents/db-cargo-unternehmenspraesentation-2026-05-de.pdf",
-      "type": "presentation",
-      "get_it_from": "https://www.dbcargo.com/resource/blob/13883634/409c37363669423dd2c25b3a5e3dd0ea/260513_DBCargo_Unternehmenspraesentation-data.pdf"
-    },
-    {
-      "file": "documents/db-investor-update-2026-09-deck.pdf",
-      "type": "presentation",
-      "get_it_from": "https://ir.deutschebahn.com/fileadmin/Deutsch/2026/Investor_Update_IIBF/II_InvestorUpdate_Sep_2026__IIBF.pdf"
-    },
-    {
       "file": "documents/db-daten-und-fakten-2023-de.pdf",
       "type": "annual-report (facts and figures)",
       "get_it_from": "https://ir.deutschebahn.com/fileadmin/Bildmaterial/2024/Daten_und_Fakten_2023_Deutsche_Bahn.pdf"
     }
   ],
   "scenario": "documents-only",
+  "extras": {
+    "note": "Not part of the run. These three contain the portal red #EC0016, so with them the documents alone already show what the reveal is meant to show. Add an entry to sources to include it.",
+    "files": [
+      {
+        "file": "documents/db-online-ticket-2026-09-redacted.pdf",
+        "type": "ticket",
+        "get_it_from": "Email \"Buchungsbestätigung Deutsche Bahn\", attachment Ticket_….pdf (September 2026). Personal details, barcode and watermarks removed."
+      },
+      {
+        "file": "documents/db-cargo-unternehmenspraesentation-2026-05-de.pdf",
+        "type": "presentation",
+        "get_it_from": "https://www.dbcargo.com/resource/blob/13883634/409c37363669423dd2c25b3a5e3dd0ea/260513_DBCargo_Unternehmenspraesentation-data.pdf"
+      },
+      {
+        "file": "documents/db-investor-update-2026-09-deck.pdf",
+        "type": "presentation",
+        "get_it_from": "https://ir.deutschebahn.com/fileadmin/Deutsch/2026/Investor_Update_IIBF/II_InvestorUpdate_Sep_2026__IIBF.pdf"
+      }
+    ]
+  },
   "reveal": {
     "note": "Not read by the run. After the documents-only result is on screen, paste these links into the page to see which answers the brand portal changes.",
     "links": [

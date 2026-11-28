@@ -1,0 +1,77 @@
+{
+  "_fixture": {
+    "handwritten": true,
+    "note": "Not a recorded response. Written by hand from the Firecrawl v2 scrape reference and the SDK's BrandingProfile type (28 Nov 2026). The company is made up. Colours are deliberately in mixed notations, and the button text on the primary colour is deliberately below 4.5:1."
+  },
+  "success": true,
+  "data": {
+    "markdown": "# Northwind Labs\n\nField service software for teams that fix things.\n\nPlan the week, route the vans and close the job on site. Northwind keeps dispatch, technicians and customers on one page.\n\n## Why teams switch\n\n- Schedules that survive a sick day\n- Offline job sheets\n- Invoices sent before the van leaves\n",
+    "screenshot": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800'%3E%3Crect width='1280' height='800' fill='%23FFFDF9'/%3E%3Crect width='1280' height='72' fill='%23FFFFFF'/%3E%3Ccircle cx='60' cy='36' r='14' fill='%23FF6B35'/%3E%3Crect x='86' y='27' width='130' height='18' rx='4' fill='%231A1A1A'/%3E%3Crect x='1100' y='20' width='130' height='34' rx='8' fill='%23FF6B35'/%3E%3Crect x='80' y='170' width='620' height='54' rx='6' fill='%231A1A1A'/%3E%3Crect x='80' y='244' width='480' height='54' rx='6' fill='%231A1A1A'/%3E%3Crect x='80' y='330' width='520' height='16' rx='4' fill='%235C5F66'/%3E%3Crect x='80' y='358' width='440' height='16' rx='4' fill='%235C5F66'/%3E%3Crect x='80' y='420' width='170' height='48' rx='8' fill='%23FF6B35'/%3E%3Crect x='266' y='420' width='170' height='48' rx='8' fill='none' stroke='%23004E89' stroke-width='2'/%3E%3Crect x='780' y='150' width='420' height='360' rx='16' fill='%23FFF1EA'/%3E%3Crect x='80' y='590' width='340' height='150' rx='12' fill='%23FFFFFF' stroke='%23E6E1D8'/%3E%3Crect x='470' y='590' width='340' height='150' rx='12' fill='%23FFFFFF' stroke='%23E6E1D8'/%3E%3Crect x='860' y='590' width='340' height='150' rx='12' fill='%23FFFFFF' stroke='%23E6E1D8'/%3E%3C/svg%3E",
+    "metadata": {
+      "title": "Northwind Labs · Field service software",
+      "description": "Plan the week, route the vans and close the job on site.",
+      "language": "en",
+      "ogTitle": "Northwind Labs",
+      "ogSiteName": "Northwind Labs",
+      "ogImage": "https://northwind-labs.example/og-image.png",
+      "favicon": "https://northwind-labs.example/favicon.ico",
+      "sourceURL": "https://northwind-labs.example/",
+      "url": "https://northwind-labs.example/",
+      "statusCode": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheState": "miss",
+      "creditsUsed": 1
+    },
+    "branding": {
+      "colorScheme": "light",
+      "brandName": "Northwind Labs",
+      "logo": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 40'%3E%3Ccircle cx='20' cy='20' r='14' fill='%23FF6B35'/%3E%3Ctext x='44' y='27' font-family='Helvetica,Arial,sans-serif' font-size='21' font-weight='700' fill='%231A1A1A'%3ENorthwind%3C/text%3E%3C/svg%3E",
+      "fonts": [{ "family": "Inter" }, { "family": "Fraunces" }, { "family": "Roboto Mono" }],
+      "colors": {
+        "primary": "#FF6B35",
+        "secondary": "rgb(0, 78, 137)",
+        "accent": "hsl(30, 100%, 48%)",
+        "background": "#fffdf9",
+        "textPrimary": "#1A1A1A",
+        "textSecondary": "rgba(26, 26, 26, 0.7)",
+        "link": "#004E89",
+        "success": "seagreen",
+        "warning": "#F5A524",
+        "error": "#D7263D"
+      },
+      "typography": {
+        "fontFamilies": { "primary": "Inter", "heading": "Fraunces", "code": "Roboto Mono" },
+        "fontStacks": {
+          "primary": ["Inter", "system-ui", "sans-serif"],
+          "heading": ["Fraunces", "Georgia", "serif"],
+          "body": ["Inter", "system-ui", "sans-serif"]
+        },
+        "fontSizes": { "h1": "48px", "h2": "36px", "h3": "24px", "body": "16px", "small": "0.875rem" },
+        "fontWeights": { "light": 300, "regular": 400, "medium": 500, "bold": 700 },
+        "lineHeights": { "heading": 1.1, "body": 1.6 }
+      },
+      "spacing": {
+        "baseUnit": 8,
+        "borderRadius": "8px",
+        "gridGutter": 24,
+        "padding": { "sm": 8, "md": 16, "lg": 32 },
+        "margins": { "section": 96 }
+      },
+      "components": {
+        "buttonPrimary": { "background": "#FF6B35", "textColor": "#FFFFFF", "borderRadius": "8px" },
+        "buttonSecondary": { "background": "transparent", "textColor": "#004E89", "borderColor": "#004E89", "borderRadius": "8px" },
+        "input": { "borderColor": "#D9D4CA", "focusBorderColor": "#FF6B35", "borderRadius": "8px" }
+      },
+      "icons": { "style": "outline", "primaryColor": "#1A1A1A" },
+      "images": {
+        "logo": "https://northwind-labs.example/logo.svg",
+        "favicon": "https://northwind-labs.example/favicon.ico",
+        "ogImage": "https://northwind-labs.example/og-image.png"
+      },
+      "animations": { "transitionDuration": "200ms", "easing": "ease-out" },
+      "layout": { "grid": { "columns": 12, "maxWidth": "1200px" }, "headerHeight": "72px", "footerHeight": "320px" },
+      "tone": { "voice": "plain and practical", "emojiUsage": "none" },
+      "personality": { "tone": "professional", "energy": "medium", "targetAudience": "Operations managers at field service companies with 20 to 200 technicians" }
+    }
+  }
+}
