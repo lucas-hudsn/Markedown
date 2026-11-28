@@ -235,3 +235,33 @@ Two mistakes the real runs found, both fixed and now covered by tests:
 - **Zalando:** a sentence that mentions "our audiences" in passing was taken for the audience. Now the sentence
   must name who the brand speaks to ("we write for …", "our customers expect …").
 
+
+### Design systems that look like the documents (28 Nov 2026, later)
+
+The pictures of the design systems were wrong, and most of what was wrong was not in the drawing but in the
+values under it. Three readings of the sources were corrected; each has a test in
+`tests/extraction/design-systems.test.ts`.
+
+- **telli came out dark, with black invoices.** The text colour finding above is the same fault. telli's
+  brand portal is dark; its website is cream and its contracts are on white paper. The analysis let the three
+  portal pages decide and gave paper documents no say at all, because a PDF's white page is not a shape in the
+  file. Now a guide's own page only decides when no website and no document shows a page, and every page of a
+  PDF or office file that paints no large background counts as one light page. Result on the stored telli
+  session: text `#252525` (the declared Brand black), background `#FCFAF5`. The known answer for the text
+  colour should now hold; **not shown by a fresh end-to-end run**, because telli.com has no stored brand scan
+  and a run would spend a Firecrawl credit. It was checked with `npm run reanalyze`, which runs the measuring
+  code again over a stored session without any model or network.
+- **Deutsche Bahn came out pink.** Every button on its sites is filled with `#EC0016`, and the stylesheet hint
+  said so. That red was folded into the `#ED1C24` of older PDFs, lost the hint, and a pale pink form background
+  (`#FBD9C9`, one PDF, a lot of area) led the reds. Now a hinted colour is the one others are folded into, and
+  a fold keeps the hint. Result: `color.primary` is `#EC0016`.
+- **Safety net in the design system itself.** A brand whose pages really are dark on screen still does not
+  print letters on black: unless its own PDFs are mostly dark, print formats get white paper, the brand's own
+  dark colour as ink and a light tint of it as surface, each marked as worked out. Screen formats keep the
+  screen's colours.
+
+Also new in each design system file: `logo` (the mark for light and for dark backgrounds, the colour each crop
+carries, and where the brand's own documents put it) and `examples[].page_images` (the first pages of the
+owner's own example, to hold the design against).
+
+Not done: the example outputs under `local-examples/*/output/` are from before these changes.

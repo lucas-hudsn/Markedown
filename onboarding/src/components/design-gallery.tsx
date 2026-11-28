@@ -6,31 +6,10 @@
 
 import { useEffect, useState } from "react";
 import type { Session } from "@/lib/types";
+import { DocPicture, fontOf, type DsDoc } from "./doc-picture";
 
-type DsColor = { role?: string; token: string | null; value: string; name?: string | null; status?: string; computed?: string };
-type DsType = { font: string; size: string; weight: number; line_height: number; source?: string };
-type DsBlock = { id: string; label: string; required: boolean; holds: string[]; type_role: string; typography: DsType; colors: Record<string, DsColor>; contrast: { pair: string; ratio: number; needs: number; passes: boolean }[] };
-type DsPage = { format?: string; width?: number; height?: number | null; unit?: string; orientation?: string; margins?: Record<string, number>; columns?: number };
-type DsDoc = {
-  document: { id: string; label: string; why?: string; archetype: { id: string; label: string }; medium: string; page: DsPage };
-  colors: Record<string, DsColor>;
-  typography: { unit: string; body_size: string; roles: Record<string, DsType> };
-  blocks: DsBlock[];
-  rules: { brand: { id: string; statement: string }[]; avoid: { colors: string[]; fonts: string[] }; format_guidance: string[] };
-  examples: { source: string; drift: { what: string; expected: string; found: string }[] }[];
-  status: { ready: boolean; notes: string[]; open_questions: string[] };
-};
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean }[] };
 
-const MM = 96 / 25.4;
-const PT = 96 / 72;
-/** A length of the design system in CSS pixels at full size. */
-const px = (size: string | number, unit = "px") => {
-  const n = typeof size === "number" ? size : parseFloat(size);
-  const u = typeof size === "number" ? unit : (/[a-z]+$/.exec(size)?.[0] ?? unit);
-  return n * (u === "mm" ? MM : u === "pt" ? PT : u === "in" ? 96 : 1);
-};
-const fontOf = (name: string) => `"${name.replace(/["\\]/g, "")}", system-ui, sans-serif`;
 const WEIGHT: Record<number, string> = { 300: "light", 400: "regular", 500: "medium", 600: "semibold", 700: "bold", 800: "extra bold" };
 const ROLE: Record<string, string> = { title: "Title", h1: "Headline", h2: "Sub-headline", lead: "Lead", body: "Body", small: "Small", caption: "Caption" };
 const COLOUR: Record<string, string> = { primary: "Primary", secondary: "Secondary", accent: "Accent", background: "Background", surface: "Surface", text: "Text", "on-primary": "Text on primary", "on-accent": "Text on accent" };
@@ -61,144 +40,6 @@ const plain = (status: string | undefined) =>
         .replace(/color\.([a-z-]+)/g, "the $1 colour")
         .replace(/_/g, " "));
 
-// ------------------------------------------------------------------------------- the picture
-
-const Greek = ({ lines, widths = [96, 100, 88, 62] }: { lines: number; widths?: number[] }) => (
-  <>
-    {Array.from({ length: lines }, (_, i) => (
-      <span key={i} className="dsg-greek" style={{ width: `${widths[i % widths.length]}%` }} />
-    ))}
-  </>
-);
-
-function Logo({ src, height }: { src: string | null; height: number }) {
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" style={{ height, maxWidth: height * 5, objectFit: "contain", display: "block" }} />
-  ) : (
-    <span className="dsg-logo-box" style={{ height, width: height * 2.6, fontSize: height * 0.36 }}>
-      logo
-    </span>
-  );
-}
-
-function type(t: DsType, color?: string): React.CSSProperties {
-  return { fontFamily: fontOf(t.font), fontSize: px(t.size), fontWeight: t.weight, lineHeight: t.line_height, color };
-}
-
-/** One part of a page-like document, in its own typeface, size and colours. */
-function Block({ b, doc, logo }: { b: DsBlock; doc: DsDoc; logo: string | null }) {
-  const size = px(b.typography.size);
-  const fill = b.colors.fill?.value;
-  const rule = b.colors.rule?.value;
-  const headline = /^(title|h1|h2)$/.test(b.type_role);
-  const isSubject = /subject|^title$|cover|hero|headline/.test(b.id);
-  const hasLogo = b.holds.some((h) => /logo/i.test(h));
-  const style: React.CSSProperties = {
-    ...type(b.typography, b.colors.text?.value),
-    background: fill,
-    padding: fill ? `${size * 0.7}px ${size * 0.9}px` : undefined,
-    borderRadius: fill ? size * 0.25 : undefined,
-    borderTop: !fill && rule && !b.colors.header_fill ? `1px solid ${rule}` : undefined,
-    paddingTop: !fill && rule && !b.colors.header_fill ? size * 0.5 : undefined,
-    marginTop: /footer|legal/.test(b.id) ? "auto" : undefined,
-  };
-
-  if (b.colors.header_fill) {
-    const cols = b.holds.slice(0, 5);
-    return (
-      <div className="dsg-block" style={{ ...style, padding: 0 }}>
-        <div className="dsg-table" style={{ gridTemplateColumns: cols.map((_, i) => (i === 1 ? "3fr" : "1fr")).join(" ") }}>
-          {cols.map((h) => (
-            <span key={h} style={{ background: b.colors.header_fill!.value, color: b.colors.header_text?.value, padding: `${size * 0.35}px ${size * 0.5}px`, fontWeight: 700 }}>
-              {sentence(h)}
-            </span>
-          ))}
-          {[0, 1, 2].flatMap((row) =>
-            cols.map((h, i) => (
-              <span key={`${row}-${h}`} style={{ padding: `${size * 0.4}px ${size * 0.5}px`, borderBottom: `1px solid ${rule ?? "currentColor"}` }}>
-                <Greek lines={1} widths={[i === 1 ? 70 - row * 12 : 46]} />
-              </span>
-            )),
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="dsg-block" style={style}>
-      {hasLogo && <Logo src={logo} height={Math.max(size * 2, 28)} />}
-      {headline ? (
-        <span>{isSubject ? doc.document.label : b.label}</span>
-      ) : (
-        <>
-          <span>{b.holds.filter((h) => !/logo/i.test(h)).map(sentence).join(" · ")}</span>
-          {/^(body|lead)$/.test(b.type_role) && <Greek lines={b.type_role === "body" ? 3 : 1} />}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** A letter, a report, a one-pager, an e-mail: one page, the parts in their order. */
-function PagePicture({ doc, logo, width }: { doc: DsDoc; logo: string | null; width: number }) {
-  const p = doc.document.page;
-  const unit = p.unit ?? "mm";
-  const w = px(p.width ?? 210, unit);
-  const h = p.height ? px(p.height, unit) : w * 1.25;
-  const k = width / w;
-  const m = p.margins ?? {};
-  const pad = ["top", "right", "bottom", "left"].map((s) => `${px(m[s] ?? (unit === "mm" ? 20 : w * 0.06), unit)}px`).join(" ");
-  const gap = px(doc.typography.body_size) * 1.1;
-  return (
-    <div className="dsg-frame" style={{ width, height: h * k }}>
-      <div className="dsg-page" style={{ width: w, height: h, transform: `scale(${k})`, background: doc.colors.background?.value ?? "#FFFFFF", color: doc.colors.text?.value, padding: pad, gap }}>
-        {doc.blocks.map((b) => (
-          <Block key={b.id} b={b} doc={doc} logo={logo} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** A deck: one small slide per kind of slide the design system defines. */
-function SlidesPicture({ doc, logo, width }: { doc: DsDoc; logo: string | null; width: number }) {
-  const p = doc.document.page;
-  const w = px(p.width ?? 1920, p.unit ?? "px");
-  const h = px(p.height ?? 1080, p.unit ?? "px");
-  const cell = (width - 8) / 2;
-  const k = cell / w;
-  const footer = doc.blocks.find((b) => /footer/.test(b.id));
-  const body = doc.typography.roles.body;
-  return (
-    <div className="dsg-slides">
-      {doc.blocks
-        .filter((b) => b !== footer)
-        .map((b) => (
-          <figure key={b.id} title={b.holds.join(" · ")}>
-            <div className="dsg-frame" style={{ width: cell, height: h * k }}>
-              <div className="dsg-page dsg-slide" style={{ width: w, height: h, transform: `scale(${k})`, background: b.colors.fill?.value ?? doc.colors.background?.value ?? "#FFFFFF", padding: w * 0.07 }}>
-                <span style={type(b.typography, b.colors.text?.value)}>{/title-slide/.test(b.id) ? doc.document.label : b.label}</span>
-                {b.holds.length > 1 && body && <span style={{ ...type(body, b.colors.text?.value), opacity: 0.85, marginTop: px(body.size) * 0.6 }}>{b.holds.slice(1).map(sentence).join(" · ")}</span>}
-                {footer && (
-                  <span className="dsg-slide-foot" style={type(footer.typography, b.colors.fill ? b.colors.text?.value : footer.colors.text?.value)}>
-                    <Logo src={logo} height={px(footer.typography.size) * 1.8} />
-                    <span>1</span>
-                  </span>
-                )}
-              </div>
-            </div>
-            <figcaption>
-              {b.label}
-              {!b.required && <em> optional</em>}
-            </figcaption>
-          </figure>
-        ))}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------------------- the facts
 
 function Facts({ doc }: { doc: DsDoc }) {
@@ -224,6 +65,18 @@ function Facts({ doc }: { doc: DsDoc }) {
             {t.font} · {t.size} · {WEIGHT[t.weight] ?? t.weight}
           </span>
         ))}
+      </dd>
+      <dt>Logo</dt>
+      <dd>
+        {doc.logo?.on_light || doc.logo?.on_dark ? (
+          <>
+            {doc.logo.position ? `${sentence(doc.logo.position)}, as on ${doc.logo.position_from}` : "No fixed place found in your documents"}
+            {" · "}taken from {(doc.logo.on_light ?? doc.logo.on_dark)!.source}
+            {doc.logo.on_dark ? ` · a version for dark backgrounds from ${doc.logo.on_dark.source}` : " · no version for dark backgrounds found"}
+          </>
+        ) : (
+          "No logo found in your sources yet"
+        )}
       </dd>
       <dt>Colours</dt>
       <dd>
@@ -312,17 +165,34 @@ export function DesignGallery({ session, path }: { session: Session; path?: stri
   return (
     <>
       <p className="sub first">
-        One design per document on your plan. Each picture is drawn to scale from that design, in your typefaces and colours; the words in it say what belongs in each part.
-        Typefaces that are not installed on this computer show in a stand-in.
+        One design per document on your plan. Each picture is drawn to scale from that design: your typefaces, your colours, your logo where your own documents carry it. Where you
+        showed an example of the document, its first page stands under the picture to compare. Typefaces that are not installed on this computer show in a stand-in.
       </p>
       <div className="dsg">
         {index.documents.map((d) => {
           const doc = documents[d.id];
           if (!doc) return null;
-          const slides = doc.document.archetype.id === "slides";
+          const own = doc.examples.flatMap((e) => (e.page_images ?? []).slice(0, 1).map((src) => ({ src, source: e.source }))).slice(0, 3);
           return (
             <article className="dsg-item" key={d.id}>
-              <div className="dsg-picture">{slides ? <SlidesPicture doc={doc} logo={logo} width={320} /> : <PagePicture doc={doc} logo={logo} width={300} />}</div>
+              <div className="dsg-picture">
+                <DocPicture doc={doc} width={336} />
+                <p className="dsg-caption">Drawn from this design. The words are sample words.</p>
+                {own.length > 0 && (
+                  <div className="dsg-own">
+                    <p>Your own {own.length === 1 ? "example" : "examples"}, to compare</p>
+                    <div>
+                      {own.map((o) => (
+                        <figure key={o.src} title={o.source}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={o.src} alt={`Your own document: ${o.source}`} />
+                          <figcaption>{o.source}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
               <div className="dsg-facts">
                 <header>
                   <h3>{d.label}</h3>

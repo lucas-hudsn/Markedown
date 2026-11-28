@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup.mjs --test \"tests/**/*.test.ts\"",
     "score": "node scripts/score-example.mjs",
+    "reanalyze": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/reanalyze.mjs",
     "brand:record": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/record-branding-fixture.mjs",
     "example": "node scripts/run-example.mjs",
     "example:pdf": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --no-pdf-header-footer --print-to-pdf=data/examples/example-document.pdf data/examples/example-document.html",

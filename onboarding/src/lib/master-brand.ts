@@ -213,7 +213,8 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? "") };
     });
   // ---- assets: the logo found in the sources, by the background it is for; the website's own icon
-  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3);
+  // a crop taken behind a cookie banner is dimmed: any clean mark goes before it (seen with deutschebahn.com)
+  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0);
   const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
   const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
   // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds

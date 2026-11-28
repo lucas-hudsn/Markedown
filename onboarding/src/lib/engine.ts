@@ -744,7 +744,8 @@ async function labelPage(session: Session, png: Uint8Array, page: number, fileNa
   return { page, doc_type: "other", doc_type_label: "Not labelled", confidence: 0, note: "No vision model on the Spark answered." };
 }
 
-async function reanalyze(session: Session) {
+/** Runs the measuring code again over the stored measurements. No model is asked, nothing is fetched. */
+export async function reanalyze(session: Session) {
   const measured: MeasuredFile[] = [];
   for (const file of session.files) {
     const m = await loadMeasurement(session.id, file.id);
