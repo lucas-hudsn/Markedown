@@ -90,7 +90,13 @@ MODEL_FALLBACKS: dict[str, list[str]] = {
     "gemini-3.1-flash-image": [
         "gemini-nano-banana-2.1",
         "gemini-3.1-flash-image",
-        "gemini-2.5-flash-image-preview",
+        "gemini-2.5-flash-image",
+    ],
+    "gemini-3-pro-image": [
+        "gemini-3-pro-image",
+        "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-image",
+        "gemini-2.5-flash-image",
     ],
 }
 
@@ -152,7 +158,7 @@ def generate_structured(
 
         client = genai.Client(
             api_key=api_key,
-            http_options=types.HttpOptions(timeout=12000),
+            http_options=types.HttpOptions(timeout=60000),
         )
         for candidate in candidates:
             try:

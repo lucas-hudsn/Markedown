@@ -1004,6 +1004,10 @@ def lint_artifact_against_design_md(
         for hx in brand.visuals.color_system.dark_mode_tokens.values():
             if isinstance(hx, str) and hx.startswith("#"):
                 allowed_hexes.add(hx.upper())
+    if brand.onboarding and brand.onboarding.palette:
+        for sw in brand.onboarding.palette:
+            if isinstance(sw.value, str) and sw.value.startswith("#"):
+                allowed_hexes.add(sw.value.upper())
     avoid_colors = {x.upper() for x in (brand.onboarding.avoid.colors if brand.onboarding else [])}
     allowed_hexes -= avoid_colors
     avoid_fonts = [x for x in (brand.onboarding.avoid.fonts if brand.onboarding else [])]

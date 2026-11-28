@@ -18,10 +18,44 @@ from src.agents.tool_use_engine import (
 from src.models.brand import BrandMaster
 from src.models.presentation import (
     ALL_SLIDE_LAYOUTS,
+    ALL_SUPPORTED_SLIDE_LAYOUTS,
     PresentationOutline,
     SlideOutlineItem,
     ThemeVariant,
 )
+
+
+def _is_editorial_modern_brand(brand: BrandMaster) -> bool:
+    return (brand.visuals.layout_preferences.style_archetype or "").strip().lower() in {
+        "editorial-modern",
+        "bold-editorial",
+        "editorial",
+    }
+
+
+def _is_voice_ai_brand(brand: BrandMaster) -> bool:
+    blob = (
+        f"{brand.brand_id} {brand.identity.name} {brand.identity.tagline} "
+        f"{brand.identity.mission} {brand.onboarding.summary if brand.onboarding else ''}"
+    ).lower()
+    return any(k in blob for k in ("telli", "voice agent", "customer call", "conversational ai", "phone"))
+
+
+def _load_sibling_presentation_design_system(brand_path: str | None) -> str:
+    """Load Sebastian's per-document `design-systems/presentation.json` if sibling to `master_brand.json`."""
+    if not brand_path:
+        return ""
+    from pathlib import Path
+
+    p = Path(brand_path)
+    for name in ("presentation.json", "pitch-deck.json"):
+        candidate = p.parent / "design-systems" / name
+        if candidate.exists():
+            try:
+                return candidate.read_text(encoding="utf-8")[:3200]
+            except Exception:
+                continue
+    return ""
 
 
 def _is_industrial_or_manufacturing(brand: BrandMaster) -> bool:
@@ -58,11 +92,16 @@ def _clean_prompt_title(brand_name: str, user_prompt: str) -> str:
     if not cleaned:
         cleaned = "Capabilities & Executive Overview"
     else:
-        # Preserve acronyms like CNC, QA, OEM, CAD, CMM, B2B, API
+        # Preserve domain acronyms like AI, B2C, CNC, QA, OEM, CAD, CMM, B2B, API, CRM, EU, GDPR
         words = cleaned.split()
-        acronyms = {"cnc", "qa", "oem", "cad", "cmm", "b2b", "api", "iso", "din", "exw", "3d"}
+        acronyms = {
+            "ai", "b2c", "b2b", "saas", "crm", "ivr", "eu", "gdpr", "soc", "bdr",
+            "cnc", "qa", "oem", "cad", "cmm", "api", "iso", "din", "exw", "3d",
+        }
+        brand_lower = brand_name.strip().lower()
         formatted_words = [
-            w.upper() if w.lower() in acronyms else (w[0].upper() + w[1:] if len(w) > 3 or i == 0 else w.lower())
+            brand_name if w.lower() == brand_lower
+            else (w.upper() if w.lower() in acronyms else (w[0].upper() + w[1:] if len(w) > 3 or i == 0 else w.lower()))
             for i, w in enumerate(words)
         ]
         cleaned = " ".join(formatted_words)
@@ -165,6 +204,157 @@ def _fallback_outline(
                 False,
             ),
         ]
+    elif _is_voice_ai_brand(brand):
+        templates = [
+            (
+                "hero_title",
+                "dark",
+                brand.identity.mission
+                or "Bring intelligence and intention to every customer interaction.",
+                f"Every customer call, handled by {name}.",
+                [
+                    "AI voice agents for high-volume European B2C teams",
+                    "Real-time conversation and live CRM execution in one system",
+                    "Live within weeks with GDPR and SOC 2 compliance",
+                ],
+                True,
+            ),
+            (
+                "split_feature",
+                "light",
+                "Customer conversations shouldn’t end in hold music or forgotten context.",
+                "AI that doesn’t just talk. It acts.",
+                [
+                    f"{name} resolves phone, WhatsApp, and SMS conversations end to end and logs every outcome in your CRM.",
+                    "Teams go live in under three weeks, turning routine customer contact into booked appointments and revenue.",
+                ],
+                False,
+            ),
+            (
+                "dark_pillars",
+                "dark",
+                "Every 10 minutes, 18 million conversations happen between businesses and consumers.",
+                f"Why enterprises run on {name}",
+                [
+                    "A massive operational bottleneck: Millions of routine customer calls still wait on hold.",
+                    "A product at the frontier: telli Duo pairs real-time voice with deep reasoning simultaneously.",
+                    "Actions, not scripts: Books appointments, qualifies leads, and updates CRMs mid-call.",
+                    "Built for Europe: 20+ languages, EU hosting, GDPR, SOC 2 Type II, and EU AI Act readiness.",
+                ],
+                False,
+            ),
+            (
+                "social_proof_metrics",
+                "light",
+                "Proven across energy, telecom, retail, insurance, and real estate.",
+                "The product is real.",
+                [
+                    "150+ companies across Europe",
+                    ">10,000,000 calls placed for our customers",
+                    ">95% customer AI acceptance",
+                ],
+                False,
+            ),
+            (
+                "three_column_grid",
+                "light",
+                "Inbound and outbound voice, WhatsApp, and SMS unified in one system.",
+                f"How {name} transforms customer operations.",
+                [
+                    "Pick up instantly: Zero hold queues, callbacks in seconds, 24/7 across peak surges",
+                    "Act mid-conversation: Qualify inquiries, reschedule visits, and update CRM records live",
+                    "Improve continuously: Use Charlie to test prompt changes across simulations before release",
+                ],
+                False,
+            ),
+            (
+                "split_feature",
+                "light",
+                "Dual-model latency and self-serve iteration without an engineering sprint.",
+                "Inside telli Duo & Charlie.",
+                [
+                    "telli Duo pairs a low-latency conversational voice model with an asynchronous reasoning model so callers can interrupt naturally with zero thinking pauses.",
+                    "Charlie lets operations teams describe changes in plain language, verify them across simulated calls, and ship safely.",
+                ],
+                False,
+            ),
+            (
+                "problem_statement",
+                "light",
+                "Built for high-contact B2C operations that value conversion and speed.",
+                "Built for teams who measure outcomes, not minutes.",
+                [
+                    "High-volume inbound & outbound scheduling, renewals, and qualification",
+                    "Teams ready to connect CRM and booking workflows directly",
+                    "Operations leaders targeting +30% more appointments without linear headcount",
+                    "European enterprises requiring GDPR, SOC 2, and EU hosting from day one",
+                ],
+                False,
+            ),
+            (
+                "kpi_feature_split",
+                "light",
+                "Verified results from leading European B2C deployments.",
+                "The numbers, up front.",
+                [
+                    "+30% more appointments booked per week (Enpal)",
+                    "< 3 weeks from kickoff to live production calls (Sky)",
+                    "10× call capacity without adding headcount (Engel & Völkers)",
+                ],
+                False,
+            ),
+            (
+                "process_timeline",
+                "light",
+                "From first workflow brief to live enterprise calls in under three weeks.",
+                "Go live in weeks, not quarters.",
+                [
+                    "Scope the first high-impact workflow and success KPIs",
+                    "Configure voice persona, guardrails, and CRM/calendar integrations",
+                    "Run automated simulations across edge cases with Charlie",
+                    "Launch live traffic with continuous outcome analytics",
+                ],
+                False,
+            ),
+            (
+                "comparison_table",
+                "light",
+                "",
+                f"What sets {name} apart at every step.",
+                [
+                    "Real-time turn-taking with natural interruptions vs. brittle IVR menus",
+                    "Direct CRM writes and browser execution mid-call vs. disconnected transcripts",
+                    "Self-serve updates with Charlie simulations vs. months-long agency change requests",
+                ],
+                False,
+            ),
+            (
+                "bento_grid",
+                "light",
+                "The operating principles behind every agent we ship.",
+                "Five principles we build by.",
+                [
+                    "Every second counts: Now over later",
+                    "Anti-midwit: Simple over sophisticated",
+                    "Ownership: Ownership over shared responsibility",
+                    "Hell yes or no: Conviction over compromise",
+                    "Never blocked: Agency over complacency",
+                ],
+                False,
+            ),
+            (
+                "closing_cta",
+                "dark",
+                brand.onboarding.vision if (brand.onboarding and brand.onboarding.vision) else "A world where every interaction is worth having.",
+                "Get back in touch.",
+                [
+                    "Call a live telli agent and hear telli Duo in action",
+                    "Book a 20-minute workflow scoping session with our team",
+                    "Berlin HQ · Paris · EU Hosting",
+                ],
+                True,
+            ),
+        ]
     else:
         tagline = brand.identity.tagline or "Precision Brand & Document Operations"
         keywords = brand.identity.keywords or ["precision", "consistency", "reliability"]
@@ -254,13 +444,12 @@ def _fallback_outline(
         ]
 
     slides: list[SlideOutlineItem] = []
-    count = max(3, min(slide_count, 10))
+    count = max(3, min(slide_count, 13))
     for i in range(count):
-        # If slide_count == 6, ensure the last slide is closing_cta or quote_spotlight varied cleanly
-        tpl_idx = i if (i < count - 1 or count >= 7) else len(templates) - 1
+        tpl_idx = i if (i < count - 1 or count >= len(templates)) else len(templates) - 1
         tpl = templates[tpl_idx % len(templates)]
         layout_type = (
-            ALL_SLIDE_LAYOUTS[i % len(ALL_SLIDE_LAYOUTS)]
+            ALL_SUPPORTED_SLIDE_LAYOUTS[i % len(ALL_SUPPORTED_SLIDE_LAYOUTS)]
             if i >= len(templates)
             else tpl[0]
         )
@@ -297,24 +486,53 @@ def narrative_planner(state: PresentationState) -> dict[str, Any]:
     slide_count = state.get("slide_count", 7)
     qontext_context = state.get("qontext_context", "")
     design_md_text = state.get("design_md", "")
+    sibling_ds = _load_sibling_presentation_design_system(state.get("brand_path"))
+    is_editorial = _is_editorial_modern_brand(brand)
+
+    archetype_guidance = (
+        "Available layout_type values for editorial-modern decks: "
+        "'hero_title' (Slide 1 full-bleed feathered art cover), "
+        "'split_feature' (asymmetric statement + floating white card / product UI), "
+        "'dark_pillars' (full-bleed brand-black 4-column showcase with trust strip), "
+        "'social_proof_metrics' (two-tone headline + 4x2 customer logo grid + giant KPIs), "
+        "'three_column_grid' (3 white pillar cards with colored badges + hairline footnotes), "
+        "'problem_statement' (2-column elevated white vs recessed contrast fit/comparison), "
+        "'kpi_feature_split' (2 stacked big-number white cards + dark anchor spec card), "
+        "'process_timeline' (serif headline + 4 progressive step cards with dark Step 4), "
+        "'comparison_table' (clean minimal hairline evaluation matrix), "
+        "'bento_grid' (3x2 principles bento with editorial photo tile + dark anchor tile), "
+        "'quote_spotlight', and 'closing_cta' (last slide full-bleed horizon art + frosted glass card). "
+        "Mix these generously so the deck feels like a studio-designed publication — include dark_pillars, "
+        "social_proof_metrics, kpi_feature_split, process_timeline, comparison_table, and bento_grid when slide_count >= 8."
+        if is_editorial
+        else "Available layout_type values: 'hero_title', 'problem_statement', 'split_feature', "
+        "'three_column_grid', 'comparison_table', 'quote_spotlight', 'closing_cta'."
+    )
 
     system_prompt = (
         "You are the Lead Narrative Strategist powered by Gemini 4 Argon. "
         "Design a persuasive, domain-authentic presentation outline strictly tailored "
-        "to the brand's `DESIGN.md` specification, sector taxonomy, and target audience. "
+        "to the brand's `DESIGN.md` specification, per-document presentation design system, sector taxonomy, and target audience. "
+        f"{archetype_guidance}\n"
         "CRITICAL RULES:\n"
         "1. Start Slide 1 with `layout_type='hero_title'` and `theme_variant='dark'`.\n"
         "2. Never repeat the same `layout_type` on consecutive slides.\n"
         "3. End the deck with `layout_type='closing_cta'` on `theme_variant='dark'`.\n"
-        "4. Keep `headline_draft` ≤10 words and never repeat the company name twice.\n"
-        "5. Write `narrative_goal` as a substantive, customer-facing subheadline (NEVER write meta-instructions like 'Hook the audience' or 'Quantify the bottleneck').\n"
-        "6. Ground all points in the company's actual industry and products (e.g., if manufacturing/CNC, use concrete tolerances like ± 0.01 mm, materials like 42CrMo4 / EN AW-6082, and 3D CMM inspection)."
+        "4. Keep `headline_draft` crisp (≤10 words), sharp, and editorial — never repeat the company name twice.\n"
+        "5. Write `narrative_goal` as a substantive, customer-facing editorial subtitle (NEVER write meta-instructions like 'Hook the audience' or 'Quantify the bottleneck').\n"
+        "6. Ground all points in concrete facts, real product capabilities, customer proof, and verified metrics."
+    )
+    sibling_block = (
+        f"\n\nPer-Document Presentation Design System (from Onboarding):\n{sibling_ds}"
+        if sibling_ds
+        else ""
     )
     human_prompt = (
         f"User Prompt: {user_prompt}\n"
         f"Target Slide Count: {slide_count}\n\n"
         f"BrandMaster:\n{brand.model_dump_json(indent=2)}\n\n"
-        f"DESIGN.md Specification:\n{design_md_text[:4000]}\n\n"
+        f"DESIGN.md Specification:\n{design_md_text[:4000]}"
+        f"{sibling_block}\n\n"
         f"Qontext Shared Memory:\n{qontext_context}"
     )
 

@@ -361,7 +361,7 @@ def test_skills_registry_tool_trace_and_planned_documents() -> None:
     assert "sebastian-design-tokens" in skills_data["skills"]
     assert "slide-archetype-system" in skills_data["skills"]
     assert "business-document-templates" in skills_data["skills"]
-    assert len(skills_data["slide_archetype_blueprints"]) == 7
+    assert len(skills_data["slide_archetype_blueprints"]) >= 12
 
     # 2. Verify presentation generation populates `tool_calls`, `sebastian_tokens_summary`, and per-slide `token_bindings`
     gen_resp = client.post(
@@ -528,5 +528,60 @@ def test_dynamic_new_brand_from_json_zero_ai_slop(tmp_path: Path) -> None:
     assert doc.rule_check_passed is True
     assert "Kessler Tragwerksplanung" in doc_html
     assert "42CrMo4" not in doc_html
+
+
+def test_telli_gold_standard_brand_and_editorial_deck(tmp_path: Path) -> None:
+    """Verify gold-standard telli master_brand.json compiles and renders a 12-slide editorial-modern deck at 100/100."""
+    from src.agents.graph import run_presentation_workflow
+    from src.models.brand import BrandMaster
+
+    telli_path = Path(__file__).resolve().parents[1] / "data" / "telli_master_brand.json"
+    assert telli_path.exists()
+
+    brand = BrandMaster.model_validate_json(telli_path.read_text(encoding="utf-8"))
+    assert brand.brand_id == "telli"
+    assert brand.visuals.layout_preferences.style_archetype == "editorial-modern"
+    assert brand.visuals.typography.heading_font == "ABC Diatype"
+    assert brand.visuals.typography.editorial_font == "Tiempos Text"
+    assert brand.onboarding is not None and len(brand.onboarding.palette) == 16
+
+    css_vars = brand.to_css_variables()
+    assert css_vars["--brand-primary"] == "#004FE1"
+    assert css_vars["--brand-canvas"] == "#F1EFE9"
+    assert css_vars["--brand-text-primary"] == "#252525"
+    assert "Arial" not in css_vars["--brand-font-body"]
+    assert "Tiempos Text" in css_vars["--brand-font-editorial"]
+
+    state = run_presentation_workflow(
+        prompt="Enterprise overview & sales deck for telli AI voice agents for European B2C companies",
+        brand_path=str(telli_path),
+        slide_count=12,
+        enable_nano_banana=True,
+        output_dir=str(tmp_path / "outputs"),
+    )
+    deck = state["deck"]
+    assert len(deck.slides) == 12
+    assert state["critique"].passed is True
+    assert state["critique"].score == 100
+    assert state["artifact_lint"]["passed"] is True
+    assert state["artifact_lint"]["score"] == 100
+
+    deck_html = Path(state["rendered_artifacts"]["html_path"]).read_text(encoding="utf-8")
+    assert "editorial-deck-body" in deck_html
+    assert "#000000" not in deck_html.lower()
+    assert "Delivery EXW" not in deck_html
+    assert "linear-gradient(" not in deck_html
+    assert "border-radius: 999px" not in deck_html
+    for expected_arch in (
+        "archetype-hero_title",
+        "archetype-dark_pillars",
+        "archetype-social_proof_metrics",
+        "archetype-kpi_feature_split",
+        "archetype-process_timeline",
+        "archetype-bento_grid",
+        "archetype-closing_cta",
+    ):
+        assert expected_arch in deck_html
+
 
 

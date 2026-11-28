@@ -226,6 +226,10 @@ class Typography(BaseModel):
 
     heading_font: str = Field(default="Inter", description="Font family for slide/section headings")
     body_font: str = Field(default="Plus Jakarta Sans", description="Font family for body copy")
+    editorial_font: str | None = Field(
+        default=None,
+        description="Optional editorial serif/display companion font (e.g. 'Tiempos Text' paired with 'ABC Diatype')",
+    )
     mono_font: str = Field(default="JetBrains Mono", description="Font family for code/metrics")
     scale: TypographyScale = Field(default_factory=TypographyScale)
     font_stacks: dict[str, FontFamilyMeta] = Field(
@@ -253,7 +257,65 @@ class Typography(BaseModel):
     def coerce_null_scale_obj(cls, v: Any) -> Any:
         return v if v is not None else {}
 
-    def to_css_variables(self) -> dict[str, str]:
+    def to_css_variables(self, avoid_fonts: list[str] | None = None) -> dict[str, str]:
+        banned_lower = {f.strip().lower() for f in (avoid_fonts or []) if f}
+
+        def _is_serif_font(name: str) -> bool:
+            low = name.lower()
+            return any(
+                k in low
+                for k in (
+                    "serif",
+                    "tiempos",
+                    "georgia",
+                    "garamond",
+                    "times",
+                    "palatino",
+                    "baskerville",
+                    "newsreader",
+                    "playfair",
+                    "merriweather",
+                    "lora",
+                    "caslon",
+                    "iowan",
+                )
+            )
+
+        def _build_stack(primary: str, kind: str) -> str:
+            parts: list[str] = [f"'{primary}'"]
+            low = primary.lower()
+            if kind == "mono":
+                fallbacks = ["'JetBrains Mono'", "'SFMono-Regular'", "Consolas", "monospace"]
+            elif kind == "editorial" or _is_serif_font(primary):
+                fallbacks = [
+                    "'Tiempos Text'",
+                    "'Newsreader'",
+                    "'Source Serif 4'",
+                    "'Iowan Old Style'",
+                    "Georgia",
+                    "serif",
+                ]
+                if "tiempos" not in low:
+                    fallbacks = [f for f in fallbacks if "Tiempos" not in f]
+            else:
+                fallbacks = [
+                    "'Inter'",
+                    "'DM Sans'",
+                    "-apple-system",
+                    "BlinkMacSystemFont",
+                    "'Helvetica Neue'",
+                    "'Segoe UI'",
+                    "sans-serif",
+                ]
+                if "helvetica" in low:
+                    fallbacks = ["-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "sans-serif"]
+            for fb in fallbacks:
+                clean_fb = fb.strip("'\"").lower()
+                if clean_fb == low or clean_fb in banned_lower:
+                    continue
+                parts.append(fb)
+            return ", ".join(parts)
+
         def _to_slide_size(val: str, role: str) -> str:
             raw = val.strip().lower()
             if raw.endswith("pt"):
@@ -266,12 +328,26 @@ class Typography(BaseModel):
                     return f"{round(max(1.12, min(1.3, (pts / 10.5) * 1.12)), 2)}rem"
                 except ValueError:
                     pass
+            if raw.endswith("px"):
+                try:
+                    px = float(raw[:-2].strip())
+                    if role == "h1":
+                        return f"{round(max(2.8, min(3.8, px / 16.0)), 2)}rem"
+                    if role == "h2":
+                        return f"{round(max(2.1, min(2.8, px / 16.0 * 1.12)), 2)}rem"
+                    return f"{round(max(1.05, min(1.25, px / 16.0 * 1.08)), 2)}rem"
+                except ValueError:
+                    pass
             return val
 
+        editorial_name = self.editorial_font or (
+            self.body_font if _is_serif_font(self.body_font) else "Newsreader"
+        )
         return {
-            "--brand-font-heading": f"'{self.heading_font}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-            "--brand-font-body": f"'{self.body_font}', Georgia, -apple-system, BlinkMacSystemFont, serif",
-            "--brand-font-mono": f"'{self.mono_font}', 'SFMono-Regular', Consolas, monospace",
+            "--brand-font-heading": _build_stack(self.heading_font, "heading"),
+            "--brand-font-body": _build_stack(self.body_font, "body"),
+            "--brand-font-editorial": _build_stack(editorial_name, "editorial"),
+            "--brand-font-mono": _build_stack(self.mono_font, "mono"),
             "--brand-scale-h1": self.scale.h1,
             "--brand-scale-h2": self.scale.h2,
             "--brand-scale-body": self.scale.body,
@@ -1034,6 +1110,29 @@ class OnboardingSourceFile(BaseModel):
     sha256: str = ""
 
 
+class OnboardingPaletteSwatch(BaseModel):
+    """Named color swatch extracted during Sebastian's onboarding."""
+
+    model_config = ConfigDict(extra="allow")
+
+    token: str = ""
+    name: str | None = None
+    value: str
+    status: str = "declared"
+
+
+class OnboardingTypeScaleRow(BaseModel):
+    """Declared or measured typography scale row extracted during Sebastian's onboarding."""
+
+    model_config = ConfigDict(extra="allow")
+
+    role: str = ""
+    font: str = ""
+    weight: int = 400
+    size: str = ""
+    line_height: str = ""
+
+
 class OnboardingExtension(BaseModel):
     """Extension object written by Sebastian's onboarding app (`onboarding` top-level key)."""
 
@@ -1041,7 +1140,10 @@ class OnboardingExtension(BaseModel):
 
     note: str | None = None
     summary: str | None = None
+    vision: str | None = None
     sector: OnboardingSector | None = None
+    palette: list[OnboardingPaletteSwatch] = Field(default_factory=list)
+    type_scale: list[OnboardingTypeScaleRow] = Field(default_factory=list)
     document_plan: list[OnboardingDocumentPlanItem] = Field(default_factory=list)
     field_status: dict[str, str] = Field(default_factory=dict)
     avoid: OnboardingAvoidTokens = Field(default_factory=OnboardingAvoidTokens)
@@ -1053,7 +1155,7 @@ class OnboardingExtension(BaseModel):
         description="6-pillar holistic brand readiness diagnostic report",
     )
 
-    @field_validator("document_plan", "sources", mode="before")
+    @field_validator("document_plan", "sources", "palette", "type_scale", mode="before")
     @classmethod
     def coerce_null_list(cls, v: Any) -> list[Any]:
         return v if v is not None else []
@@ -1153,7 +1255,18 @@ class BrandMaster(BaseModel):
                 if kw:
                     self.identity.keywords = kw[:5]
 
-            # Harmonize unfound secondary/surface colors and h2 print scale in OKLCH space so they never clash with onboarding tokens
+            # Extract editorial serif companion font from Sebastian's onboarding type_scale if present
+            if not self.visuals.typography.editorial_font and self.onboarding.type_scale:
+                serif_hints = ("tiempos", "serif", "georgia", "garamond", "newsreader", "playfair", "merriweather", "lora")
+                for row in self.onboarding.type_scale:
+                    fname = (row.font or "").strip()
+                    if fname and any(h in fname.lower() for h in serif_hints):
+                        if fname.lower() == "tiempos":
+                            fname = "Tiempos Text"
+                        self.visuals.typography.editorial_font = fname
+                        break
+
+            # Harmonize unfound secondary/surface/text_secondary colors and layout preferences cleanly
             from src.design_tools.color_math import derive_oklch_companion_tokens
 
             fs = self.onboarding.field_status
@@ -1169,12 +1282,34 @@ class BrandMaster(BaseModel):
                 self.visuals.colors.secondary = companions["secondary"]
             if fs.get("visuals.colors.surface") == "not_found":
                 self.visuals.colors.surface = companions["surface"]
+            if fs.get("visuals.colors.text_secondary") == "not_found" and self.visuals.colors.text_secondary == "#475569":
+                # Derive warm stone muted ink on warm offwhite/tan papers; cool neutral otherwise
+                bg_hex = self.visuals.colors.background.upper()
+                if bg_hex in {"#FCFAF5", "#F1EFE9", "#F7F5F0", "#FAF8F3"}:
+                    self.visuals.colors.text_secondary = "#6F6C65"
+                else:
+                    self.visuals.colors.text_secondary = "#5B6470"
+
             if fs.get("visuals.layout_preferences") == "not_found":
-                # Print/PDF-measured brands default to crisp 0px Swiss specimen geometry rather than rounded SaaS cards
-                if self.visuals.layout_preferences.border_radius == "8px":
-                    self.visuals.layout_preferences.border_radius = "0px"
-                if self.visuals.layout_preferences.style_archetype == "minimal-technical":
-                    self.visuals.layout_preferences.style_archetype = "swiss-editorial-specimen"
+                is_print_measured = self.visuals.typography.scale.h1.lower().endswith("pt")
+                sector_blob = (
+                    f"{self.onboarding.sector.sector} {self.onboarding.sector.family} {self.onboarding.sector.category}"
+                    if self.onboarding.sector
+                    else ""
+                ).lower()
+                is_industrial = any(
+                    k in sector_blob for k in ("manufactur", "machine", "industrial", "engineering", "automotive")
+                )
+                if is_print_measured or is_industrial:
+                    if self.visuals.layout_preferences.border_radius == "8px":
+                        self.visuals.layout_preferences.border_radius = "0px"
+                    if self.visuals.layout_preferences.style_archetype == "minimal-technical":
+                        self.visuals.layout_preferences.style_archetype = "swiss-editorial-specimen"
+                else:
+                    if self.visuals.layout_preferences.border_radius == "8px":
+                        self.visuals.layout_preferences.border_radius = "18px"
+                    if self.visuals.layout_preferences.style_archetype == "minimal-technical":
+                        self.visuals.layout_preferences.style_archetype = "editorial-modern"
             if (
                 fs.get("visuals.typography.scale.h2") == "not_found"
                 and self.visuals.typography.scale.h1.lower().endswith("pt")
@@ -1187,6 +1322,7 @@ class BrandMaster(BaseModel):
         from src.design_tools.color_math import derive_oklch_companion_tokens
 
         avoid_list = list(self.onboarding.avoid.colors) if self.onboarding else []
+        avoid_fonts = list(self.onboarding.avoid.fonts) if self.onboarding else []
         companions = derive_oklch_companion_tokens(
             primary_hex=self.visuals.colors.primary,
             accent_hex=self.visuals.colors.accent,
@@ -1196,9 +1332,26 @@ class BrandMaster(BaseModel):
         )
         css_vars: dict[str, str] = {}
         css_vars.update(self.visuals.colors.to_css_variables())
-        css_vars.update(self.visuals.typography.to_css_variables())
+        css_vars.update(self.visuals.typography.to_css_variables(avoid_fonts=avoid_fonts))
         css_vars["--brand-border-radius"] = self.visuals.layout_preferences.border_radius
         css_vars["--brand-border"] = companions["border"]
+
+        # Expose extended onboarding palette swatches (Tan canvas, Light blue tint, Brand black, etc.)
+        canvas_hex = self.visuals.colors.background
+        primary_tint = "#CFE1FF"
+        if self.onboarding and self.onboarding.palette:
+            for sw in self.onboarding.palette:
+                slug = re.sub(r"[^a-z0-9]+", "-", (sw.name or sw.token).lower()).strip("-")
+                val = sw.value.upper() if sw.value.startswith("#") else sw.value
+                if slug and val not in avoid_list:
+                    css_vars[f"--brand-palette-{slug}"] = val
+                if sw.token == "color.tan" or (sw.name or "").lower() == "tan":
+                    canvas_hex = val
+                if sw.token == "color.light-blue" or (sw.name or "").lower() == "light blue":
+                    primary_tint = val
+        css_vars["--brand-canvas"] = canvas_hex
+        css_vars["--brand-ink-dark"] = self.visuals.colors.text_primary
+        css_vars["--brand-primary-tint"] = primary_tint
         return css_vars
 
 

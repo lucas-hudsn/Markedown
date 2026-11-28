@@ -20,6 +20,11 @@ SlideLayoutType = Literal[
     "quote_spotlight",
     "comparison_table",
     "closing_cta",
+    "dark_pillars",
+    "social_proof_metrics",
+    "kpi_feature_split",
+    "process_timeline",
+    "bento_grid",
 ]
 
 ALL_SLIDE_LAYOUTS: tuple[SlideLayoutType, ...] = (
@@ -32,21 +37,54 @@ ALL_SLIDE_LAYOUTS: tuple[SlideLayoutType, ...] = (
     "closing_cta",
 )
 
+EXTENDED_SLIDE_LAYOUTS: tuple[SlideLayoutType, ...] = (
+    "dark_pillars",
+    "social_proof_metrics",
+    "kpi_feature_split",
+    "process_timeline",
+    "bento_grid",
+)
+
+ALL_SUPPORTED_SLIDE_LAYOUTS: tuple[SlideLayoutType, ...] = (
+    ALL_SLIDE_LAYOUTS + EXTENDED_SLIDE_LAYOUTS
+)
+
 ThemeVariant = Literal["light", "dark", "accent"]
 
 
 class SlideCard(BaseModel):
-    """Structured card item for `problem_statement` or `three_column_grid` slides."""
+    """Structured card item for grids, timelines, bento layouts, and pillar decks."""
 
     model_config = ConfigDict(extra="allow")
 
     title: str = Field(..., description="Short card heading or pillar title")
-    body: str = Field(..., description="Concise explanation (1-2 sentences)")
+    body: str = Field(default="", description="Concise explanation (1-2 sentences)")
     metric: str | None = Field(
-        default=None, description="Optional KPI stat or badge (e.g. '10x', '-64%')"
+        default=None, description="Optional KPI stat, step number, or badge (e.g. '01', '10x', '€70–80k')"
     )
     icon_hint: str | None = Field(
-        default=None, description="Optional semantic icon name (e.g. 'bolt', 'shield', 'chart')"
+        default=None, description="Optional semantic icon name (e.g. 'bolt', 'shield', 'phone', 'brand_mark')"
+    )
+    bullets: list[str] = Field(
+        default_factory=list, description="Optional concise bullet list inside a pillar card"
+    )
+    meta_tag: str = Field(
+        default="", description="Optional uppercase metadata strip (e.g. '20 MIN · CHARLES', '1 HOUR · ROLE PLAY')"
+    )
+    footer_note: str = Field(
+        default="", description="Optional serif editorial takeaway anchored at the bottom of the card"
+    )
+    motto: str | None = Field(
+        default=None, description="Optional colored editorial serif sub-statement (e.g. 'Now over later')"
+    )
+    badge_color: str | None = Field(
+        default=None, description="Optional hex color for the square icon badge (from brand palette)"
+    )
+    dark_card: bool = Field(
+        default=False, description="Render this individual card in inverted brand-black dark contrast style"
+    )
+    image_url: str | None = Field(
+        default=None, description="Optional full-bleed photo/artwork URL for bento visual tiles"
     )
 
 
@@ -105,23 +143,90 @@ class Slide(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     slide_id: str = Field(..., description="Unique slide identifier (e.g. 'slide-1')")
-    layout_type: SlideLayoutType = Field(..., description="One of the 7 supported archetypes")
+    layout_type: SlideLayoutType = Field(..., description="One of the supported slide archetypes")
     theme_variant: ThemeVariant = Field(
         default="light", description="Theme surface variant ('light', 'dark', or 'accent')"
     )
+    eyebrow: str = Field(
+        default="",
+        description="Short uppercase section eyebrow (e.g. 'WHY TELLI', 'YOUR MISSION', 'THE PLATFORM')",
+    )
     headline: str = Field(..., description="Primary slide headline")
-    subheadline: str = Field(default="", description="Supporting subheadline or stat callout")
+    headline_accent: str = Field(
+        default="",
+        description="Optional second clause rendered in brand primary color for two-tone editorial headlines",
+    )
+    headline_serif: bool = Field(
+        default=False,
+        description="Render the primary headline in the brand's editorial serif display font",
+    )
+    subheadline: str = Field(default="", description="Supporting subheadline or editorial serif lead")
+    metadata_line: str = Field(
+        default="",
+        description="Optional cover metadata line (e.g. 'BERLIN · PARIS | NOVEMBER 2026')",
+    )
     body_blocks: list[str] = Field(
         default_factory=list,
         description="Concise bullet points or paragraph blocks (max 4 per slide rule)",
     )
     cards: list[SlideCard] = Field(
         default_factory=list,
-        description="Structured cards for `problem_statement` or `three_column_grid`",
+        description="Structured cards for grids, timelines, dark pillars, bento, and KPI splits",
     )
     comparison_rows: list[ComparisonRow] = Field(
         default_factory=list,
         description="Comparison rows for `comparison_table` layout",
+    )
+    table_headers: list[str] = Field(
+        default_factory=list,
+        description="Optional 3-column header labels for `comparison_table` (e.g. ['CRITERION', 'WHAT WE LOOK FOR', 'STRONG YES'])",
+    )
+    footnote_columns: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Optional 3-column hairline context strip below cards ({title, body})",
+    )
+    proof_logos: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Customer/partner wordmarks for `social_proof_metrics` ({name, accent_color, style})",
+    )
+    big_metrics: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Headline proof figures ({value, label}) for `social_proof_metrics` or `kpi_feature_split`",
+    )
+    dark_panel_title: str = Field(
+        default="", description="Eyebrow/title for the inverted dark anchor card in `kpi_feature_split`"
+    )
+    dark_panel_rows: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Key-value hairline rows inside the inverted dark anchor card ({label, value})",
+    )
+    trust_groups: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Bottom trust/backer groups on `dark_pillars` ({label, items: [str]})",
+    )
+    contrast_left_title: str = Field(
+        default="", description="Header for elevated white left panel in 2-column contrast layout"
+    )
+    contrast_left_bullets: list[str] = Field(
+        default_factory=list, description="Bullets for elevated white left panel"
+    )
+    contrast_right_title: str = Field(
+        default="", description="Header for recessed muted right panel in 2-column contrast layout"
+    )
+    contrast_right_bullets: list[str] = Field(
+        default_factory=list, description="Bullets for recessed muted right panel"
+    )
+    contact_lines: list[str] = Field(
+        default_factory=list,
+        description="Clean contact/location/link lines for `closing_cta` frosted editorial card",
+    )
+    footer_note: str = Field(
+        default="",
+        description="Optional single-line footnote bullet beneath timelines or tables",
+    )
+    visual_card_type: str | None = Field(
+        default=None,
+        description="Optional bespoke vector/UI card component ('editorial_letter', 'voice_workflow_ui', 'duo_assistant_ui', 'value_matrix_2x2')",
     )
     quote_author: str | None = Field(
         default=None, description="Attribution name for `quote_spotlight`"
