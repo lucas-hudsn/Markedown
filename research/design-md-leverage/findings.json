@@ -1,0 +1,347 @@
+{
+ "unique_files_parsed": 17058,
+ "files": 36906,
+ "copies": {
+  "files_that_are_a_copy_of_another": 19666,
+  "share_pct": 53.3,
+  "contents_found_in_2_or_more_repos": 842,
+  "max_repos_for_one_content": 208
+ },
+ "lint": {
+  "unique_files_with_any_warning_pct": 48.7,
+  "median_warnings": 0.0,
+  "share_of_files_per_rule_pct": {
+   "orphaned-tokens": 39.9,
+   "missing-primary": 21.6,
+   "contrast-ratio": 19.3,
+   "broken-ref": 13.8,
+   "unrecognised property": 11.9,
+   "token-like-ignored": 3.8
+  }
+ },
+ "file_against_itself": {
+  "files_with_colours_in_tokens_and_prose": 13922,
+  "prose_uses_a_colour_no_token_declares_pct": 66.1,
+  "median_undeclared_colours_in_those": 3.0
+ },
+ "generic": {
+  "material_3_role_palette_pct": 46.5,
+  "files_naming_a_font": 15561,
+  "top_fonts_pct_of_those": {
+   "inter": 26.0,
+   "plus jakarta sans": 7.2,
+   "geist": 5.1,
+   "space grotesk": 3.4,
+   "hanken grotesk": 3.2
+  }
+ },
+ "browser_default_link_colour_declared_as_a_token": {
+  "files": 53,
+  "pct": 0.3
+ },
+ "what_files_cover_pct": {
+  "do's and don'ts": 44.0,
+  "a version or a date of the file": 26.6,
+  "print, PDF or a paper format": 22.6,
+  "where a value comes from (source, evidence)": 20.8,
+  "accessibility (WCAG, contrast)": 19.5,
+  "slides or presentation": 5.9,
+  "voice or tone (a heading)": 5.7,
+  "email": 4.0,
+  "invoice, offer or quote": 1.3,
+  "logo rules (a heading or token)": 0.9,
+  "a good and a bad example side by side": 0.8
+ },
+ "same_brand_many_files": {
+  "brands_with_5_or_more_different_files": 59,
+  "brands_where_files_disagree_on_primary": 48,
+  "median_share_agreeing_with_most_common_pct": 83,
+  "brands": [
+   {
+    "brand": "Linear",
+    "independent_files": 41,
+    "different_primary_colours": 3,
+    "most_common": "#5e6ad2",
+    "share_of_most_common_pct": 95,
+    "colours": [
+     "#5e6ad2 ×39",
+     "#ffbfba ×1",
+     "#08090a ×1"
+    ]
+   },
+   {
+    "brand": "Apple",
+    "independent_files": 39,
+    "different_primary_colours": 5,
+    "most_common": "#0066cc",
+    "share_of_most_common_pct": 79,
+    "colours": [
+     "#0066cc ×31",
+     "#0071e3 ×5",
+     "#3182f6 ×1",
+     "#000000 ×1",
+     "#308d36 ×1"
+    ]
+   },
+   {
+    "brand": "Vercel",
+    "independent_files": 36,
+    "different_primary_colours": 4,
+    "most_common": "#171717",
+    "share_of_most_common_pct": 92,
+    "colours": [
+     "#171717 ×33",
+     "#0070f3 ×1",
+     "#501cbe ×1",
+     "#000000 ×1"
+    ]
+   },
+   {
+    "brand": "Airbnb",
+    "independent_files": 26,
+    "different_primary_colours": 1,
+    "most_common": "#ff385c",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#ff385c ×26"
+    ]
+   },
+   {
+    "brand": "Notion",
+    "independent_files": 25,
+    "different_primary_colours": 5,
+    "most_common": "#5645d4",
+    "share_of_most_common_pct": 72,
+    "colours": [
+     "#5645d4 ×18",
+     "#0075de ×4",
+     "#1e73d8 ×1",
+     "#000000 ×1",
+     "#455dd3 ×1"
+    ]
+   },
+   {
+    "brand": "Framer",
+    "independent_files": 21,
+    "different_primary_colours": 3,
+    "most_common": "#ffffff",
+    "share_of_most_common_pct": 86,
+    "colours": [
+     "#ffffff ×18",
+     "#0099ff ×2",
+     "#ff7a3d ×1"
+    ]
+   },
+   {
+    "brand": "Cursor",
+    "independent_files": 20,
+    "different_primary_colours": 5,
+    "most_common": "#f54e00",
+    "share_of_most_common_pct": 80,
+    "colours": [
+     "#f54e00 ×16",
+     "#26251e ×1",
+     "#ffffff ×1",
+     "#0077b6 ×1",
+     "#14120b ×1"
+    ]
+   },
+   {
+    "brand": "Figma",
+    "independent_files": 19,
+    "different_primary_colours": 3,
+    "most_common": "#000000",
+    "share_of_most_common_pct": 79,
+    "colours": [
+     "#000000 ×15",
+     "#4d49fc ×3",
+     "#0d99ff ×1"
+    ]
+   },
+   {
+    "brand": "Clay",
+    "independent_files": 18,
+    "different_primary_colours": 3,
+    "most_common": "#0a0a0a",
+    "share_of_most_common_pct": 83,
+    "colours": [
+     "#0a0a0a ×15",
+     "#171921 ×2",
+     "#1a3a3a ×1"
+    ]
+   },
+   {
+    "brand": "Cohere",
+    "independent_files": 17,
+    "different_primary_colours": 1,
+    "most_common": "#17171c",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#17171c ×17"
+    ]
+   },
+   {
+    "brand": "Wise",
+    "independent_files": 16,
+    "different_primary_colours": 1,
+    "most_common": "#9fe870",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#9fe870 ×16"
+    ]
+   },
+   {
+    "brand": "IBM",
+    "independent_files": 15,
+    "different_primary_colours": 1,
+    "most_common": "#0f62fe",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#0f62fe ×15"
+    ]
+   },
+   {
+    "brand": "Cal.com",
+    "independent_files": 15,
+    "different_primary_colours": 2,
+    "most_common": "#111111",
+    "share_of_most_common_pct": 87,
+    "colours": [
+     "#111111 ×13",
+     "#242424 ×2"
+    ]
+   },
+   {
+    "brand": "Nike",
+    "independent_files": 15,
+    "different_primary_colours": 2,
+    "most_common": "#111111",
+    "share_of_most_common_pct": 93,
+    "colours": [
+     "#111111 ×14",
+     "#000000 ×1"
+    ]
+   },
+   {
+    "brand": "Uber",
+    "independent_files": 15,
+    "different_primary_colours": 1,
+    "most_common": "#000000",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#000000 ×15"
+    ]
+   },
+   {
+    "brand": "xAI",
+    "independent_files": 15,
+    "different_primary_colours": 2,
+    "most_common": "#ffffff",
+    "share_of_most_common_pct": 87,
+    "colours": [
+     "#ffffff ×13",
+     "#0a0a0a ×2"
+    ]
+   },
+   {
+    "brand": "Meta",
+    "independent_files": 14,
+    "different_primary_colours": 2,
+    "most_common": "#0064e0",
+    "share_of_most_common_pct": 93,
+    "colours": [
+     "#0064e0 ×13",
+     "#0284c7 ×1"
+    ]
+   },
+   {
+    "brand": "NVIDIA",
+    "independent_files": 14,
+    "different_primary_colours": 1,
+    "most_common": "#76b900",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#76b900 ×14"
+    ]
+   },
+   {
+    "brand": "Zapier",
+    "independent_files": 14,
+    "different_primary_colours": 3,
+    "most_common": "#ff4f00",
+    "share_of_most_common_pct": 86,
+    "colours": [
+     "#ff4f00 ×12",
+     "#1e1e1e ×1",
+     "#381933 ×1"
+    ]
+   },
+   {
+    "brand": "Coinbase",
+    "independent_files": 13,
+    "different_primary_colours": 1,
+    "most_common": "#0052ff",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#0052ff ×13"
+    ]
+   },
+   {
+    "brand": "VoltAgent",
+    "independent_files": 13,
+    "different_primary_colours": 3,
+    "most_common": "#00d992",
+    "share_of_most_common_pct": 85,
+    "colours": [
+     "#00d992 ×11",
+     "#10b981 ×1",
+     "#2fd6a1 ×1"
+    ]
+   },
+   {
+    "brand": "Mintlify",
+    "independent_files": 12,
+    "different_primary_colours": 2,
+    "most_common": "#0a0a0a",
+    "share_of_most_common_pct": 83,
+    "colours": [
+     "#0a0a0a ×10",
+     "#0c8c5e ×2"
+    ]
+   },
+   {
+    "brand": "Warp",
+    "independent_files": 12,
+    "different_primary_colours": 3,
+    "most_common": "#f7f5f0",
+    "share_of_most_common_pct": 83,
+    "colours": [
+     "#f7f5f0 ×10",
+     "#cbb0f7 ×1",
+     "#0a0908 ×1"
+    ]
+   },
+   {
+    "brand": "Ferrari",
+    "independent_files": 12,
+    "different_primary_colours": 2,
+    "most_common": "#da291c",
+    "share_of_most_common_pct": 92,
+    "colours": [
+     "#da291c ×11",
+     "#ff0000 ×1"
+    ]
+   },
+   {
+    "brand": "Pinterest",
+    "independent_files": 12,
+    "different_primary_colours": 1,
+    "most_common": "#e60023",
+    "share_of_most_common_pct": 100,
+    "colours": [
+     "#e60023 ×12"
+    ]
+   }
+  ]
+ }
+}
