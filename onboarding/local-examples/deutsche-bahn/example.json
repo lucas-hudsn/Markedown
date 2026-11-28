@@ -1,0 +1,112 @@
+{
+  "name": "deutsche-bahn",
+  "note": "The documents-only run: a company with no brand guide to hand over. Onboarding gets 14 real documents and no web page. DB's brand portal is held back as the answer key (see reveal). The PDFs are Deutsche Bahn's own documents: they are not in this repo; see README.md in this folder for where to get them. The five files ending in -redacted.pdf are a customer's own invoices, tickets and voucher with name, address, numbers and barcodes removed.",
+  "company": {
+    "name": "Deutsche Bahn",
+    "website": "https://www.deutschebahn.com"
+  },
+  "sources": [
+    {
+      "file": "documents/db-bahncard-rechnung-2023-04-redacted.pdf",
+      "type": "invoice",
+      "get_it_from": "Email \"Rechnung zu Ihrer BahnCard\" from the BahnCard-Service, attachment BahnCard_Rechnung.pdf (April 2023). Personal details blacked out."
+    },
+    {
+      "file": "documents/db-bahncard-rechnung-2015-10-redacted.pdf",
+      "type": "invoice",
+      "get_it_from": "Same email, October 2015: the older letterhead with the \"DB BAHN\" logo. Personal details blacked out."
+    },
+    {
+      "file": "documents/db-online-ticket-2026-09-redacted.pdf",
+      "type": "ticket",
+      "get_it_from": "Email \"Buchungsbestätigung Deutsche Bahn\", attachment Ticket_….pdf (September 2026). Personal details, barcode and watermarks removed."
+    },
+    {
+      "file": "documents/db-online-ticket-2015-11-redacted.pdf",
+      "type": "ticket",
+      "get_it_from": "Email \"Buchungsbestätigung\" from bahn.de (November 2015): the older ticket layout. Personal details, barcode and watermarks removed."
+    },
+    {
+      "file": "documents/db-geschenkgutschein-2018-12-redacted.pdf",
+      "type": "voucher",
+      "get_it_from": "Email \"Ein Geschenkgutschein von …\" from bahn.de (December 2018). Names, message and code blacked out."
+    },
+    {
+      "file": "documents/db-fahrgastrechte-formular-2025-02-de.pdf",
+      "type": "form",
+      "get_it_from": "https://cms.static-bahn.de/wmedia/redaktion/aushaenge/fahrgastrechte/Fahrgastrechte-Formular_deutsch-feb25-2.pdf"
+    },
+    {
+      "file": "documents/db-passenger-rights-form-en.pdf",
+      "type": "form",
+      "get_it_from": "https://www.bahn.de/wmedia/view/mdb/media/intern/fahrgastrechteformular-englisch.pdf"
+    },
+    {
+      "file": "documents/db-fahrgastrechte-one-pager-de.pdf",
+      "type": "flyer",
+      "get_it_from": "https://cms.static-bahn.de/wmedia/redaktion/aushaenge/fahrgastrechte/FGR-im-Eisenbahnverkehr-One-Pager.pdf"
+    },
+    {
+      "file": "documents/db-cargo-preisliste-2026-de.pdf",
+      "type": "price-list",
+      "get_it_from": "https://www.dbcargo.com/resource/blob/13639406/081d226435f3defe50c0ef45913883b0/DB_Cargo_Preisliste_SuwB_2026-data.pdf"
+    },
+    {
+      "file": "documents/db-cargo-leistungskatalog-2026-de.pdf",
+      "type": "price-list (service catalogue)",
+      "get_it_from": "https://www.dbcargo.com/resource/blob/13639398/c05a7982ddc5742c02d001c51aa506b5/DB_Cargo_Leistungskatalog_2026-data.pdf"
+    },
+    {
+      "file": "documents/db-cargo-agb-2026-en.pdf",
+      "type": "contract (general terms and conditions)",
+      "get_it_from": "https://www.dbcargo.com/resource/blob/13640144/616683a6fad30eff8c2421e138a7faf6/General-Terms-and-Conditions-of-DB-Cargo-AG-GTC-2026-data.pdf"
+    },
+    {
+      "file": "documents/db-cargo-unternehmenspraesentation-2026-05-de.pdf",
+      "type": "presentation",
+      "get_it_from": "https://www.dbcargo.com/resource/blob/13883634/409c37363669423dd2c25b3a5e3dd0ea/260513_DBCargo_Unternehmenspraesentation-data.pdf"
+    },
+    {
+      "file": "documents/db-investor-update-2026-09-deck.pdf",
+      "type": "presentation",
+      "get_it_from": "https://ir.deutschebahn.com/fileadmin/Deutsch/2026/Investor_Update_IIBF/II_InvestorUpdate_Sep_2026__IIBF.pdf"
+    },
+    {
+      "file": "documents/db-daten-und-fakten-2023-de.pdf",
+      "type": "annual-report (facts and figures)",
+      "get_it_from": "https://ir.deutschebahn.com/fileadmin/Bildmaterial/2024/Daten_und_Fakten_2023_Deutsche_Bahn.pdf"
+    }
+  ],
+  "scenario": "documents-only",
+  "reveal": {
+    "note": "Not read by the run. After the documents-only result is on screen, paste these links into the page to see which answers the brand portal changes.",
+    "links": [
+      {
+        "url": "https://marketingportal.extranet.deutschebahn.com/marketingportal-en/Brand-Codes/Colours"
+      },
+      {
+        "url": "https://marketingportal.extranet.deutschebahn.com/marketingportal-en/Brand-Codes/Typography"
+      },
+      {
+        "url": "https://marketingportal.extranet.deutschebahn.com/marketingportal-en/Brand-Codes/Logo"
+      }
+    ]
+  },
+  "cross_check": {
+    "note": "Not read by onboarding. Material to compare the result with.",
+    "links": [
+      {
+        "url": "https://raw.githubusercontent.com/kwakseongjae/oh-my-design/main/design-md/deutschebahn/DESIGN.md",
+        "what": "A DESIGN.md measured from bahn.de on 26.09.2026 by a third party (also in our DesignSpecs dataset). It names the website fonts DB Screen Sans and DB Screen Head."
+      },
+      {
+        "url": "https://design-system.deutschebahn.com/",
+        "what": "DB UX Design System, DB's public design system for digital products."
+      },
+      {
+        "url": "https://github.com/db-ux-design-system/core-web",
+        "what": "Its source: design tokens and web components."
+      }
+    ]
+  }
+}

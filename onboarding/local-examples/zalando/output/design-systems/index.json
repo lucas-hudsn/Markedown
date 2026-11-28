@@ -1,0 +1,109 @@
+{
+  "schema": "markedown.design-system-index/v0.1",
+  "generated_at": "2026-11-28T17:53:10.192Z",
+  "brand_id": "zalando",
+  "brand_name": "Zalando",
+  "rule_set_version": 4,
+  "count": 9,
+  "documents": [
+    {
+      "id": "offer",
+      "label": "Offer / quote",
+      "file": "offer.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "invoice",
+      "label": "Invoice",
+      "file": "invoice.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "business-letter",
+      "label": "Business letter",
+      "file": "business-letter.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation deck",
+      "file": "presentation.json",
+      "archetype": "slides",
+      "medium": "screen",
+      "format": "16:9",
+      "has_example": true,
+      "drift_in_examples": 8,
+      "ready": true
+    },
+    {
+      "id": "email-signature",
+      "label": "Email signature",
+      "file": "email-signature.json",
+      "archetype": "email",
+      "medium": "screen",
+      "format": "600 px column",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "product-sheet",
+      "label": "Product sheet / listing",
+      "file": "product-sheet.json",
+      "archetype": "one-pager",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "order-confirmation",
+      "label": "Order confirmation",
+      "file": "order-confirmation.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "social-post",
+      "label": "Social media post",
+      "file": "social-post.json",
+      "archetype": "social",
+      "medium": "screen",
+      "format": "1:1",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "price-tag",
+      "label": "Price tag / shelf label",
+      "file": "price-tag.json",
+      "archetype": "small-print",
+      "medium": "print",
+      "format": "85 × 55 mm",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    }
+  ]
+}

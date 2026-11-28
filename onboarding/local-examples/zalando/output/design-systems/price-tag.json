@@ -1,0 +1,410 @@
+{
+  "schema": "markedown.design-system/v0.1",
+  "generated_at": "2026-11-28T17:53:10.191Z",
+  "brand": {
+    "id": "zalando",
+    "name": "Zalando",
+    "rule_set_version": 4
+  },
+  "document": {
+    "id": "price-tag",
+    "label": "Price tag / shelf label",
+    "why": "The most printed item in the shop.",
+    "origin": "sector",
+    "archetype": {
+      "id": "small-print",
+      "label": "Small print"
+    },
+    "medium": "print",
+    "page": {
+      "format": "85 × 55 mm",
+      "width": 85,
+      "height": 55,
+      "unit": "mm",
+      "orientation": "landscape",
+      "margins": {
+        "top": 5,
+        "right": 5,
+        "bottom": 5,
+        "left": 5
+      },
+      "columns": 2
+    },
+    "priced": false,
+    "has_example": false
+  },
+  "colors": {
+    "text": {
+      "value": "#000000",
+      "token": "color.text",
+      "name": null,
+      "status": "open_question"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "token": "color.background",
+      "name": null,
+      "status": "measured"
+    },
+    "surface": {
+      "value": "#F1F1F1",
+      "token": "color.surface",
+      "name": null,
+      "status": "measured"
+    },
+    "primary": {
+      "value": "#FF4C00",
+      "token": "color.primary",
+      "name": null,
+      "status": "confirmed"
+    },
+    "secondary": {
+      "value": "#5B1B00",
+      "token": "color.secondary",
+      "name": null,
+      "status": "confirmed"
+    },
+    "accent": {
+      "value": "#008848",
+      "token": "color.accent",
+      "name": null,
+      "status": "confirmed"
+    },
+    "on-primary": {
+      "value": "#000000",
+      "token": "color.text",
+      "name": null,
+      "status": "computed: best contrast on color.primary (6.3:1)"
+    },
+    "on-accent": {
+      "value": "#000000",
+      "token": "color.text",
+      "name": null,
+      "status": "computed: best contrast on color.accent (4.6:1)"
+    }
+  },
+  "palette": [
+    {
+      "token": "color.primary",
+      "name": null,
+      "value": "#FF4C00"
+    },
+    {
+      "token": "color.accent",
+      "name": null,
+      "value": "#008848"
+    },
+    {
+      "token": "color.secondary",
+      "name": null,
+      "value": "#5B1B00"
+    },
+    {
+      "token": "color.text",
+      "name": null,
+      "value": "#000000"
+    },
+    {
+      "token": "color.background",
+      "name": null,
+      "value": "#FFFFFF"
+    },
+    {
+      "token": "color.surface",
+      "name": null,
+      "value": "#F1F1F1"
+    }
+  ],
+  "typography": {
+    "unit": "pt",
+    "body_size": "8pt",
+    "roles": {
+      "title": {
+        "font": "Zalando Sans Semi Expanded",
+        "size": "14.5pt",
+        "weight": 400,
+        "line_height": 1.15,
+        "source": "format default (1.8× body); the brand states no type scale"
+      },
+      "h1": {
+        "font": "Zalando Sans Semi Expanded",
+        "size": "11pt",
+        "weight": 400,
+        "line_height": 1.15,
+        "source": "format default (1.4× body); the brand states no type scale"
+      },
+      "h2": {
+        "font": "Zalando Sans Semi Expanded",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.15,
+        "source": "format default (1.15× body); the brand states no type scale"
+      },
+      "lead": {
+        "font": "Zalando Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1.1× body); the brand states no type scale"
+      },
+      "body": {
+        "font": "Zalando Sans",
+        "size": "8pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1× body); the brand states no type scale"
+      },
+      "small": {
+        "font": "Zalando Sans",
+        "size": "7pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.9× body); the brand states no type scale"
+      },
+      "caption": {
+        "font": "Zalando Sans",
+        "size": "6.5pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.8× body); the brand states no type scale"
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "front",
+      "label": "Front",
+      "required": true,
+      "holds": [
+        "logo"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "Zalando Sans Semi Expanded",
+        "size": "14.5pt",
+        "weight": 400,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "on-primary",
+          "token": "color.text",
+          "value": "#000000"
+        },
+        "fill": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#FF4C00"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on primary",
+          "ratio": 6.29,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "name",
+      "label": "Main line",
+      "required": true,
+      "holds": [
+        "name, product or value"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "Zalando Sans Semi Expanded",
+        "size": "14.5pt",
+        "weight": 400,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#000000"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 21,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "details",
+      "label": "Details",
+      "required": true,
+      "holds": [
+        "role, contact or conditions"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "Zalando Sans",
+        "size": "8pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#000000"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 21,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "fine-print",
+      "label": "Fine print",
+      "required": false,
+      "holds": [
+        "validity, legal line"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "Zalando Sans",
+        "size": "6.5pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#000000"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 21,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "brand": [
+      {
+        "id": "font-heading-value",
+        "statement": "Set headings in Zalando Sans Semi Expanded; avoid ZalandoSans-RegularExtended.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.heading",
+          "expected": "Zalando Sans Semi Expanded",
+          "banned": [
+            "ZalandoSans-RegularExtended"
+          ]
+        }
+      },
+      {
+        "id": "color-primary-value",
+        "statement": "Use #FF4C00 for the primary colour; avoid #FF6900.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.primary",
+          "expected": "#FF4C00",
+          "banned": [
+            "#FF6900"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "color-accent-value",
+        "statement": "Use #008848 for the accent colour; avoid #6AA84F.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.accent",
+          "expected": "#008848",
+          "banned": [
+            "#6AA84F"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "color-secondary-value",
+        "statement": "Use #5B1B00 for the secondary colour; avoid #460408.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.secondary",
+          "expected": "#5B1B00",
+          "banned": [
+            "#460408"
+          ],
+          "tolerance_de00": 2
+        }
+      }
+    ],
+    "avoid": {
+      "colors": [
+        "#FF6900",
+        "#6AA84F",
+        "#460408"
+      ],
+      "fonts": [
+        "ZalandoSans-RegularExtended"
+      ]
+    },
+    "format_guidance": [
+      "Nothing below 6 pt.",
+      "Keep 3 mm bleed on a filled side."
+    ]
+  },
+  "examples": [],
+  "status": {
+    "ready": true,
+    "values": {
+      "confirmed": 2,
+      "declared": 0,
+      "measured": 1,
+      "flexible": 0,
+      "computed": 1,
+      "assumed": 0
+    },
+    "open_questions": [],
+    "drift_in_examples": 0,
+    "notes": [
+      "No example of this document was uploaded: the format is a convention, the values are the brand's."
+    ]
+  },
+  "css_variables": {
+    "--brand-primary": "#FF4C00",
+    "--brand-secondary": "#5B1B00",
+    "--brand-accent": "#008848",
+    "--brand-background": "#FFFFFF",
+    "--brand-surface": "#F1F1F1",
+    "--brand-text-primary": "#000000",
+    "--brand-on-primary": "#000000",
+    "--brand-on-accent": "#000000",
+    "--brand-font-heading": "'Zalando Sans Semi Expanded', system-ui, sans-serif",
+    "--brand-font-title": "'Zalando Sans Semi Expanded', system-ui, sans-serif",
+    "--brand-font-body": "'Zalando Sans', system-ui, sans-serif",
+    "--doc-size-title": "14.5pt",
+    "--doc-size-h1": "11pt",
+    "--doc-size-h2": "9pt",
+    "--doc-size-lead": "9pt",
+    "--doc-size-body": "8pt",
+    "--doc-size-small": "7pt",
+    "--doc-size-caption": "6.5pt"
+  }
+}

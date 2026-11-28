@@ -9,7 +9,9 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { findDeclared, roleHints, type Declared, type Line, type Measurement } from "./measure";
+import { deltaE00, isNeutral } from "./color";
+import { webLogoCandidates, type LogoCandidate } from "./logo";
+import { findDeclared, flatColorsOfPicture, roleHints, type CssFacts, type Declared, type Line, type Measurement, type PixelColor } from "./measure";
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH ?? "",
@@ -55,9 +57,29 @@ type Collected = {
   lines: { text: string; bbox: number[] }[];
   headline: string;
   text: string;
+  css?: {
+    vars: { name: string; scope: "root" | "dark"; kind: "color" | "radius" | "font"; value: string }[];
+    fonts: { family: string; weights: string[] }[];
+    buttons: { fill: string | null; text: string | null; border: string | null; radius: number; pill: boolean; count: number }[];
+    radii: { radius: number; pill: boolean; count: number }[];
+    theme_color: string | null;
+  };
 };
 
-export async function measureUrl(input: string): Promise<{ measurement: Measurement; pngs: Uint8Array[]; title: string; url: string }> {
+/** What a script running inside the opened page can be asked for. */
+export type PageSession = {
+  /** Evaluate an expression in the page and return its value (JSON-serialisable). Throws if the script throws. */
+  evaluate: <T = unknown>(expression: string) => Promise<T>;
+  /** Send a raw DevTools-protocol command to the page. */
+  send: (method: string, params?: Record<string, unknown>) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  url: URL;
+};
+
+/**
+ * Opens one public page in a headless Chrome, scrolls through it once so lazy sections render,
+ * hands the page to `fn`, and closes Chrome again whatever happens.
+ */
+export async function openPage<T>(input: string, fn: (page: PageSession) => Promise<T>): Promise<T> {
   const url = checkPublicUrl(input);
   const chrome = CHROME_CANDIDATES.find((p) => p && existsSync(p));
   if (!chrome) throw new Error("No Chrome found on this machine. Set CHROME_PATH to read web pages.");
@@ -84,36 +106,140 @@ export async function measureUrl(input: string): Promise<{ measurement: Measurem
     const cdp = await connect(proc);
     const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
-    const page = (method: string, params: Record<string, unknown> = {}) => cdp.send(method, params, sessionId);
+    const send = (method: string, params: Record<string, unknown> = {}) => cdp.send(method, params, sessionId);
 
-    await page("Page.enable");
-    await page("Emulation.setDeviceMetricsOverride", { width: VIEW.width, height: VIEW.height, deviceScaleFactor: 1, mobile: false });
+    await send("Page.enable");
+    await send("Emulation.setDeviceMetricsOverride", { width: VIEW.width, height: VIEW.height, deviceScaleFactor: 1, mobile: false });
     const loaded = cdp.waitFor("Page.loadEventFired", sessionId, 25_000);
-    const nav = await page("Page.navigate", { url: url.toString() });
+    loaded.catch(() => {}); // if navigation fails below, nobody waits for this any more: its timeout must not go unhandled
+    const nav = await send("Page.navigate", { url: url.toString() });
     if (nav.errorText) throw new Error(`The page did not load (${nav.errorText}).`);
     await loaded.catch(() => {}); // a slow page is still measured after the timeout
     await sleep(1200);
     // scroll through once so lazy sections render, then back to the top
-    await page("Runtime.evaluate", { expression: SCROLL_SCRIPT, awaitPromise: true });
+    await send("Runtime.evaluate", { expression: SCROLL_SCRIPT, awaitPromise: true });
     await sleep(500);
 
-    const result = await page("Runtime.evaluate", { expression: COLLECT_SCRIPT, awaitPromise: true, returnByValue: true });
-    if (result.exceptionDetails) throw new Error("The page could not be measured.");
-    const c = result.result.value as Collected;
-    if (!c?.runs?.length) throw new Error("The page has no readable text.");
-
-    const shot = await page("Page.captureScreenshot", {
-      format: "png",
-      captureBeyondViewport: true,
-      clip: { x: 0, y: 0, width: VIEW.width, height: Math.min(c.height, 1800), scale: 0.5 },
-    });
+    const evaluate = async <V,>(expression: string): Promise<V> => {
+      const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) {
+        const d = result.exceptionDetails;
+        console.error("[webpage] script failed:", d.exception?.description ?? d.text, `(line ${d.lineNumber}, column ${d.columnNumber})`);
+        throw new Error("A script in the page failed.");
+      }
+      return result.result.value as V;
+    };
+    const out = await fn({ evaluate, send, url });
     await cdp.send("Browser.close").catch(() => {});
-
-    return { measurement: toMeasurement(c), pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url };
+    return out;
   } finally {
     proc.kill("SIGKILL");
     await fs.rm(profile, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null };
+
+const THIN_PAGE_MAX_CHARS = 200; // a real page says more than this; a gateway error ("no endpoints") says less
+const PAGE_ATTEMPTS = 3;
+
+/**
+ * Measures one public web page. A server under load sometimes answers with a short error page instead
+ * of the real one (brand.zalando.com: a blank page that says "no endpoints", seen 28 Nov). Such a page
+ * has almost no text, no pictures and is one screen tall, so it is asked for again, up to three times.
+ * If it still comes back like that, it is refused: an error page must not be counted as a source.
+ */
+export async function measureUrl(input: string): Promise<MeasuredPage> {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt >= PAGE_ATTEMPTS;
+    try {
+      const { thin, ...page } = await measureUrlOnce(input);
+      if (!thin) return page;
+      if (last) throw new Error(ALMOST_EMPTY);
+    } catch (err) {
+      if (last || !(err instanceof Error) || err.message !== NO_TEXT) throw err;
+    }
+    await sleep(2000 * attempt);
+  }
+}
+
+const NO_TEXT = "The page has no readable text.";
+const ALMOST_EMPTY = "The page came back almost empty three times. The site may be busy: try again in a minute.";
+
+async function measureUrlOnce(input: string): Promise<MeasuredPage & { thin: boolean }> {
+  return openPage(input, async (page) => {
+    const c = await page.evaluate<Collected>(COLLECT_SCRIPT).catch(() => {
+      throw new Error("The page could not be measured.");
+    });
+    if (!c?.runs?.length) throw new Error(NO_TEXT);
+
+    const shot = await page.send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: VIEW.width, height: Math.min(c.height, 1800), scale: 0.5 },
+    });
+    // logo candidates from the same page load; a failure here must not cost the measurement
+    const { logos, favicon } = await webLogoCandidates(page).catch(() => ({ logos: [] as LogoCandidate[], favicon: null }));
+    const measurement = toMeasurement(c);
+    // colours shown only as pictures (a swatch, a specification sheet); a failure here must not cost the measurement
+    const pictures = await pictureColors(page, c.height).catch((err) => {
+      console.error("[webpage] picture colours failed:", err instanceof Error ? err.message : err);
+      return [] as PixelColor[];
+    });
+    if (pictures.length) measurement.pixels = pictures;
+    const chars = c.runs.reduce((n, r) => n + r.chars, 0);
+    const thin = chars < THIN_PAGE_MAX_CHARS && !pictures.length && c.height <= VIEW.height;
+    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin };
+  });
+}
+
+const PICTURE_MIN = { width: 300, height: 150 }; // smaller pictures are icons, avatars and logos
+const PICTURES_MAX = 12; // the largest ones are looked at
+const PICTURE_SHOT_WIDTH = 480; // pixels; flat areas keep their exact colour when a picture is scaled down
+
+/**
+ * The clear flat colours in the large pictures of a page. A brand guide often shows its colours as
+ * pictures and never writes the values as text; then this is the only place they can be measured.
+ * Each picture is taken as a screenshot of its place on the page, so no second request leaves the machine.
+ * Whites, greys and blacks are left out: the page's own text and backgrounds already give those.
+ * `share` is the colour's part of the whole page.
+ */
+async function pictureColors(page: PageSession, pageHeight: number): Promise<PixelColor[]> {
+  const rects = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(`(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('img')) {
+      if (!el.complete || !el.naturalWidth) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < ${PICTURE_MIN.width} || r.height < ${PICTURE_MIN.height}) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) continue;
+      out.push({ x: Math.max(0, r.left + window.scrollX), y: Math.max(0, r.top + window.scrollY), w: r.width, h: r.height });
+    }
+    return out.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, ${PICTURES_MAX});
+  })()`);
+  const pageArea = VIEW.width * Math.max(VIEW.height, pageHeight);
+  const found = new Map<string, number>();
+  for (const r of rects) {
+    const width = Math.min(r.w, VIEW.width);
+    const shot = await page.send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: true,
+      clip: { x: r.x, y: r.y, width, height: r.h, scale: Math.min(1, PICTURE_SHOT_WIDTH / width) },
+    });
+    let colors: { color: string; share: number }[] = [];
+    try {
+      colors = flatColorsOfPicture(new Uint8Array(Buffer.from(shot.data, "base64")));
+    } catch (err) {
+      console.error("[webpage] one picture could not be read:", err instanceof Error ? err.message : err);
+    }
+    for (const c of colors) {
+      if (isNeutral(c.color)) continue;
+      found.set(c.color, (found.get(c.color) ?? 0) + (c.share * width * r.h) / pageArea);
+    }
+  }
+  return [...found]
+    .map(([color, share]) => ({ page: 1, color, share: Math.max(0.0001, Math.round(share * 10000) / 10000), role: "fill" as const }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function toMeasurement(c: Collected): Measurement {
@@ -141,7 +267,53 @@ function toMeasurement(c: Collected): Measurement {
     unit: "px",
     source: "web",
     headline: c.headline || undefined,
+    css: cssFacts(c),
   };
+}
+
+/** The role a variable's name points at: "--color-primary" → primary, "--muted-foreground" → text-secondary. */
+export function varRole(name: string, kind: "color" | "radius" | "font"): string {
+  const n = name.toLowerCase().replace(/^--/, "").replace(/^(color|colour|clr|c|theme|brand|ui|app|site|global|base|font|ff|typography)-(?=.)/, "");
+  if (kind === "radius") return /^(radius|rounded|border-radius|radius-(md|base|default|card|box))$/.test(n) ? "radius" : /^(radius-(button|btn)|(button|btn)-radius)$/.test(n) ? "radius-button" : "";
+  if (kind === "font") {
+    if (/settings|feature|variation/.test(n)) return "";
+    if (/(^|-)(mono|monospace|code)(-|$)/.test(n)) return "mono";
+    if (/(^|-)(heading|headings|headline|display|title)(-|$)/.test(n)) return "heading";
+    if (/(^|-)(accent|serif|alt|secondary)(-|$)/.test(n) && !/sans/.test(n)) return ""; // a second face: its job is not in the name
+    if (/(^|-)(body|sans|text|base|primary|default)(-|$)/.test(n) || /^(font|family|font-family)$/.test(n)) return "body";
+    return "";
+  }
+  // a colour that sits ON another one ("--primary-foreground", "--on-primary") names no role of its own
+  if (/^(muted-foreground|text-(secondary|muted|subtle|light|2)|foreground-(muted|secondary|subtle)|(secondary|muted|subtle)-text)$/.test(n)) return "text-secondary";
+  if (/foreground$|^on-|contrast$|-text$|-fg$/.test(n) && !/^(foreground|text|fg)$/.test(n)) return "";
+  if (/^(primary|brand|brand-primary|primary-brand|main|primary-(default|base|500|600)|brand-(default|base|500|600|color))$/.test(n) || name.toLowerCase() === "--brand" || name.toLowerCase() === "--color-brand") return "primary";
+  if (/^(secondary|brand-secondary|secondary-(default|base|500))$/.test(n)) return "secondary";
+  if (/^(accent|brand-accent|accent-(default|base|500)|highlight)$/.test(n)) return "accent";
+  if (/^(background|bg|page|body-bg|bg-(primary|default|base|page|body)|background-(primary|default|base|page))$/.test(n)) return "background";
+  if (/^(foreground|text|fg|ink|body-color|text-(primary|default|base|body|main)|foreground-(primary|default))$/.test(n)) return "text";
+  if (/^(border|border-(color|default|base|primary)|outline|divider|line|stroke)$/.test(n)) return "border";
+  if (/^(surface|card|panel|bg-(secondary|surface|card|elevated|subtle)|background-(secondary|surface|card|elevated)|surface-(1|default|primary))$/.test(n)) return "surface";
+  return "";
+}
+
+/** Values a CSS framework ships out of the box. A variable that still holds one says nothing about the brand. */
+const FRAMEWORK_DEFAULTS = new Set(["#0D6EFD", "#007BFF", "#6C757D", "#6200EE", "#6750A4", "#03DAC6", "#1976D2", "#9C27B0", "#3F51B5", "#F50057"]);
+
+function cssFacts(c: Collected): CssFacts | undefined {
+  if (!c.css) return undefined;
+  const seen = [...new Set([...c.runs.map((r) => r.color), ...c.fills.map((f) => f.color), ...c.css.buttons.flatMap((b) => [b.fill, b.text, b.border])])].filter((x): x is string => !!x);
+  const vars: CssFacts["vars"] = [];
+  for (const v of c.css.vars) {
+    const role = varRole(v.name, v.kind);
+    if (!role) continue;
+    if (v.kind === "color") {
+      if (FRAMEWORK_DEFAULTS.has(v.value)) continue;
+      // a colour variable only counts when the page really paints with it
+      const used = v.scope === "root" ? seen.some((hex) => deltaE00(hex, v.value) < 2) : undefined;
+      vars.push({ ...v, role, used });
+    } else vars.push({ ...v, role });
+  }
+  return { vars, fonts: c.css.fonts, buttons: c.css.buttons, radii: c.css.radii, theme_color: c.css.theme_color ?? undefined };
 }
 
 // ----------------------------------------------------------------------------- scripts that run inside the page
@@ -264,6 +436,8 @@ const COLLECT_SCRIPT = `(async () => {
 
   // background colours with their area; an element that only repeats its parent's colour is skipped
   const fills = new Map();
+  const radii = new Map();
+  let squareBoxes = 0;
   const bgOf = new WeakMap();
   const bg = (el) => { if (!bgOf.has(el)) bgOf.set(el, toHex(getComputedStyle(el).backgroundColor)); return bgOf.get(el); };
   const add = (color, area, thin, background) => {
@@ -281,7 +455,127 @@ const COLLECT_SCRIPT = `(async () => {
     const w = Math.min(r.width, W), h = Math.min(r.height, H);
     if (w * h < 16 || !visible(el)) continue;
     add(color, w * h, Math.min(w, h) < 2, w * h > pageArea * 0.25);
+    // the corner radius of boxes that have a colour of their own: cards, panels, tags, inputs
+    if (w >= 24 && h >= 20 && w < W * 0.8) {
+      const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      if (rad > 0) {
+        const pill = rad >= Math.min(w, h) / 2 - 0.5;
+        const key = pill ? 'pill' : String(Math.round(rad));
+        const e = radii.get(key) || { radius: pill ? 9999 : Math.round(rad), pill, count: 0 };
+        e.count++;
+        radii.set(key, e);
+      } else squareBoxes++;
+    }
   }
+
+  // ---- what the stylesheet says by name: custom properties on the root, @font-face; and how buttons look
+  const rootStyle = getComputedStyle(document.documentElement);
+  const FRAMEWORK_VAR = /^--(bs|tw|wp|swiper|fa|toastify|rdp|radix|reach|mdc|mat|md-sys|plyr|aos|sb|ck|ag|vjs|cc|ot|onetrust|iub|intercom|hs|osano|cky|cmplz|elementor|e-global|wc|woocommerce|jp|gform|fc|leaflet|mapbox|vscode|ifm-color-(?!primary))-/i;
+  const ROOT_SEL = /(^|,)\\s*(:root|html|body|:host)\\s*(?=,|$)/i;
+  const DARK_SEL = /(\\.dark\\b|\\.theme-dark\\b|\\[data-(theme|mode|color-scheme|color-mode|bs-theme)=["']?dark["']?\\])/i;
+  const rawVars = new Map();
+  const faceMap = new Map();
+  let ruleBudget = 80000;
+  const walkRules = (rules, dark) => {
+    for (const rule of rules) {
+      if (--ruleBudget < 0) return;
+      if (rule instanceof CSSStyleRule) {
+        const sel = rule.selectorText || '';
+        const darkSel = DARK_SEL.test(sel) && sel.length < 80;
+        if (!ROOT_SEL.test(sel) && !darkSel) continue;
+        const st = rule.style;
+        for (let i = 0; i < st.length; i++) {
+          const name = st[i];
+          if (name.charCodeAt(0) !== 45 || name.charCodeAt(1) !== 45 || FRAMEWORK_VAR.test(name)) continue;
+          const scope = dark || darkSel ? 'dark' : 'root';
+          if (rawVars.size < 3000) rawVars.set(name + '|' + scope, { name, scope, raw: st.getPropertyValue(name).trim().slice(0, 200) });
+        }
+      } else if (rule instanceof CSSFontFaceRule) {
+        const fam = family(rule.style.getPropertyValue('font-family') || '');
+        if (fam && fam !== 'System font' && faceMap.size < 80) {
+          const set = faceMap.get(fam) || new Set();
+          set.add((rule.style.getPropertyValue('font-weight') || '400').trim());
+          faceMap.set(fam, set);
+        }
+      } else if (rule instanceof CSSMediaRule) {
+        walkRules(rule.cssRules, dark || /prefers-color-scheme:\\s*dark/i.test(rule.conditionText || ''));
+      } else if (rule.cssRules) walkRules(rule.cssRules, dark);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try { walkRules(sheet.cssRules, false); } catch (e) {} // a stylesheet from another origin cannot be read
+  }
+  // variables that reach the root from a stylesheet we could not read
+  try {
+    for (const [name] of document.documentElement.computedStyleMap()) {
+      if (name.charCodeAt(0) === 45 && name.charCodeAt(1) === 45 && !FRAMEWORK_VAR.test(name) && !rawVars.has(name + '|root') && rawVars.size < 3000)
+        rawVars.set(name + '|root', { name, scope: 'root', raw: '' });
+    }
+  } catch (e) {}
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:200px;height:200px;';
+  document.body.appendChild(probe);
+  const asColor = (v) => {
+    if (!v || v.length > 120 || /^(inherit|initial|unset|none|currentcolor|transparent)$/i.test(v)) return null;
+    if (/^[\\d.]+(deg)?[ ,]+[\\d.]+%[ ,]+[\\d.]+%$/.test(v)) v = 'hsl(' + v + ')';       // "222.2 47.4% 11.2%"
+    else if (/^\\d{1,3}[ ,]+\\d{1,3}[ ,]+\\d{1,3}$/.test(v)) v = 'rgb(' + v + ')';        // "15 23 42"
+    try { if (!CSS.supports('color', v)) return null; } catch (e) { return null; }
+    return toHex(v);
+  };
+  const vars = [];
+  for (const v of rawVars.values()) {
+    if (vars.length >= 400) break;
+    // on the root the browser has already resolved var() references; a dark set is read as written
+    let value = v.scope === 'root' ? rootStyle.getPropertyValue(v.name).trim() : v.raw;
+    const ref = /^var\\(\\s*(--[\\w-]+)\\s*\\)$/.exec(value);
+    if (ref) value = rootStyle.getPropertyValue(ref[1]).trim();
+    if (!value) continue;
+    const lname = v.name.toLowerCase();
+    if (/radius|rounded/.test(lname)) {
+      probe.style.borderTopLeftRadius = '';
+      probe.style.borderTopLeftRadius = value;
+      const px = parseFloat(getComputedStyle(probe).borderTopLeftRadius);
+      if (probe.style.borderTopLeftRadius && px >= 0 && px < 100) vars.push({ name: v.name, scope: v.scope, kind: 'radius', value: (Math.round(px * 10) / 10) + 'px' });
+      continue;
+    }
+    if (/font|typeface/.test(lname) && !/size|weight|height|spacing|feature|variation|smooth|scale|leading|tracking/.test(lname)) {
+      const fam = family(value);
+      if (fam && fam !== 'System font' && !/^(ui-|SFMono|SF Mono|Menlo|Monaco|Consolas|Liberation|Courier|Arial|Helvetica|Segoe UI|Roboto$|Times|Georgia$)/i.test(fam) && fam.length <= 60) vars.push({ name: v.name, scope: v.scope, kind: 'font', value: fam });
+      continue;
+    }
+    const hex = asColor(value);
+    if (hex) vars.push({ name: v.name, scope: v.scope, kind: 'color', value: hex });
+  }
+  probe.remove();
+
+  const btnAgg = new Map();
+  const BTN = 'button, [role="button"], input[type="submit"], input[type="button"], a[class*="btn" i], a[class*="button" i], a[class*="cta" i]';
+  for (const el of Array.from(document.querySelectorAll(BTN)).slice(0, 400)) {
+    if (!visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 48 || r.height < 24 || r.width > 520 || r.height > 96) continue;
+    const label = (el.innerText || el.value || '').replace(/\\s+/g, ' ').trim();
+    if (!label || label.length > 40) continue;
+    const cs = getComputedStyle(el);
+    const fill = toHex(cs.backgroundColor);
+    const border = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' ? toHex(cs.borderTopColor) : null;
+    if (!fill && !border) continue; // a text link, not a button
+    const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+    const pill = rad >= r.height / 2 - 0.5;
+    const key = [fill, toHex(cs.color), border, pill ? 'pill' : Math.round(rad)].join('|');
+    const b = btnAgg.get(key) || { fill, text: toHex(cs.color), border, radius: pill ? 9999 : Math.round(rad), pill, count: 0 };
+    b.count++;
+    btnAgg.set(key, b);
+  }
+  if (squareBoxes) radii.set('0', { radius: 0, pill: false, count: squareBoxes });
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const css = {
+    vars,
+    fonts: Array.from(faceMap.entries()).map(([family, weights]) => ({ family, weights: Array.from(weights).slice(0, 12) })),
+    buttons: Array.from(btnAgg.values()).sort((a, b) => b.count - a.count).slice(0, 12),
+    radii: Array.from(radii.values()).sort((a, b) => b.count - a.count).slice(0, 10),
+    theme_color: themeMeta ? asColor((themeMeta.getAttribute('content') || '').trim()) : null,
+  };
 
   return {
     title: document.title.slice(0, 160),
@@ -294,6 +588,7 @@ const COLLECT_SCRIPT = `(async () => {
     lines,
     headline: headline.text,
     text: (document.body.innerText || '').slice(0, 30000),
+    css,
   };
 })()`;
 

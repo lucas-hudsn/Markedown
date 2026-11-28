@@ -1,0 +1,1113 @@
+{
+  "brand_id": "zalando",
+  "source_url": "https://corporate.zalando.com",
+  "updated_at": "2026-11-28T17:53:10.141Z",
+  "identity": {
+    "name": "Zalando",
+    "tagline": "Zalando and DFB kick off a five-year partnership",
+    "mission": null,
+    "target_audience": null,
+    "tone_of_voice": [],
+    "keywords": []
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#FF4C00",
+      "secondary": "#5B1B00",
+      "accent": "#008848",
+      "background": "#FFFFFF",
+      "surface": "#F1F1F1",
+      "text_primary": "#000000",
+      "text_secondary": "#5C6169"
+    },
+    "typography": {
+      "heading_font": "Zalando Sans Semi Expanded",
+      "body_font": "Zalando Sans",
+      "mono_font": null,
+      "scale": {
+        "h1": "36pt",
+        "h2": "20pt",
+        "body": null
+      }
+    },
+    "assets": {
+      "logo_light": "/api/file?sessionId=e4cef4d5aa69e37f&name=f_021aab41356ffed4-logo.png",
+      "logo_dark": null,
+      "favicon": "https://corporate.zalando.com/themes/custom/zalando_rebrush/favicons/apple-touch-icon.png",
+      "hero_images": [],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": null,
+      "style_archetype": null,
+      "density": null
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Set headings in Zalando Sans Semi Expanded; avoid ZalandoSans-RegularExtended.",
+      "Use #FF4C00 for the primary colour; avoid #FF6900.",
+      "Use #008848 for the accent colour; avoid #6AA84F.",
+      "Use #5B1B00 for the secondary colour; avoid #460408."
+    ],
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "Zalando is a European online retailer selling fashion, shoes, accessories, and beauty products to consumers and brands.",
+    "vision": null,
+    "sector": {
+      "sector": "Shopping and retail",
+      "family": "Apparel and accessories",
+      "category": "Clothing store",
+      "confidence": 0.98
+    },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": null,
+        "value": "#FF4C00",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.accent",
+        "name": null,
+        "value": "#008848",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.secondary",
+        "name": null,
+        "value": "#5B1B00",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.text",
+        "name": null,
+        "value": "#000000",
+        "status": "conflict"
+      },
+      {
+        "token": "color.background",
+        "name": null,
+        "value": "#FFFFFF",
+        "status": "measured"
+      },
+      {
+        "token": "color.surface",
+        "name": null,
+        "value": "#F1F1F1",
+        "status": "measured"
+      }
+    ],
+    "logo": [
+      {
+        "source": "corporate.zalando.com/en",
+        "how": "inline SVG inside the home link in the header",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 3
+      },
+      {
+        "source": "corporate.zalando.com/en/fashion/zalando-unveils-new-brand-positioning-focus-qua",
+        "how": "inline SVG inside the home link in the header",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/brand-writing/writing-style-manual",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/colour/colour-primary",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/colour/colour-secondary",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/typography/our-typeface",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/typography/core-expression",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/logo-system/word-mark",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "brand.zalando.com/brand-writing/brand-writing-our-voice",
+        "how": "inline SVG in the footer, named logo",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4F4F4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "zalando-q3-2026-fact-sheet.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.46,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "zalando-financial-deep-dive-2026-deck.pdf",
+        "how": "repeats top right on 8 of the first 12 pages, image",
+        "picked_by": "model",
+        "confidence": 0.9,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.67,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "zalando-coupa-supplier-portal-guide-de.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.73,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      }
+    ],
+    "rule_candidates": [
+      {
+        "statement": "The Zalando brand mark should always be used in Zalando orange, regardless of background or motif. It must be applied consistently and should never be altered, stretched or modified in any way.",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "When the brand mark in Zalando orange is restricted due to technical limitations, such as printing issues, use the word mark in black or white instead.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Colour version: Do not use brand mark in black on white background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Colour version: Do not use brand mark in white on black background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "The Zalando brand mark should always be surrounded by sufficient clear space in order to appear as clear and distinct as possible.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "The clear space is based on 1/2 of the height of the brand mark. This measurement is the minimum space allowed around the symbol and should always be applied in all instances.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "It is important to point out that the defined clear space is minimum, however it is of course allowed and recommended to go above this in order to create clear and consistent designs.",
+        "about": "layout",
+        "kind": "prefer",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "To ensure the integrity and visibility of our brand mark, it is crucial that it always maintains sufficient contrast against its background.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Whether it is displayed on digital screens, printed materials or physical products, it should stand out distinctly, ensuring that its shape remains clear and well-defined at all times.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "White serves as our core base, while black is used for engaging content, such as marketing applications.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "They are also essential for typography, ensuring that colored text is never used while maintaining flexibility for readability across diverse backgrounds.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "The Zalando brand mark should always be used in Zalando orange, regardless of background or motif. It must be applied consistently and should never be altered, stretched, or modified in any way.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Brand mark colour version: Do not use brand mark in white on black background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Brand mark colour version: Do not use brand mark in black on white background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "It can also be put on images if the contrast is hight enough. It is never set in Zalando orange or any other colour than stated above.",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Text is only set in black or white.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Text should never be set in Zalando orange.",
+        "about": "typography",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Avoid the following treatments.",
+        "about": "other",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "White text on Zalando Orange",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Orange text on white",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Mixing text colours",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Random colours on text",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "White text on images with low contrast",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "Black text on images with low contrast",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-primary"
+      },
+      {
+        "statement": "The greyscale is mainly used as the backbone for UI elements (such as frames, lines and backgrounds), for both light and dark mode.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "The muted red is for deal, while the vibrant red is limited to system feedback colour alongside black.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Deals and offers use the same red colour.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "The muted tone never conflicts with the vibrancy of our hero orange.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Each step is equally balanced and can be used for both light and dark mode.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Text in colour: Black and grey on white (Reserved for sale purposes)",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Text in colour: Grey on white (Reserved for UI elements in light mode)",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Text in colour: Grey on black (Reserved for UI elements in dark mode)",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "The system feedback colour red is only to be used for error and warning state.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Success, information and interactive states use black (or white) from the grey scale.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Our extended palette is primarily reserved for data visualizations (through graphs and charts) for internal and external use.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "The extended palette is not allowed to be used outside of data visualisations.",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Primarily, we use each color spectrum separately.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "But for fewer values – use more steps in-between (see examples below).",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "For multiple values, different color spectrum can be combined with equal amount of shades.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Don’t mix this extended palette with the primary or secondary colors to create unique combinations.",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Do not randomise colour usage",
+        "about": "colour",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/colour/colour-secondary"
+      },
+      {
+        "statement": "Please note: Although the typeface offers many variables, please stick to the pre-defined styles for your category.",
+        "about": "typography",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/typography/our-typeface"
+      },
+      {
+        "statement": "Text sizes should follow a defined scale to ensure proper contrast and address internal needs.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/our-typeface"
+      },
+      {
+        "statement": "Keep the number of type sizes in an application minimal and avoid using sizes that are too close in value to maintain clarity and consistency.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/our-typeface"
+      },
+      {
+        "statement": "We proudly utilise our typeface, always maintaining harmony with surrounding text and assets.",
+        "about": "typography",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Weight Pairing: Use type weights with a two-level difference, like transitioning from Regular to Semibold.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Leading and tracking values should be adjusted according to the text size.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Larger headlines or main messages should be treated as visual elements that harmonise with the content.",
+        "about": "voice",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Additional punctuation, such as commas, colons, or dashes, can create awkward positioning and should generally be avoided.",
+        "about": "voice",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Using sentence case for headlines is sufficient to indicate that multiple lines are part of the same sentence.",
+        "about": "voice",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Text should primarily be left-aligned.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "When working with multi-column layouts, ensure that text aligns with the column grid.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Apply headline indentation for larger hero messages to enhance storytelling and emphasize the typographic character of key words.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Avoid overusing indentation and refrain from applying it to non-headline content.",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Indentation: Do not break headlines into more than three rows",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Indentation: Do not indent too long headlines",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "Indentation: Do not indent headlines consisting of only two words",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/typography/core-expression"
+      },
+      {
+        "statement": "In competitive environments, white is the dominant colour and should be used against dark backgrounds or dark image motifs.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Conversely, the black version is suitable for owned environments and should be used against light backgrounds or light image motifs.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Always ensure the version chosen offers the greatest contrast and legibility relative to the background.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "The word mark must never be altered, recoloured or combined with other names or elements.",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "The original word mark should always be used without modification.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Never create a new version of the word mark.",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "To ensure the integrity and visibility of our word mark, it is crucial that it always maintains sufficient contrast against its background.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Whether it is displayed on digital screens, printed materials or physical products, it should stand out distinctly, ensuring that its characters remain clear and well-defined at all times.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Please note: For enlarged ‘masthead’ applications of the word mark the minimum clear space can be waived and clear space around the logo can be derived from the canvas margins.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "The minimum approved size for our word mark is 20 pixels in height, reserved for instances where technical constraints apply.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "However, our word mark is a key asset and should be given ample space and focus whenever possible.",
+        "about": "layout",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "When mentioning Zalando in a paragraph or sentence, never use the logo. Instead, use our brand typeface and keep the text consistent with the surrounding content.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Although our wordmark is in lowercase, always capitalise the 'Z' when writing Zalando in text.",
+        "about": "voice",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Always use our brand typeface and capitalize the 'Z' when writing Zalando in text",
+        "about": "voice",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Zalando in text: Never use the logo when mentioning Zalando in a paragraph or sentence",
+        "about": "voice",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/word-mark"
+      },
+      {
+        "statement": "Avoid placing content near bottom margins in OOH settings for better legibility.",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "The minimum size of this logo composition is set by the brand mark's minimum size, which is 24px in height.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "Please note: In order to get optimum balance between the word mark and brand mark, sometimes manual sizing adjustments may be required.",
+        "about": "layout",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "To avoid interference with background content like photography, alternative placements on the grid is allowed.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "For legibility reasons, avoid putting content towards the bottom margin when in OOH environments.",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "To ensure both the word mark and brand mark are distinctly highlighted, a minimum separation between them should be considered to avoid competition.",
+        "about": "layout",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "The minimum size of this logo composition is set by the word mark's minimum size, which is 20px in height.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "To avoid interference with background content like photography, alternative placements are allowed.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "Avoid putting content towards the bottom margin when in OOH environments for legibility reasons.he word mark assumes a supportive role and stays in the background.",
+        "about": "layout",
+        "kind": "dont",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "When using this layout, our brand mark should always be placed to the left of our word mark.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "The minimum size of this logo composition is set by the word mark's minimum size, which is 20px/5mm in height.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "Always ensure the brand mark is consistently aligned with the right margin, while the word mark aligns with the left margin.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "To clearly emphasise both the word mark and brand mark, ensure there is sufficient separation between them to avoid visual competition and prevent them from appearing as a lock-up.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "In specific applications where only one element can be used, the word mark is prioritised.",
+        "about": "logo",
+        "kind": "prefer",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "For standalone usage, the word mark should always align with either the left or right margin, and its size should initially correspond to the column width.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      },
+      {
+        "statement": "When applying the word mark in a vertical orientation with the logo rotated counterclockwise, ensure to use the European standard as exemplified below.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/identity/logo-system/logo-mechanics"
+      }
+    ],
+    "source_notes": [],
+    "type_scale": null,
+    "typography_roles": null,
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": false
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": true
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "product-sheet",
+        "label": "Product sheet / listing",
+        "has_example": false
+      },
+      {
+        "id": "order-confirmation",
+        "label": "Order confirmation",
+        "has_example": false
+      },
+      {
+        "id": "social-post",
+        "label": "Social media post",
+        "has_example": false
+      },
+      {
+        "id": "price-tag",
+        "label": "Price tag / shelf label",
+        "has_example": false
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "confirmed",
+      "visuals.colors.secondary": "confirmed",
+      "visuals.colors.accent": "confirmed",
+      "visuals.colors.background": "measured",
+      "visuals.colors.surface": "measured",
+      "visuals.colors.text_primary": "open_question",
+      "visuals.colors.text_secondary": "css_variable",
+      "visuals.typography.scale.h1": "measured",
+      "visuals.typography.scale.h2": "measured",
+      "visuals.typography.scale.body": "not_found",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "measured",
+      "visuals.typography.mono_font": "not_found",
+      "identity.tagline": "website_headline",
+      "identity.mission": "not_found",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.assets.logo_light": "picked_by_model",
+      "visuals.assets.logo_dark": "not_found",
+      "visuals.assets.favicon": "declared",
+      "visuals.assets.hero_images": "not_found",
+      "visuals.layout_preferences.border_radius": "not_found",
+      "visuals.layout_preferences.style_archetype": "not_found",
+      "visuals.layout_preferences.density": "not_found"
+    },
+    "derived": {},
+    "companions": {
+      "on_primary": {
+        "value": "#000000",
+        "ratio": 6.29,
+        "passes_aa": true
+      },
+      "on_secondary": {
+        "value": "#FFFFFF",
+        "ratio": 13.11,
+        "passes_aa": true
+      },
+      "on_accent": {
+        "value": "#000000",
+        "ratio": 4.62,
+        "passes_aa": true
+      },
+      "border": {
+        "value": "#000000",
+        "status": "css_variable"
+      },
+      "contrast": [
+        {
+          "pair": "text_primary on background",
+          "ratio": 21,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_secondary on background",
+          "ratio": 6.23,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_primary on surface",
+          "ratio": 18.59,
+          "passes_aa": true
+        },
+        {
+          "pair": "primary on background",
+          "ratio": 3.34,
+          "passes_aa": false
+        }
+      ]
+    },
+    "shape": {
+      "box_radius": null,
+      "box_radii": [
+        {
+          "radius": "0px",
+          "boxes": 3
+        }
+      ],
+      "button_radius": null,
+      "main_button": null
+    },
+    "web_fonts": [
+      {
+        "family": "ZalandoSans-Regular",
+        "weights": [
+          "400"
+        ]
+      },
+      {
+        "family": "ZalandoSans-RegularItalic",
+        "weights": [
+          "400"
+        ]
+      },
+      {
+        "family": "ZalandoSans-Semibold",
+        "weights": [
+          "600"
+        ]
+      },
+      {
+        "family": "ZalandoSans-SemiboldItalic",
+        "weights": [
+          "600"
+        ]
+      },
+      {
+        "family": "ZalandoSans-RegularExtended",
+        "weights": [
+          "400"
+        ]
+      },
+      {
+        "family": "ZalandoSans-RegularExtendedItalic",
+        "weights": [
+          "400"
+        ]
+      },
+      {
+        "family": "Inter",
+        "weights": [
+          "100 900"
+        ]
+      }
+    ],
+    "dark": null,
+    "avoid": {
+      "colors": [
+        "#FF6900",
+        "#6AA84F",
+        "#460408"
+      ],
+      "fonts": [
+        "ZalandoSans-RegularExtended"
+      ]
+    },
+    "open_questions": 0,
+    "open_question_details": [],
+    "parked_questions": [
+      {
+        "token": "color.text",
+        "question": "Which text colour is right?",
+        "options": [
+          "#000000",
+          "#1A1A1A"
+        ],
+        "priority": 0.192
+      }
+    ],
+    "sources": [
+      {
+        "name": "corporate.zalando.com/en",
+        "kind": "web",
+        "url": "https://corporate.zalando.com/en",
+        "pages": 1,
+        "labelled_as": "website",
+        "sha256": "ac72a4a2f511dd9585f34bf8f743bf463486f72b4ce9327a519e3470be401663"
+      },
+      {
+        "name": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark",
+        "kind": "web",
+        "url": "https://brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "a67c4af76ebe250a7e06beaaaa3b365b8f7c84c8713db9cbf2b8c206780141c1"
+      },
+      {
+        "name": "corporate.zalando.com/en/fashion/zalando-unveils-new-brand-positioning-focus-qua",
+        "kind": "web",
+        "url": "https://corporate.zalando.com/en/fashion/zalando-unveils-new-brand-positioning-focus-quality-lifestyle-and-inspiration-updates-brand",
+        "pages": 1,
+        "labelled_as": "website",
+        "sha256": "53b89e1b550968c67026e037ea8d18b86063d2e8e3e0517033aa4bf8464f41b6"
+      },
+      {
+        "name": "brand.zalando.com/identity/colour/colour-primary",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/colour/colour-primary/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "69c7310396ff16a8c0a40bf37523e4ecad489f16fe445a5dc0738597c1365c8a"
+      },
+      {
+        "name": "brand.zalando.com/identity/colour/colour-secondary",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/colour/colour-secondary/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "745e9f1f756e3fb843389f4c1c3e65352a8f55d625917f0df8908168b3bf8302"
+      },
+      {
+        "name": "brand.zalando.com/identity/typography/our-typeface",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/typography/our-typeface/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "67b5a2b45eef47b9f09178d55824217280e24b1d69fede7fa21033efdd48b40a"
+      },
+      {
+        "name": "brand.zalando.com/identity/typography/core-expression",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/typography/core-expression/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "12fc74e154f31e7b0daae90572044dc80e8b25e433e5a2166d35590276315254"
+      },
+      {
+        "name": "brand.zalando.com/identity/logo-system/word-mark",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/logo-system/word-mark/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "29afd0c7bee713b6c59032e8a0c771f67efffb4181c25b4530f5d431c125950f"
+      },
+      {
+        "name": "brand.zalando.com/identity/logo-system/logo-mechanics",
+        "kind": "web",
+        "url": "https://brand.zalando.com/identity/logo-system/logo-mechanics/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "c48e4ca9651a77eb6660b914804a87a8f0a80b36ea99da59ee55bbcf2ba20c80"
+      },
+      {
+        "name": "brand.zalando.com/brand-writing/brand-writing-our-voice",
+        "kind": "web",
+        "url": "https://brand.zalando.com/brand-writing/brand-writing-our-voice/",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "609e6336b631b0e949466ae0bb337311ba657c3126764287031e291f82729c06"
+      },
+      {
+        "name": "brand.zalando.com/brand-writing/writing-style-manual",
+        "kind": "web",
+        "url": "https://brand.zalando.com/brand-writing/writing-style-manual/",
+        "pages": 1,
+        "labelled_as": "website",
+        "sha256": "d5d0df8695252f679e4a4a19319f75bb39633c45b30b7690300c78a6580e1adc"
+      },
+      {
+        "name": "zalando-q3-2026-fact-sheet.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 1,
+        "labelled_as": "other",
+        "sha256": "f5400e23ee9ab30cf5fb80037f6a4ed1300de8cf16133f98d9e81d41222fb149"
+      },
+      {
+        "name": "zalando-financial-deep-dive-2026-deck.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 31,
+        "labelled_as": "presentation",
+        "sha256": "a3b7eae2f66fb0cebb83aa060154be2748cb872c038fb4c598bc88eeaf75560e"
+      },
+      {
+        "name": "zalando-coupa-supplier-portal-guide-de.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 30,
+        "labelled_as": "presentation",
+        "sha256": "42d9a1d67c9e66619e6b9b4495f5158f4af6d949171c61afc909fb549db53322"
+      },
+      {
+        "name": "zalando-partner-program-webinar-qa.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 1,
+        "labelled_as": "other",
+        "sha256": "f754dfc7f5f2195a90c212bfb96127f04f03dfc15cf8c663f057575565510441"
+      }
+    ],
+    "rule_set_version": 4
+  }
+}

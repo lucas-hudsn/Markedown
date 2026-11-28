@@ -12,6 +12,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import archetypesFile from "../../data/document-archetypes.json";
+import { sameName } from "./analyze";
 import { contrast, deltaE00, isNeutral } from "./color";
 import { config } from "./config";
 import { readTypeScale } from "./type-scale";
@@ -260,8 +261,10 @@ function examples(session: Session, item: PlanItem, brand: Brand) {
       colors_with_hue: [...new Set(rows.filter((e) => e.kind === "color" && !isNeutral(e.raw_value) && e.salience >= 0.0005).sort((a, b) => b.salience - a.salience).map((e) => e.raw_value))].slice(0, 4),
     };
     const drift: { what: string; expected: string; found: string }[] = [];
-    if (measured.body_font && brand.fonts.body.value && measured.body_font !== brand.fonts.body.value) drift.push({ what: "body typeface", expected: brand.fonts.body.value, found: measured.body_font });
-    if (measured.heading_font && brand.fonts.heading.value && measured.heading_font !== brand.fonts.heading.value && measured.heading_font !== brand.scale?.title?.font)
+    // typeface names compare without case, spaces or hyphens: "ABCDiatype" in a PDF is "ABC Diatype"
+    const differs = (a: string, b: string | null | undefined) => !b || sameName(a) !== sameName(b);
+    if (measured.body_font && brand.fonts.body.value && differs(measured.body_font, brand.fonts.body.value)) drift.push({ what: "body typeface", expected: brand.fonts.body.value, found: measured.body_font });
+    if (measured.heading_font && brand.fonts.heading.value && differs(measured.heading_font, brand.fonts.heading.value) && differs(measured.heading_font, brand.scale?.title?.font))
       drift.push({ what: "heading typeface", expected: brand.fonts.heading.value, found: measured.heading_font });
     if (measured.text_color && brand.colors.text.token && deltaE00(measured.text_color, brand.colors.text.value) >= 5) drift.push({ what: "text colour", expected: brand.colors.text.value, found: measured.text_color });
     for (const c of measured.colors_with_hue) if (paletteValues.length && !paletteValues.some((p) => deltaE00(p, c) < 5)) drift.push({ what: "colour outside the palette", expected: "a palette colour", found: c });
