@@ -3,12 +3,12 @@
 import { fileHealth } from "./brand";
 import type { MasterBrand } from "./types";
 
-export type PageName = "Brands" | "Overview" | "Brand kit" | "Artifacts" | "Assets" | "Memory";
+export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory";
 
 export interface ChatImageAttachment {
   url: string;
   label: string;
-  kind?: "visual" | "logo_light" | "logo_dark" | "favicon";
+  kind?: "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
   model?: string;
 }
 

@@ -111,7 +111,13 @@ interface Props {
 
 function imageStatusFor(url: string, brand: MasterBrand): "Saved" | undefined {
   const a = brand.visuals.assets;
-  if (a.logo_light === url || a.logo_dark === url || a.favicon === url || a.generated_assets.includes(url)) {
+  if (
+    a.logo_light === url ||
+    a.logo_dark === url ||
+    a.favicon === url ||
+    a.hero_images.includes(url) ||
+    a.generated_assets.includes(url)
+  ) {
     return "Saved";
   }
   return undefined;

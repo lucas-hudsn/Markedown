@@ -1,9 +1,11 @@
-import { Sparkles } from "lucide-react";
+import { Eye, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
 import { HealthBar } from "./HealthBar";
+import { SourceViewer } from "./SourceViewer";
 
 interface Props {
   /** Published brand (field status comes from here). */
@@ -35,6 +37,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
   const [inlinePath, setInlinePath] = useState<string | null>(null);
   const [inlineVal, setInlineVal] = useState<string | string[]>("");
   const [inlineInput, setInlineInput] = useState("");
+  const [previewSourceIdx, setPreviewSourceIdx] = useState<number | null>(null);
 
   const ob = view.onboarding;
   const tag = (p: string) => tagFor(brand, pending, p);
@@ -210,7 +213,11 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             <button
               className="btn btn-secondary btn-sm"
               style={{ marginLeft: "auto" }}
-              onClick={() => onAsk(`Suggest values for our ${health.missing.length} missing brand fields (${health.missing.map((m) => m.label).join(", ")}).`)}
+              onClick={() =>
+                onAsk(
+                  `Fill in and save our ${health.missing.length} missing brand fields (${health.missing.map((m) => m.label).join(", ")}) directly to master_brand.json, and generate any missing visual assets.`,
+                )
+              }
             >
               <Sparkles size={13} /> Fill {health.missing.length} missing with Copilot
             </button>
@@ -357,38 +364,69 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           </div>
           <div className="docs-grid">
             {ob.document_plan.map((d) => (
-              <button className="plain tile" key={d.id} onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+              <Link className="plain tile" key={d.id} href={`/design-systems?doc=${encodeURIComponent(d.id)}`}>
                 <b>{d.label}</b>
                 <span style={{ fontSize: 11, fontWeight: 600, color: d.has_example ? "var(--color-accent-2-700)" : "var(--color-neutral-700)" }}>
-                  {d.has_example ? "Example on file" : "Generate from brand"}
+                  {d.has_example ? "Example on file · View spec" : "View design system"}
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
       <section className="panel panel-flush">
-        <div className="panel-head"><div className="panel-title">Sources</div></div>
+        <div className="panel-head">
+          <div className="panel-title">Sources</div>
+          <span className="end muted" style={{ fontSize: 12 }}>Click any source to preview</span>
+        </div>
         <div className="table-wrap">
-          <table className="table" style={{ minWidth: 560 }}>
+          <table className="table" style={{ minWidth: 640 }}>
             <thead>
-              <tr><th>Source</th><th>Kind</th><th>Labelled as</th><th>Pages</th><th>Checksum</th></tr>
+              <tr><th>Source</th><th>Kind</th><th>Labelled as</th><th>Pages</th><th>Checksum</th><th>Preview</th></tr>
             </thead>
             <tbody>
-              {ob.sources.map((s) => (
-                <tr key={s.sha256}>
-                  <td style={{ fontWeight: 600 }}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.name}</a> : s.name}</td>
+              {ob.sources.map((s, idx) => (
+                <tr key={s.sha256} className="artifact-row" onClick={() => setPreviewSourceIdx(idx)}>
+                  <td style={{ fontWeight: 600 }}>
+                    {s.url ? (
+                      <a href={s.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                        {s.name}
+                      </a>
+                    ) : (
+                      s.name
+                    )}
+                  </td>
                   <td><span className="tag tag-neutral">{s.kind.toUpperCase()}</span></td>
                   <td className="muted">{s.labelled_as}</td>
                   <td style={{ fontVariantNumeric: "tabular-nums" }}>{s.pages}</td>
                   <td className="mono faint" style={{ fontSize: 12 }} title={s.sha256}>{s.sha256.slice(0, 8)}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setPreviewSourceIdx(idx)}
+                    >
+                      <Eye size={13} /> Preview
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+
+      {previewSourceIdx !== null && ob.sources[previewSourceIdx] && (
+        <SourceViewer
+          brand={view}
+          sources={ob.sources}
+          index={previewSourceIdx}
+          onIndexChange={setPreviewSourceIdx}
+          onClose={() => setPreviewSourceIdx(null)}
+          onAsk={onAsk}
+        />
+      )}
     </div>
   );
 }

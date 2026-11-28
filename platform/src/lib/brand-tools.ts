@@ -31,7 +31,7 @@ export interface ToolContext {
   images: ChatImageAttachment[];
 }
 
-const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Artifacts", "Assets", "Memory"];
+const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
 
 export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
@@ -120,7 +120,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "update_brand_field",
     description:
-      "Update and immediately save any field in master_brand.json by dot-path (e.g. 'identity.tagline', 'identity.mission', 'identity.target_audience', 'identity.tone_of_voice', 'identity.keywords', 'onboarding.vision', 'visuals.colors.primary', 'visuals.typography.mono_font', 'visuals.layout_preferences.border_radius', 'onboarding.palette.0.value').",
+      "Update and immediately save any field in master_brand.json by dot-path (e.g. 'identity.tagline', 'identity.mission', 'identity.target_audience', 'identity.tone_of_voice', 'identity.keywords', 'onboarding.vision', 'visuals.colors.primary', 'visuals.typography.mono_font', 'visuals.layout_preferences.border_radius' [0px|6px|8px|12px|16px], 'visuals.layout_preferences.style_archetype' [minimal-technical|bold-editorial|corporate-modern|warm-human], 'visuals.layout_preferences.density' [compact|balanced|spacious], 'onboarding.palette.0.value').",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -216,13 +216,13 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "generate_brand_image",
     description:
-      "Generate an on-brand logo (logo_light, logo_dark, favicon) or marketing visual using Google's Gemini image models and immediately save it to the brand's assets.",
+      "Generate an on-brand logo (logo_light, logo_dark, favicon), hero banner (hero_image -> saved to visuals.assets.hero_images), or marketing visual (visual -> saved to visuals.assets.generated_assets) using Google's Gemini image models and immediately save it to the brand's assets.",
     parameters: {
       type: "OBJECT",
       properties: {
         kind: {
           type: "STRING",
-          enum: ["visual", "logo_light", "logo_dark", "favicon"],
+          enum: ["visual", "hero_image", "logo_light", "logo_dark", "favicon"],
           description: "Type of asset to generate.",
         },
         prompt: {
@@ -516,15 +516,20 @@ export async function executeBrandTool(
         logo_light: "Logo (light)",
         logo_dark: "Logo (dark)",
         favicon: "Favicon",
+        hero_image: prompt ? (prompt.length > 36 ? `${prompt.slice(0, 36)}…` : prompt) : "Hero image",
         visual: prompt ? (prompt.length > 36 ? `${prompt.slice(0, 36)}…` : prompt) : "Generated visual",
       };
       try {
-        const result = await generateBrandAssetImage({ brand: view, prompt, kind });
+        const result = await generateBrandAssetImage({ brand: ctx.brand, prompt, kind });
         ctx.refs.add("Nano Banana");
         if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
           await commitField(ctx, `visuals.assets.${kind}`, result.url);
+        } else if (kind === "hero_image") {
+          const heroes = [...ctx.brand.visuals.assets.hero_images];
+          if (!heroes.includes(result.url)) heroes.unshift(result.url);
+          await commitField(ctx, "visuals.assets.hero_images", heroes, "Hero images");
         } else {
-          const cur = [...view.visuals.assets.generated_assets];
+          const cur = [...ctx.brand.visuals.assets.generated_assets];
           if (!cur.includes(result.url)) cur.unshift(result.url);
           await commitField(ctx, "visuals.assets.generated_assets", cur, "Generated assets");
         }
@@ -536,7 +541,6 @@ export async function executeBrandTool(
         };
         ctx.images.push(image);
         ctx.actions.push({ type: "image_generated", image, prompt: prompt || labelMap[kind] });
-        ctx.actions.push({ type: "navigate", page: "Assets" });
         return { status: "generated_and_saved", url: result.url, model: result.model, kind };
       } catch (err) {
         return { error: err instanceof Error ? err.message : "Image generation failed" };

@@ -120,7 +120,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       health: null,
       activity: [],
       generated: [],
-      generatingKinds: { visual: 0, logo_light: 0, logo_dark: 0, favicon: 0 },
+      generatingKinds: { visual: 0, hero_image: 0, logo_light: 0, logo_dark: 0, favicon: 0 },
       fileRuleCount: 0,
       paused: {},
       togglePause: () => {},
@@ -205,6 +205,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [generated, setGenerated] = useState<GeneratedVisual[]>([]);
   const [generatingKinds, setGeneratingKinds] = useState<Record<AssetKind, number>>({
     visual: 0,
+    hero_image: 0,
     logo_light: 0,
     logo_dark: 0,
     favicon: 0,
@@ -590,6 +591,15 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             "Nano Banana",
             `generated ${title} (${data.model ?? "Gemini Image"}).`,
           );
+        } else if (kind === "hero_image") {
+          const path = "visuals.assets.hero_images";
+          const curList = [...((get(curBrand, path) as string[] | undefined) ?? [])];
+          if (!curList.includes(url)) curList.unshift(url);
+          await commitEdits(
+            { [path]: { label: "Hero images", from: fmt(get(curBrand, path)), to: curList } },
+            "Nano Banana",
+            `generated ${title} (${data.model ?? "Gemini Image"}).`,
+          );
         } else {
           const path = "visuals.assets.generated_assets";
           const curList = [...((get(curBrand, path) as string[] | undefined) ?? [])];
@@ -653,8 +663,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           onToggle={onToggleSidebar}
           counts={{
             "Brand kit": health.missing.length ? String(health.missing.length) : "",
+            "Design systems": view.onboarding.document_plan.length ? String(view.onboarding.document_plan.length) : "",
             Artifacts: String(ARTIFACTS.length),
-            Assets: String(view.visuals.assets.generated_assets.length),
+            Assets: String(new Set([...view.visuals.assets.hero_images, ...view.visuals.assets.generated_assets]).size),
             Memory: String(view.learned_preferences.presentation_rules.length),
           }}
         />

@@ -50,7 +50,7 @@ export function contrast(a: string, b: string) {
 }
 
 export const fieldType = (p: string): FieldType =>
-  /colors\.|palette\./.test(p) ? "color" : /tone_of_voice|keywords/.test(p) ? "list" : /_font$/.test(p) ? "font" : "text";
+  /colors\.|palette\./.test(p) ? "color" : /tone_of_voice|keywords|hero_images|generated_assets/.test(p) ? "list" : /_font$/.test(p) ? "font" : "text";
 
 /** CSS stack for previewing a brand font before its files are uploaded. */
 export const fontStack = (f: unknown) =>

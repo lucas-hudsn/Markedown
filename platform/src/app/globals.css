@@ -490,10 +490,75 @@ textarea.input { min-height: 110px; resize: vertical; border-radius: var(--radiu
   border-radius: 10px; border: 1px solid var(--color-divider); background: var(--color-neutral-200);
   font-size: 12.5px; line-height: 1.45;
 }
+.source-mode-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.source-stage-scroll { width: 100%; height: 100%; overflow: auto; padding: 16px; }
+.source-sheet {
+  display: flex; flex-direction: column; gap: 16px; max-width: 720px; margin: 0 auto;
+  background: var(--color-neutral-100); border: 1px solid var(--color-divider);
+  border-radius: 12px; padding: 18px;
+}
+.source-page-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--color-divider); background: var(--color-neutral-200);
+}
+.source-sample-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; }
+.source-meta-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 13px; }
+.source-meta-list > div { display: flex; justify-content: space-between; gap: 12px; }
 @media (max-width: 860px) {
   .artifact-modal-body { grid-template-columns: 1fr; overflow: auto; }
   .artifact-meta-col { border-left: 0; border-top: 1px solid var(--color-divider); padding-left: 0; padding-top: 14px; }
   .artifact-frame-shell { min-height: 320px; }
+}
+
+/* design systems */
+.ds-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.ds-nav { padding: 10px; gap: 4px; position: sticky; top: 72px; max-height: calc(100vh - 104px); overflow: auto; }
+.ds-item {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 9px 10px;
+  border-radius: 10px; text-align: left; cursor: pointer;
+}
+.ds-item:hover { background: var(--color-neutral-200); }
+.ds-item[data-active="true"] { background: var(--color-neutral-900); color: var(--color-neutral-100); }
+.ds-item[data-active="true"] .ds-item-meta { color: var(--color-neutral-400); }
+.ds-item-top { display: flex; align-items: center; gap: 6px; }
+.ds-item-name { font-size: 13px; font-weight: 700; flex: 1; }
+.ds-item-meta { display: flex; gap: 5px; font-size: 11px; color: var(--color-neutral-600); flex-wrap: wrap; }
+.ds-detail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.ds-doc-icon {
+  width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  background: var(--color-neutral-200); color: var(--color-text); border: 1px solid var(--color-divider);
+}
+.ds-specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ds-spec-box {
+  display: flex; flex-direction: column; gap: 3px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--color-divider); background: var(--color-neutral-200);
+}
+.ds-css-box { padding-top: 10px; border-top: 1px solid var(--color-divider); }
+.ds-block-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ds-block-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--color-divider); background: var(--color-neutral-100);
+}
+.ds-block-preview {
+  min-height: 118px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+}
+.ds-block-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ds-block-sample { font-size: 18px; line-height: 1.2; }
+.ds-block-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-top: 1px solid var(--color-divider); background: var(--color-neutral-100);
+}
+.ds-type-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 8px 0; }
+.ds-rule-line { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.45; }
+.ds-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.ds-color-chip {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--color-divider); background: var(--color-neutral-200);
+}
+.ds-color-swatch { width: 28px; height: 28px; border-radius: 8px; flex: none; border: 1px solid var(--color-divider); }
+@media (max-width: 900px) {
+  .ds-layout { grid-template-columns: 1fr; }
+  .ds-nav { position: static; max-height: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 }
 .suggest { font-size: 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-divider); }
 .suggest:hover { background: var(--color-neutral-200); }

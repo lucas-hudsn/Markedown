@@ -34,7 +34,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
   const a = brand.visuals.assets;
   const missing = MARKS.filter(([, k]) => !a[k]).length;
   const seenUrls = new Set(generated.map((g) => g.imageUrl).filter(Boolean));
-  const fromFile: GeneratedVisual[] = a.generated_assets
+  const fromFile: GeneratedVisual[] = [...new Set([...a.hero_images, ...a.generated_assets])]
     .filter((ref) => !seenUrls.has(ref))
     .map((ref, i) => ({
       id: -1 - i,

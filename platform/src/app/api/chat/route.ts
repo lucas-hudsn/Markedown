@@ -7,7 +7,7 @@ import { findBrandRecord } from "@/lib/load-brand";
 
 export const dynamic = "force-dynamic";
 
-const MAX_TOOL_STEPS = 5;
+const MAX_TOOL_STEPS = 10;
 
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
@@ -45,7 +45,10 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
     isVoice
       ? "- The user spoke via voice: reply in 1-2 short, natural spoken sentences (no markdown tables or long lists) so your answer is fast and easy to listen to."
       : "- Be concise, grounded in the actual JSON data, and direct.",
-    "- When the user asks to edit a brand field (color, font, tagline, mission, vision, audience, tone_of_voice, keywords, rules, avoid list), call `update_brand_field` or `manage_brand_rule` to save it immediately to master_brand.json.",
+    "- Execute direct instructions immediately using tools without asking for confirmation first, then briefly summarize what you saved or generated.",
+    "- When asked to edit, fill, complete, or fix brand fields (colors, fonts, tagline, mission, vision, target_audience, tone_of_voice, keywords, layout_preferences, rules, avoid list), immediately call `update_brand_field` or `manage_brand_rule` to save them to master_brand.json. Batch multiple field updates in the same turn when filling several fields.",
+    "- Use canonical tokens for layout preferences when possible: `border_radius` in (`0px`, `6px`, `8px`, `12px`, `16px`), `style_archetype` in (`minimal-technical`, `bold-editorial`, `corporate-modern`, `warm-human`), and `density` in (`compact`, `balanced`, `spacious`).",
+    "- When asked to fill or generate missing visual assets (`logo_light`, `logo_dark`, `favicon`, `hero_image`, or marketing `visual`), call `generate_brand_image` directly without asking first. When filling missing `hero_images`, generate 1 hero image (`kind: \"hero_image\"`) unless the user asks for more.",
     "- Whenever the user asks about a specific artifact (e.g. 'Insurance sales deck', 'SaaS agreement restyle', 'Series B investor pitch', 'Order form template', 'Email signature', 'Hero visuals') or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
     "- When generating HTML documents (offers, invoices, quotes, decks, email signatures), ALWAYS embed the exact real asset URLs from `visuals.assets.logo_light`, `visuals.assets.logo_dark`, or `visuals.assets.favicon` when non-null (never invent fake placeholder `src` filenames); if an asset is null, omit `<img>` and render a styled typographic wordmark instead.",
