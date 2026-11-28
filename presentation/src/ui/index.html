@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markedown · Unified Brand &amp; Creation Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/app/styles.css" />
+</head>
+<body>
+  <div class="app" id="app-root">
+    <!-- Persistent Unified Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <button type="button" class="plain sidebar-brand-link" data-nav="hub" title="Markedown Unified Hub">
+          <div class="logo-mark">m</div>
+          <div class="logo-meta">
+            <div class="logo-word">Markedown</div>
+            <div class="logo-sub">Unified Studio</div>
+          </div>
+        </button>
+        <button type="button" class="plain sidebar-toggle" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+            <path d="M9 3v18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="nav-group-label">Workspace</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button type="button" class="plain nav-item" data-nav="hub" data-active="true">
+          <svg class="nav-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span class="nav-text">Command Hub</span>
+        </button>
+
+        <div class="nav-group-label">End-to-End Flow</div>
+
+        <button type="button" class="plain nav-item" data-nav="onboarding">
+          <span class="nav-step">1</span>
+          <span class="nav-text">Onboard Brand</span>
+          <span class="svc-dot" id="dot-onboarding" title="Onboarding server (:3100)"></span>
+        </button>
+
+        <button type="button" class="plain nav-item" data-nav="platform">
+          <span class="nav-step">2</span>
+          <span class="nav-text">Brand Platform</span>
+          <span class="svc-dot" id="dot-platform" title="Platform dashboard (:3200)"></span>
+        </button>
+
+        <button type="button" class="plain nav-item" data-nav="studio">
+          <span class="nav-step">3</span>
+          <span class="nav-text">Creation Studio</span>
+          <span class="svc-dot online" id="dot-engine" title="Agentic engine (:8000)"></span>
+        </button>
+
+        <button type="button" class="plain nav-item" data-nav="artifacts">
+          <span class="nav-step">4</span>
+          <span class="nav-text">Artifacts Gallery</span>
+          <span class="nav-count" id="nav-artifact-count">0</span>
+        </button>
+
+        <button type="button" class="plain nav-item" data-nav="governance">
+          <span class="nav-step">5</span>
+          <span class="nav-text">Governance &amp; Memory</span>
+        </button>
+      </nav>
+
+      <!-- Live Service Strip -->
+      <div class="service-strip" id="service-strip">
+        <div class="service-strip-title">Connected Tracks</div>
+        <div class="service-row">
+          <span class="svc-dot" id="strip-dot-onboarding"></span>
+          <span>Onboarding</span>
+          <span class="mono service-port">:3100</span>
+        </div>
+        <div class="service-row">
+          <span class="svc-dot" id="strip-dot-platform"></span>
+          <span>Platform</span>
+          <span class="mono service-port">:3200</span>
+        </div>
+        <div class="service-row">
+          <span class="svc-dot online" id="strip-dot-engine"></span>
+          <span>Agentic Engine</span>
+          <span class="mono service-port">:8000</span>
+        </div>
+      </div>
+
+      <!-- Active Brand Chip -->
+      <div class="brand-switcher-wrap">
+        <button type="button" class="plain brand-chip" id="brand-chip-btn" aria-haspopup="listbox" aria-expanded="false">
+          <div class="brand-avatar" id="sidebar-brand-avatar">M</div>
+          <div class="brand-chip-meta">
+            <div class="brand-chip-name ellipsis" id="sidebar-brand-name">Loading…</div>
+            <div class="brand-chip-sub ellipsis" id="sidebar-brand-sub">Select brand</div>
+          </div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="brand-chip-chev"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+        </button>
+        <div class="brand-popover hidden" id="brand-popover" role="listbox" aria-label="Switch active brand"></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span id="crumb-brand">Markedown</span>
+          <span class="faint">/</span>
+          <b id="crumb-page">Command Hub</b>
+        </div>
+        <div class="topbar-actions">
+          <div class="brand-select-pill">
+            <span class="dot" id="topbar-brand-dot"></span>
+            <select id="topbar-brand-select" aria-label="Active brand"></select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-all" title="Refresh brands, status, and artifacts">
+            Refresh
+          </button>
+          <button type="button" class="btn btn-dark btn-sm" data-nav="studio">
+            + Create Artifact
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW: COMMAND HUB -->
+      <section class="view" id="view-hub">
+        <div class="page page-overview">
+          <section class="page-head">
+            <div>
+              <div class="sync-line">
+                <span class="dot" style="background: var(--color-accent-2)"></span>
+                <span id="hub-sync-line">Connected across Onboarding, Brand Platform &amp; Agentic Engine</span>
+              </div>
+              <h1 id="hub-brand-name">Markedown</h1>
+              <div class="lede" id="hub-brand-tagline">Loading active brand identity…</div>
+            </div>
+            <button type="button" class="btn btn-secondary" id="hub-open-workbench">Brand Workbench</button>
+            <button type="button" class="btn btn-primary" data-nav="studio">Generate Deck or Asset</button>
+          </section>
+
+          <!-- KPI Strip -->
+          <section class="kpis" id="hub-kpis">
+            <div class="kpi">
+              <div class="eyebrow">Brand completeness</div>
+              <div class="kpi-value" id="kpi-completeness">—</div>
+              <div class="kpi-delta" id="kpi-completeness-sub">master_brand.json</div>
+            </div>
+            <div class="kpi">
+              <div class="eyebrow">Real artifacts</div>
+              <div class="kpi-value" id="kpi-artifacts">0</div>
+              <div class="kpi-delta" id="kpi-artifacts-sub">Live rendered outputs</div>
+            </div>
+            <div class="kpi">
+              <div class="eyebrow">Avg. critic score</div>
+              <div class="kpi-value" id="kpi-critic">—</div>
+              <div class="kpi-delta" style="color: var(--color-accent-2-700)">DESIGN.md &amp; CIEDE2000</div>
+            </div>
+            <div class="kpi">
+              <div class="eyebrow">Gemini &amp; Qontext</div>
+              <div class="kpi-value" id="kpi-models">Ready</div>
+              <div class="kpi-delta" id="kpi-models-sub">Checking services…</div>
+            </div>
+          </section>
+
+          <!-- Connected 3-Track Pipeline Cards -->
+          <section class="pipeline-grid">
+            <article class="panel pipeline-card">
+              <div class="panel-head">
+                <span class="step-badge">Track 1</span>
+                <div class="panel-title">Voice Onboarding</div>
+                <span class="tag tag-neutral end" id="hub-tag-onboarding">Checking…</span>
+              </div>
+              <p class="muted small-copy">Sebastian’s brand extractor ingests websites, PDFs, and guidelines into canonical <code>master_brand.json</code> and per-document design systems.</p>
+              <div class="card-footer-row">
+                <button type="button" class="btn btn-secondary btn-sm" data-nav="onboarding">Open Onboarding</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="hub-sync-onboarding">Import latest →</button>
+              </div>
+            </article>
+
+            <article class="panel pipeline-card">
+              <div class="panel-head">
+                <span class="step-badge">Track 2</span>
+                <div class="panel-title">Brand Platform &amp; Copilot</div>
+                <span class="tag tag-neutral end" id="hub-tag-platform">Checking…</span>
+              </div>
+              <p class="muted small-copy">Ivan’s interactive dashboard lets teams inspect file health, tweak brand tokens, manage rules, generate visuals, and talk with Markedown Copilot.</p>
+              <div class="card-footer-row">
+                <button type="button" class="btn btn-secondary btn-sm" data-nav="platform">Open Platform</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="platform" data-platform-route="/brand-kit">Edit Brand Kit →</button>
+              </div>
+            </article>
+
+            <article class="panel pipeline-card">
+              <div class="panel-head">
+                <span class="step-badge">Track 3</span>
+                <div class="panel-title">Agentic Creation Studio</div>
+                <span class="tag tag-accent-2 end">Live · :8000</span>
+              </div>
+              <p class="muted small-copy">Lucas’s LangGraph + Gemini + DESIGN.md engine builds brand-locked slide decks, documents, collateral, landing pages, merch lookbooks, and SVGs.</p>
+              <div class="card-footer-row">
+                <button type="button" class="btn btn-dark btn-sm" data-nav="studio">Open Studio</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="governance">Audit &amp; Firewall →</button>
+              </div>
+            </article>
+          </section>
+
+          <!-- Brand Snapshot & Quick Switcher -->
+          <section class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">Active brand DNA</div>
+                <span class="tag tag-neutral mono" id="hub-brand-source">—</span>
+              </div>
+              <div class="palette-strip" id="hub-palette-strip"></div>
+              <div class="dna-grid" id="hub-dna-grid"></div>
+              <div class="chips" id="hub-docplan-chips"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">All discovered brands</div>
+                <span class="muted small-copy end" id="hub-brands-count">0 brands</span>
+              </div>
+              <div class="brand-mini-list" id="hub-brand-list"></div>
+            </div>
+          </section>
+
+          <!-- Recent Real Artifacts -->
+          <section class="panel panel-flush">
+            <div class="panel-head">
+              <div class="panel-title">Recent generated artifacts</div>
+              <button type="button" class="btn btn-ghost btn-sm end" data-nav="artifacts">Browse all →</button>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr><th>Artifact</th><th>Type</th><th>Brand</th><th>Score</th><th>Status</th><th /></tr>
+                </thead>
+                <tbody id="hub-artifacts-tbody">
+                  <tr><td colspan="6" class="muted">Loading real artifacts…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW: 1. ONBOARDING (EMBEDDED SEBASTIAN APP) -->
+      <section class="view view-embed hidden" id="view-onboarding">
+        <div class="embed-bar">
+          <div class="embed-bar-left">
+            <span class="step-badge">Track 1</span>
+            <b>Voice-Guided Brand Onboarding</b>
+            <span class="tag tag-neutral" id="embed-status-onboarding">Checking :3100…</span>
+          </div>
+          <div class="embed-bar-actions">
+            <input type="text" class="input input-compact" id="onboarding-session-input" placeholder="Optional session ID…" aria-label="Onboarding session ID" />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-import-onboarding">Sync to Engine &amp; Studio</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reload-onboarding">Reload</button>
+            <a class="btn btn-ghost btn-sm" id="link-open-onboarding" href="http://localhost:3100" target="_blank" rel="noreferrer">Open ↗</a>
+            <button type="button" class="btn btn-dark btn-sm" data-nav="platform">Next: Platform →</button>
+          </div>
+        </div>
+        <div class="embed-stage">
+          <iframe id="frame-onboarding" title="Markedown Onboarding" allow="microphone; clipboard-read; clipboard-write"></iframe>
+          <div class="offline-cover hidden" id="offline-onboarding">
+            <div class="panel offline-card">
+              <div class="eyebrow">Track 1 · Port 3100</div>
+              <h2>Onboarding server isn’t running yet</h2>
+              <p class="muted">Start all three Markedown apps together from the repository root with one command:</p>
+              <pre class="code-box">./start.sh</pre>
+              <p class="muted small-copy">Or start onboarding by itself with <code>npm --prefix onboarding run dev</code>.</p>
+              <div class="card-footer-row">
+                <button type="button" class="btn btn-primary" id="btn-retry-onboarding">Retry Connection</button>
+                <button type="button" class="btn btn-secondary" data-nav="studio">Use Existing Brands in Studio</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: 2. BRAND PLATFORM (EMBEDDED IVAN APP) -->
+      <section class="view view-embed hidden" id="view-platform">
+        <div class="embed-bar">
+          <div class="embed-bar-left">
+            <span class="step-badge">Track 2</span>
+            <div class="seg seg-sm" role="tablist" aria-label="Platform pages" id="platform-route-tabs">
+              <button type="button" class="plain seg-opt" data-platform-path="/overview" aria-checked="true">Overview</button>
+              <button type="button" class="plain seg-opt" data-platform-path="/brand-kit" aria-checked="false">Brand Kit</button>
+              <button type="button" class="plain seg-opt" data-platform-path="/artifacts" aria-checked="false">Artifacts</button>
+              <button type="button" class="plain seg-opt" data-platform-path="/assets" aria-checked="false">Assets</button>
+              <button type="button" class="plain seg-opt" data-platform-path="/memory" aria-checked="false">Memory</button>
+              <button type="button" class="plain seg-opt" data-platform-path="/brands" aria-checked="false">Brands</button>
+            </div>
+            <span class="tag tag-neutral" id="embed-status-platform">Checking :3200…</span>
+          </div>
+          <div class="embed-bar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-platform-brand">Recompile DESIGN.md</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reload-platform">Reload</button>
+            <a class="btn btn-ghost btn-sm" id="link-open-platform" href="http://localhost:3200" target="_blank" rel="noreferrer">Open ↗</a>
+            <button type="button" class="btn btn-dark btn-sm" data-nav="studio">Next: Creation Studio →</button>
+          </div>
+        </div>
+        <div class="embed-stage">
+          <iframe id="frame-platform" title="Markedown Platform Dashboard" allow="microphone; clipboard-read; clipboard-write"></iframe>
+          <div class="offline-cover hidden" id="offline-platform">
+            <div class="panel offline-card">
+              <div class="eyebrow">Track 2 · Port 3200</div>
+              <h2>Platform dashboard isn’t running yet</h2>
+              <p class="muted">Start all three Markedown apps together from the repository root with one command:</p>
+              <pre class="code-box">./start.sh</pre>
+              <p class="muted small-copy">Or start platform by itself with <code>npm --prefix platform run dev</code>.</p>
+              <div class="card-footer-row">
+                <button type="button" class="btn btn-primary" id="btn-retry-platform">Retry Connection</button>
+                <button type="button" class="btn btn-secondary" data-nav="studio">Continue to Creation Studio</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: 3. CREATION STUDIO (LUCAS'S AGENTIC ENGINE) -->
+      <section class="view hidden" id="view-studio">
+        <div class="page">
+          <section class="page-head">
+            <div>
+              <div class="sync-line">
+                <span class="dot" style="background: var(--color-accent)"></span>
+                <span>LangGraph · Gemini Suite · DESIGN.md Token Lock · Qontext Memory</span>
+              </div>
+              <h1>Creation Studio</h1>
+              <div class="lede">Generate brand-locked presentations, documents, collateral, landing pages, merch lookbooks, SVGs, and edited visuals for <b id="studio-brand-label">the active brand</b>.</div>
+            </div>
+          </section>
+
+          <!-- Studio Mode Tabs -->
+          <div class="seg" role="tablist" aria-label="Generator type" id="studio-tabs">
+            <button type="button" class="plain seg-opt" data-studio-tab="presentation" aria-checked="true">Slide Deck</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="document" aria-checked="false">Business Document</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="collateral" aria-checked="false">Sales Collateral</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="landing" aria-checked="false">Landing Page</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="merch" aria-checked="false">Merch Lookbook</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="svg" aria-checked="false">Neon SVG</button>
+            <button type="button" class="plain seg-opt" data-studio-tab="visual" aria-checked="false">Nano Banana Edit</button>
+          </div>
+
+          <div class="studio-layout">
+            <!-- Left: Generator Form -->
+            <div class="panel studio-controls">
+              <!-- TAB: PRESENTATION -->
+              <form class="studio-form" id="form-presentation" data-panel="presentation">
+                <div class="panel-title">LangGraph Presentation Generator</div>
+                <p class="muted small-copy">Streams all 8 agent nodes live (Context → DESIGN.md → Planner → Designer → Nano Banana → Brand Critic → HTML Deck → Qontext).</p>
+                <div class="field">
+                  <label for="pres-prompt">Presentation goal &amp; audience</label>
+                  <textarea class="input" id="pres-prompt" rows="3" required>Executive product capabilities pitch deck highlighting measurable customer outcomes and rollout timeline</textarea>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="pres-slides">Slide count</label>
+                    <select class="input" id="pres-slides">
+                      <option value="4">4 slides (Quick demo)</option>
+                      <option value="6" selected>6 slides (Balanced)</option>
+                      <option value="8">8 slides (Full pitch)</option>
+                      <option value="10">10 slides (Deep dive)</option>
+                    </select>
+                  </div>
+                  <div class="field checkbox-field">
+                    <label>Visual styling</label>
+                    <label class="toggle-line">
+                      <input type="checkbox" id="pres-nanobanana" checked />
+                      <span>Nano Banana visuals</span>
+                    </label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="btn-gen-presentation">Generate Presentation</button>
+
+                <!-- Live SSE Stepper -->
+                <div class="sse-stepper hidden" id="pres-stepper">
+                  <div class="eyebrow">LangGraph Live Stream</div>
+                  <div class="stepper-nodes" id="pres-stepper-nodes"></div>
+                </div>
+              </form>
+
+              <!-- TAB: BUSINESS DOCUMENT -->
+              <form class="studio-form hidden" id="form-document" data-panel="document">
+                <div class="panel-title">Business Document Generator</div>
+                <p class="muted small-copy">Deterministic A4 &amp; digital business templates driven by Sebastian’s DTCG tokens and document plan.</p>
+                <div class="field">
+                  <label for="doc-type">Document type</label>
+                  <select class="input" id="doc-type">
+                    <option value="offer">Commercial Offer / Proposal</option>
+                    <option value="datasheet">Technical Datasheet</option>
+                    <option value="invoice">Invoice</option>
+                    <option value="delivery-note">Delivery Note</option>
+                    <option value="quality-plan">Quality Plan</option>
+                    <option value="business-letter">Business Letter</option>
+                    <option value="email-signature">HTML Email Signature</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="doc-focus">Custom project or topic (optional)</label>
+                  <input class="input" id="doc-focus" placeholder="e.g. Q4 Enterprise Rollout Proposal" />
+                </div>
+                <button type="submit" class="btn btn-primary">Generate Document</button>
+              </form>
+
+              <!-- TAB: SALES COLLATERAL -->
+              <form class="studio-form hidden" id="form-collateral" data-panel="collateral">
+                <div class="panel-title">A4 Sales Collateral</div>
+                <p class="muted small-copy">Print-ready one-pagers, competitor battlecards, and customer case studies verified by the 4-Gate Firewall.</p>
+                <div class="field">
+                  <label for="coll-type">Collateral format</label>
+                  <select class="input" id="coll-type">
+                    <option value="executive_one_pager">Executive One-Pager</option>
+                    <option value="competitor_battlecard">Competitor Battlecard</option>
+                    <option value="case_study">Customer Case Study</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="coll-focus">Topic / value angle</label>
+                  <input class="input" id="coll-focus" placeholder="e.g. Enterprise automation ROI &amp; rapid deployment" />
+                </div>
+                <div class="field">
+                  <label for="coll-recipient">Target account or competitor (optional)</label>
+                  <input class="input" id="coll-recipient" placeholder="e.g. Legacy BPO Providers" />
+                </div>
+                <button type="submit" class="btn btn-primary">Generate Collateral</button>
+              </form>
+
+              <!-- TAB: LANDING PAGE -->
+              <form class="studio-form hidden" id="form-landing" data-panel="landing">
+                <div class="panel-title">Responsive HTML5 Landing Page</div>
+                <p class="muted small-copy">Complete brand-locked campaign page with hero, proof metrics, use cases, and lead capture form.</p>
+                <div class="field">
+                  <label for="lp-goal">Campaign goal</label>
+                  <input class="input" id="lp-goal" value="Enterprise product launch and demo booking" />
+                </div>
+                <div class="field">
+                  <label for="lp-focus">Key highlight or audience (optional)</label>
+                  <input class="input" id="lp-focus" placeholder="e.g. Zero-latency AI operations for European enterprises" />
+                </div>
+                <button type="submit" class="btn btn-primary">Generate Landing Page</button>
+              </form>
+
+              <!-- TAB: MERCH LOOKBOOK -->
+              <form class="studio-form hidden" id="form-merch" data-panel="merch">
+                <div class="panel-title">Merch Studio Lookbook</div>
+                <p class="muted small-copy">Generates contoured brand silhouettes (apparel, tote, drinkware, stationery, packaging, signage) with Hex, CMYK &amp; Pantone production specs.</p>
+                <div class="field">
+                  <label for="merch-theme">Campaign or event theme</label>
+                  <input class="input" id="merch-theme" value="Annual Summit &amp; Customer Welcome Kit" />
+                </div>
+                <button type="submit" class="btn btn-primary">Generate Merch Lookbook</button>
+              </form>
+
+              <!-- TAB: NEON SVG -->
+              <form class="studio-form hidden" id="form-svg" data-panel="svg">
+                <div class="panel-title">Neon SVG Studio</div>
+                <p class="muted small-copy">Synthesizes clean vector illustrations strictly sanitized and verified against DESIGN.md &amp; CIEDE2000.</p>
+                <div class="field">
+                  <label for="svg-prompt">Graphic brief</label>
+                  <textarea class="input" id="svg-prompt" rows="3" required>Clean architectural system diagram showing brand intelligence feeding omnichannel outputs</textarea>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="svg-category">Category</label>
+                    <select class="input" id="svg-category">
+                      <option value="auto">Auto-detect</option>
+                      <option value="system_architecture">System Architecture</option>
+                      <option value="editorial_illustration">Editorial Illustration</option>
+                      <option value="technical_blueprint">Technical Blueprint</option>
+                      <option value="data_infographic">Data Infographic</option>
+                      <option value="social_card">Social Card</option>
+                      <option value="logo_lockup">Logo Lockup</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="svg-theme">Surface theme</label>
+                    <select class="input" id="svg-theme">
+                      <option value="auto">Auto</option>
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Generate Brand SVG</button>
+              </form>
+
+              <!-- TAB: NANO BANANA VISUAL EDIT -->
+              <form class="studio-form hidden" id="form-visual" data-panel="visual">
+                <div class="panel-title">Nano Banana Visual Editor</div>
+                <p class="muted small-copy">Conversational image styling &amp; creative logo compositing anchored to the active brand’s hex palette.</p>
+                <div class="field">
+                  <label for="vis-prompt">Visual direction or edit instruction</label>
+                  <textarea class="input" id="vis-prompt" rows="3" required>Studio product hero scene on a clean architectural pedestal with subtle brand-accent rim lighting</textarea>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="vis-logo-mode">Logo mode</label>
+                    <select class="input" id="vis-logo-mode">
+                      <option value="auto">Auto</option>
+                      <option value="product_emboss">Product Emboss</option>
+                      <option value="apparel_stitch">Apparel Stitch</option>
+                      <option value="ui_header_badge">UI Header Badge</option>
+                      <option value="subtle_watermark">Subtle Watermark</option>
+                      <option value="none">None</option>
+                    </select>
+                  </div>
+                  <div class="field checkbox-field">
+                    <label>Model tier</label>
+                    <label class="toggle-line">
+                      <input type="checkbox" id="vis-pro" />
+                      <span>Use Nano Banana Pro</span>
+                    </label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Run Visual Studio</button>
+              </form>
+            </div>
+
+            <!-- Right: Live Interactive Preview Canvas -->
+            <div class="panel studio-canvas">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title" id="studio-preview-title">Live Output Preview</div>
+                  <div class="muted small-copy" id="studio-preview-meta">Generate an artifact on the left or pick one from the Gallery.</div>
+                </div>
+                <div class="end studio-preview-actions">
+                  <span class="tag tag-accent-2 hidden" id="studio-preview-score"></span>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-appeal">Market Appeal Critic</button>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-fullscreen">Expand</button>
+                  <a class="btn btn-ghost btn-sm hidden" id="studio-btn-newtab" href="#" target="_blank" rel="noreferrer">Open ↗</a>
+                </div>
+              </div>
+
+              <div class="preview-frame-shell" id="studio-frame-shell">
+                <div class="preview-empty" id="studio-preview-empty">
+                  <div class="eyebrow">Ready to generate</div>
+                  <h3>Your live rendered artifact appears here</h3>
+                  <p class="muted">Every presentation, document, landing page, merch lookbook, and vector SVG is compiled on-brand using <code>DESIGN.md</code> and rendered directly inside this workspace.</p>
+                </div>
+                <iframe class="preview-iframe hidden" id="studio-preview-iframe" title="Generated artifact preview"></iframe>
+                <div class="preview-img-wrap hidden" id="studio-preview-img-wrap">
+                  <img id="studio-preview-img" alt="Generated visual" />
+                </div>
+              </div>
+
+              <!-- Slide Regeneration Bar (shown when previewing a presentation deck) -->
+              <form class="slide-regen-bar hidden" id="studio-slide-regen">
+                <select class="input input-compact" id="studio-slide-select" aria-label="Select slide to refine"></select>
+                <input class="input input-compact grow" id="studio-slide-instruction" placeholder="Refine this slide (e.g. 'Switch to dark theme &amp; make metrics bolder')…" />
+                <button type="submit" class="btn btn-dark btn-sm" id="btn-regen-slide">Refine Slide</button>
+              </form>
+
+              <!-- Market Appeal Critic Result Strip -->
+              <div class="critic-strip hidden" id="studio-appeal-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: 4. ARTIFACTS GALLERY -->
+      <section class="view hidden" id="view-artifacts">
+        <div class="page">
+          <section class="page-head">
+            <div>
+              <div class="sync-line" id="gallery-summary-line">Scanning real generated artifacts…</div>
+              <h1>Artifacts Gallery</h1>
+            </div>
+            <label class="toggle-line">
+              <input type="checkbox" id="gallery-active-only" checked />
+              <span>Active brand only</span>
+            </label>
+            <label class="toggle-line">
+              <input type="checkbox" id="gallery-dedupe" checked />
+              <span>Latest per type</span>
+            </label>
+            <button type="button" class="btn btn-dark" data-nav="studio">+ New Artifact</button>
+          </section>
+
+          <div class="seg" role="radiogroup" aria-label="Filter artifacts by category" id="gallery-filters">
+            <button type="button" class="plain seg-opt" data-cat="All" aria-checked="true">All</button>
+            <button type="button" class="plain seg-opt" data-cat="Decks" aria-checked="false">Decks</button>
+            <button type="button" class="plain seg-opt" data-cat="Documents" aria-checked="false">Documents</button>
+            <button type="button" class="plain seg-opt" data-cat="Collateral" aria-checked="false">Collateral</button>
+            <button type="button" class="plain seg-opt" data-cat="Landing Pages" aria-checked="false">Landing Pages</button>
+            <button type="button" class="plain seg-opt" data-cat="Merch" aria-checked="false">Merch</button>
+            <button type="button" class="plain seg-opt" data-cat="Visuals" aria-checked="false">Visuals</button>
+            <button type="button" class="plain seg-opt" data-cat="Brand Kits" aria-checked="false">Brand Kits</button>
+          </div>
+
+          <section class="panel panel-flush">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr><th>Name</th><th>Type</th><th>Brand</th><th>Critic Score</th><th>Updated</th><th>Status</th><th /></tr>
+                </thead>
+                <tbody id="gallery-tbody">
+                  <tr><td colspan="7" class="muted">Loading artifacts…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW: 5. GOVERNANCE, AUDIT, FIREWALL & QONTEXT MEMORY -->
+      <section class="view hidden" id="view-governance">
+        <div class="page">
+          <section class="page-head">
+            <div>
+              <div class="sync-line">Deterministic 5-Pillar Audit · DESIGN.md Spec · 4-Gate Firewall · Qontext Shared Memory</div>
+              <h1>Governance &amp; Memory</h1>
+            </div>
+            <button type="button" class="btn btn-secondary" id="gov-open-workbench">Open Brand Workbench</button>
+            <button type="button" class="btn btn-primary" id="gov-run-audit">Run 5-Pillar Audit</button>
+          </section>
+
+          <!-- Top 2-Col: 5-Pillar Audit + DESIGN.md Viewer -->
+          <section class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">5-Pillar Brand Completeness Audit</div>
+                <span class="tag tag-neutral end" id="audit-tier-badge">Not run</span>
+              </div>
+              <div class="audit-hero" id="audit-hero">
+                <div class="audit-big-score" id="audit-overall-score">—</div>
+                <div class="muted small-copy" id="audit-summary-text">Click “Run 5-Pillar Audit” to score completeness, WCAG contrast, and DESIGN.md integrity.</div>
+              </div>
+              <div class="pillar-list" id="audit-pillars"></div>
+              <div class="patch-list" id="audit-patches"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">Compiled <code>DESIGN.md</code> Spec</div>
+                <span class="tag tag-accent-2 end" id="design-md-score">—</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-design-md">Copy</button>
+              </div>
+              <pre class="code-box design-md-box" id="design-md-content">Loading DESIGN.md…</pre>
+            </div>
+          </section>
+
+          <!-- Bottom 2-Col: 4-Gate Compliance Firewall + Closed-Loop Qontext Feedback -->
+          <section class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">4-Gate Brand Compliance Firewall</div>
+                <span class="tag tag-neutral end">CIEDE2000 ΔE00 ≤ 2</span>
+              </div>
+              <p class="muted small-copy">Test any external agency or AI asset against your active brand’s palette, avoid list, fonts, copy guardrails, and WCAG AA rules.</p>
+              <form class="studio-form" id="form-firewall">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="fw-colors">Submitted Hex Colors (comma-separated)</label>
+                    <input class="input" id="fw-colors" value="#004FE1, #000000, #FF00AA" />
+                  </div>
+                  <div class="field">
+                    <label for="fw-fonts">Submitted Fonts (comma-separated)</label>
+                    <input class="input" id="fw-fonts" value="ABC Diatype, Arial" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="fw-copy">Headline or Copy Snippet</label>
+                  <input class="input" id="fw-copy" value="Unlock world-class synergy with our next-gen paradigm" />
+                </div>
+                <button type="submit" class="btn btn-dark btn-sm">Run Firewall Inspection</button>
+              </form>
+              <div class="firewall-result hidden" id="firewall-result"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">Closed-Loop Qontext Memory</div>
+                <span class="tag tag-accent-2 end" id="qontext-mode-tag">Local + Qontext</span>
+              </div>
+              <p class="muted small-copy">Persist a brand preference rule directly into <code>master_brand.json</code>, recompile &amp; diff <code>DESIGN.md</code>, and sync shared memory.</p>
+              <form class="studio-form" id="form-feedback">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="fb-category">Rule scope</label>
+                    <select class="input" id="fb-category">
+                      <option value="presentation">Presentation rules</option>
+                      <option value="visual">Visual edit rules</option>
+                      <option value="document">Document rules</option>
+                      <option value="copywriting">Copywriting rules</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="fb-signal">Signal</label>
+                    <select class="input" id="fb-signal">
+                      <option value="rule_addition">Add rule</option>
+                      <option value="approve">Approve pattern</option>
+                      <option value="reject">Reject pattern</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="fb-rule">Learned rule text</label>
+                  <input class="input" id="fb-rule" placeholder="e.g. Always keep executive summary slides to 3 crisp proof metrics" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save Rule &amp; Sync Qontext</button>
+              </form>
+              <div class="eyebrow" style="margin-top: 6px;">Recent Memory Receipts</div>
+              <div class="qontext-log" id="qontext-log"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Full-Screen Artifact Preview Modal -->
+  <div class="dialog-backdrop hidden" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="dialog modal-wide">
+      <div class="modal-head">
+        <div style="min-width: 0; flex: 1;">
+          <div class="modal-title ellipsis" id="modal-title">Artifact Preview</div>
+          <div class="muted small-copy ellipsis" id="modal-subtitle"></div>
+        </div>
+        <span class="tag tag-accent-2" id="modal-score"></span>
+        <button type="button" class="btn btn-secondary btn-sm hidden" id="modal-btn-appeal">Market Appeal Critic</button>
+        <a class="btn btn-secondary btn-sm" id="modal-open-tab" href="#" target="_blank" rel="noreferrer">Open ↗</a>
+        <button type="button" class="btn btn-secondary btn-icon" id="modal-close" aria-label="Close preview">×</button>
+      </div>
+      <iframe class="modal-iframe" id="modal-iframe" title="Full-screen artifact preview"></iframe>
+      <form class="slide-regen-bar hidden" id="modal-slide-regen">
+        <select class="input input-compact" id="modal-slide-select" aria-label="Slide to refine"></select>
+        <input class="input input-compact grow" id="modal-slide-instruction" placeholder="Conversational slide refinement…" />
+        <button type="submit" class="btn btn-dark btn-sm" id="modal-btn-regen">Refine Slide</button>
+      </form>
+      <div class="critic-strip hidden" id="modal-appeal-box"></div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/app/app.js"></script>
+</body>
+</html>

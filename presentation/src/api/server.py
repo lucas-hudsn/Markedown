@@ -21,7 +21,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -44,6 +44,10 @@ try:
     from src.api.holistic_router import router as holistic_router
 except ImportError:
     holistic_router = None
+try:
+    from src.api.workspace_router import router as workspace_router
+except ImportError:
+    workspace_router = None
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
     ONBOARDING_EXAMPLE_BRAND_PATH,
@@ -128,9 +132,23 @@ async def file_not_found_exception_handler(request: Request, exc: FileNotFoundEr
 
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(DEFAULT_OUTPUT_DIR)), name="outputs")
+UI_DIR = Path(__file__).resolve().parents[1] / "ui"
+UI_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/app", StaticFiles(directory=str(UI_DIR)), name="unified_ui")
 app.include_router(phase2_router)
 if holistic_router is not None:
     app.include_router(holistic_router)
+if workspace_router is not None:
+    app.include_router(workspace_router)
+
+
+@app.get("/", include_in_schema=False)
+def serve_unified_app() -> FileResponse:
+    """Serve the streamlined Unified Markedown App connecting Onboarding, Platform, and Creation Studio."""
+    index_file = UI_DIR / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(status_code=404, detail="Unified app frontend not found.")
+    return FileResponse(index_file, media_type="text/html; charset=utf-8")
 
 NODE_PROGRESS_LABELS: dict[str, str] = {
     "load_brand_context": "Loading master_brand.json & querying Qontext memory...",
@@ -188,6 +206,10 @@ class RegenerateSlideRequest(BaseModel):
         default=True,
         description="Whether to record this preference in Qontext artifact memory",
     )
+    brand_path: str | None = Field(
+        default=None,
+        description="Optional override path to master_brand.json",
+    )
 
 
 class VisualEditRequest(BaseModel):
@@ -216,6 +238,10 @@ class VisualEditRequest(BaseModel):
     save_as_visual_rule: bool = Field(
         default=False,
         description="If true, appends the instruction to `learned_preferences.visual_edit_rules`",
+    )
+    brand_path: str | None = Field(
+        default=None,
+        description="Optional override path to master_brand.json",
     )
 
 
@@ -664,7 +690,7 @@ def regenerate_slide_endpoint(
     """Regenerate a single slide given user feedback, re-render, and re-lint against `DESIGN.md`."""
     safe_slide_id = validate_safe_slug(slide_id, "slide_id")
     deck, _ = _load_target_deck(request.deck_id)
-    brand = load_brand()
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
 
     target_idx: int | None = None
     for idx, s in enumerate(deck.slides):
@@ -718,7 +744,7 @@ def regenerate_slide_endpoint(
 @app.post("/api/edit/visual")
 def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
     """Dedicated Nano Banana 2 / Pro endpoint for conversational image & product edits."""
-    brand = load_brand()
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
     result = edit_visual_asset(
         brand=brand,
         prompt=request.prompt,
