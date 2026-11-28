@@ -108,13 +108,49 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
   const [scopes, setScopes] = useState<Record<string, boolean>>(() => Object.fromEntries(SCOPES.map((s) => [s, true])));
   const [activity, setActivity] = useState<ActivityEntry[]>(() => seedActivity(brand));
   const [messages, setMessages] = useState<Message[]>(() => [greeting(brand)]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [paused, setPaused] = useState<Record<number, boolean>>({});
   const [generated, setGenerated] = useState<GeneratedVisual[]>([]);
   const [fileRuleCount] = useState(brand.learned_preferences.presentation_rules.length);
 
+  const chatStorageKey = `markedown:chat:${brand.brand_id}`;
+
   useEffect(() => {
     if (window.innerWidth < 1100) setChatOpen(false);
   }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(chatStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Message[];
+        if (Array.isArray(parsed) && parsed.length > 0) setMessages(parsed);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setHistoryLoaded(true);
+    }
+  }, [chatStorageKey]);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    try {
+      window.localStorage.setItem(chatStorageKey, JSON.stringify(messages.slice(-50)));
+    } catch {
+      // Ignore quota/storage errors
+    }
+  }, [chatStorageKey, historyLoaded, messages]);
+
+  const clearChat = () => {
+    const fresh = [greeting(view)];
+    setMessages(fresh);
+    try {
+      window.localStorage.removeItem(chatStorageKey);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const view = useMemo(() => applyPending(brand, pending), [brand, pending]);
   const health = useMemo(() => fileHealth(brand, pending), [brand, pending]);
@@ -397,6 +433,7 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
           draft={draft}
           onDraft={setDraft}
           onAsk={ask}
+          onClear={clearChat}
           onCollapse={() => setChatOpen(false)}
           overlay={narrow}
         />

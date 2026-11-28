@@ -84,11 +84,12 @@ interface Props {
   draft: string;
   onDraft: (v: string) => void;
   onAsk: (q: string) => void;
+  onClear: () => void;
   onCollapse: () => void;
   overlay: boolean;
 }
 
-export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggleScope, draft, onDraft, onAsk, onCollapse, overlay }: Props) {
+export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggleScope, draft, onDraft, onAsk, onClear, onCollapse, overlay }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const busy = thinking !== null;
 
@@ -107,6 +108,9 @@ export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggle
           <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
           <div className="muted" style={{ fontSize: 11 }}>Brand Advisor · {modelLabel}</div>
         </div>
+        {messages.length > 1 && (
+          <button className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
+        )}
         <button className="btn btn-secondary btn-icon" title="Collapse" onClick={onCollapse}>›</button>
       </div>
 
