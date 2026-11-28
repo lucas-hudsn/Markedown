@@ -24,7 +24,7 @@ export function ReviewDialog({ pending, onRevert, onClose, onPublish }: ReviewPr
     <Backdrop onClose={onClose} width={620}>
       <div className="dialog-title">Review changes</div>
       <div className="muted" style={{ fontSize: 13, marginTop: -8 }}>
-        Publishing writes to master_brand.json, syncs Qontext and marks these fields as confirmed. Future generations use the new values.
+        Publishing writes to master_brand.json and marks these fields as confirmed. Future generations use the new values.
       </div>
       <div className="divided" style={{ maxHeight: "50vh", overflow: "auto" }}>
         {Object.entries(pending).map(([path, d]) => {
@@ -63,7 +63,7 @@ export function ReviewDialog({ pending, onRevert, onClose, onPublish }: ReviewPr
       </div>
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={onClose}>Keep editing</button>
-        <button className="btn btn-dark" onClick={onPublish}>Publish to Qontext</button>
+        <button className="btn btn-dark" onClick={onPublish}>Publish changes</button>
       </div>
     </Backdrop>
   );

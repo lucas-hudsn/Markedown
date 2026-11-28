@@ -32,7 +32,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
     <div className="page" data-screen-label="Memory">
       <section className="page-head">
         <div>
-          <div className="sync-line">What every agent remembers about {brand.identity.name} · synced to Qontext</div>
+          <div className="sync-line">What every agent remembers about {brand.identity.name} · stored in master_brand.json</div>
           <h1>Memory</h1>
         </div>
         <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={addRule}>Add rule</button>

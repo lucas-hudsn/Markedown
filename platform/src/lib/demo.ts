@@ -152,7 +152,7 @@ export function seedActivity(b: MasterBrand): ActivityEntry[] {
     { time: t, agent: "Brand Extractor", text: `built master_brand.json from ${src.length} sources (${web} web, ${pdf} PDF).`, tone: "neutral" },
   ];
   if (avoid.length) {
-    out.push({ time: t, agent: "Qontext", text: `stored ${avoid.length} rule${avoid.length > 1 ? "s" : ""}: ${avoid.map((a) => `avoid ${a}`).join(", ")}.`, tone: "sage" });
+    out.push({ time: t, agent: "Brand Memory", text: `stored ${avoid.length} rule${avoid.length > 1 ? "s" : ""}: ${avoid.map((a) => `avoid ${a}`).join(", ")}.`, tone: "sage" });
   }
   out.push(
     { time: "13:40", agent: "Brand Critic", text: "flagged an off-brand font in the SaaS agreement restyle.", tone: "accent" },
