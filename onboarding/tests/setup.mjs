@@ -11,6 +11,9 @@ process.env.ONBOARDING_MEMORY_FALLBACK = "1";
 process.env.FIRECRAWL_MOCK = "true";
 process.env.FEATURE_BRAND_IMPORT = "true";
 delete process.env.FIRECRAWL_API_KEY;
+// the social import: recordings only (fixtures/instagram), and no Apify key under any of its names
+process.env.APIFY_MOCK = "true";
+for (const name of ["APIFY_API_KEY", "APIFY_TOKEN", "APIFY_API_TOKEN", "APIFY_INSTAGRAM_ACTOR"]) delete process.env[name];
 
 globalThis.fetch = async (input) => {
   throw new Error(`tests must not use the network (tried ${typeof input === "string" ? input : (input?.url ?? input)})`);

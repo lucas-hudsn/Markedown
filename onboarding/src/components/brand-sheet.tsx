@@ -35,6 +35,9 @@ type MasterBrand = {
     open_questions?: number;
     parked_questions?: { question: string; options: string[] }[];
     rule_candidates?: { statement: string; about?: string; source?: string }[];
+    // what the owner marked unsure under "Rules your guide states": listed for review, counted nowhere
+    rules_to_review?: { statement: string }[];
+    voice_to_review?: { kind: string; words: string[] }[];
     companions?: { contrast?: { pair: string; ratio: number; passes_aa: boolean }[] };
     shape?: { box_radius: string | null; button_radius: string | null; main_button: { fill: string | null; text: string | null } | null } | null;
     document_plan?: { id: string; label: string; has_example: boolean }[];
@@ -48,6 +51,7 @@ const WHERE: Record<string, string> = {
   confirmed: "confirmed by you",
   declared: "stated in writing in your sources",
   measured: "measured in your files and pages",
+  social_profile: "counted in your Instagram pictures, approximate, not yet confirmed",
   css_variable: "named in your website's stylesheet",
   picked_by_model: "picked by a local model, not yet confirmed",
   guide_text: "in the words of your brand guide, not yet confirmed",
@@ -248,6 +252,12 @@ export function BrandSheet({ session }: { session: Session }) {
             under &ldquo;Rules your guide states&rdquo;.
           </p>
         )}
+        {(o.voice_to_review?.length ?? 0) > 0 && (
+          <p className="hint">
+            Marked unsure, not part of your voice: {o.voice_to_review!.map((v) => (v.kind === "tone" ? `the tone ${v.words.map((w) => `“${w}”`).join(", ")}` : "a sentence about who you speak to")).join(" · ")}. Decide
+            under &ldquo;Rules your guide states&rdquo; whenever you can.
+          </p>
+        )}
         {!id.tagline && otherHeadlines.length > 0 && (
           <p className="hint">
             Not taken as your tagline: {otherHeadlines.map((h) => `“${h.text}” (${h.read_as === "unknown" ? "not checked" : `reads as ${h.read_as === "news" ? "news" : h.read_as === "offer" ? "an offer" : "something else"}`})`).join(" · ")}.
@@ -275,6 +285,11 @@ export function BrandSheet({ session }: { session: Session }) {
         {(o.rule_candidates?.length ?? 0) > 0 && (
           <p className="hint">
             {o.rule_candidates!.length} more {o.rule_candidates!.length === 1 ? "rule" : "rules"} found in your brand guide {o.rule_candidates!.length === 1 ? "waits" : "wait"} for your OK.
+          </p>
+        )}
+        {(o.rules_to_review?.length ?? 0) > 0 && (
+          <p className="hint">
+            Marked unsure by you: {o.rules_to_review!.length} {o.rules_to_review!.length === 1 ? "sentence" : "sentences"} from your brand guide. Kept for review, not counted as {o.rules_to_review!.length === 1 ? "a rule" : "rules"}.
           </p>
         )}
         {(o.shape?.button_radius || o.shape?.box_radius || brand.visuals.layout_preferences.border_radius) && (

@@ -3,6 +3,8 @@ import { chPing } from "@/lib/clickhouse";
 import { config, type ModelProvider } from "@/lib/config";
 import { listExampleSets, loadExampleSet } from "@/lib/engine";
 import { bad, json } from "@/lib/http";
+import { recordedHandles } from "@/lib/social/apify";
+import { apifyKey, apifyMock } from "@/lib/social/config";
 import { geminiHealth, loadModelProvider, setModelProvider, sparkHealth } from "@/lib/spark";
 import type { Health } from "@/lib/types";
 
@@ -22,6 +24,8 @@ async function buildHealth(): Promise<Health> {
     master_brand_path: null,
     design_systems_path: null,
     brand_import: { enabled: brandImportEnabled(), mode: firecrawlMock() ? "mock" : "live", key: !!firecrawlApiKey() },
+    // whether a key is set, never the key; and the profile names that can be read without one
+    social: { key: !!apifyKey(), mode: apifyMock() ? "mock" : "live", recorded: await recordedHandles() },
     example: set
       ? {
           name: set.name,

@@ -210,6 +210,8 @@ function mapStatus(s: string | undefined, leader?: Token): { status: Status | nu
       return { status: "measured", extra: { needs_confirmation: true, note: "Named by a variable in the website's stylesheet; a hint, not a statement of the brand." }, v1: s };
     case "picked_by_model": // code cropped it, a local vision model chose among the crops
       return { status: "measured", extra: { needs_confirmation: true, note: "Cropped by code; a local vision model chose it among the candidates. Not confirmed by a person." }, v1: s };
+    case "social_profile": // counted in the pictures of a social profile's posts and seen nowhere else
+      return { status: "measured", extra: { needs_confirmation: true, note: "Counted in the pictures of an Instagram profile: approximate." }, v1: s };
     case "guide_text": // words copied from a guide by code; a model only pointed at them
       return { status: "declared", extra: { needs_confirmation: true, note: "Copied word for word from a brand guide by code; a local model only pointed at the sentence." }, v1: s };
     case "derived":
@@ -986,7 +988,9 @@ function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
 function buildAssets(v1: V1, session: Session): Node {
   // the same order v1 uses to fill logo_light and logo_dark: the website first, then a guide; a model's pick before code's
   const typeOf = (f: Session["files"][number]) => f.labels[0]?.doc_type ?? "";
-  const rank = (f: Session["files"][number]) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3);
+  // a crop behind a cookie banner and a social profile's picture come last, as in v1's fileRank
+  const rank = (f: Session["files"][number]) =>
+    (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
   const logos = session.files
     .filter((f) => f.logo)
     .sort((a, b) => rank(a) - rank(b))
@@ -1094,8 +1098,10 @@ const TOKEN_V2: Record<string, string> = {
 /** The session's rules with the check spelled out, plus one computed rule per text-on-fill pair that holds. */
 function buildRules(session: Session, c: Colors): Node[] {
   const everywhere = { doc_types: ["*"], medium: ["*"] };
-  // a voice fact the owner confirmed is part of the voice, not a rule of its own
-  const own = session.rules.filter((r) => !r.check_spec.voice).map((r, i) => {
+  // a voice fact the owner confirmed is part of the voice, not a rule of its own.
+  // A rule the owner marked unsure is not listed here at all: the schema has no status for it, and "candidate"
+  // would hide that a person looked at it and could not vouch for it. It is in onboarding.rules_to_review.
+  const own = session.rules.filter((r) => !r.check_spec.voice && r.status !== "unsure").map((r, i) => {
     const { type: was, ...spec } = r.check_spec as { type?: unknown; token?: unknown } & Record<string, unknown>;
     const v1Type = typeof was === "string" ? was : "";
     // a sentence copied from a guide has no exact check yet: a person, then a judge, reads it
