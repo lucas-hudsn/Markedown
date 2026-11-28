@@ -62,4 +62,15 @@ console.log(`\nwrote ${path.relative(root, out)}/master_brand.json, brand-file.j
   await fs.writeFile(path.join(dsDir, "index.json"), JSON.stringify(all.index, null, 2) + "\n");
   for (const [id, doc] of Object.entries(all.documents)) await fs.writeFile(path.join(dsDir, `${id}.json`), JSON.stringify(doc, null, 2) + "\n");
   console.log(`wrote ${path.relative(root, dsDir)}/: index.json and ${all.index.count} design systems`);
+
+  // The same as DESIGN.md (google-labs-code/design.md): one for the brand, one per document.
+  const mdDir = path.join(out, "design-md");
+  await fs.rm(mdDir, { recursive: true, force: true });
+  await fs.mkdir(mdDir, { recursive: true });
+  await fs.writeFile(path.join(mdDir, "DESIGN.md"), await (await fetch(`${base}/api/design-md?sessionId=${sessionId}`)).text());
+  for (const id of Object.keys(all.documents)) {
+    await fs.mkdir(path.join(mdDir, id), { recursive: true });
+    await fs.writeFile(path.join(mdDir, id, "DESIGN.md"), await (await fetch(`${base}/api/design-md?sessionId=${sessionId}&doc=${encodeURIComponent(id)}`)).text());
+  }
+  console.log(`wrote ${path.relative(root, mdDir)}/: DESIGN.md and ${Object.keys(all.documents).length} document DESIGN.md files`);
 }

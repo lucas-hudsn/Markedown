@@ -57,6 +57,15 @@ const SCHEMA_STATEMENTS = [
     payload String CODEC(ZSTD(3))
   ) ENGINE = ReplacingMergeTree(updated_ms)
   ORDER BY (brand_id, doc_id)`,
+  `CREATE TABLE IF NOT EXISTS ${CH_DB}.design_md (
+    brand_id LowCardinality(String),
+    doc_id LowCardinality(String),
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    is_deleted UInt8 DEFAULT 0,
+    content String CODEC(ZSTD(3))
+  ) ENGINE = ReplacingMergeTree(updated_ms)
+  ORDER BY (brand_id, doc_id)`,
   `CREATE TABLE IF NOT EXISTS ${CH_DB}.sources (
     brand_id LowCardinality(String),
     source_key String,
@@ -329,8 +338,10 @@ export async function chSyncBrandOutputs(opts: {
   masterBrand: Record<string, unknown>;
   profile: Record<string, unknown>;
   designSystems: { index: Record<string, unknown>; documents: Record<string, Record<string, unknown>> } | null;
+  /** DESIGN.md text, written once onboarding is done: the brand's (doc_id "_brand") and one per document. */
+  designMd?: { brand: string; documents: Record<string, string> } | null;
 }): Promise<void> {
-  const { session, masterBrand, profile, designSystems } = opts;
+  const { session, masterBrand, profile, designSystems, designMd } = opts;
   const brandId = String(masterBrand.brand_id ?? "").trim();
   if (!brandId) return;
 
@@ -398,6 +409,12 @@ export async function chSyncBrandOutputs(opts: {
       });
     }
     await chInsert("design_systems", dsRows);
+  }
+
+  // 2b. Upsert DESIGN.md files (`_brand` + every document)
+  if (designMd) {
+    const row = (doc_id: string, content: string) => ({ brand_id: brandId, doc_id, updated_at: nowIso, updated_ms: nowMs, is_deleted: 0, content });
+    await chInsert("design_md", [row("_brand", designMd.brand), ...Object.entries(designMd.documents).map(([id, md]) => row(id, md))]);
   }
 
   // 3. Upsert every measured source + pre-aggregated preview

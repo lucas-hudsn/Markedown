@@ -144,8 +144,15 @@ function Facts({ doc }: { doc: DsDoc }) {
 export function DesignGallery({ session, path }: { session: Session; path?: string | null }) {
   const [data, setData] = useState<{ index: DsIndex; documents: Record<string, DsDoc> } | null>(null);
   const [json, setJson] = useState<string | null>(null);
+  const [md, setMd] = useState<{ id: string; text: string } | null>(null);
   const sid = encodeURIComponent(session.id);
   const base = `/api/design-systems?sessionId=${sid}`;
+  const mdBase = `/api/design-md?sessionId=${sid}`;
+  const showMd = async (id: string) => {
+    if (md?.id === id) return setMd(null);
+    const res = await fetch(`${mdBase}&doc=${encodeURIComponent(id)}`);
+    setMd({ id, text: res.ok ? await res.text() : "Could not build this DESIGN.md." });
+  };
 
   useEffect(() => {
     let alive = true;
@@ -211,8 +218,17 @@ export function DesignGallery({ session, path }: { session: Session; path?: stri
                     {json === d.id ? "Hide the file" : "Show the file (JSON)"}
                   </button>
                 </div>
+                <div className="row">
+                  <a className="button" href={`${mdBase}&doc=${encodeURIComponent(d.id)}&download=1`}>
+                    Download DESIGN.md
+                  </a>
+                  <button type="button" onClick={() => showMd(d.id)}>
+                    {md?.id === d.id ? "Hide DESIGN.md" : "Show DESIGN.md"}
+                  </button>
+                </div>
               </div>
               {json === d.id && <pre className="json dsg-json">{JSON.stringify(doc, null, 2)}</pre>}
+              {md?.id === d.id && <pre className="json dsg-json">{md.text}</pre>}
             </article>
           );
         })}
