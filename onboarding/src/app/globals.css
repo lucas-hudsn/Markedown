@@ -342,3 +342,26 @@ input::placeholder { color: #a3a199; }
 .b-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
 .b-contrast { font-size: 12px; color: var(--ok); font-variant-numeric: tabular-nums; }
 .b-contrast.bad { color: var(--bad); font-weight: 600; }
+
+/* ---------- voice bar: the mic is the main control ---------- */
+.voicebar { display: flex; align-items: center; gap: 14px; margin-top: auto; padding: 12px; border-radius: 14px; background: #24262b; }
+.voicebar-text { display: grid; gap: 2px; min-width: 0; }
+.voicebar-text strong { font: 600 15px/1.25 var(--sans); color: #fff; }
+.voicebar-text span { font-size: 12.5px; color: #b9b5aa; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.voicebar.listening .voicebar-text strong { color: #7fe0ad; }
+.voicebar.speaking .voicebar-text strong { color: #ffb39d; }
+.mic-big { --level: 0; flex: none; width: 64px; height: 64px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: #f4f1ea; color: var(--ink); transition: background .2s, box-shadow .15s, transform .05s; }
+.mic-big:hover:not(:disabled) { background: #fff; }
+.mic-big.listening { background: #1e7b4f; color: #fff; box-shadow: 0 0 0 calc(4px + var(--level) * 16px) rgba(127, 224, 173, .25); }
+.mic-big.speaking { background: var(--accent); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.mic-big.thinking { background: #3a3c42; color: #f4f1ea; }
+.mic-big .dots { display: flex; gap: 5px; }
+.mic-big .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: dots 1s ease-in-out infinite; }
+.mic-big .dots i:nth-child(2) { animation-delay: .15s; }
+.mic-big .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 74, 28, .35); } 50% { box-shadow: 0 0 0 10px rgba(255, 74, 28, 0); } }
+.guide-links { display: flex; gap: 16px; margin-top: 10px; }
+.guide-links .link { color: #85827a; font-size: 12.5px; }
+.guide-links .link:hover { color: #fff; }
+.guide .say { margin-top: 10px; }
+.guide-head { justify-content: space-between; }

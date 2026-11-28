@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T14:00:17.309Z",
+  "generated_at": "2026-11-28T14:24:40.699Z",
   "brand_id": "mustermann-prazisionstechnik",
   "brand_name": "Mustermann Präzisionstechnik",
   "rule_set_version": 2,
@@ -117,10 +117,10 @@
       "ready": true
     },
     {
-      "id": "material-certificate",
-      "label": "Material certificate",
-      "file": "material-certificate.json",
-      "archetype": "form",
+      "id": "quality-plan",
+      "label": "Quality plan",
+      "file": "quality-plan.json",
+      "archetype": "report",
       "medium": "print",
       "format": "A4",
       "has_example": false,

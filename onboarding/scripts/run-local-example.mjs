@@ -28,11 +28,11 @@ const sessionId = session.id;
 ({ session } = await call("/api/company", { sessionId, name: ex.company.name, website: ex.company.website }));
 if (!session.company) throw new Error("the company was not classified; is the Spark reachable?");
 
-console.log("2 document plan: accept as proposed");
-({ session } = await call("/api/plan", { sessionId, confirm: true }));
-
-console.log(`3 read the sources (${ex.web} web pages, ${ex.pdf} PDFs)`);
+console.log(`2 read the sources (${ex.web} web pages, ${ex.pdf} PDFs)`);
 ({ session } = await call("/api/upload", { sessionId, example: true }));
+
+console.log("3 documents: accept the plan as proposed");
+({ session } = await call("/api/plan", { sessionId, confirm: true }));
 
 console.log("4 decisions");
 for (const q of session.questions.filter((x) => x.status === "open")) {

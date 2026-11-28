@@ -3,8 +3,8 @@
 A web page where a voice guide takes a company from "here is our name" to one brand file that agents can read.
 
 1. **Company.** You say or type the company name. The guide looks it up on the web (Tavily) and files it into the ChatGPT Business Hub taxonomy (21 sectors, 136 families, 848 categories).
-2. **Documents.** From the sector it proposes the document types this kind of company needs, and asks about the ones it is unsure of: "Do you also need a technical drawing or a material certificate?" A manufacturer gets datasheets and delivery notes; a software firm gets order forms and release notes.
-3. **Files and pages.** You drop in PDFs or give it web pages (a brand portal, your homepage). Code measures every font, size and colour, and picks up the values a source states in writing. A local vision model only labels what each source is (offer, brand guideline, website ...).
+2. **Files and pages.** You drop in PDFs or give it web pages (a brand portal, your homepage). Code measures every font, size and colour, and picks up the values a source states in writing. A local vision model only labels what each source is (offer, brand guideline, website ...).
+3. **Documents.** After the upload the guide knows what you already have. It says which documents it recognised, proposes the other types a company in your sector needs, and asks about the ones it is unsure of: "Is that everything, or do you also need a technical drawing or a quality plan?" A manufacturer gets datasheets and delivery notes; a software firm gets order forms and release notes.
 4. **Which one is right?** Where the files disagree, the guide asks an A/B question and says why it is asking. You answer by voice, text or click.
 5. **Brand file.** Each answer becomes a confirmed token and a rule with a good and a bad example. The result is `master_brand.json` in the team's contract format, plus a fuller file with all the evidence.
 6. **Design systems.** One JSON file per document on the plan (offer, pitch deck, SaaS agreement ...): its format and blocks, with every colour, typeface and size taken from the brand.
@@ -34,7 +34,16 @@ npm run dev                  # http://localhost:3100
 
 The page shows the state of all three in the top bar and on the start screen.
 
-Try it without any documents: start, type a company name, then click **Use the example document**.
+Try it without any documents: start, say or type a company name, then click **Use the example document**.
+
+### Talking to the guide
+
+Voice is the main way in. With "Talk with the guide" on (the default), the first click on Start also turns the microphone on, and it stays on:
+
+- You just talk. The guide answers when you stop; there is nothing to press to send. The end of your turn comes from Gradium's turn detection.
+- One mic button does the rest: press it while the guide speaks to interrupt, press it while it listens to mute, press it again to unmute.
+- While the guide speaks or thinks, the microphone sends silence, so it does not hear itself.
+- "Type instead" opens a text field. It also appears by itself if the microphone is blocked.
 
 ## The example
 
@@ -223,7 +232,7 @@ Checked on 28 Nov 2026:
 - Design systems: 10 files for telli and 11 for the specimen were generated, written to disk and opened on the page; every text-on-fill pair in them passes its contrast check.
 
 Not checked yet:
-- **Voice in the browser with a real microphone.** The round trip above ran from a script. Nobody has yet spoken to the page: microphone capture, echo while the guide talks, and turn-taking in a noisy hall are untested.
+- **Voice in the browser with a real microphone.** The round trip above ran from a script, and the mic button was checked only for its states on the page. Nobody has yet spoken to the page: microphone capture, echo while the guide talks, and turn-taking in a noisy hall are untested.
 - Real offers, invoices or decks: the real documents measured so far are two legal PDFs.
 - Nothing has yet rendered a document from a design system file, so the formats are untested as layouts.
 - Web pages behind a login, and pages that only render after a click.

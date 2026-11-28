@@ -33,11 +33,7 @@ console.log("2 company");
 }));
 if (!session.company) throw new Error("the company was not classified; is the Spark reachable?");
 
-console.log("3 document plan: the user says yes to what the guide asked about");
-({ session } = await call("/api/agent", { sessionId, text: "Yes, both please.", via: "text" }));
-if (session.step === "plan") ({ session } = await call("/api/agent", { sessionId, text: "No, that's everything.", via: "text" }));
-
-console.log("4 upload the example document");
+console.log("3 upload the example document");
 {
   // the specimen itself, whatever EXAMPLE_SET says
   const form = new FormData();
@@ -49,6 +45,10 @@ console.log("4 upload the example document");
   for (const line of data.say ?? []) console.log("  guide:", line);
   session = data.session;
 }
+
+console.log("4 documents: the user says yes to what the guide asked about");
+({ session } = await call("/api/agent", { sessionId, text: "Yes, both please.", via: "text" }));
+if (session.step === "plan") ({ session } = await call("/api/agent", { sessionId, text: "No, that's everything.", via: "text" }));
 
 console.log("5 decisions: the brand guide is right both times");
 for (const q of session.questions.filter((x) => x.status === "open")) {

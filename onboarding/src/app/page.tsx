@@ -8,11 +8,12 @@ import type { EngineResult, Health, Session, Step } from "@/lib/types";
 
 const STEPS: { id: Step; label: string }[] = [
   { id: "company", label: "Company" },
-  { id: "plan", label: "Documents" },
   { id: "upload", label: "Files" },
+  { id: "plan", label: "Documents" },
   { id: "decide", label: "Decisions" },
   { id: "done", label: "Brand file" },
 ];
+const VOICE_KEY = "markedown.onboarding.voice";
 const STORE_KEY = "markedown.onboarding.session";
 
 export default function Page() {
@@ -38,6 +39,7 @@ export default function Page() {
     let id: string | null = null;
     try {
       id = localStorage.getItem(STORE_KEY);
+      if (localStorage.getItem(VOICE_KEY) === "off") setVoiceOn(false);
     } catch {}
     if (id)
       fetch(`/api/session?id=${id}`)
@@ -88,9 +90,27 @@ export default function Page() {
   const post = (path: string, body: unknown) => () =>
     fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
+  /** Voice is the main way in: the microphone goes on with the first click and stays on. */
+  const changeVoice = (on: boolean) => {
+    setVoiceOn(on);
+    try {
+      localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+    } catch {}
+  };
   const begin = async () => {
     await engine.unlock();
+    if (voiceOn && engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
     await run("Starting", () => fetch("/api/session", { method: "POST" }));
+  };
+  /** The one mic button: interrupt the guide, turn the microphone on, or mute it. */
+  const pressMic = async () => {
+    await engine.unlock();
+    if (engine.state.speaking) {
+      engine.stopSpeaking();
+      if (!engine.state.micOn) await engine.toggleMic();
+      return;
+    }
+    await engine.toggleMic();
   };
 
   const restart = () => {
@@ -186,7 +206,7 @@ export default function Page() {
       </header>
 
       {!session ? (
-        <Welcome health={health} voiceOn={voiceOn} setVoiceOn={setVoiceOn} onStart={begin} busy={!!busy} error={error} />
+        <Welcome health={health} voiceOn={voiceOn} setVoiceOn={changeVoice} onStart={begin} busy={!!busy} error={error} />
       ) : (
         <div className="grid">
           <main className="stage">
@@ -204,13 +224,15 @@ export default function Page() {
               </div>
             )}
             <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
-            {session.company && <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />}
-            {session.company && session.step !== "company" && session.step !== "plan" && (
+            {session.company && session.step !== "company" && (
               <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
             )}
-            {session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
-            {session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
+            {session.company && session.files.length > 0 && session.step !== "upload" && (
+              <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
+            )}
+            {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
           </main>
           <aside className="side">
             <GuidePanel
@@ -218,10 +240,9 @@ export default function Page() {
               voice={voice}
               busy={busy}
               voiceOn={voiceOn}
-              setVoiceOn={setVoiceOn}
+              setVoiceOn={changeVoice}
               onSay={(t) => sayToGuide(t, "text")}
-              onMic={() => engine.unlock().then(() => engine.toggleMic())}
-              onStop={() => engine.stopSpeaking()}
+              onMic={pressMic}
               onReplay={(lines) => engine.unlock().then(() => engine.speak(lines))}
             />
             <Inspector session={session} health={health} />
@@ -281,7 +302,7 @@ function Welcome(props: { health: Health | null; voiceOn: boolean; setVoiceOn: (
         </button>
         <label className="switch">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
-          <span>Guide speaks out loud</span>
+          <span>Talk with the guide (voice and microphone)</span>
         </label>
       </div>
       {props.error && <div className="alert">{props.error}</div>}

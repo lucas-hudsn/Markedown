@@ -1,7 +1,7 @@
 {
   "brand_id": "mustermann-prazisionstechnik",
   "source_url": null,
-  "updated_at": "2026-11-28T14:00:17.291Z",
+  "updated_at": "2026-11-28T14:24:40.680Z",
   "identity": {
     "name": "Mustermann Präzisionstechnik",
     "tagline": null,
@@ -52,7 +52,7 @@
   },
   "onboarding": {
     "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
-    "summary": "Mustermann Präzisionstechnik manufactures CNC turned and milled precision parts and assemblies for machine builders.",
+    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders and mechanical engineering firms.",
     "vision": null,
     "sector": {
       "sector": "Manufacturing, wholesale and industrial",
@@ -139,8 +139,8 @@
         "has_example": false
       },
       {
-        "id": "material-certificate",
-        "label": "Material certificate",
+        "id": "quality-plan",
+        "label": "Quality plan",
         "has_example": false
       }
     ],

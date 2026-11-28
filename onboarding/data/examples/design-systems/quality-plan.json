@@ -1,19 +1,19 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T14:00:17.309Z",
+  "generated_at": "2026-11-28T14:24:40.699Z",
   "brand": {
     "id": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
     "rule_set_version": 2
   },
   "document": {
-    "id": "material-certificate",
-    "label": "Material certificate",
-    "why": "Verifies raw material composition for precision component acceptance.",
+    "id": "quality-plan",
+    "label": "Quality plan",
+    "why": "Defines inspection points and acceptance criteria for precision part production.",
     "origin": "suggested",
     "archetype": {
-      "id": "form",
-      "label": "Form or protocol"
+      "id": "report",
+      "label": "Report or proposal"
     },
     "medium": "print",
     "page": {
@@ -23,9 +23,9 @@
       "unit": "mm",
       "orientation": "portrait",
       "margins": {
-        "top": 20,
-        "right": 18,
-        "bottom": 20,
+        "top": 25,
+        "right": 22,
+        "bottom": 25,
         "left": 22
       },
       "columns": 12
@@ -107,73 +107,139 @@
   ],
   "typography": {
     "unit": "pt",
-    "body_size": "9.5pt",
+    "body_size": "10.5pt",
     "roles": {
       "title": {
         "font": "Helvetica Neue",
-        "size": "18pt",
+        "size": "35.5pt",
         "weight": 700,
         "line_height": 1.15,
-        "source": "format default (1.9× body); the brand states no type scale"
+        "source": "format default (3.4× body); the brand states no type scale"
       },
       "h1": {
         "font": "Helvetica Neue",
-        "size": "13pt",
+        "size": "21pt",
         "weight": 700,
         "line_height": 1.15,
-        "source": "format default (1.35× body); the brand states no type scale"
+        "source": "format default (2× body); the brand states no type scale"
       },
       "h2": {
         "font": "Helvetica Neue",
-        "size": "11pt",
+        "size": "14.5pt",
         "weight": 700,
         "line_height": 1.15,
-        "source": "format default (1.15× body); the brand states no type scale"
+        "source": "format default (1.4× body); the brand states no type scale"
       },
       "lead": {
         "font": "Georgia",
-        "size": "10.5pt",
+        "size": "13pt",
         "weight": 400,
         "line_height": 1.45,
-        "source": "format default (1.1× body); the brand states no type scale"
+        "source": "format default (1.25× body); the brand states no type scale"
       },
       "body": {
         "font": "Georgia",
-        "size": "9.5pt",
+        "size": "10.5pt",
         "weight": 400,
         "line_height": 1.45,
         "source": "format default (1× body); the brand states no type scale"
       },
       "small": {
         "font": "Georgia",
-        "size": "8.5pt",
+        "size": "9.5pt",
         "weight": 400,
         "line_height": 1.35,
         "source": "format default (0.9× body); the brand states no type scale"
       },
       "caption": {
         "font": "Georgia",
-        "size": "7.5pt",
+        "size": "8pt",
         "weight": 400,
         "line_height": 1.35,
-        "source": "format default (0.8× body); the brand states no type scale"
+        "source": "format default (0.75× body); the brand states no type scale"
       }
     }
   },
   "blocks": [
     {
-      "id": "header",
-      "label": "Header",
+      "id": "cover",
+      "label": "Cover",
       "required": true,
       "holds": [
-        "logo",
-        "form name",
-        "number"
+        "title",
+        "who it is for",
+        "date",
+        "logo"
       ],
       "type_role": "title",
       "typography": {
         "font": "Helvetica Neue",
-        "size": "18pt",
+        "size": "35.5pt",
+        "weight": 700,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "on-primary",
+          "token": "color.background",
+          "value": "#FFFFFF"
+        },
+        "fill": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#0050D8"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on primary",
+          "ratio": 6.69,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "contents",
+      "label": "Contents",
+      "required": false,
+      "holds": [
+        "sections with page numbers"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "Georgia",
+        "size": "10.5pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "section-heading",
+      "label": "Section heading",
+      "required": true,
+      "holds": [
+        "one line"
+      ],
+      "type_role": "h1",
+      "typography": {
+        "font": "Helvetica Neue",
+        "size": "21pt",
         "weight": 700,
         "line_height": 1.15
       },
@@ -194,54 +260,16 @@
       ]
     },
     {
-      "id": "meta",
-      "label": "Meta fields",
-      "required": true,
-      "holds": [
-        "date",
-        "customer",
-        "site or order"
-      ],
-      "type_role": "small",
-      "typography": {
-        "font": "Georgia",
-        "size": "8.5pt",
-        "weight": 400,
-        "line_height": 1.35
-      },
-      "colors": {
-        "text": {
-          "role": "text",
-          "token": "color.text",
-          "value": "#1F2933"
-        },
-        "rule": {
-          "role": "surface",
-          "token": null,
-          "value": "#DBDDDE",
-          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
-        }
-      },
-      "contrast": [
-        {
-          "pair": "text on background",
-          "ratio": 14.76,
-          "needs": 4.5,
-          "passes": true
-        }
-      ]
-    },
-    {
-      "id": "section",
-      "label": "Section heading",
-      "required": true,
+      "id": "sub-heading",
+      "label": "Sub-heading",
+      "required": false,
       "holds": [
         "one line"
       ],
       "type_role": "h2",
       "typography": {
         "font": "Helvetica Neue",
-        "size": "11pt",
+        "size": "14.5pt",
         "weight": 700,
         "line_height": 1.15
       },
@@ -250,43 +278,33 @@
           "role": "text",
           "token": "color.text",
           "value": "#1F2933"
-        },
-        "fill": {
-          "role": "surface",
-          "token": "color.background",
-          "value": "#FFFFFF"
         }
       },
       "contrast": [
         {
-          "pair": "text on surface",
+          "pair": "text on background",
           "ratio": 14.76,
-          "needs": 4.5,
+          "needs": 3,
           "passes": true
         }
       ]
     },
     {
-      "id": "field",
-      "label": "Field",
-      "required": true,
+      "id": "lead",
+      "label": "Lead paragraph",
+      "required": false,
       "holds": [
-        "label above a line or box"
+        "the section in two sentences"
       ],
-      "type_role": "caption",
+      "type_role": "lead",
       "typography": {
         "font": "Georgia",
-        "size": "7.5pt",
+        "size": "13pt",
         "weight": 400,
-        "line_height": 1.35
+        "line_height": 1.45
       },
       "colors": {
         "text": {
-          "role": "text",
-          "token": "color.text",
-          "value": "#1F2933"
-        },
-        "rule": {
           "role": "text",
           "token": "color.text",
           "value": "#1F2933"
@@ -302,16 +320,48 @@
       ]
     },
     {
-      "id": "grid",
-      "label": "Table grid",
-      "required": false,
+      "id": "body",
+      "label": "Body text",
+      "required": true,
       "holds": [
-        "rows to fill in"
+        "paragraphs",
+        "lists"
       ],
-      "type_role": "small",
+      "type_role": "body",
       "typography": {
         "font": "Georgia",
-        "size": "8.5pt",
+        "size": "10.5pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "figure",
+      "label": "Figure or table",
+      "required": false,
+      "holds": [
+        "chart, image or table",
+        "caption"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "Georgia",
+        "size": "8pt",
         "weight": 400,
         "line_height": 1.35
       },
@@ -354,30 +404,39 @@
       ]
     },
     {
-      "id": "signatures",
-      "label": "Signatures",
-      "required": true,
+      "id": "callout",
+      "label": "Callout",
+      "required": false,
       "holds": [
-        "place and date",
-        "two signature lines"
+        "one key number or quote"
       ],
-      "type_role": "small",
+      "type_role": "lead",
       "typography": {
         "font": "Georgia",
-        "size": "8.5pt",
+        "size": "13pt",
         "weight": 400,
-        "line_height": 1.35
+        "line_height": 1.45
       },
       "colors": {
         "text": {
           "role": "text",
           "token": "color.text",
           "value": "#1F2933"
+        },
+        "fill": {
+          "role": "surface",
+          "token": "color.background",
+          "value": "#FFFFFF"
+        },
+        "rule": {
+          "role": "accent",
+          "token": "color.accent",
+          "value": "#FFB000"
         }
       },
       "contrast": [
         {
-          "pair": "text on background",
+          "pair": "text on surface",
           "ratio": 14.76,
           "needs": 4.5,
           "passes": true
@@ -389,13 +448,13 @@
       "label": "Footer",
       "required": true,
       "holds": [
-        "legal entity",
-        "form version"
+        "document title",
+        "page number"
       ],
       "type_role": "caption",
       "typography": {
         "font": "Georgia",
-        "size": "7.5pt",
+        "size": "8pt",
         "weight": 400,
         "line_height": 1.35
       },
@@ -455,8 +514,9 @@
       ]
     },
     "format_guidance": [
-      "Labels sit above their fields.",
-      "Fields are at least 7 mm high so they can be filled in by hand."
+      "The cover is the only full-colour page.",
+      "One callout per spread at most.",
+      "Charts use the brand palette in the order it is declared."
     ]
   },
   "examples": [],
@@ -464,7 +524,7 @@
     "ready": true,
     "values": {
       "confirmed": 2,
-      "declared": 2,
+      "declared": 3,
       "measured": 0,
       "flexible": 0,
       "computed": 1,
@@ -489,12 +549,12 @@
     "--brand-font-heading": "'Helvetica Neue', system-ui, sans-serif",
     "--brand-font-title": "'Helvetica Neue', system-ui, sans-serif",
     "--brand-font-body": "'Georgia', system-ui, sans-serif",
-    "--doc-size-title": "18pt",
-    "--doc-size-h1": "13pt",
-    "--doc-size-h2": "11pt",
-    "--doc-size-lead": "10.5pt",
-    "--doc-size-body": "9.5pt",
-    "--doc-size-small": "8.5pt",
-    "--doc-size-caption": "7.5pt"
+    "--doc-size-title": "35.5pt",
+    "--doc-size-h1": "21pt",
+    "--doc-size-h2": "14.5pt",
+    "--doc-size-lead": "13pt",
+    "--doc-size-body": "10.5pt",
+    "--doc-size-small": "9.5pt",
+    "--doc-size-caption": "8pt"
   }
 }

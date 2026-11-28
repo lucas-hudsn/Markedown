@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T14:00:17.309Z",
+  "generated_at": "2026-11-28T14:24:40.699Z",
   "brand": {
     "id": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
@@ -9,7 +9,7 @@
   "document": {
     "id": "technical-drawing",
     "label": "Technical drawing",
-    "why": "Essential for defining CNC machining tolerances and geometry.",
+    "why": "Essential for communicating precise CNC machining dimensions and tolerances to clients.",
     "origin": "suggested",
     "archetype": {
       "id": "report",

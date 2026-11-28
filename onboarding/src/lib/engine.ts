@@ -75,7 +75,8 @@ export async function setCompany(
     session.company = { name, website, described_by_user: description, research, ...cls };
     session.plan = await buildDocumentPlan(session.company, session.model_calls);
     session.plan_confirmed = false;
-    session.step = "plan";
+    // The document plan is drafted now but discussed after the upload: by then the guide knows what the company already has.
+    session.step = session.files.length ? "plan" : "upload";
 
     const c = session.company;
     const unsure = research.mode === "unavailable" && !description && c.confidence < 0.6;
@@ -87,7 +88,7 @@ export async function setCompany(
     } else {
       say.push(`Got it. ${c.summary.replace(/\.?$/, ".")} I've filed you under ${plain(c.category)}, in ${plain(c.sector)}.`);
     }
-    say.push(planPitch(session));
+    say.push(session.files.length ? planPitch(session) : uploadPitch());
   } catch (err) {
     say.push(
       `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, then try again.`,
@@ -98,17 +99,39 @@ export async function setCompany(
   return finish(session, say);
 }
 
-/** "Companies like yours usually need … Do you also need X or Y?" */
+/** After the upload: "I recognised …. Companies like yours also need …. Is that everything, or do you also need X or Y?" */
 function planPitch(session: Session): string {
-  const typical = session.plan.filter((p) => p.origin === "sector").map((p) => article(p.label));
+  const seen = session.plan.filter((p) => p.covered_by.length).map((p) => article(p.label));
+  const typical = session.plan.filter((p) => p.origin === "sector" && !p.covered_by.length).map((p) => article(p.label));
   const ask = nextToAsk(session, 2);
   ask.forEach((p) => (p.asked = true));
+  const recognised = seen.length ? `In what you gave me I recognised ${list(seen.slice(0, 3))}. ` : "Now to the documents you need. ";
   const head = typical.length
-    ? `Besides offers, invoices and letters, companies like yours usually need ${list(typical.slice(0, 4))}. I've ticked those.`
+    ? `Besides offers, invoices and letters, companies like yours usually ${seen.length ? "also " : ""}need ${list(typical.slice(0, 4))}. I've ticked those.`
     : "I've ticked the documents almost every company needs: offers, invoices, letters, slides and an email signature.";
-  const tail = ask.length ? ` Do you also need ${ask.map((p) => article(p.label)).join(" or ")}?` : " Is anything missing?";
-  return head + tail;
+  const tail = ask.length ? ` Is that everything, or do you also need ${ask.map((p) => article(p.label)).join(" or ")}?` : " Is anything missing?";
+  return recognised + head + tail;
 }
+
+/** The plan is settled: on to the disagreements, or to the end if there are none. */
+function afterPlan(session: Session, ack: string): string[] {
+  session.plan_confirmed = true;
+  const n = session.plan.filter((p) => p.selected).length;
+  const lead = [ack, `Good, ${n} document types on the plan.`].filter(Boolean).join(" ");
+  if (!session.files.length) {
+    session.step = "upload";
+    return [`${lead} ${uploadPitch()}`];
+  }
+  const open = session.questions.filter((q) => q.status === "open");
+  if (!open.length) return [lead, wrapUp(session)];
+  session.step = "decide";
+  return [lead, conflictIntro(session, open.length), open[0].spoken];
+}
+
+const conflictIntro = (session: Session, open: number) =>
+  open === 1
+    ? `One thing in your ${session.files.length === 1 ? "file" : "sources"} doesn't agree, so I need you to decide.`
+    : `Your ${session.files.length === 1 ? "file disagrees with itself" : "sources disagree"} in ${open} places. Let's settle them one at a time.`;
 
 function nextToAsk(session: Session, n: number): PlanItem[] {
   const open = session.plan.filter((p) => !p.selected && !p.asked);
@@ -127,13 +150,7 @@ export async function updatePlan(
   }
   for (const label of change.add ?? []) addCustomDocument(session, label);
   const say: string[] = [];
-  if (change.confirm && session.company) {
-    session.plan_confirmed = true;
-    if (session.step === "plan") {
-      session.step = "upload";
-      say.push(uploadPitch(session));
-    }
-  }
+  if (change.confirm && session.company && !session.plan_confirmed) say.push(...afterPlan(session, ""));
   await persist(session);
   return finish(session, say);
 }
@@ -152,11 +169,10 @@ function addCustomDocument(session: Session, label: string): PlanItem | null {
   return item;
 }
 
-function uploadPitch(session: Session): string {
-  const n = session.plan.filter((p) => p.selected).length;
+function uploadPitch(): string {
   return (
-    `Good, ${n} document types on the plan. Now show me what you already have: drop in a few real files, ` +
-    "for example an offer, an invoice or a brand guide, or give me a web page such as your brand portal. Messy is fine. If you have nothing at hand, use the example."
+    "Now show me what you already have: drop in a few real files, for example an offer, an invoice or a brand guide, " +
+    "or give me a web page such as your brand portal. Messy is fine. If you have nothing at hand, use the example."
   );
 }
 
@@ -230,14 +246,14 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
   const open = session.questions.filter((q) => q.status === "open");
   const fresh = open.filter((q) => !before.has(q.id));
   const say = [lead];
-  if (open.length) {
+  if (!session.plan_confirmed) {
+    // The documents question comes right after the first upload; more files can follow at any time.
+    const first = session.step !== "plan";
+    session.step = "plan";
+    say.push(first ? planPitch(session) : "I've added it. Back to your documents: is the list complete?");
+  } else if (open.length) {
     session.step = "decide";
-    say.push(
-      open.length === 1
-        ? `One thing in your ${session.files.length === 1 ? "file" : "sources"} doesn't agree, so I need you to decide.`
-        : `Your ${session.files.length === 1 ? "file disagrees with itself" : "sources disagree"} in ${open.length} places${fresh.length < open.length ? `, ${fresh.length} of them new` : ""}. Let's settle them one at a time.`,
-      open[0].spoken,
-    );
+    say.push(fresh.length && fresh.length < open.length ? `That adds ${fresh.length} new ${fresh.length === 1 ? "disagreement" : "disagreements"}; ${open.length} are open now.` : conflictIntro(session, open.length), open[0].spoken);
   } else if (session.step !== "done") {
     session.step = "upload";
     say.push(`Everything I measured agrees, so there is nothing to ask. Add another file or page, or say "finish".`);
@@ -590,9 +606,7 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
     await persist(session);
     return finish(session, say);
   }
-  session.plan_confirmed = true;
-  session.step = "upload";
-  say.push([ack, uploadPitch(session)].filter(Boolean).join(" "));
+  say.push(...afterPlan(session, ack));
   await persist(session);
   return finish(session, say);
 }
@@ -646,7 +660,8 @@ async function hearUpload(session: Session, said: string): Promise<EngineResult>
     if (!session.files.length) {
       return finish(session, ["I need at least one file to measure. If you have nothing at hand, say “example”."]);
     }
-    const say = [wrapUp(session)];
+    // no more files: on to the documents question, or to the end if that is settled
+    const say = session.plan_confirmed ? [wrapUp(session)] : ((session.step = "plan"), [planPitch(session)]);
     await persist(session);
     return finish(session, say);
   }

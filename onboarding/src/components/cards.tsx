@@ -164,7 +164,7 @@ export function PlanCard(props: {
     </button>
   );
   return (
-    <Card n={2} title="Documents you need" state={step === "plan" ? "now" : step === "company" ? "idle" : "past"} aside={<span className="count">{selected.length} on the plan</span>}>
+    <Card n={3} title="Documents you need" state={step === "plan" ? "now" : "past"} aside={<span className="count">{selected.length} on the plan</span>}>
       <div className="docs">{selected.map(chip)}</div>
       {maybe.length > 0 && (
         <>
@@ -206,7 +206,7 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
   };
   const hasExample = files.some((f) => f.name === "example-document.pdf") || (props.example?.name !== "specimen" && files.length >= (props.example?.web ?? 0) + (props.example?.pdf ?? 0));
   return (
-    <Card n={3} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
+    <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
       <div
         className={`drop ${over ? "over" : ""}`}
         onDragOver={(e) => (e.preventDefault(), setOver(true))}
