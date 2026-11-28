@@ -18,6 +18,9 @@ type ChatOptions = {
 
 let counter = 0;
 
+/** Models that do not honour think:false and need an empty thinking block put in their mouth. */
+const NEEDS_EMPTY_THINK = /(^|[/:])qwen3-vl\b/i;
+
 export async function sparkChat<T = unknown>(opts: ChatOptions): Promise<{ text: string; json: T | null; call: ModelCall }> {
   const started = Date.now();
   const call: ModelCall = {
@@ -37,6 +40,10 @@ export async function sparkChat<T = unknown>(opts: ChatOptions): Promise<{ text:
     const messages: Record<string, unknown>[] = [];
     if (opts.system) messages.push({ role: "system", content: opts.system });
     messages.push({ role: "user", content: opts.user, ...(opts.images?.length ? { images: opts.images } : {}) });
+    // qwen3-vl ignores think:false: it thinks out of sight until num_predict runs out and returns nothing
+    // (seen 28 Nov: 160 tokens, empty answer). An assistant turn that already holds an empty thinking
+    // block makes it answer at once.
+    if (NEEDS_EMPTY_THINK.test(opts.model)) messages.push({ role: "assistant", content: "<think>\n\n</think>\n\n" });
     const res = await fetch(`${config.spark.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -1,0 +1,2349 @@
+{
+ "_meta": {
+  "what": "Aggregate statistics from DesignSpecs (arXiv 2611.17713): 17,240 unique public DESIGN.md files. DRAFT for discussion, not wired into anything.",
+  "licence_flag": "DesignSpecs is academic-use only. This file holds aggregates, no file contents. Whether aggregates derived from it may ship in a commercial product is an open question for the team.",
+  "built": "2026-11-28",
+  "scripts": "utility_*.py in this folder",
+  "strata": {
+   "authored": "files without the Material-3 generator role set (>= 20 of 47 M3 roles)",
+   "authored_no_defaults": "authored, primary is not a framework default and not a primary copied into >= 10 repositories",
+   "m3": "Material-3 generator output (Stitch); tones are algorithmic, so it says little about how people assign roles"
+  },
+  "use": "candidate values and plausibility checks only: lowest authority, never pre-selected, never confirmed without a human"
+ },
+ "role_ranges_oklch": {
+  "_basis": "authored_no_defaults, one record per distinct core palette, n per role below; lists are p10/p50/p90",
+  "primary": {
+   "n": 2714,
+   "L": [
+    0.251,
+    0.537,
+    0.799
+   ],
+   "C": [
+    0.011,
+    0.133,
+    0.225
+   ],
+   "neutral_share": 0.162
+  },
+  "secondary": {
+   "n": 994,
+   "L": [
+    0.321,
+    0.561,
+    0.902
+   ],
+   "C": [
+    0.003,
+    0.039,
+    0.171
+   ],
+   "neutral_share": 0.455
+  },
+  "accent": {
+   "n": 1124,
+   "L": [
+    0.452,
+    0.661,
+    0.896
+   ],
+   "C": [
+    0.016,
+    0.137,
+    0.216
+   ],
+   "neutral_share": 0.159
+  },
+  "background": {
+   "n": 1979,
+   "L": [
+    0.159,
+    0.979,
+    1.0
+   ],
+   "C": [
+    0.0,
+    0.003,
+    0.014
+   ],
+   "neutral_share": 0.976
+  },
+  "surface": {
+   "n": 2335,
+   "L": [
+    0.208,
+    0.986,
+    1.0
+   ],
+   "C": [
+    0.0,
+    0.0,
+    0.02
+   ],
+   "neutral_share": 0.956
+  },
+  "text": {
+   "n": 2396,
+   "L": [
+    0.15,
+    0.251,
+    0.962
+   ],
+   "C": [
+    0.0,
+    0.008,
+    0.04
+   ],
+   "neutral_share": 0.859
+  },
+  "text-muted": {
+   "n": 1842,
+   "L": [
+    0.446,
+    0.551,
+    0.773
+   ],
+   "C": [
+    0.0,
+    0.015,
+    0.038
+   ],
+   "neutral_share": 0.848
+  },
+  "border": {
+   "n": 2074,
+   "L": [
+    0.317,
+    0.895,
+    0.929
+   ],
+   "C": [
+    0.0,
+    0.01,
+    0.029
+   ],
+   "neutral_share": 0.935
+  },
+  "error": {
+   "n": 1371,
+   "L": [
+    0.5,
+    0.576,
+    0.699
+   ],
+   "C": [
+    0.138,
+    0.182,
+    0.215
+   ],
+   "neutral_share": 0.002
+  }
+ },
+ "role_prior_table": {
+  "_basis": "position = lightness between the file's darkest (0) and lightest (1) colour, flipped for dark themes; rel_chroma = chroma / max chroma in the file. Gaussian score per role + one-to-one assignment.",
+  "_accuracy": {
+   "per_colour": 0.6385,
+   "gradient_boosting": 0.7384,
+   "hand_rules": 0.4949,
+   "n_files": 2714,
+   "cv": "5-fold, grouped by repository and (primary, background)"
+  },
+  "primary": {
+   "position_median": 0.362,
+   "position_sd": 0.273,
+   "chroma_median": 0.133,
+   "chroma_sd": 0.094,
+   "rel_chroma_median": 0.919,
+   "rel_chroma_sd": 0.406,
+   "red_hue_rate": 0.109,
+   "prior": 0.17
+  },
+  "secondary": {
+   "position_median": 0.418,
+   "position_sd": 0.283,
+   "chroma_median": 0.039,
+   "chroma_sd": 0.073,
+   "rel_chroma_median": 0.257,
+   "rel_chroma_sd": 0.43,
+   "red_hue_rate": 0.039,
+   "prior": 0.062
+  },
+  "accent": {
+   "position_median": 0.527,
+   "position_sd": 0.242,
+   "chroma_median": 0.136,
+   "chroma_sd": 0.07,
+   "rel_chroma_median": 0.823,
+   "rel_chroma_sd": 0.376,
+   "red_hue_rate": 0.135,
+   "prior": 0.062
+  },
+  "background": {
+   "position_median": 1.0,
+   "position_sd": 0.04,
+   "chroma_median": 0.003,
+   "chroma_sd": 0.012,
+   "rel_chroma_median": 0.014,
+   "rel_chroma_sd": 0.06,
+   "red_hue_rate": 0.02,
+   "prior": 0.123
+  },
+  "surface": {
+   "position_median": 1.0,
+   "position_sd": 0.04,
+   "chroma_median": 0.0,
+   "chroma_sd": 0.012,
+   "rel_chroma_median": 0.0,
+   "rel_chroma_sd": 0.06,
+   "red_hue_rate": 0.02,
+   "prior": 0.129
+  },
+  "text": {
+   "position_median": 0.0,
+   "position_sd": 0.04,
+   "chroma_median": 0.008,
+   "chroma_sd": 0.017,
+   "rel_chroma_median": 0.044,
+   "rel_chroma_sd": 0.104,
+   "red_hue_rate": 0.02,
+   "prior": 0.134
+  },
+  "text-muted": {
+   "position_median": 0.386,
+   "position_sd": 0.135,
+   "chroma_median": 0.016,
+   "chroma_sd": 0.02,
+   "rel_chroma_median": 0.094,
+   "rel_chroma_sd": 0.124,
+   "red_hue_rate": 0.02,
+   "prior": 0.11
+  },
+  "border": {
+   "position_median": 0.871,
+   "position_sd": 0.054,
+   "chroma_median": 0.01,
+   "chroma_sd": 0.012,
+   "rel_chroma_median": 0.057,
+   "rel_chroma_sd": 0.072,
+   "red_hue_rate": 0.02,
+   "prior": 0.126
+  },
+  "error": {
+   "position_median": 0.411,
+   "position_sd": 0.125,
+   "chroma_median": 0.182,
+   "chroma_sd": 0.031,
+   "rel_chroma_median": 1.0,
+   "rel_chroma_sd": 0.06,
+   "red_hue_rate": 0.962,
+   "prior": 0.084
+  }
+ },
+ "role_rules": {
+  "primary_among_brand_colours": {
+   "rule": "if usage evidence does not decide, prefer the colour with the higher contrast against the background (the darker one on light themes); do NOT use 'most chromatic'",
+   "accuracy": {
+    "files": 811,
+    "groups": 554,
+    "random": 0.4531,
+    "most_chromatic": 0.439,
+    "darkest": 0.6486,
+    "highest_contrast_on_background": 0.6547,
+    "learned": 0.6893
+   }
+  },
+  "primary_among_all_colours_by_value_only": {
+   "files": 2658,
+   "mean_colours_per_file": 15.2,
+   "random": 0.0838,
+   "most_chromatic": 0.2728,
+   "darkest_chromatic": 0.1637,
+   "chromatic_with_highest_contrast_on_bg": 0.178,
+   "learned_top1": 0.3721,
+   "learned_top3": 0.7137
+  },
+  "hue_relations": {
+   "primary_vs_secondary": {
+    "n": 332,
+    "same_hue_lt15": 0.232,
+    "analogous_15_60": 0.214,
+    "contrasting_60_150": 0.428,
+    "complementary_gt150": 0.127,
+    "median_deg": 73.3
+   },
+   "primary_vs_accent": {
+    "n": 546,
+    "same_hue_lt15": 0.299,
+    "analogous_15_60": 0.15,
+    "contrasting_60_150": 0.403,
+    "complementary_gt150": 0.148,
+    "median_deg": 70.0
+   },
+   "secondary_vs_accent": {
+    "n": 195,
+    "same_hue_lt15": 0.154,
+    "analogous_15_60": 0.241,
+    "contrasting_60_150": 0.4,
+    "complementary_gt150": 0.205,
+    "median_deg": 85.4
+   }
+  },
+  "primary_on_background_contrast": {
+   "n": 1979,
+   "p10_25_50_75_90": [
+    2.5974,
+    4.0935,
+    5.6712,
+    9.4182,
+    14.6887
+   ],
+   "ge_3": 0.858,
+   "ge_4_5": 0.704
+  },
+  "primary_is_neutral_share": 0.162,
+  "dark_background_share": 0.208,
+  "has_secondary_or_accent": {
+   "files_with_primary": 3238,
+   "also_secondary_pct": 38.6,
+   "also_accent_or_tertiary_pct": 37.5,
+   "neither_pct": 50.2,
+   "secondary_is_neutral_pct": 47.7
+  }
+ },
+ "derive": {
+  "_basis": "authored files, each distinct value pair once; pct = share of pairs",
+  "on_colour": {
+   "rule": "white if white reaches 4.5:1 on the base colour, else near-black (#000-#1A1A1A); never copy a pair without checking contrast",
+   "on_primary": {
+    "n_pairs": 1551,
+    "pure_white": 65.7,
+    "pure_black": 5.0,
+    "near_white_L>0.93": 76.9,
+    "near_black_L<0.3": 21.7,
+    "tinted_with_base_hue": 4.3,
+    "contrast_ge_4.5": 80.7,
+    "contrast_ge_3": 91.7,
+    "contrast_ge_7": 49.3,
+    "ruleA_max_contrast_agrees": 78.9,
+    "ruleB_white_if_AA_agrees": 81.0,
+    "white_chosen_although_fails_4.5": 18.1,
+    "contrast_p10_25_50_75_90": [
+     3.1858,
+     4.72,
+     6.8576,
+     12.1666,
+     16.6105
+    ]
+   },
+   "on_secondary": {
+    "n_pairs": 209,
+    "pure_white": 37.3,
+    "pure_black": 3.3,
+    "near_white_L>0.93": 50.7,
+    "near_black_L<0.3": 31.1,
+    "tinted_with_base_hue": 4.8,
+    "contrast_ge_4.5": 87.6,
+    "contrast_ge_3": 95.2,
+    "contrast_ge_7": 60.3,
+    "ruleA_max_contrast_agrees": 89.5,
+    "ruleB_white_if_AA_agrees": 90.0,
+    "white_chosen_although_fails_4.5": 9.6,
+    "contrast_p10_25_50_75_90": [
+     3.8875,
+     5.5338,
+     8.687,
+     13.2023,
+     16.1184
+    ]
+   },
+   "on_error": {
+    "n_pairs": 117,
+    "pure_white": 55.6,
+    "pure_black": 2.6,
+    "near_white_L>0.93": 76.1,
+    "near_black_L<0.3": 20.5,
+    "tinted_with_base_hue": 13.7,
+    "contrast_ge_4.5": 74.4,
+    "contrast_ge_3": 95.7,
+    "contrast_ge_7": 20.5,
+    "ruleA_max_contrast_agrees": 76.1,
+    "ruleB_white_if_AA_agrees": 76.9,
+    "white_chosen_although_fails_4.5": 22.2,
+    "contrast_p10_25_50_75_90": [
+     3.5868,
+     4.4148,
+     5.5742,
+     6.5743,
+     7.7118
+    ]
+   }
+  },
+  "hover": {
+   "rule": "light theme: L - 0.06, chroma x 0.9, same hue; dark theme: L + 0.04..0.06",
+   "light_bg": {
+    "n_pairs": 412,
+    "darker_pct": 85.2,
+    "delta_L_p10_25_50_75_90": [
+     -0.0952,
+     -0.0763,
+     -0.0604,
+     -0.0467,
+     0.0453
+    ]
+   },
+   "dark_bg": {
+    "n_pairs": 111,
+    "darker_pct": 35.1,
+    "delta_L_p10_25_50_75_90": [
+     -0.0756,
+     -0.0529,
+     0.0403,
+     0.0587,
+     0.07
+    ]
+   }
+  },
+  "pressed": {
+   "rule": "L - 0.08, chroma x 0.87, same hue",
+   "n_pairs": 414,
+   "darker_pct": 92.8,
+   "lighter_pct": 6.0,
+   "same_hue_lt15_pct": 97.6,
+   "delta_L_p10_25_50_75_90": [
+    -0.1415,
+    -0.1039,
+    -0.0775,
+    -0.0572,
+    -0.0292
+   ],
+   "chroma_ratio_p10_25_50_75_90": [
+    0.7064,
+    0.8028,
+    0.8709,
+    0.9364,
+    1.0142
+   ],
+   "abs_delta_L_median": 0.079,
+   "files_with_dark_bg_pct": 10.6
+  },
+  "soft_tint": {
+   "rule": "L + 0.31, chroma x 0.26 (tint panel behind the primary)",
+   "n_pairs": 537,
+   "darker_pct": 5.6,
+   "lighter_pct": 94.2,
+   "same_hue_lt15_pct": 63.5,
+   "delta_L_p10_25_50_75_90": [
+    0.0674,
+    0.1273,
+    0.3087,
+    0.4331,
+    0.4869
+   ],
+   "chroma_ratio_p10_25_50_75_90": [
+    0.0919,
+    0.1299,
+    0.2617,
+    0.6887,
+    0.9852
+   ],
+   "abs_delta_L_median": 0.329,
+   "files_with_dark_bg_pct": 11.4
+  },
+  "disabled": {
+   "rule": "L + 0.25, chroma x 0.48",
+   "n_pairs": 172,
+   "darker_pct": 7.0,
+   "lighter_pct": 93.0,
+   "same_hue_lt15_pct": 80.8,
+   "delta_L_p10_25_50_75_90": [
+    0.0812,
+    0.1584,
+    0.254,
+    0.3362,
+    0.3873
+   ],
+   "chroma_ratio_p10_25_50_75_90": [
+    0.1689,
+    0.3278,
+    0.4766,
+    0.5707,
+    0.6701
+   ],
+   "abs_delta_L_median": 0.267,
+   "files_with_dark_bg_pct": 4.7
+  },
+  "secondary_text": {
+   "rule": "L = L_text + 0.38 * (L_background - L_text); then raise contrast to >= 4.5:1 (only 72 % of real files reach it)",
+   "position": {
+    "n": 2239,
+    "position_0text_1background_p10_25_50_75_90": [
+     0.2604,
+     0.3141,
+     0.3788,
+     0.4605,
+     0.6401
+    ],
+    "contrast_vs_background_p10_25_50_75_90": [
+     2.5398,
+     4.3564,
+     5.2204,
+     6.4212,
+     8.0307
+    ],
+    "contrast_ge_4.5_pct": 71.6,
+    "contrast_ge_3_pct": 87.4,
+    "abs_delta_L_vs_background_median": 0.459
+   },
+   "check": {
+    "n": 2239,
+    "rule": "L = L_text + 0.38 * (L_background - L_text)",
+    "median_abs_L_error_rule": 0.054,
+    "median_abs_L_error_constant_median": 0.065,
+    "within_0.05_L_rule_pct": 47.0,
+    "within_0.05_L_constant_pct": 40.4
+   }
+  },
+  "border": {
+   "rule": "L = L_text + 0.88 * (L_background - L_text); about 1.3:1 against the background",
+   "position": {
+    "n": 2235,
+    "position_0text_1background_p10_25_50_75_90": [
+     0.7543,
+     0.8299,
+     0.8798,
+     0.9114,
+     0.9321
+    ],
+    "contrast_vs_background_p10_25_50_75_90": [
+     1.1624,
+     1.2181,
+     1.2972,
+     1.4358,
+     1.7241
+    ],
+    "contrast_ge_4.5_pct": 3.6,
+    "contrast_ge_3_pct": 4.7,
+    "abs_delta_L_vs_background_median": 0.089
+   },
+   "check": {
+    "n": 2235,
+    "rule": "L = L_text + 0.88 * (L_background - L_text)",
+    "median_abs_L_error_rule": 0.029,
+    "median_abs_L_error_constant_median": 0.031,
+    "within_0.05_L_rule_pct": 76.0,
+    "within_0.05_L_constant_pct": 66.2
+   }
+  },
+  "surface": {
+   "rule": "same as background, or |dL| about 0.03 from it",
+   "position": {
+    "n": 1980,
+    "position_0text_1background_p10_25_50_75_90": [
+     0.9288,
+     0.9543,
+     1.0,
+     1.0334,
+     1.0454
+    ],
+    "contrast_vs_background_p10_25_50_75_90": [
+     1.0262,
+     1.0539,
+     1.0756,
+     1.1005,
+     1.1445
+    ],
+    "contrast_ge_4.5_pct": 1.0,
+    "contrast_ge_3_pct": 1.2,
+    "abs_delta_L_vs_background_median": 0.028
+   }
+  },
+  "neutral_tint": {
+   "rule": "no rule: about half of backgrounds are pure grey; a tinted neutral shares the primary's hue in about half of the cases",
+   "background": {
+    "n": 2172,
+    "pure_grey_pct": 56.2,
+    "tinted_pct": 40.7,
+    "coloured_pct": 3.1,
+    "of_tinted_with_chromatic_primary": {
+     "n": 839,
+     "matches_primary_hue_pct": 46.7,
+     "warm_pct": 31.7,
+     "cool_pct": 52.9
+    },
+    "L_p10_25_50_75_90": [
+     0.1512,
+     0.9235,
+     0.9768,
+     1.0,
+     1.0
+    ],
+    "C_p10_25_50_75_90": [
+     0.0,
+     0.0,
+     0.0029,
+     0.0074,
+     0.0153
+    ]
+   },
+   "text": {
+    "n": 2804,
+    "pure_grey_pct": 39.5,
+    "tinted_pct": 46.0,
+    "coloured_pct": 14.4,
+    "of_tinted_with_chromatic_primary": {
+     "n": 1511,
+     "matches_primary_hue_pct": 61.4,
+     "warm_pct": 15.8,
+     "cool_pct": 66.2
+    },
+    "L_p10_25_50_75_90": [
+     0.1496,
+     0.2077,
+     0.2478,
+     0.344,
+     0.9676
+    ],
+    "C_p10_25_50_75_90": [
+     0.0,
+     0.0,
+     0.0076,
+     0.0247,
+     0.0398
+    ]
+   },
+   "border": {
+    "n": 2353,
+    "pure_grey_pct": 29.4,
+    "tinted_pct": 63.9,
+    "coloured_pct": 6.7,
+    "of_tinted_with_chromatic_primary": {
+     "n": 1390,
+     "matches_primary_hue_pct": 57.3,
+     "warm_pct": 22.5,
+     "cool_pct": 60.7
+    },
+    "L_p10_25_50_75_90": [
+     0.301,
+     0.7389,
+     0.8941,
+     0.92,
+     0.9288
+    ],
+    "C_p10_25_50_75_90": [
+     0.0,
+     0.0011,
+     0.0093,
+     0.0163,
+     0.0291
+    ]
+   }
+  },
+  "middle_heading": {
+   "rule": "h2 = 0.75 * h1",
+   "h1/h2/body": {
+    "n_repo_groups": 239,
+    "h2_over_h1_p25_50_75": [
+     0.6875,
+     0.75,
+     0.7857
+    ],
+    "log_position_between_body_and_h1_p25_50_75": [
+     0.5094,
+     0.6136,
+     0.6932
+    ],
+    "rule": "h2 = body * (h1/body)^0.61",
+    "median_rel_error_log_position_rule_pct": 7.3,
+    "median_rel_error_fixed_ratio_rule_pct": 6.2,
+    "within_10pct_log_position_rule_pct": 61.1,
+    "within_10pct_fixed_ratio_rule_pct": 72.4
+   },
+   "headline-lg/md + body-md": {
+    "n_repo_groups": 4657,
+    "h2_over_h1_p25_50_75": [
+     0.7143,
+     0.75,
+     0.75
+    ],
+    "log_position_between_body_and_h1_p25_50_75": [
+     0.5503,
+     0.585,
+     0.652
+    ],
+    "rule": "h2 = body * (h1/body)^0.58",
+    "median_rel_error_log_position_rule_pct": 4.1,
+    "median_rel_error_fixed_ratio_rule_pct": 2.9,
+    "within_10pct_log_position_rule_pct": 86.1,
+    "within_10pct_fixed_ratio_rule_pct": 79.6
+   },
+   "display/headline/body": {
+    "n_repo_groups": 922,
+    "h2_over_h1_p25_50_75": [
+     0.6,
+     0.7,
+     0.7907
+    ],
+    "log_position_between_body_and_h1_p25_50_75": [
+     0.4663,
+     0.585,
+     0.6939
+    ],
+    "rule": "h2 = body * (h1/body)^0.58",
+    "median_rel_error_log_position_rule_pct": 9.0,
+    "median_rel_error_fixed_ratio_rule_pct": 12.5,
+    "within_10pct_log_position_rule_pct": 53.4,
+    "within_10pct_fixed_ratio_rule_pct": 40.3
+   }
+  },
+  "line_height_by_size_px": {
+   ">48": {
+    "n": 3600,
+    "p25_50_75": [
+     1.0,
+     1.08,
+     1.1111
+    ]
+   },
+   "29-48": {
+    "n": 16757,
+    "p25_50_75": [
+     1.15,
+     1.2,
+     1.25
+    ]
+   },
+   "15-18": {
+    "n": 21367,
+    "p25_50_75": [
+     1.4444,
+     1.5,
+     1.5556
+    ]
+   },
+   "<=14": {
+    "n": 32286,
+    "p25_50_75": [
+     1.3333,
+     1.4,
+     1.43
+    ]
+   },
+   "19-28": {
+    "n": 18825,
+    "p25_50_75": [
+     1.25,
+     1.33,
+     1.35
+    ]
+   }
+  },
+  "tracking_on_sizes_ge_32px": {
+   "negative_pct": 91.9,
+   "em_p25_50_75": [
+    -0.02,
+    -0.02,
+    -0.0104
+   ]
+  }
+ },
+ "defaults_when_nothing_is_measured": {
+  "_finding": "conditioning on primary colour, theme, font class and 18 sector keywords beats the global mode by only 3-6 accuracy points: these are plain defaults, not brand-specific predictions",
+  "_basis": "authored files, one per repository group",
+  "radius_px": {
+   "n": 2203,
+   "global_mode_acc": 0.3904,
+   "conditional_acc": 0.4167,
+   "gain_pts": 2.6,
+   "distribution_top": [
+    [
+     "8.0",
+     39.0
+    ],
+    [
+     "6.0",
+     14.2
+    ],
+    [
+     "12.0",
+     12.8
+    ],
+    [
+     "10.0",
+     10.0
+    ],
+    [
+     "4.0",
+     6.6
+    ],
+    [
+     "16.0",
+     4.3
+    ],
+    [
+     "14.0",
+     4.1
+    ],
+    [
+     "0.0",
+     2.1
+    ]
+   ]
+  },
+  "radius_bin": {
+   "n": 2203,
+   "global_mode_acc": 0.6173,
+   "conditional_acc": 0.6673,
+   "gain_pts": 5.0,
+   "distribution_top": [
+    [
+     "soft_3-8",
+     61.7
+    ],
+    [
+     "round_9-16",
+     33.5
+    ],
+    [
+     "sharp_0-2",
+     2.9
+    ],
+    [
+     "pill_gt16",
+     2.0
+    ]
+   ]
+  },
+  "spacing_base": {
+   "n": 2514,
+   "global_mode_acc": 0.5601,
+   "conditional_acc": 0.6245,
+   "gain_pts": 6.4,
+   "distribution_top": [
+    [
+     "4",
+     56.0
+    ],
+    [
+     "8",
+     32.7
+    ],
+    [
+     "0",
+     11.3
+    ]
+   ]
+  },
+  "body_px": {
+   "n": 2639,
+   "global_mode_acc": 0.4676,
+   "conditional_acc": 0.5161,
+   "gain_pts": 4.9,
+   "distribution_top": [
+    [
+     "16.0",
+     46.8
+    ],
+    [
+     "14.0",
+     26.8
+    ],
+    [
+     "15.0",
+     10.5
+    ],
+    [
+     "13.0",
+     5.0
+    ],
+    [
+     "17.0",
+     3.4
+    ],
+    [
+     "18.0",
+     2.0
+    ],
+    [
+     "12.0",
+     1.6
+    ],
+    [
+     "15.2",
+     0.8
+    ]
+   ]
+  },
+  "body_line_height": {
+   "n": 2405,
+   "global_median_mae": 0.0653,
+   "conditional_mae": 0.0635,
+   "mae_reduction_pct": 2.7,
+   "p10_25_50_75_90": [
+    1.429,
+    1.5,
+    1.5,
+    1.6,
+    1.65
+   ]
+  },
+  "h1_body_ratio": {
+   "n": 1858,
+   "global_median_mae": 0.6602,
+   "conditional_mae": 0.573,
+   "mae_reduction_pct": 13.2,
+   "p10_25_50_75_90": [
+    1.714,
+    2.0,
+    2.353,
+    3.0,
+    3.75
+   ]
+  },
+  "adjacent_scale_ratio": {
+   "n": 2185,
+   "global_median_mae": 0.0859,
+   "conditional_mae": 0.0776,
+   "mae_reduction_pct": 9.7,
+   "p10_25_50_75_90": [
+    1.091,
+    1.134,
+    1.182,
+    1.25,
+    1.348
+   ]
+  },
+  "spacing_scale": {
+   "names": "xs/sm/md/lg/xl",
+   "top_value_sets_pct": [
+    [
+     "4/8/16/24/32",
+     24.5
+    ],
+    [
+     "4/8/12/16/24",
+     19.8
+    ],
+    [
+     "8/12/16/24/32",
+     11.8
+    ],
+    [
+     "4/8/12/16/20",
+     5.5
+    ],
+    [
+     "4/8/16/24/40",
+     5.4
+    ],
+    [
+     "8/12/16/20/24",
+     3.1
+    ]
+   ],
+   "values_multiple_of_4_pct": 91.0,
+   "files_all_multiple_of_4_pct": 71.7,
+   "n": 5829
+  },
+  "radius_scale": {
+   "top_names_pct_mode_p25_50_75": [
+    [
+     "sm",
+     69.2,
+     4.0,
+     [
+      4.0,
+      6.0,
+      8.0
+     ]
+    ],
+    [
+     "md",
+     68.2,
+     8.0,
+     [
+      7.0,
+      8.0,
+      12.0
+     ]
+    ],
+    [
+     "lg",
+     61.9,
+     12.0,
+     [
+      10.0,
+      12.0,
+      16.0
+     ]
+    ],
+    [
+     "full",
+     38.8,
+     9999.0,
+     [
+      9999.0,
+      9999.0,
+      9999.0
+     ]
+    ],
+    [
+     "xl",
+     33.6,
+     16.0,
+     [
+      14.0,
+      16.0,
+      20.0
+     ]
+    ],
+    [
+     "pill",
+     27.8,
+     999.0,
+     [
+      999.0,
+      999.0,
+      9999.0
+     ]
+    ],
+    [
+     "xs",
+     16.7,
+     4.0,
+     [
+      3.0,
+      4.0,
+      4.0
+     ]
+    ],
+    [
+     "control",
+     16.6,
+     8.0,
+     [
+      6.0,
+      8.0,
+      10.0
+     ]
+    ]
+   ],
+   "n": 5894,
+   "m3_generator_presets_pct": [
+    [
+     "4/8/12/16/24/9999",
+     58.7
+    ],
+    [
+     "2/4/6/8/12/9999",
+     35.2
+    ],
+    [
+     "8/16/24/32/48/9999",
+     5.0
+    ]
+   ]
+  },
+  "mono_font": {
+   "n_files_with_typography": 6366,
+   "files_with_a_mono_family_pct": 45.7,
+   "top_families_pct_of_files_with_mono": [
+    [
+     "jetbrains mono",
+     29.0
+    ],
+    [
+     "ui-monospace",
+     18.1
+    ],
+    [
+     "geist mono",
+     11.0
+    ],
+    [
+     "ibm plex mono",
+     9.3
+    ],
+    [
+     "sfmono-regular",
+     3.4
+    ],
+    [
+     "sf mono",
+     2.3
+    ],
+    [
+     "jetbrains mono variable",
+     2.0
+    ],
+    [
+     "consolas",
+     1.9
+    ]
+   ],
+   "serif_heading_pct": 9.6
+  }
+ },
+ "vocabulary": {
+  "_basis": "share of repository groups; authored n = 6794, m3 n = 7056",
+  "canonical_colour_roles": [
+   "primary",
+   "on-primary",
+   "secondary",
+   "accent",
+   "background",
+   "surface",
+   "text",
+   "text-muted",
+   "border",
+   "error"
+  ],
+  "to_design_md_key": {
+   "accent": "tertiary",
+   "text": "on-surface",
+   "text-muted": "on-surface-variant",
+   "border": "outline-variant",
+   "border-strong": "outline"
+  },
+  "synonyms": {
+   "primary": [
+    "brand",
+    "brand-primary"
+   ],
+   "on-primary": [
+    "primary-foreground",
+    "on-accent",
+    "on-dark"
+   ],
+   "accent": [
+    "tertiary",
+    "highlight"
+   ],
+   "background": [
+    "canvas",
+    "paper",
+    "bg",
+    "page",
+    "ground"
+   ],
+   "surface": [
+    "card",
+    "panel",
+    "surface-card",
+    "surface-raised",
+    "surface-elevated",
+    "surface-1"
+   ],
+   "text": [
+    "ink",
+    "on-surface",
+    "on-background",
+    "foreground",
+    "text-primary"
+   ],
+   "text-muted": [
+    "muted",
+    "on-surface-variant",
+    "text-secondary",
+    "ink-muted",
+    "muted-foreground",
+    "ink-soft",
+    "ink-secondary",
+    "body"
+   ],
+   "border": [
+    "hairline",
+    "line",
+    "rule",
+    "outline-variant",
+    "border-subtle",
+    "hairline-soft",
+    "divider"
+   ],
+   "border-strong": [
+    "outline",
+    "hairline-strong",
+    "line-strong"
+   ],
+   "error": [
+    "danger",
+    "destructive"
+   ]
+  },
+  "ambiguous_names": {
+   "secondary": "a neutral grey in 48 % of authored files, a second brand colour in the rest: ask, do not assume",
+   "neutral": "light surface in authored files, a seed grey in generator files",
+   "muted": "a text colour in most files, a background tint in some (same value as 'secondary' in 5 %)",
+   "body": "body text, slightly lighter than ink"
+  },
+  "authored_colour_names_top": [
+   [
+    "primary",
+    52.1
+   ],
+   [
+    "surface",
+    41.2
+   ],
+   [
+    "ink",
+    32.5
+   ],
+   [
+    "border",
+    28.4
+   ],
+   [
+    "success",
+    26.0
+   ],
+   [
+    "accent",
+    24.0
+   ],
+   [
+    "muted",
+    24.0
+   ],
+   [
+    "warning",
+    23.8
+   ],
+   [
+    "secondary",
+    21.6
+   ],
+   [
+    "background",
+    19.9
+   ],
+   [
+    "danger",
+    19.3
+   ],
+   [
+    "on-primary",
+    17.5
+   ],
+   [
+    "canvas",
+    17.2
+   ],
+   [
+    "error",
+    14.8
+   ],
+   [
+    "text",
+    14.2
+   ],
+   [
+    "hairline",
+    12.2
+   ],
+   [
+    "text-muted",
+    11.5
+   ],
+   [
+    "line",
+    11.1
+   ],
+   [
+    "primary-hover",
+    10.0
+   ],
+   [
+    "neutral",
+    9.5
+   ],
+   [
+    "tertiary",
+    9.4
+   ],
+   [
+    "text-secondary",
+    9.4
+   ],
+   [
+    "paper",
+    9.4
+   ],
+   [
+    "info",
+    8.7
+   ],
+   [
+    "text-primary",
+    8.4
+   ],
+   [
+    "foreground",
+    7.9
+   ],
+   [
+    "border-strong",
+    7.4
+   ],
+   [
+    "on-surface",
+    7.0
+   ],
+   [
+    "ink-muted",
+    6.8
+   ],
+   [
+    "destructive",
+    6.2
+   ]
+  ],
+  "authored_name_value_profiles": [
+   {
+    "name": "primary",
+    "repo_groups_pct": 52.1,
+    "position_0text_1bg_median": 0.36,
+    "C_median": 0.128,
+    "neutral_share": 0.2,
+    "nearest_m3_role_by_value": "secondary"
+   },
+   {
+    "name": "surface",
+    "repo_groups_pct": 41.2,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.0,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "ink",
+    "repo_groups_pct": 32.5,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.011,
+    "neutral_share": 0.82,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "border",
+    "repo_groups_pct": 28.4,
+    "position_0text_1bg_median": 0.9,
+    "C_median": 0.011,
+    "neutral_share": 0.97,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "success",
+    "repo_groups_pct": 26.0,
+    "position_0text_1bg_median": 0.45,
+    "C_median": 0.134,
+    "neutral_share": 0.01,
+    "nearest_m3_role_by_value": "secondary"
+   },
+   {
+    "name": "accent",
+    "repo_groups_pct": 24.0,
+    "position_0text_1bg_median": 0.48,
+    "C_median": 0.138,
+    "neutral_share": 0.14,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "muted",
+    "repo_groups_pct": 24.0,
+    "position_0text_1bg_median": 0.4,
+    "C_median": 0.019,
+    "neutral_share": 0.83,
+    "nearest_m3_role_by_value": "outline"
+   },
+   {
+    "name": "warning",
+    "repo_groups_pct": 23.8,
+    "position_0text_1bg_median": 0.58,
+    "C_median": 0.146,
+    "neutral_share": 0.01,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "secondary",
+    "repo_groups_pct": 21.6,
+    "position_0text_1bg_median": 0.43,
+    "C_median": 0.036,
+    "neutral_share": 0.49,
+    "nearest_m3_role_by_value": "outline"
+   },
+   {
+    "name": "background",
+    "repo_groups_pct": 19.9,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.003,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "danger",
+    "repo_groups_pct": 19.3,
+    "position_0text_1bg_median": 0.41,
+    "C_median": 0.182,
+    "neutral_share": 0.01,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "on-primary",
+    "repo_groups_pct": 17.5,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.0,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "canvas",
+    "repo_groups_pct": 17.2,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.002,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "error",
+    "repo_groups_pct": 14.8,
+    "position_0text_1bg_median": 0.45,
+    "C_median": 0.191,
+    "neutral_share": 0.0,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "text",
+    "repo_groups_pct": 14.2,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.018,
+    "neutral_share": 0.76,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "hairline",
+    "repo_groups_pct": 12.2,
+    "position_0text_1bg_median": 0.9,
+    "C_median": 0.006,
+    "neutral_share": 1.0,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "text-muted",
+    "repo_groups_pct": 11.5,
+    "position_0text_1bg_median": 0.38,
+    "C_median": 0.023,
+    "neutral_share": 0.73,
+    "nearest_m3_role_by_value": "outline"
+   },
+   {
+    "name": "line",
+    "repo_groups_pct": 11.1,
+    "position_0text_1bg_median": 0.89,
+    "C_median": 0.012,
+    "neutral_share": 0.96,
+    "nearest_m3_role_by_value": "outline-variant"
+   },
+   {
+    "name": "primary-hover",
+    "repo_groups_pct": 10.0,
+    "position_0text_1bg_median": 0.3,
+    "C_median": 0.14,
+    "neutral_share": 0.07,
+    "nearest_m3_role_by_value": "primary"
+   },
+   {
+    "name": "neutral",
+    "repo_groups_pct": 9.5,
+    "position_0text_1bg_median": 0.97,
+    "C_median": 0.005,
+    "neutral_share": 0.94,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "tertiary",
+    "repo_groups_pct": 9.4,
+    "position_0text_1bg_median": 0.52,
+    "C_median": 0.125,
+    "neutral_share": 0.21,
+    "nearest_m3_role_by_value": "secondary"
+   },
+   {
+    "name": "text-secondary",
+    "repo_groups_pct": 9.4,
+    "position_0text_1bg_median": 0.32,
+    "C_median": 0.023,
+    "neutral_share": 0.73,
+    "nearest_m3_role_by_value": "on-surface-variant"
+   },
+   {
+    "name": "paper",
+    "repo_groups_pct": 9.4,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.005,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "info",
+    "repo_groups_pct": 8.7,
+    "position_0text_1bg_median": 0.42,
+    "C_median": 0.147,
+    "neutral_share": 0.05,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "text-primary",
+    "repo_groups_pct": 8.4,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.028,
+    "neutral_share": 0.69,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "foreground",
+    "repo_groups_pct": 7.9,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.01,
+    "neutral_share": 0.79,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "border-strong",
+    "repo_groups_pct": 7.4,
+    "position_0text_1bg_median": 0.82,
+    "C_median": 0.013,
+    "neutral_share": 0.94,
+    "nearest_m3_role_by_value": "outline-variant"
+   },
+   {
+    "name": "on-surface",
+    "repo_groups_pct": 7.0,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.01,
+    "neutral_share": 0.8,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "ink-muted",
+    "repo_groups_pct": 6.8,
+    "position_0text_1bg_median": 0.36,
+    "C_median": 0.019,
+    "neutral_share": 0.84,
+    "nearest_m3_role_by_value": "outline"
+   },
+   {
+    "name": "destructive",
+    "repo_groups_pct": 6.2,
+    "position_0text_1bg_median": 0.46,
+    "C_median": 0.197,
+    "neutral_share": 0.0,
+    "nearest_m3_role_by_value": "error"
+   },
+   {
+    "name": "card",
+    "repo_groups_pct": 6.1,
+    "position_0text_1bg_median": 1.02,
+    "C_median": 0.0,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "bg",
+    "repo_groups_pct": 5.9,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.004,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "surface-dark",
+    "repo_groups_pct": 5.5,
+    "position_0text_1bg_median": 0.0,
+    "C_median": 0.007,
+    "neutral_share": 0.89,
+    "nearest_m3_role_by_value": "on-surface"
+   },
+   {
+    "name": "body",
+    "repo_groups_pct": 5.5,
+    "position_0text_1bg_median": 0.22,
+    "C_median": 0.005,
+    "neutral_share": 0.91,
+    "nearest_m3_role_by_value": "on-surface-variant"
+   },
+   {
+    "name": "surface-raised",
+    "repo_groups_pct": 5.2,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.0,
+    "neutral_share": 0.97,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "focus",
+    "repo_groups_pct": 5.2,
+    "position_0text_1bg_median": 0.38,
+    "C_median": 0.132,
+    "neutral_share": 0.07,
+    "nearest_m3_role_by_value": "secondary"
+   },
+   {
+    "name": "primary-foreground",
+    "repo_groups_pct": 4.9,
+    "position_0text_1bg_median": 1.0,
+    "C_median": 0.0,
+    "neutral_share": 0.97,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "muted-foreground",
+    "repo_groups_pct": 4.8,
+    "position_0text_1bg_median": 0.4,
+    "C_median": 0.018,
+    "neutral_share": 0.79,
+    "nearest_m3_role_by_value": "outline"
+   },
+   {
+    "name": "panel",
+    "repo_groups_pct": 4.5,
+    "position_0text_1bg_median": 1.02,
+    "C_median": 0.005,
+    "neutral_share": 0.98,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "surface-2",
+    "repo_groups_pct": 4.2,
+    "position_0text_1bg_median": 0.96,
+    "C_median": 0.006,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "hairline-strong",
+    "repo_groups_pct": 4.2,
+    "position_0text_1bg_median": 0.77,
+    "C_median": 0.006,
+    "neutral_share": 0.99,
+    "nearest_m3_role_by_value": "outline-variant"
+   },
+   {
+    "name": "accent-hover",
+    "repo_groups_pct": 4.1,
+    "position_0text_1bg_median": 0.3,
+    "C_median": 0.143,
+    "neutral_share": 0.02,
+    "nearest_m3_role_by_value": "primary"
+   },
+   {
+    "name": "accent-soft",
+    "repo_groups_pct": 4.0,
+    "position_0text_1bg_median": 0.96,
+    "C_median": 0.022,
+    "neutral_share": 0.84,
+    "nearest_m3_role_by_value": "background"
+   },
+   {
+    "name": "rule",
+    "repo_groups_pct": 4.0,
+    "position_0text_1bg_median": 0.88,
+    "C_median": 0.012,
+    "neutral_share": 0.98,
+    "nearest_m3_role_by_value": "outline-variant"
+   },
+   {
+    "name": "primary-dark",
+    "repo_groups_pct": 4.0,
+    "position_0text_1bg_median": 0.53,
+    "C_median": 0.121,
+    "neutral_share": 0.09,
+    "nearest_m3_role_by_value": "secondary"
+   }
+  ],
+  "typography_names": {
+   "authored": [
+    [
+     "body",
+     63.3
+    ],
+    [
+     "label",
+     43.9
+    ],
+    [
+     "display",
+     39.3
+    ],
+    [
+     "title",
+     31.6
+    ],
+    [
+     "headline",
+     25.3
+    ],
+    [
+     "body-md",
+     21.3
+    ],
+    [
+     "body-sm",
+     18.3
+    ],
+    [
+     "caption",
+     17.7
+    ],
+    [
+     "mono",
+     16.1
+    ],
+    [
+     "body-lg",
+     11.9
+    ],
+    [
+     "display-lg",
+     10.5
+    ],
+    [
+     "h1",
+     9.6
+    ],
+    [
+     "code",
+     8.6
+    ],
+    [
+     "h2",
+     7.7
+    ]
+   ],
+   "m3": [
+    [
+     "body-md",
+     89.0
+    ],
+    [
+     "body-lg",
+     82.2
+    ],
+    [
+     "headline-md",
+     78.9
+    ],
+    [
+     "headline-lg",
+     74.8
+    ],
+    [
+     "label-md",
+     49.4
+    ],
+    [
+     "label-sm",
+     47.0
+    ],
+    [
+     "headline-lg-mobile",
+     45.6
+    ],
+    [
+     "display-lg",
+     45.2
+    ],
+    [
+     "body-sm",
+     41.6
+    ],
+    [
+     "headline-sm",
+     32.3
+    ]
+   ]
+  },
+  "type_levels": {
+   "authored": [
+    {
+     "name": "body",
+     "files_pct": 65.8,
+     "size_px_mode": 14.0,
+     "size_px_p25_50_75": [
+      14.0,
+      15.0,
+      16.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.5
+    },
+    {
+     "name": "label",
+     "files_pct": 46.6,
+     "size_px_mode": 12.0,
+     "size_px_p25_50_75": [
+      12.0,
+      12.0,
+      13.0
+     ],
+     "weight_mode": 500,
+     "line_height_median": 1.35
+    },
+    {
+     "name": "display",
+     "files_pct": 40.7,
+     "size_px_mode": 32.0,
+     "size_px_p25_50_75": [
+      28.8,
+      36.0,
+      48.0
+     ],
+     "weight_mode": 700,
+     "line_height_median": 1.12
+    },
+    {
+     "name": "title",
+     "files_pct": 33.6,
+     "size_px_mode": 18.0,
+     "size_px_p25_50_75": [
+      16.0,
+      18.0,
+      20.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.3
+    },
+    {
+     "name": "headline",
+     "files_pct": 26.9,
+     "size_px_mode": 24.0,
+     "size_px_p25_50_75": [
+      21.0,
+      24.0,
+      30.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.23
+    },
+    {
+     "name": "body-md",
+     "files_pct": 22.6,
+     "size_px_mode": 16.0,
+     "size_px_p25_50_75": [
+      15.0,
+      16.0,
+      16.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.5
+    },
+    {
+     "name": "body-sm",
+     "files_pct": 19.5,
+     "size_px_mode": 14.0,
+     "size_px_p25_50_75": [
+      13.0,
+      14.0,
+      14.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.5
+    },
+    {
+     "name": "caption",
+     "files_pct": 18.6,
+     "size_px_mode": 12.0,
+     "size_px_p25_50_75": [
+      12.0,
+      12.0,
+      13.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.4
+    },
+    {
+     "name": "mono",
+     "files_pct": 16.1,
+     "size_px_mode": 12.0,
+     "size_px_p25_50_75": [
+      12.0,
+      13.0,
+      14.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.5
+    },
+    {
+     "name": "body-lg",
+     "files_pct": 12.6,
+     "size_px_mode": 18.0,
+     "size_px_p25_50_75": [
+      16.0,
+      18.0,
+      18.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.56
+    }
+   ],
+   "m3": [
+    {
+     "name": "body-md",
+     "files_pct": 89.1,
+     "size_px_mode": 16.0,
+     "size_px_p25_50_75": [
+      14.0,
+      16.0,
+      16.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.5
+    },
+    {
+     "name": "body-lg",
+     "files_pct": 82.2,
+     "size_px_mode": 18.0,
+     "size_px_p25_50_75": [
+      16.0,
+      18.0,
+      18.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.56
+    },
+    {
+     "name": "headline-md",
+     "files_pct": 78.9,
+     "size_px_mode": 24.0,
+     "size_px_p25_50_75": [
+      22.0,
+      24.0,
+      24.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.33
+    },
+    {
+     "name": "headline-lg",
+     "files_pct": 74.9,
+     "size_px_mode": 32.0,
+     "size_px_p25_50_75": [
+      30.0,
+      32.0,
+      32.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.25
+    },
+    {
+     "name": "label-md",
+     "files_pct": 49.5,
+     "size_px_mode": 14.0,
+     "size_px_p25_50_75": [
+      12.0,
+      13.0,
+      14.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.33
+    },
+    {
+     "name": "label-sm",
+     "files_pct": 47.1,
+     "size_px_mode": 12.0,
+     "size_px_p25_50_75": [
+      11.0,
+      12.0,
+      12.0
+     ],
+     "weight_mode": 500,
+     "line_height_median": 1.33
+    },
+    {
+     "name": "headline-lg-mobile",
+     "files_pct": 45.6,
+     "size_px_mode": 24.0,
+     "size_px_p25_50_75": [
+      24.0,
+      26.0,
+      28.0
+     ],
+     "weight_mode": 600,
+     "line_height_median": 1.29
+    },
+    {
+     "name": "display-lg",
+     "files_pct": 45.2,
+     "size_px_mode": 48.0,
+     "size_px_p25_50_75": [
+      40.0,
+      48.0,
+      48.0
+     ],
+     "weight_mode": 700,
+     "line_height_median": 1.17
+    },
+    {
+     "name": "body-sm",
+     "files_pct": 41.7,
+     "size_px_mode": 14.0,
+     "size_px_p25_50_75": [
+      12.0,
+      13.0,
+      14.0
+     ],
+     "weight_mode": 400,
+     "line_height_median": 1.43
+    }
+   ]
+  },
+  "component_names_authored": [
+   [
+    "button-primary",
+    60.3
+   ],
+   [
+    "button-secondary",
+    32.0
+   ],
+   [
+    "button-primary-hover",
+    26.3
+   ],
+   [
+    "card",
+    25.8
+   ],
+   [
+    "input",
+    21.7
+   ],
+   [
+    "button-ghost",
+    13.3
+   ],
+   [
+    "button-outline",
+    7.6
+   ],
+   [
+    "button-danger",
+    7.6
+   ],
+   [
+    "panel",
+    6.6
+   ],
+   [
+    "chip",
+    5.9
+   ],
+   [
+    "button",
+    5.5
+   ],
+   [
+    "text-input",
+    5.3
+   ],
+   [
+    "footer",
+    5.3
+   ],
+   [
+    "button-secondary-hover",
+    5.0
+   ],
+   [
+    "badge",
+    4.3
+   ],
+   [
+    "button-primary-active",
+    4.2
+   ],
+   [
+    "divider",
+    4.0
+   ],
+   [
+    "input-field",
+    3.9
+   ],
+   [
+    "dialog",
+    3.4
+   ],
+   [
+    "field",
+    3.4
+   ]
+  ]
+ },
+ "rules_section": {
+  "_finding": "Do's & Don'ts bullets are specific to their project (only 10 % occur in a second repository group), so they are no source of rule TEXT; the topic mix is a checklist of what a rules section usually covers",
+  "boilerplate": {
+   "repo_groups": 6794,
+   "repo_groups_with_dos_donts_pct": 78.6,
+   "bullets": 59920,
+   "distinct_normalised_bullets": 55016,
+   "bullets_per_file_median": 10.0,
+   "bullets_seen_in_ge2_repo_groups_pct": 10.4,
+   "bullets_seen_in_ge10_repo_groups_pct": 3.5,
+   "bullets_exactly_in_top200_pct": 4.8,
+   "bullets_near_top200_cos075_pct": 5.0,
+   "bullets_near_top200_cos060_pct": 5.2,
+   "top200_min_repo_groups": 7,
+   "top1_repo_groups": 37,
+   "top10_repo_groups": [
+    37,
+    35,
+    34,
+    34,
+    34,
+    34,
+    33,
+    31,
+    29,
+    29
+   ],
+   "bullets_naming_a_concrete_token_or_value_pct": 28.9,
+   "words_per_bullet_median": 13.0
+  },
+  "topics": {
+   "files_with_dos_donts": 5342,
+   "bullets": 59920,
+   "polarity_pct": {
+    "do/always/use": 54.8,
+    "don't/never/avoid": 45.2
+   },
+   "topics": [
+    {
+     "topic": "colour usage / accent sparingly",
+     "files_pct": 52.8,
+     "bullets_pct": 8.0
+    },
+    {
+     "topic": "contrast / accessibility",
+     "files_pct": 45.1,
+     "bullets_pct": 5.5
+    },
+    {
+     "topic": "typography",
+     "files_pct": 55.4,
+     "bullets_pct": 9.1
+    },
+    {
+     "topic": "spacing / layout / grid",
+     "files_pct": 45.8,
+     "bullets_pct": 6.3
+    },
+    {
+     "topic": "shape / radius",
+     "files_pct": 37.3,
+     "bullets_pct": 5.1
+    },
+    {
+     "topic": "elevation / shadow / border",
+     "files_pct": 59.2,
+     "bullets_pct": 10.3
+    },
+    {
+     "topic": "gradient / glass / decoration",
+     "files_pct": 63.8,
+     "bullets_pct": 9.6
+    },
+    {
+     "topic": "motion",
+     "files_pct": 38.5,
+     "bullets_pct": 4.9
+    },
+    {
+     "topic": "imagery / icons / logo",
+     "files_pct": 47.5,
+     "bullets_pct": 6.9
+    },
+    {
+     "topic": "components / buttons",
+     "files_pct": 74.4,
+     "bullets_pct": 18.7
+    },
+    {
+     "topic": "dark / light mode",
+     "files_pct": 22.1,
+     "bullets_pct": 2.4
+    },
+    {
+     "topic": "voice / copy",
+     "files_pct": 30.4,
+     "bullets_pct": 3.9
+    }
+   ],
+   "bullets_matching_no_topic_pct": 39.5
+  }
+ },
+ "export_guards": {
+  "warning_free_share": {
+   "m3": {
+    "zero_pct": 98.0,
+    "p50_p75_p90_p99": [
+     0.0,
+     0.0,
+     0.0,
+     5.0
+    ]
+   },
+   "authored": {
+    "zero_pct": 10.2,
+    "p50_p75_p90_p99": [
+     12.0,
+     26.0,
+     54.0,
+     191.40999999999985
+    ]
+   }
+  },
+  "files_with_rule_pct_authored": [
+   [
+    "token-summary|info",
+    100.0
+   ],
+   [
+    "orphaned-tokens|warning",
+    74.3
+   ],
+   [
+    "missing-primary|warning",
+    40.1
+   ],
+   [
+    "contrast-ratio|warning",
+    36.0
+   ],
+   [
+    "broken-ref|warning",
+    25.5
+   ],
+   [
+    "(typography property)|warning",
+    21.8
+   ],
+   [
+    "missing-sections|info",
+    17.9
+   ],
+   [
+    "token-like-ignored|warning",
+    6.5
+   ],
+   [
+    "missing-typography|warning",
+    3.4
+   ]
+  ],
+  "contrast_failures": {
+   "files": 3377,
+   "failing_pairs": 9785,
+   "ratio_p10_25_50_75_90": [
+    1.0,
+    1.27,
+    2.61,
+    3.53,
+    4.1
+   ],
+   "share_between_3_and_4.5_pct": 42.3,
+   "share_below_2_pct": 40.1,
+   "by_component_kind_pct": [
+    [
+     "button (other)",
+     25.5
+    ],
+    [
+     "badge/chip/tag/status",
+     17.0
+    ],
+    [
+     "other",
+     11.7
+    ],
+    [
+     "nav/tab/link",
+     10.7
+    ],
+    [
+     "button-primary / cta",
+     10.6
+    ],
+    [
+     "hover/active/focus state",
+     8.8
+    ],
+    [
+     "disabled state",
+     6.7
+    ],
+    [
+     "card/panel/surface",
+     5.8
+    ],
+    [
+     "input/field",
+     3.3
+    ]
+   ]
+  },
+  "guards": [
+   "every typography token is a map, never a bare string or list (the linter then reports one warning per character or item)",
+   "component props only: backgroundColor, textColor, typography, rounded, padding, size, height, width (no border, borderColor, states, description, type, use)",
+   "check every component textColor/backgroundColor pair at 4.5:1 before writing it; 42 % of real failures sit between 3:1 and 4.5:1 (white on a mid-tone brand colour)",
+   "never write a component whose textColor equals its backgroundColor (ghost or transparent variants): 10 % of failures are 1.0:1",
+   "no extra top-level maps (motion, radius, layout, breakpoints, colors-dark, themes): they are silently ignored"
+  ]
+ },
+ "pipeline_calibration": {
+  "isNeutral C<0.035 keeps greys out of the primary/accent naming": {
+   "n_files_with_primary": 3238,
+   "primary_is_neutral_pct": 23.6,
+   "note": "a black or grey primary can never be named primary by the chromatic path"
+  },
+  "text is a dark neutral (L<0.62), background a light neutral (L>=0.9)": {
+   "n_files_with_background": 3112,
+   "dark_background_pct": 27.2,
+   "light_backgrounds_below_L0.9_pct": 0.9,
+   "text_on_light_bg_with_L>=0.62_pct": 0.8,
+   "text_on_light_bg_chromatic_pct": 19.6
+  },
+  "neutrals merge below dE00 2 (surface is found at dE00 >= 1.2 from background)": {
+   "n_files_with_distinct_background_and_surface": 1790,
+   "background_equals_surface_pct": 10.5,
+   "distinct_but_dE00<1.2_pct": 5.4,
+   "distinct_but_dE00<2_pct": 27.5,
+   "distinct_but_dE00<5_pct": 87.7,
+   "dE00_p10_25_50_75_90": [
+    1.48,
+    1.93,
+    2.59,
+    3.69,
+    5.41
+   ]
+  },
+  "colours in one hue family (<25 deg, dE00<40) are rivals for ONE role": {
+   "n_files_chromatic_primary_and_secondary": 580,
+   "primary_and_secondary_in_same_family_pct": 35.5,
+   "primary_secondary_dE00<5_pct": 1.7,
+   "dE00_p10_25_50_75_90": [
+    12.6,
+    20.5,
+    33.7,
+    46.7,
+    58.4
+   ]
+  },
+  "role names by rank: primary, accent, secondary": {
+   "files_with_primary": 3238,
+   "also_secondary_pct": 38.6,
+   "also_accent_or_tertiary_pct": 37.5,
+   "neither_pct": 50.2,
+   "secondary_is_neutral_pct": 47.7
+  }
+ }
+}

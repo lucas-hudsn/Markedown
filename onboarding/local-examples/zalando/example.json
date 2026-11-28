@@ -1,0 +1,110 @@
+{
+  "name": "zalando",
+  "note": "The brand-kit run: a company that has its brand written down. Eight pages of Zalando's public brand portal come first, then the corporate site and four documents. Web pages are read live. The PDFs are Zalando's own documents: they are not in this repo; see README.md in this folder for where to get them.",
+  "company": {
+    "name": "Zalando",
+    "website": "https://corporate.zalando.com"
+  },
+  "sources": [
+    {
+      "url": "https://brand.zalando.com/identity/colour/colour-primary/"
+    },
+    {
+      "url": "https://brand.zalando.com/identity/colour/colour-secondary/"
+    },
+    {
+      "url": "https://brand.zalando.com/identity/typography/our-typeface/"
+    },
+    {
+      "url": "https://brand.zalando.com/identity/typography/core-expression/"
+    },
+    {
+      "url": "https://brand.zalando.com/identity/logo-system/word-mark/"
+    },
+    {
+      "url": "https://brand.zalando.com/identity/logo-system/logo-mechanics/"
+    },
+    {
+      "url": "https://brand.zalando.com/brand-writing/brand-writing-our-voice/"
+    },
+    {
+      "url": "https://brand.zalando.com/brand-writing/writing-style-manual/"
+    },
+    {
+      "url": "https://corporate.zalando.com/"
+    },
+    {
+      "file": "documents/zalando-q3-2026-fact-sheet.pdf",
+      "type": "factsheet",
+      "get_it_from": "https://corporate.zalando.com/en/investor-relations (Q3 2026 → Fact sheet)"
+    },
+    {
+      "file": "documents/zalando-financial-deep-dive-2026-deck.pdf",
+      "type": "presentation",
+      "get_it_from": "https://corporate.zalando.com/en/investor-relations (Financial Deep Dive, 12 March 2026)"
+    },
+    {
+      "file": "documents/zalando-coupa-supplier-portal-guide-de.pdf",
+      "type": "guide (how suppliers invoice Zalando)",
+      "get_it_from": "https://eprocurement.zalando.com/pdf/Coupa_Supplier_Portal_GER.pdf"
+    },
+    {
+      "file": "documents/zalando-partner-program-webinar-qa.pdf",
+      "type": "flyer",
+      "get_it_from": "https://corporate.zalando.com/sites/default/files/media-download/Questions_Webinar1.pdf"
+    }
+  ],
+  "scenario": "brand-kit",
+  "extras": {
+    "note": "Not part of the run. On disk in documents/ for a longer demo; add an entry to sources to include it.",
+    "files": [
+      {
+        "file": "documents/zalando-partnering-for-growth-new-brands-deck.pdf",
+        "type": "presentation",
+        "get_it_from": "https://corporate.zalando.com/sites/default/files/media-download/Partnering_for_Growth_New_Brands.pdf"
+      },
+      {
+        "file": "documents/zalando-supplier-electronic-training-material-en.pdf",
+        "type": "guide (purchase orders and invoices)",
+        "get_it_from": "https://eprocurement.zalando.com/pdf/Zalando-Electronic-Training-Material.pdf"
+      },
+      {
+        "file": "documents/zalando-code-of-conduct-2021.pdf",
+        "type": "policy-document",
+        "get_it_from": "https://corporate.zalando.com/sites/default/files/media-download/Zalando-SE_Code-of-conduct_2021.pdf"
+      },
+      {
+        "file": "documents/zalando-human-rights-policy-statement-en.pdf",
+        "type": "policy-document",
+        "get_it_from": "https://corporate.zalando.com/sites/default/files/media-download/zalando-se_human-rights-policy-statement_final_en.pdf"
+      },
+      {
+        "file": "documents/zalando-modern-slavery-statement-2026.pdf",
+        "type": "policy-document",
+        "get_it_from": "https://corporate.zalando.com/sites/default/files/media-download/zalando-se_modern-slavery-statement_2026.pdf"
+      },
+      {
+        "file": "documents/zalando-widerrufsbelehrung-2020-07.pdf",
+        "type": "legal notice sent with an order confirmation",
+        "get_it_from": "Attachment of any Zalando order confirmation email (\"Danke für deine Bestellung\"). No personal data in it."
+      }
+    ]
+  },
+  "cross_check": {
+    "note": "Not read by onboarding. Third-party material to compare the result with.",
+    "links": [
+      {
+        "url": "https://raw.githubusercontent.com/kwakseongjae/oh-my-design/main/design-md/zalando/DESIGN.md",
+        "what": "A DESIGN.md measured from zalando.de on 26.09.2026 by a third party (also in our DesignSpecs dataset)."
+      },
+      {
+        "url": "https://github.com/zalando/sans",
+        "what": "Zalando Sans, the brand typeface, under the SIL Open Font License."
+      },
+      {
+        "url": "https://fonts.google.com/specimen/Zalando+Sans",
+        "what": "The same typeface on Google Fonts."
+      }
+    ]
+  }
+}
