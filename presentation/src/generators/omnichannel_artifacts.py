@@ -66,6 +66,20 @@ def _is_dark_surface(hex_color: str) -> bool:
     return contrast_ratio("#FFFFFF", hex_color) > contrast_ratio("#1F2933", hex_color)
 
 
+def _verified_ink(
+    bg_hex: str,
+    preferred_hex: str,
+    brand: BrandMaster,
+    min_ratio: float = 4.5,
+) -> str:
+    """Return a WCAG-verified foreground hex on `bg_hex`, never allowing low-contrast white on bright accents."""
+    avoid = {hx.strip().upper() for hx in (brand.onboarding.avoid.colors if brand.onboarding else []) if hx and hx.strip()}
+    pref = (preferred_hex or "").strip().upper()
+    if pref.startswith("#") and pref not in avoid and contrast_ratio(pref, bg_hex) >= min_ratio:
+        return pref
+    return best_contrast_text(bg_hex, brand, min_ratio=min_ratio).upper()
+
+
 def _muted_ink_for_surface(brand: BrandMaster, surface_hex: str, fallback_ink: str) -> str:
     sec = brand.visuals.colors.text_secondary
     if contrast_ratio(sec, surface_hex) >= 4.5:
@@ -156,9 +170,12 @@ def _brand_mark_html(brand: BrandMaster, *, on_dark: bool = False) -> str:
     local_path = resolve_local_asset_path(logo)
     if local_path and local_path.suffix.lower() == ".svg":
         try:
+            from src.generators.svg_studio import enforce_svg_geometry
+
             svg_raw = sanitize_svg_tokens(brand, local_path.read_text(encoding="utf-8").strip())
+            svg_raw = enforce_svg_geometry(svg_raw)
             return f'<span class="brand-logo-svg" style="display:inline-flex;align-items:center;height:30px;">{svg_raw}</span>'
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, ImportError) as exc:
             logger.debug("Inline brand SVG fallback for %s: %s", brand.brand_id, exc)
 
     safe_logo = sanitize_url(logo, allow_relative=True, allow_data_image=True)
@@ -535,10 +552,13 @@ def render_sales_collateral_from_copy(
 
     c = brand.visuals.colors
     radius = resolved_ctx.border_radius
-    canvas_ink = resolved_ctx.on_canvas_hex
+    canvas_ink = _verified_ink(resolved_ctx.canvas_hex, resolved_ctx.on_canvas_hex, brand, min_ratio=4.5)
     canvas_muted = _muted_ink_for_surface(brand, resolved_ctx.canvas_hex, canvas_ink)
     eyebrow_ink = _primary_ink_for_surface(brand, resolved_ctx.canvas_hex, canvas_ink)
-    surface_ink = best_contrast_text(c.surface, brand)
+    surface_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    on_primary_ink = _verified_ink(c.primary, resolved_ctx.on_primary_hex, brand, min_ratio=4.5)
+    on_accent_ink = _verified_ink(c.accent, resolved_ctx.on_accent_hex, brand, min_ratio=4.5)
+    on_dark_ink = _verified_ink(resolved_ctx.dark_surface_hex, resolved_ctx.on_dark_surface_hex, brand, min_ratio=4.5)
     canvas_is_dark = _is_dark_surface(resolved_ctx.canvas_hex)
 
     html_doc = f"""<!DOCTYPE html>
@@ -550,34 +570,45 @@ def render_sales_collateral_from_copy(
 {resolved_ctx.google_fonts_link}
   <style>
     {_css_vars_block(resolved_ctx)}
-    @page {{ size: A4; margin: 14mm; }}
+    @page {{ size: A4; margin: 0; }}
     * {{ box-sizing: border-box; }}
-    body {{
+    html, body {{
       margin: 0;
-      padding: 28px;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }}
+    body {{
+      padding: 24px 16px;
       background: var(--brand-surface, #F5F5F5);
       color: {canvas_ink};
       font-family: var(--artifact-font-body);
       line-height: 1.5;
     }}
     .sheet {{
-      max-width: 210mm;
+      width: 210mm;
+      max-width: 100%;
       min-height: 297mm;
       margin: 0 auto;
       background: {resolved_ctx.canvas_hex};
       color: {canvas_ink};
       border: 1px solid {resolved_ctx.border_hex};
       border-radius: {radius};
-      padding: 42px 46px;
+      padding: 16mm 17mm;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 20px;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
     }}
     .topbar {{
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
       border-bottom: 2px solid {c.primary};
     }}
     .eyebrow {{
@@ -587,41 +618,54 @@ def render_sales_collateral_from_copy(
       text-transform: uppercase;
       color: {eyebrow_ink};
       font-weight: 600;
+      overflow-wrap: break-word;
     }}
     h1 {{
       font-family: var(--artifact-font-heading);
-      font-size: 32px;
+      font-size: 30px;
       line-height: 1.12;
       letter-spacing: -0.02em;
-      margin: 8px 0 10px 0;
+      margin: 6px 0 10px 0;
       color: {canvas_ink};
+      overflow-wrap: break-word;
+      break-after: avoid;
+      page-break-after: avoid;
     }}
     .subhead {{
       font-family: var(--artifact-font-editorial);
-      font-size: 16px;
+      font-size: 15.5px;
       color: {canvas_muted};
       margin: 0;
+      overflow-wrap: break-word;
     }}
     .metrics-grid {{
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }}
     .metric-box {{
       background: {resolved_ctx.dark_surface_hex};
-      color: {resolved_ctx.on_dark_surface_hex};
-      padding: 16px 18px;
+      color: {on_dark_ink};
+      padding: 15px 17px;
       border-radius: {radius};
+      min-width: 0;
+      overflow-wrap: break-word;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }}
     .metric-val {{
       font-family: var(--artifact-font-heading);
-      font-size: 24px;
+      font-size: 23px;
       font-weight: 700;
       line-height: 1.15;
+      font-variant-numeric: tabular-nums;
     }}
     .metric-lbl {{
       font-size: 12px;
-      opacity: 0.85;
+      color: {on_dark_ink};
+      opacity: 0.94;
       margin-top: 4px;
     }}
     .summary-box {{
@@ -631,6 +675,9 @@ def render_sales_collateral_from_copy(
       padding: 16px 20px;
       border-radius: {radius};
       font-size: 14px;
+      overflow-wrap: break-word;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }}
     ul.key-points {{
       margin: 0;
@@ -639,23 +686,34 @@ def render_sales_collateral_from_copy(
       gap: 8px;
       font-size: 14px;
     }}
+    ul.key-points li {{
+      overflow-wrap: break-word;
+    }}
     table {{
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       font-size: 13px;
+    }}
+    thead {{ display: table-header-group; }}
+    tr {{
+      break-inside: avoid;
+      page-break-inside: avoid;
     }}
     th {{
       text-align: left;
       padding: 10px 12px;
       background: {c.primary};
-      color: {resolved_ctx.on_primary_hex};
+      color: {on_primary_ink};
       font-family: var(--artifact-font-heading);
       font-weight: 600;
+      overflow-wrap: break-word;
     }}
     td {{
       padding: 11px 12px;
       border-bottom: 1px solid {resolved_ctx.border_hex};
       vertical-align: top;
+      overflow-wrap: break-word;
     }}
     .col-label {{ font-weight: 600; width: 22%; color: {canvas_ink}; }}
     .col-brand {{ width: 38%; }}
@@ -663,19 +721,25 @@ def render_sales_collateral_from_copy(
     .cta-banner {{
       margin-top: auto;
       background: {c.primary};
-      color: {resolved_ctx.on_primary_hex};
-      padding: 20px 24px;
+      color: {on_primary_ink};
+      padding: 18px 22px;
       border-radius: {radius};
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 16px;
+      overflow-wrap: break-word;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }}
-    .cta-banner h3 {{ margin: 0 0 4px 0; font-family: var(--artifact-font-heading); font-size: 18px; }}
-    .cta-banner p {{ margin: 0; font-size: 13px; opacity: 0.92; }}
+    .cta-banner > div {{ min-width: 0; flex: 1 1 240px; }}
+    .cta-banner h3 {{ margin: 0 0 4px 0; font-family: var(--artifact-font-heading); font-size: 18px; color: {on_primary_ink}; }}
+    .cta-banner p {{ margin: 0; font-size: 13px; color: {on_primary_ink}; opacity: 0.94; }}
     .cta-pill {{
+      flex: 0 0 auto;
       background: {c.accent};
-      color: {resolved_ctx.on_accent_hex};
+      color: {on_accent_ink};
       padding: 10px 16px;
       border-radius: {radius};
       font-family: var(--artifact-font-heading);
@@ -686,15 +750,39 @@ def render_sales_collateral_from_copy(
     footer {{
       display: flex;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
       font-family: var(--artifact-font-mono);
       font-size: 10px;
       color: {canvas_muted};
       border-top: 1px solid {resolved_ctx.border_hex};
       padding-top: 12px;
+      overflow-wrap: break-word;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }}
+    @media (max-width: 768px) {{
+      body {{ padding: 12px; }}
+      .sheet {{ padding: 24px 18px; min-height: auto; }}
+      .metrics-grid {{ grid-template-columns: 1fr; }}
     }}
     @media print {{
-      body {{ background: #FFFFFF; padding: 0; }}
-      .sheet {{ border: none; max-width: none; min-height: auto; padding: 0; }}
+      html, body {{
+        background: {resolved_ctx.canvas_hex};
+        padding: 0;
+        margin: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }}
+      .sheet {{
+        width: 210mm;
+        max-width: 210mm;
+        min-height: 297mm;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        margin: 0;
+      }}
     }}
   </style>
 </head>
@@ -978,27 +1066,29 @@ def _render_landing_hero_media_card(
     else:
         # Clean inline brand-locked device showcase frame (zero gradients, zero slop hexes)
         frame_bg = ctx.dark_surface_hex
-        frame_fg = ctx.on_dark_surface_hex
-        accent_fg = ctx.on_accent_hex
+        frame_fg = _verified_ink(frame_bg, ctx.on_dark_surface_hex, brand, min_ratio=4.5)
+        primary_fg = _verified_ink(c.primary, ctx.on_primary_hex, brand, min_ratio=4.5)
+        accent_fg = _verified_ink(c.accent, ctx.on_accent_hex, brand, min_ratio=4.5)
+        canvas_fg = _verified_ink(ctx.canvas_hex, ctx.on_canvas_hex, brand, min_ratio=4.5)
         font_h = _esc(ctx.heading_font_stack)
         font_m = _esc(ctx.mono_font_stack)
         media_inner = f"""
-        <svg viewBox="0 0 520 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{_esc(brand.identity.name)} hero device preview">
+        <svg viewBox="0 0 520 340" width="520" height="340" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{_esc(brand.identity.name)} hero device preview">
           <rect width="520" height="340" fill="{frame_bg}" />
           <rect x="0" y="0" width="520" height="6" fill="{c.accent}" />
           <rect x="24" y="28" width="472" height="284" fill="{ctx.canvas_hex}" stroke="{ctx.border_hex}" stroke-width="1" />
           <rect x="24" y="28" width="472" height="38" fill="{c.primary}" />
-          <text x="42" y="52" font-family="{font_m}" font-size="11" font-weight="700" fill="{ctx.on_primary_hex}">{_esc(brand.identity.name.upper())} · LIVE SHOWCASE</text>
-          <text x="42" y="108" font-family="{font_h}" font-size="22" font-weight="700" fill="{ctx.on_canvas_hex}">{_esc(copy.hero_headline[:34])}</text>
+          <text x="42" y="52" font-family="{font_m}" font-size="11" font-weight="700" fill="{primary_fg}">{_esc(brand.identity.name.upper()[:28])} · LIVE SHOWCASE</text>
+          <text x="42" y="108" font-family="{font_h}" font-size="20" font-weight="700" fill="{canvas_fg}">{_esc(copy.hero_headline[:34])}</text>
           <rect x="42" y="132" width="210" height="78" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />
-          <text x="58" y="168" font-family="{font_h}" font-size="26" font-weight="700" fill="{surface_ink}">{_esc(top_metric['value'][:12])}</text>
-          <text x="58" y="192" font-family="{font_m}" font-size="10" fill="{surface_ink}">{_esc(top_metric['label'][:26])}</text>
+          <text x="58" y="168" font-family="{font_h}" font-size="24" font-weight="700" fill="{surface_ink}">{_esc(top_metric['value'][:12])}</text>
+          <text x="58" y="192" font-family="{font_m}" font-size="10" fill="{surface_ink}">{_esc(top_metric['label'][:24])}</text>
           <rect x="268" y="132" width="210" height="78" fill="{frame_bg}" />
           <rect x="284" y="152" width="120" height="10" fill="{c.accent}" />
           <rect x="284" y="172" width="166" height="8" fill="{frame_fg}" fill-opacity="0.7" />
           <rect x="284" y="188" width="134" height="8" fill="{frame_fg}" fill-opacity="0.45" />
           <rect x="42" y="232" width="196" height="40" fill="{c.accent}" />
-          <text x="58" y="257" font-family="{font_h}" font-size="12" font-weight="700" fill="{accent_fg}">{_esc(copy.primary_cta[:24])}</text>
+          <text x="58" y="257" font-family="{font_h}" font-size="12" font-weight="700" fill="{accent_fg}">{_esc(copy.primary_cta[:22])}</text>
         </svg>"""
 
     return f"""
@@ -1148,12 +1238,15 @@ def render_landing_page_from_copy(
     c = brand.visuals.colors
     radius = resolved_ctx.border_radius
 
-    canvas_ink = resolved_ctx.on_canvas_hex
+    canvas_ink = _verified_ink(resolved_ctx.canvas_hex, resolved_ctx.on_canvas_hex, brand, min_ratio=4.5)
     canvas_muted = _muted_ink_for_surface(brand, resolved_ctx.canvas_hex, canvas_ink)
     eyebrow_ink = _primary_ink_for_surface(brand, resolved_ctx.canvas_hex, canvas_ink)
-    surface_ink = best_contrast_text(c.surface, brand)
+    surface_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
     surface_muted = _muted_ink_for_surface(brand, c.surface, surface_ink)
     surface_metric_ink = _primary_ink_for_surface(brand, c.surface, surface_ink)
+    on_primary_ink = _verified_ink(c.primary, resolved_ctx.on_primary_hex, brand, min_ratio=4.5)
+    on_dark_ink = _verified_ink(resolved_ctx.dark_surface_hex, resolved_ctx.on_dark_surface_hex, brand, min_ratio=4.5)
+    focus_ring_hex = c.primary if contrast_ratio(c.primary, resolved_ctx.canvas_hex) >= 3.0 else canvas_ink
     canvas_is_dark = _is_dark_surface(resolved_ctx.canvas_hex)
 
     safe_hero_url = _resolve_landing_hero_visual_url(
@@ -1232,14 +1325,23 @@ def render_landing_page_from_copy(
   <style>
     {_css_vars_block(resolved_ctx)}
     * {{ box-sizing: border-box; }}
-    body {{
+    html, body {{
       margin: 0;
+      padding: 0;
+      overflow-x: clip;
+    }}
+    body {{
       background: {resolved_ctx.canvas_hex};
       color: {canvas_ink};
       font-family: var(--artifact-font-body);
       line-height: 1.55;
+      overflow-wrap: break-word;
     }}
-    .wrap {{ max-width: 1120px; margin: 0 auto; padding: 0 24px; }}
+    img, svg, video, picture, iframe {{
+      max-width: 100%;
+      height: auto;
+    }}
+    .wrap {{ width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }}
     nav {{
       border-bottom: 1px solid {resolved_ctx.border_hex};
       background: {resolved_ctx.canvas_hex};
@@ -1251,11 +1353,14 @@ def render_landing_page_from_copy(
       display: flex;
       justify-content: space-between;
       align-items: center;
-      height: 70px;
+      flex-wrap: wrap;
+      gap: 12px;
+      min-height: 70px;
+      padding: 12px 0;
     }}
     .btn-primary {{
       background: {c.primary};
-      color: {resolved_ctx.on_primary_hex};
+      color: {on_primary_ink};
       border: none;
       padding: 12px 20px;
       border-radius: {radius};
@@ -1265,6 +1370,8 @@ def render_landing_page_from_copy(
       text-decoration: none;
       cursor: pointer;
       display: inline-block;
+      max-width: 100%;
+      text-align: center;
     }}
     .btn-secondary {{
       background: transparent;
@@ -1277,13 +1384,32 @@ def render_landing_page_from_copy(
       font-size: 14px;
       text-decoration: none;
       display: inline-block;
+      max-width: 100%;
+      text-align: center;
     }}
-    .hero {{ padding: 76px 0 56px; }}
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible,
+    .lead-box input:focus-visible,
+    a:focus-visible,
+    button:focus-visible {{
+      outline: 2px solid {focus_ring_hex};
+      outline-offset: 2px;
+    }}
+    .hero {{ padding: 72px 0 56px; }}
     .hero-grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 36px;
       align-items: center;
+    }}
+    .hero-copy,
+    .hero-media-card,
+    .pillar-card,
+    .split-panel > *,
+    .stat-item {{
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: break-word;
     }}
     .hero-media-card {{
       background: {c.surface};
@@ -1297,9 +1423,15 @@ def render_landing_page_from_copy(
       overflow: hidden;
       border-radius: {radius};
     }}
+    .hero-media-frame svg {{
+      width: 100%;
+      height: auto;
+      display: block;
+    }}
     .hero-media-img {{
       display: block;
       width: 100%;
+      max-width: 100%;
       height: auto;
       max-height: 360px;
       object-fit: cover;
@@ -1308,7 +1440,8 @@ def render_landing_page_from_copy(
     .hero-media-caption {{
       display: flex;
       justify-content: space-between;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
       padding-top: 10px;
       font-family: var(--artifact-font-mono);
       font-size: 11px;
@@ -1325,16 +1458,17 @@ def render_landing_page_from_copy(
     }}
     .hero h1 {{
       font-family: var(--artifact-font-heading);
-      font-size: clamp(34px, 5vw, 56px);
+      font-size: clamp(2rem, 4.5vw, 3.6rem);
       line-height: 1.07;
       letter-spacing: -0.025em;
       max-width: 820px;
       margin: 0 0 18px 0;
       color: {canvas_ink};
+      overflow-wrap: break-word;
     }}
     .hero p {{
       font-family: var(--artifact-font-editorial);
-      font-size: 20px;
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
       color: {canvas_muted};
       max-width: 680px;
       margin: 0 0 28px 0;
@@ -1342,12 +1476,12 @@ def render_landing_page_from_copy(
     .cta-row {{ display: flex; flex-wrap: wrap; gap: 12px; }}
     .stats-band {{
       background: {resolved_ctx.dark_surface_hex};
-      color: {resolved_ctx.on_dark_surface_hex};
+      color: {on_dark_ink};
       padding: 36px 0;
     }}
     .stats-grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
       gap: 24px;
     }}
     .stat-val {{
@@ -1355,12 +1489,13 @@ def render_landing_page_from_copy(
       font-size: 32px;
       font-weight: 700;
       line-height: 1.1;
+      font-variant-numeric: tabular-nums;
     }}
-    .stat-lbl {{ font-size: 13px; opacity: 0.85; margin-top: 6px; }}
+    .stat-lbl {{ font-size: 13px; color: {on_dark_ink}; opacity: 0.94; margin-top: 6px; }}
     .section {{ padding: 64px 0; }}
     .pillars-grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
       gap: 20px;
     }}
     .pillar-card {{
@@ -1376,6 +1511,7 @@ def render_landing_page_from_copy(
       font-weight: 700;
       color: {surface_metric_ink};
       margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
     }}
     .pillar-card h3 {{
       font-family: var(--artifact-font-heading);
@@ -1386,7 +1522,7 @@ def render_landing_page_from_copy(
     .pillar-card p {{ margin: 0; color: {surface_muted}; font-size: 14px; }}
     .split-panel {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       gap: 32px;
       align-items: start;
       background: {c.surface};
@@ -1394,10 +1530,11 @@ def render_landing_page_from_copy(
       border: 1px solid {resolved_ctx.border_hex};
       border-radius: {radius};
       padding: 36px;
+      max-width: 100%;
     }}
     .split-panel h2 {{
       font-family: var(--artifact-font-heading);
-      font-size: 28px;
+      font-size: clamp(1.4rem, 3vw, 1.75rem);
       margin: 0 0 14px 0;
       color: {surface_ink};
     }}
@@ -1408,9 +1545,11 @@ def render_landing_page_from_copy(
       border: 1px solid {resolved_ctx.border_hex};
       border-radius: {radius};
       padding: 24px;
+      max-width: 100%;
     }}
     .lead-box input {{
       width: 100%;
+      max-width: 100%;
       padding: 12px 14px;
       border: 1px solid {resolved_ctx.border_hex};
       border-radius: {radius};
@@ -1433,6 +1572,23 @@ def render_landing_page_from_copy(
       font-family: var(--artifact-font-mono);
       font-size: 12px;
       color: {canvas_muted};
+    }}
+    @media (max-width: 768px) {{
+      .wrap {{ padding: 0 16px; }}
+      .hero {{ padding: 44px 0 36px; }}
+      .section {{ padding: 40px 0; }}
+      .hero-grid,
+      .stats-grid,
+      .pillars-grid,
+      .split-panel {{
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }}
+      .split-panel {{ padding: 22px 18px; }}
+      .pillar-card {{ padding: 20px; }}
+      .nav-inner .btn-primary {{ padding: 10px 14px; font-size: 13px; }}
+      .cta-row .btn-primary,
+      .cta-row .btn-secondary {{ width: 100%; }}
     }}
   </style>
 </head>
@@ -1679,18 +1835,208 @@ def _render_merch_flat_svg(brand: BrandMaster, ctx: BrandDesignContext, item: Me
         logger.debug("Merch studio SVG render fallback for %s: %s", item.title, exc)
         mark = _esc(brand.identity.name)
         surf = item.surface_hex
-        fg = item.mark_hex
+        fg = _verified_ink(surf, item.mark_hex, brand, min_ratio=4.5)
         border = ctx.border_hex
+        canvas_bg = brand.visuals.colors.surface
+        footer_ink = _muted_ink_for_surface(brand, canvas_bg, best_contrast_text(canvas_bg, brand, min_ratio=4.5))
         font_h = _esc(ctx.heading_font_stack)
         font_m = _esc(ctx.mono_font_stack)
         return (
-            f'<svg viewBox="0 0 360 250" width="100%" height="210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{_esc(item.title)}">'
-            f'<rect width="360" height="250" fill="{brand.visuals.colors.surface}" />'
+            f'<svg viewBox="0 0 360 250" width="360" height="250" preserveAspectRatio="xMidYMid meet" '
+            f'xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{_esc(item.title)}">'
+            f'<rect width="360" height="250" fill="{canvas_bg}" />'
             f'<rect x="76" y="42" width="208" height="160" fill="{surf}" stroke="{border}" stroke-width="2" />'
             f'<text x="180" y="128" text-anchor="middle" fill="{fg}" font-family="{font_h}" font-size="16" font-weight="700">{mark[:18]}</text>'
-            f'<text x="16" y="236" fill="{brand.visuals.colors.text_secondary}" font-family="{font_m}" font-size="10">{_esc(item.surface_hex)} · {_esc(item.print_method)}</text>'
+            f'<text x="16" y="236" fill="{footer_ink}" font-family="{font_m}" font-size="10">{_esc(item.surface_hex)} · {_esc(item.print_method[:26])}</text>'
             f"</svg>"
         )
+
+
+def _polish_merch_lookbook_html(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    html_doc: str,
+    studio_items: list[Any],
+) -> str:
+    """Enforce crisp lookbook grid framing, `aspect-ratio` + `object-fit: contain` stages, contrast-locked Hex/CMYK/Pantone pills, and print CSS."""
+    c = brand.visuals.colors
+    page_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.background
+    stage_bg = c.background if page_bg.upper() != c.background.upper() else c.surface
+    chip_surface = c.surface if stage_bg.upper() != c.surface.upper() else ctx.canvas_hex
+    chip_ink = best_contrast_text(chip_surface, brand, min_ratio=4.5)
+    raw_radius = (ctx.border_radius or "0px").strip()
+    card_radius = "12px" if ctx.is_editorial_modern else (raw_radius if raw_radius != "999px" else "0px")
+    chip_radius = "6px" if ctx.is_editorial_modern else ("0px" if raw_radius in {"0px", "999px"} else raw_radius)
+
+    polished = html_doc
+    if "CMYK Process" not in polished:
+        polished = polished.replace("<th>CMYK Breakdown</th>", "<th>CMYK Process</th>", 1)
+
+    # Ensure every embedded `<svg>` inside the lookbook carries `preserveAspectRatio="xMidYMid meet"`
+    def _ensure_svg_par(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        if re.search(r"\bpreserveAspectRatio\s*=", tag, re.IGNORECASE):
+            return tag
+        return tag[:-1] + ' preserveAspectRatio="xMidYMid meet">'
+
+    polished = re.sub(r"<svg\b[^>]*>", _ensure_svg_par, polished, flags=re.IGNORECASE)
+
+    # Inject contrast-verified Hex / CMYK / Pantone spec pills into each `.merch-card`
+    for st_item in studio_items:
+        spec = st_item.production_spec
+        body_hex = spec.fabric_or_body_hex.upper()
+        ink_hex = spec.ink_or_thread_hex.upper()
+        accent_hex = spec.accent_detail_hex.upper()
+        body_fg = _verified_ink(body_hex, ink_hex, brand, min_ratio=4.5)
+        ink_fg = _verified_ink(ink_hex, body_hex, brand, min_ratio=4.5)
+        accent_fg = _verified_ink(accent_hex, ctx.on_accent_hex, brand, min_ratio=4.5)
+        cmyk_txt = (spec.cmyk_breakdown or "0 / 0 / 0 / 100").strip()
+        spot_txt = (spec.spot_ink_ref or "CMYK 4-Color Process").strip()
+
+        pills_html = (
+            '\n      <div class="print-spec-pills" aria-label="Hex, CMYK, and Pantone print specification pills">'
+            f'<span class="spec-pill" style="background-color:{body_hex};color:{body_fg};">HEX {_esc(body_hex)}</span>'
+            f'<span class="spec-pill" style="background-color:{ink_hex};color:{ink_fg};">INK {_esc(ink_hex)}</span>'
+            f'<span class="spec-pill" style="background-color:{accent_hex};color:{accent_fg};">DETAIL {_esc(accent_hex)}</span>'
+            f'<span class="spec-pill spec-pill-meta">CMYK {_esc(cmyk_txt)}</span>'
+            f'<span class="spec-pill spec-pill-meta">{_esc(spot_txt)}</span>'
+            "</div>"
+        )
+        card_marker = f'data-item-id="{html.escape(st_item.item_id)}"'
+        idx_card = polished.find(card_marker)
+        if idx_card != -1:
+            end_article = polished.find("</article>", idx_card)
+            if end_article != -1:
+                polished = polished[:end_article] + pills_html + "\n    " + polished[end_article:]
+
+    polish_css = f"""  <style data-geometry-lock="merch-lookbook">
+    @page {{ size: A4; margin: 12mm; }}
+    html, body {{
+      overflow-x: clip;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }}
+    .merch-list {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+      gap: 24px;
+      align-items: start;
+    }}
+    .merch-card {{
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      overflow-wrap: break-word;
+    }}
+    .merch-card-head > *,
+    .spec-grid > *,
+    .guide-box {{
+      min-width: 0;
+      overflow-wrap: break-word;
+    }}
+    .merch-stage {{
+      width: 100%;
+    }}
+    .stage-panel {{
+      aspect-ratio: 16 / 10;
+      width: 100%;
+      background-color: {stage_bg};
+      border: 1px solid {ctx.border_hex};
+      border-radius: {card_radius};
+      overflow: hidden;
+      padding: 10px;
+      align-items: center;
+      justify-content: center;
+    }}
+    .stage-radio-mockup:checked ~ .merch-stage .stage-panel-mockup,
+    .stage-radio-before:checked ~ .merch-stage .stage-panel-before,
+    .stage-radio-spec:checked ~ .merch-stage .stage-panel-spec {{
+      display: flex;
+    }}
+    .merch-stage svg,
+    .merch-stage img,
+    .merch-img,
+    .merch-photo {{
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      border: none;
+      background-color: transparent;
+    }}
+    .print-spec-pills {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid {ctx.border_hex};
+    }}
+    .spec-pill {{
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border: 1px solid {ctx.border_hex};
+      border-radius: {chip_radius};
+      font-family: var(--brand-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }}
+    .spec-pill-meta {{
+      background-color: {chip_surface};
+      color: {chip_ink};
+    }}
+    table.swatch-table {{
+      table-layout: fixed;
+      width: 100%;
+    }}
+    table.swatch-table th,
+    table.swatch-table td {{
+      overflow-wrap: break-word;
+    }}
+    @media (max-width: 768px) {{
+      body {{ padding: 20px 14px 40px; }}
+      .hero-header {{ padding: 26px 20px; }}
+      .merch-list {{ grid-template-columns: 1fr; gap: 18px; }}
+      .merch-card {{ padding: 18px 16px; }}
+      .section-title {{ flex-direction: column; gap: 4px; }}
+    }}
+    @media print {{
+      html, body {{
+        padding: 0;
+        margin: 0;
+        background: {page_bg};
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }}
+      .merch-list {{
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }}
+      .stage-tabs {{ display: none !important; }}
+      .merch-card,
+      .guide-box,
+      .verification-footer,
+      table.swatch-table tr {{
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none;
+      }}
+      table.swatch-table thead {{ display: table-header-group; }}
+    }}
+  </style>
+</head>"""
+
+    if "</head>" in polished:
+        polished = polished.replace("</head>", polish_css, 1)
+    return polished
 
 
 def generate_merch_lookbook(
@@ -1741,9 +2087,8 @@ def generate_merch_lookbook(
         brand_path=brand_path,
     )
 
-    html_doc = Path(studio_lookbook.lookbook_html_path).read_text(encoding="utf-8")
-    if "CMYK Process" not in html_doc:
-        html_doc = html_doc.replace("<th>CMYK Breakdown</th>", "<th>CMYK Process</th>", 1)
+    raw_html_doc = Path(studio_lookbook.lookbook_html_path).read_text(encoding="utf-8")
+    html_doc = _polish_merch_lookbook_html(brand, ctx, raw_html_doc, studio_lookbook.items)
 
     items: list[MerchSpecItem] = []
     used_live_image = False

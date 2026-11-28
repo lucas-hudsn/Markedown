@@ -1,6 +1,20 @@
 "use client";
 
-import { BookOpen, FileText, Layers, Palette, Search, Sliders, Sparkles, X } from "lucide-react";
+import {
+  BookOpen,
+  Building2,
+  FileText,
+  Layers,
+  Megaphone,
+  Palette,
+  Scale,
+  Search,
+  Sliders,
+  Sparkles,
+  Users,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmt, get, isHex, LABEL } from "@/lib/brand";
@@ -8,9 +22,24 @@ import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor, Page } from "./Dashboard";
 
+type SearchGroup =
+  | "Field"
+  | "Palette"
+  | "Swatch"
+  | "Persona"
+  | "Messaging"
+  | "Competitor"
+  | "Voice"
+  | "Company"
+  | "Design system"
+  | "Artifact"
+  | "Rule"
+  | "Source"
+  | "Copilot";
+
 interface SearchHit {
   id: string;
-  group: "Field" | "Palette" | "Design system" | "Artifact" | "Rule" | "Source" | "Copilot";
+  group: SearchGroup;
   title: string;
   subtitle: string;
   swatch?: string;
@@ -28,8 +57,13 @@ interface Props {
   onAsk: (q: string) => void;
 }
 
-function GroupIcon({ group }: { group: SearchHit["group"] }) {
-  if (group === "Palette") return <Palette size={14} />;
+function GroupIcon({ group }: { group: SearchGroup }) {
+  if (group === "Palette" || group === "Swatch") return <Palette size={14} />;
+  if (group === "Persona") return <Users size={14} />;
+  if (group === "Messaging") return <Megaphone size={14} />;
+  if (group === "Competitor") return <Scale size={14} />;
+  if (group === "Voice") return <Volume2 size={14} />;
+  if (group === "Company") return <Building2 size={14} />;
   if (group === "Design system") return <Layers size={14} />;
   if (group === "Artifact") return <FileText size={14} />;
   if (group === "Rule") return <BookOpen size={14} />;
@@ -69,6 +103,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
 
   const allItems: SearchHit[] = [];
 
+  // 1. Core Brand Fields
   for (const [path, label] of Object.entries(LABEL)) {
     const rawVal = get(brand, path);
     const display = fmt(rawVal);
@@ -86,6 +121,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
     });
   }
 
+  // 2. Onboarding Palette & v2 Extended Color Swatches (Pantone / RAL / CMYK)
   brand.onboarding.palette.forEach((p, i) => {
     const name = p.name || p.token;
     allItems.push({
@@ -102,6 +138,249 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
     });
   });
 
+  (brand.visuals.color_system?.swatches ?? []).forEach((s, i) => {
+    const specs = [s.hex, s.pantone ? `Pantone ${s.pantone}` : null, s.ral ? `RAL ${s.ral}` : null, s.cmyk ? `CMYK ${s.cmyk}` : null]
+      .filter(Boolean)
+      .join(" · ");
+    allItems.push({
+      id: `swatch:${s.token_path || s.name}:${i}`,
+      group: "Swatch",
+      title: s.name || s.token_path,
+      subtitle: specs || s.token_path,
+      swatch: isHex(s.hex) ? s.hex : undefined,
+      haystack: [
+        s.name,
+        s.hex,
+        s.token_path,
+        s.role,
+        s.pantone,
+        s.ral,
+        s.cmyk,
+        s.rgb,
+        s.oklch,
+        ...(s.allowed_contexts ?? []),
+        ...(s.forbidden_contexts ?? []),
+        "swatch color pantone ral cmyk print",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase(),
+      run: () => onNavigate("Brand kit"),
+    });
+  });
+
+  // 3. v2 Buyer Personas
+  (brand.identity.personas ?? []).forEach((p, i) => {
+    const firstPain = p.pain_points?.[0];
+    allItems.push({
+      id: `persona:${p.persona_id || i}`,
+      group: "Persona",
+      title: p.role_title,
+      subtitle: firstPain ? `${p.company_profile} · ${firstPain}` : p.company_profile,
+      haystack: [
+        p.role_title,
+        p.company_profile,
+        ...(p.pain_points ?? []),
+        ...(p.evaluation_metrics ?? []),
+        ...(p.objections ?? []),
+        "persona buyer icp audience",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase(),
+      run: () => onNavigate("Brand kit"),
+    });
+  });
+
+  // 4. v2 Messaging Pillars
+  (brand.identity.messaging_pillars ?? []).forEach((m, i) => {
+    allItems.push({
+      id: `pillar:${m.pillar_id || i}`,
+      group: "Messaging",
+      title: m.title,
+      subtitle: m.example_metric ? `${m.value_claim} · ${m.example_metric}` : m.value_claim,
+      haystack: [
+        m.title,
+        m.value_claim,
+        m.example_metric,
+        ...(m.proof_points ?? []),
+        "messaging pillar proof value claim metric",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase(),
+      run: () => onNavigate("Brand kit"),
+    });
+  });
+
+  // 5. v2 Competitor Positioning
+  (brand.identity.competitor_positioning ?? []).forEach((c, i) => {
+    allItems.push({
+      id: `competitor:${i}:${c.competitor_or_status_quo}`,
+      group: "Competitor",
+      title: c.competitor_or_status_quo,
+      subtitle: c.our_advantage,
+      haystack: [
+        c.competitor_or_status_quo,
+        c.our_advantage,
+        c.their_weakness,
+        c.comparison_dimension,
+        ...(c.avoid_visual_cues ?? []),
+        "competitor positioning advantage differentiation status quo",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase(),
+      run: () => onNavigate("Brand kit"),
+    });
+  });
+
+  // 6. v2 Voice Profile (preferred vocabulary, banned phrases, sample rewrites)
+  const voiceProfile = brand.identity.voice_profile;
+  if (voiceProfile) {
+    (voiceProfile.preferred_vocabulary ?? []).forEach((term, i) => {
+      if (!term.trim()) return;
+      allItems.push({
+        id: `voice-pref:${i}:${term}`,
+        group: "Voice",
+        title: term,
+        subtitle: "Preferred vocabulary · Voice profile",
+        haystack: `${term} preferred vocabulary voice tone lexicon brand kit`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor(`identity.voice_profile.preferred_vocabulary.${i}`, "Preferred vocabulary");
+        },
+      });
+    });
+
+    (voiceProfile.banned_phrases ?? []).forEach((phrase, i) => {
+      if (!phrase.trim()) return;
+      allItems.push({
+        id: `voice-ban:${i}:${phrase}`,
+        group: "Voice",
+        title: `Avoid “${phrase}”`,
+        subtitle: "Banned phrase · Voice profile",
+        haystack: `${phrase} banned phrase avoid forbidden voice copywriting guardrail`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor(`identity.voice_profile.banned_phrases.${i}`, "Banned phrase");
+        },
+      });
+    });
+
+    (voiceProfile.sample_rewrites ?? []).forEach((rw, i) => {
+      allItems.push({
+        id: `voice-rewrite:${i}`,
+        group: "Voice",
+        title: rw.on_brand || rw.context,
+        subtitle: `Sample rewrite (${rw.context}) · replaces “${rw.off_brand}”`,
+        haystack: `${rw.context} ${rw.off_brand} ${rw.on_brand} ${rw.rationale} voice rewrite sample`.toLowerCase(),
+        run: () => onNavigate("Brand kit"),
+      });
+    });
+  }
+
+  // 7. v2 Company Profile, Flagship Offerings & Legal Imprint
+  const company = brand.identity.company_profile;
+  if (company) {
+    if (company.legal_name) {
+      allItems.push({
+        id: "company:legal_name",
+        group: "Company",
+        title: company.legal_name,
+        subtitle: `Legal name${company.headquarters ? ` · ${company.headquarters}` : ""}`,
+        haystack: `${company.legal_name} ${company.headquarters ?? ""} ${company.brand_archetype ?? ""} legal name company profile`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor("identity.company_profile.legal_name", "Legal name");
+        },
+      });
+    }
+    if (company.headquarters) {
+      allItems.push({
+        id: "company:headquarters",
+        group: "Company",
+        title: company.headquarters,
+        subtitle: "Headquarters · Company profile",
+        haystack: `${company.headquarters} ${company.legal_name ?? ""} headquarters hq location company`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor("identity.company_profile.headquarters", "Headquarters");
+        },
+      });
+    }
+    (company.certifications ?? []).forEach((cert, i) => {
+      if (!cert.trim()) return;
+      allItems.push({
+        id: `company:cert:${i}:${cert}`,
+        group: "Company",
+        title: cert,
+        subtitle: "Certification · Company profile",
+        haystack: `${cert} certification standard compliance iso company`.toLowerCase(),
+        run: () => onNavigate("Brand kit"),
+      });
+    });
+    (company.flagship_offerings ?? []).forEach((off, i) => {
+      allItems.push({
+        id: `offering:${off.offering_id || i}`,
+        group: "Company",
+        title: off.name,
+        subtitle: [
+          "Flagship offering",
+          off.drawing_or_sku || null,
+          off.key_specs?.[0] || null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        haystack: [
+          off.name,
+          off.drawing_or_sku,
+          off.qa_standard,
+          off.typical_lead_time,
+          off.reference_unit_price,
+          ...(off.materials ?? []),
+          ...(off.key_specs ?? []),
+          "flagship offering product service sku",
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase(),
+        run: () => onNavigate("Brand kit"),
+      });
+    });
+  }
+
+  const legal = brand.identity.legal;
+  if (legal) {
+    if (legal.vat_id) {
+      allItems.push({
+        id: "legal:vat_id",
+        group: "Company",
+        title: `VAT ID · ${legal.vat_id}`,
+        subtitle: "Legal imprint · identity.legal.vat_id",
+        haystack: `${legal.vat_id} vat tax id legal imprint`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor("identity.legal.vat_id", "VAT ID");
+        },
+      });
+    }
+    if (legal.commercial_register) {
+      allItems.push({
+        id: "legal:commercial_register",
+        group: "Company",
+        title: legal.commercial_register,
+        subtitle: "Commercial register · Legal imprint",
+        haystack: `${legal.commercial_register} ${legal.city ?? ""} ${legal.country ?? ""} commercial register hrb legal imprint`.toLowerCase(),
+        run: () => {
+          onNavigate("Brand kit");
+          onOpenEditor("identity.legal.commercial_register", "Commercial register");
+        },
+      });
+    }
+  }
+
+  // 8. Design Systems
   for (const d of brand.onboarding.document_plan) {
     allItems.push({
       id: `ds:${d.id}`,
@@ -113,31 +392,70 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
     });
   }
 
+  // 9. Artifacts
   for (const a of artifacts) {
+    const findings = Array.isArray(a.criticFindings) ? a.criticFindings : [];
     allItems.push({
       id: `artifact:${a.id}`,
       group: "Artifact",
       title: a.name,
       subtitle: `${a.type} · Critic ${a.score} · ${a.status}`,
-      haystack: `${a.name} ${a.type} ${a.status} ${a.summary} ${a.criticFindings.join(" ")}`.toLowerCase(),
+      haystack: `${a.name} ${a.type} ${a.status} ${a.summary ?? ""} ${findings.join(" ")}`.toLowerCase(),
       run: () => onOpenArtifact(a),
     });
   }
 
-  brand.learned_preferences.presentation_rules.forEach((rule, i) => {
-    allItems.push({
-      id: `rule:${i}`,
-      group: "Rule",
-      title: rule,
-      subtitle: `Presentation rule #${i + 1}`,
-      haystack: `${rule} rule memory presentation`.toLowerCase(),
-      run: () => {
-        onNavigate("Memory");
-        onOpenEditor(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`);
-      },
-    });
-  });
+  // 10. All 4 Rule Scopes (presentation, visual_edit, document, copywriting)
+  const ruleScopes: Array<{
+    key: "presentation_rules" | "visual_edit_rules" | "document_rules" | "copywriting_rules";
+    label: string;
+    keywords: string;
+    rules: string[];
+  }> = [
+    {
+      key: "presentation_rules",
+      label: "Presentation rule",
+      keywords: "presentation deck slide rule memory",
+      rules: brand.learned_preferences.presentation_rules ?? [],
+    },
+    {
+      key: "visual_edit_rules",
+      label: "Visual edit rule",
+      keywords: "visual edit image nano banana rule memory",
+      rules: brand.learned_preferences.visual_edit_rules ?? [],
+    },
+    {
+      key: "document_rules",
+      label: "Document rule",
+      keywords: "document print a4 template rule memory",
+      rules: brand.learned_preferences.document_rules ?? [],
+    },
+    {
+      key: "copywriting_rules",
+      label: "Copywriting rule",
+      keywords: "copywriting copy voice editorial rule memory",
+      rules: brand.learned_preferences.copywriting_rules ?? [],
+    },
+  ];
 
+  for (const scope of ruleScopes) {
+    scope.rules.forEach((rule, i) => {
+      if (!rule.trim()) return;
+      allItems.push({
+        id: `rule:${scope.key}:${i}`,
+        group: "Rule",
+        title: rule,
+        subtitle: `${scope.label} #${i + 1}`,
+        haystack: `${rule} ${scope.label} ${scope.keywords}`.toLowerCase(),
+        run: () => {
+          onNavigate("Memory");
+          onOpenEditor(`learned_preferences.${scope.key}.${i}`, `${scope.label} #${i + 1}`);
+        },
+      });
+    });
+  }
+
+  // 11. Avoid Lists & Sources
   for (const hex of [...new Set(brand.onboarding.avoid.colors)]) {
     allItems.push({
       id: `avoid-color:${hex}`,
@@ -175,30 +493,32 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
   const trimmed = query.trim();
   const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
 
-  const hits: SearchHit[] = tokens.length === 0
-    ? [
-        ...allItems.filter((item) => item.group === "Design system").slice(0, 3),
-        ...allItems.filter((item) => item.group === "Source").slice(0, 3),
-        ...allItems.filter((item) => item.group === "Rule").slice(0, 2),
-      ]
-    : [
-        ...allItems
-          .filter((item) => tokens.every((t) => item.haystack.includes(t)))
-          .sort((a, b) => {
-            const aTitle = tokens.every((t) => a.title.toLowerCase().includes(t)) ? 0 : 1;
-            const bTitle = tokens.every((t) => b.title.toLowerCase().includes(t)) ? 0 : 1;
-            return aTitle - bTitle;
-          })
-          .slice(0, 10),
-        {
-          id: `copilot:${trimmed}`,
-          group: "Copilot",
-          title: `Ask Copilot: “${trimmed}”`,
-          subtitle: "Send query to Markedown Copilot",
-          haystack: "",
-          run: () => onAsk(trimmed),
-        },
-      ];
+  const hits: SearchHit[] =
+    tokens.length === 0
+      ? [
+          ...allItems.filter((item) => item.group === "Persona").slice(0, 2),
+          ...allItems.filter((item) => item.group === "Design system").slice(0, 3),
+          ...allItems.filter((item) => item.group === "Source").slice(0, 2),
+          ...allItems.filter((item) => item.group === "Rule").slice(0, 2),
+        ]
+      : [
+          ...allItems
+            .filter((item) => tokens.every((t) => item.haystack.includes(t)))
+            .sort((a, b) => {
+              const aTitle = tokens.every((t) => a.title.toLowerCase().includes(t)) ? 0 : 1;
+              const bTitle = tokens.every((t) => b.title.toLowerCase().includes(t)) ? 0 : 1;
+              return aTitle - bTitle;
+            })
+            .slice(0, 14),
+          {
+            id: `copilot:${trimmed}`,
+            group: "Copilot",
+            title: `Ask Copilot: “${trimmed}”`,
+            subtitle: "Send query to Markedown Copilot",
+            haystack: "",
+            run: () => onAsk(trimmed),
+          },
+        ];
 
   const safeIdx = hits.length ? Math.min(activeIdx, hits.length - 1) : 0;
 
@@ -218,8 +538,8 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
         type="search"
         className="input search-input"
         value={query}
-        placeholder="Search fields, artifacts, rules…"
-        aria-label="Search fields, design systems, artifacts, rules, and sources"
+        placeholder="Search brand kit, personas, rules, artifacts…"
+        aria-label="Search fields, personas, messaging, competitors, voice, company, swatches, design systems, artifacts, rules, and sources"
         aria-expanded={open}
         aria-controls="global-search-results"
         onFocus={() => setOpen(true)}

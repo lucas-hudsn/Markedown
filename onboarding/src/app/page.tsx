@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdvisorCard } from "@/components/advisor-card";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
@@ -27,6 +28,7 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
   const [switchingProvider, setSwitchingProvider] = useState(false);
+  const [isEmbedded, setIsEmbedded] = useState(false);
   const engine = useMemo(() => new VoiceEngine(), []);
   const [voice, setVoice] = useState<VoiceState>(engine.state);
   const sessionRef = useRef<Session | null>(null);
@@ -34,6 +36,35 @@ export default function Page() {
 
   useEffect(() => engine.subscribe(setVoice), [engine]);
   useEffect(() => () => engine.stopMic(), [engine]);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      setIsEmbedded(params.get("embed") === "1" || window.self !== window.top);
+    } catch {
+      // Cross-origin frame access throws SecurityError when embedded in an iframe.
+      setIsEmbedded(true);
+    }
+  }, []);
+
+  const notifyParentFrame = useCallback((nextSession: Session, source: string) => {
+    try {
+      if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          {
+            type: "markedown:onboarding-updated",
+            sessionId: nextSession.id,
+            brandName: nextSession.company?.name,
+            step: nextSession.step,
+            ruleSetVersion: nextSession.rule_set_version,
+            updatedAt: nextSession.updated_at,
+            source,
+          },
+          "*",
+        );
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     fetch("/api/health")
@@ -77,6 +108,7 @@ export default function Page() {
         if (!res.ok) throw new Error(data.error ?? res.statusText);
         const result = data as EngineResult;
         setSession(result.session);
+        notifyParentFrame(result.session, result.session.step === "done" ? "onboarding-complete" : "onboarding-step");
         try {
           localStorage.setItem(STORE_KEY, result.session.id);
         } catch {}
@@ -91,7 +123,7 @@ export default function Page() {
         setBusy(null);
       }
     },
-    [engine],
+    [engine, notifyParentFrame],
   );
 
   const post = (path: string, body: unknown) => () =>
@@ -251,6 +283,15 @@ export default function Page() {
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
   };
 
+  const handleSessionUpdate = useCallback(
+    (nextSession: Session, sayLines?: string[]) => {
+      setSession(nextSession);
+      notifyParentFrame(nextSession, "onboarding-save");
+      if (sayLines?.length) void engine.speak(sayLines);
+    },
+    [engine, notifyParentFrame],
+  );
+
   const enrichmentConfirmed = Boolean(
     session?.enrichment?.provenance &&
       Object.values(session.enrichment.provenance).some((p) => p === "confirmed"),
@@ -263,19 +304,23 @@ export default function Page() {
   const stepIndex = visualStep ? STEPS.findIndex((s) => s.id === visualStep) : -1;
 
   return (
-    <div className="shell">
-      <header className="top">
-        <div className="brand">
-          <span className="logo" aria-hidden>
-            M<i>↓</i>
-          </span>
-          <span className="wordmark">Markedown</span>
-          <span className="tag">Onboarding · draft</span>
-        </div>
+    <div className={`shell${isEmbedded ? " is-embedded" : ""}`}>
+      <header className={isEmbedded ? "top top-embedded" : "top"}>
+        {!isEmbedded && (
+          <div className="brand">
+            <span className="logo" aria-hidden>
+              m
+            </span>
+            <span className="wordmark">Markedown</span>
+            <span className="tag">Onboarding</span>
+          </div>
+        )}
         <div className="chips">
-          <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
+          <div className="chips-group">
+            <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
+          </div>
           {session && (
-            <button className="link" onClick={restart}>
+            <button type="button" className="link restart-btn" onClick={restart}>
               Start over
             </button>
           )}
@@ -299,7 +344,7 @@ export default function Page() {
             <ol className="steps" aria-label="Progress">
               {STEPS.map((s, i) => (
                 <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
-                  <span>{i + 1}</span>
+                  <span>{i < stepIndex ? "✓" : i + 1}</span>
                   {s.label}
                 </li>
               ))}
@@ -333,10 +378,14 @@ export default function Page() {
               <IdentityDepthCard
                 session={session}
                 busy={!!busy}
-                onUpdate={(nextSession, sayLines) => {
-                  setSession(nextSession);
-                  if (sayLines?.length) void engine.speak(sayLines);
-                }}
+                onUpdate={handleSessionUpdate}
+              />
+            )}
+            {session.company && (session.tokens.length > 0 || session.plan_confirmed) && (
+              <AdvisorCard
+                session={session}
+                busy={!!busy}
+                onSessionChange={handleSessionUpdate}
               />
             )}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
@@ -446,6 +495,19 @@ function StatusChips({
         <i />
         {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
       </span>
+      {health.clickhouse && (
+        <span
+          className={`chip ${health.clickhouse.reachable ? "ok" : "warn"}`}
+          title={
+            health.clickhouse.reachable
+              ? `ClickHouse connected (${health.clickhouse.database} at ${health.clickhouse.url})`
+              : `ClickHouse offline at ${health.clickhouse.url} (using local file fallback)`
+          }
+        >
+          <i />
+          {health.clickhouse.reachable ? "ClickHouse" : "ClickHouse · local"}
+        </span>
+      )}
       {/* experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan of the company's site, as one more source */}
       {health.brand_import?.enabled && (
         <span
@@ -543,6 +605,16 @@ function Welcome(props: {
               <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
             )}
           </li>
+          {h.clickhouse && (
+            <li className={h.clickhouse.reachable ? "ok" : "warn"}>
+              <b>Brand store</b>
+              {h.clickhouse.reachable ? (
+                <span>ClickHouse connected ({h.clickhouse.database} at {h.clickhouse.url}).</span>
+              ) : (
+                <span>ClickHouse unreachable at {h.clickhouse.url}; saving sessions and exports locally on disk.</span>
+              )}
+            </li>
+          )}
         </ul>
       )}
     </section>

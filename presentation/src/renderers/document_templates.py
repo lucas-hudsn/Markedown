@@ -317,6 +317,19 @@ def _sanitize_inline_svg(
     for slop_hex in SLOP_DARK_HEXES:
         if slop_hex not in brand_upper:
             cleaned = re.sub(rf"{re.escape(slop_hex)}\b", c.text_primary, cleaned, flags=re.IGNORECASE)
+    try:
+        from src.generators.svg_studio import enforce_svg_geometry
+
+        cleaned = enforce_svg_geometry(cleaned)
+    except Exception:  # noqa: BLE001
+        if "<svg" in cleaned and "preserveAspectRatio" not in cleaned:
+            cleaned = re.sub(
+                r"<svg\b([^>]*)>",
+                r'<svg\1 preserveAspectRatio="xMidYMid meet">',
+                cleaned,
+                count=1,
+                flags=re.IGNORECASE,
+            )
     return cleaned
 
 
@@ -1995,7 +2008,8 @@ def _render_document_logo(
     rx = "8" if ctx.is_editorial_modern else "0"
     width = max(160, 56 + len(brand.identity.name) * 14)
     svg_fallback = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" width="{width}" height="40" role="img" aria-label="{_esc(brand.identity.name)}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" width="{width}" height="40" '
+        f'preserveAspectRatio="xMidYMid meet" role="img" aria-label="{_esc(brand.identity.name)}">'
         f'<rect x="2" y="4" width="32" height="32" rx="{rx}" fill="{mark_fill}"/>'
         f'<text x="18" y="25.5" text-anchor="middle" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="18" font-weight="700" fill="{mark_text_fill}">{initial}</text>'
         f'<text x="44" y="27" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em" fill="{text_fill}">{_esc(brand.identity.name)}</text>'
@@ -2053,7 +2067,7 @@ def _render_datasheet_schematic_svg(
     font = _esc(eff_heading)
 
     if ctx.is_industrial:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Precision CNC Assembly Schematic">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Precision CNC Assembly Schematic">
   <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <line x1="20" y1="78" x2="455" y2="78" stroke="{pri}" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>
   <!-- Outer Housing Envelope -->
@@ -2079,7 +2093,7 @@ def _render_datasheet_schematic_svg(
   <text x="564" y="119.5" text-anchor="middle" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{on_acc}">TOLERANCE LOCK: ± 0.01 mm</text>
 </svg>"""
     elif ctx.is_voice_ai:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Parallel Voice and Reasoning Architecture">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Parallel Voice and Reasoning Architecture">
   <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <!-- Node 1: Live Caller -->
   <rect x="20" y="36" width="136" height="84" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
@@ -2106,7 +2120,7 @@ def _render_datasheet_schematic_svg(
   <text x="504" y="98" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">GDPR · SOC 2 II · EU Host</text>
 </svg>"""
     elif ctx.is_transport:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Intermodal Rail Corridor Flow">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Intermodal Rail Corridor Flow">
   <rect x="0.5" y="0.5" width="679" height="143" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <line x1="68" y1="72" x2="612" y2="72" stroke="{pri}" stroke-width="3"/>
   <rect x="24" y="42" width="136" height="60" fill="{panel}" stroke="{ink}" stroke-width="1.4"/>
@@ -2125,7 +2139,7 @@ def _render_datasheet_schematic_svg(
             (slots.line_items[i].description[:24] if i < len(slots.line_items) else f"Stage 0{i+1}")
             for i in range(3)
         ]
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Technical System Overview">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Technical System Overview">
   <rect x="0.5" y="0.5" width="679" height="143" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <rect x="24" y="32" width="184" height="80" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
   <rect x="24" y="32" width="184" height="6" fill="{pri}"/>
@@ -2392,6 +2406,8 @@ def render_planned_document_html(
     background: var(--doc-desk-bg);
     color: var(--doc-sheet-ink);
     -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }}
   body {{
     font-family: var(--brand-font-body);
@@ -2411,6 +2427,16 @@ def render_planned_document_html(
     box-shadow: var(--doc-shadow);
     display: flex;
     flex-direction: column;
+    overflow-wrap: break-word;
+  }}
+  .doc-header > *,
+  .meta-grid > *,
+  .kpi-card,
+  .pillar-card,
+  .signoff-box,
+  footer > * {{
+    min-width: 0;
+    overflow-wrap: break-word;
   }}
   .din-tick {{
     position: absolute;
@@ -2508,6 +2534,8 @@ def render_planned_document_html(
     color: var(--doc-sheet-ink);
     font-weight: 600;
     text-align: right;
+    overflow-wrap: anywhere;
+    min-width: 0;
   }}
   h1 {{
     font-family: var(--brand-font-title);
@@ -2517,6 +2545,9 @@ def render_planned_document_html(
     letter-spacing: -0.02em;
     margin: 10mm 0 2.5mm;
     color: var(--doc-heading-ink);
+    overflow-wrap: break-word;
+    break-after: avoid;
+    page-break-after: avoid;
   }}
   .theme-editorial-modern h1 {{
     font-weight: 500;
@@ -2528,21 +2559,34 @@ def render_planned_document_html(
     letter-spacing: -0.01em;
     margin: 7mm 0 2.5mm;
     color: var(--doc-heading-ink);
+    overflow-wrap: break-word;
+    break-after: avoid;
+    page-break-after: avoid;
   }}
   .lead {{
     font-size: var(--doc-size-lead, 10.2pt);
     line-height: 1.52;
     margin: 0 0 4mm;
     color: var(--doc-sheet-ink);
+    overflow-wrap: break-word;
   }}
   p {{
     margin: 0 0 3.5mm;
+    overflow-wrap: break-word;
   }}
   table {{
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     margin-top: 2mm;
     font-size: var(--doc-size-small, 9pt);
+  }}
+  thead {{
+    display: table-header-group;
+  }}
+  tr {{
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   th {{
     font-family: var(--brand-font-heading);
@@ -2551,29 +2595,37 @@ def render_planned_document_html(
     color: var(--brand-on-primary);
     background: var(--brand-primary);
     padding: 2.5mm 2.8mm;
+    overflow-wrap: anywhere;
+    word-break: normal;
   }}
   td {{
     padding: 2.5mm 2.8mm;
     border-bottom: 0.25mm solid var(--brand-border);
     vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: normal;
   }}
   td.n, th.n {{
     text-align: right;
-    white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
   }}
   .spec-sub {{
     font-size: 7.8pt;
     color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
     margin-top: 0.8mm;
+    overflow-wrap: anywhere;
   }}
   .totals-box {{
     margin-top: 4mm;
     margin-left: auto;
     width: 82mm;
+    max-width: 100%;
     border-top: 0.6mm solid var(--brand-primary);
     padding-top: 2.8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .totals-row {{
     display: flex;
@@ -2590,6 +2642,7 @@ def render_planned_document_html(
     font-size: 8pt;
     color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
+    font-variant-numeric: tabular-nums;
     text-align: right;
   }}
   .note {{
@@ -2600,12 +2653,17 @@ def render_planned_document_html(
     font-size: 9.2pt;
     font-weight: 600;
     border-radius: var(--doc-radius);
+    overflow-wrap: break-word;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-strip {{
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(36mm, 1fr));
     gap: 3.5mm;
     margin: 5mm 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-card {{
     background: var(--doc-card-bg);
@@ -2614,6 +2672,8 @@ def render_planned_document_html(
     border-top: 0.7mm solid var(--brand-primary);
     border-radius: var(--doc-radius);
     padding: 3.2mm 3.6mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-val {{
     font-family: var(--brand-font-heading);
@@ -2648,6 +2708,8 @@ def render_planned_document_html(
   }}
   .schematic-frame {{
     margin: 4.5mm 0 3mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .schematic-frame svg {{
     width: 100%;
@@ -2659,6 +2721,8 @@ def render_planned_document_html(
     grid-template-columns: 1fr 1fr;
     gap: 8mm;
     margin-top: 8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .signoff-box {{
     border: 0.3mm solid var(--brand-border);
@@ -2670,6 +2734,8 @@ def render_planned_document_html(
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .signoff-label {{
     font-family: var(--brand-font-heading);
@@ -2734,6 +2800,8 @@ def render_planned_document_html(
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .pillar-num {{
     font-family: var(--brand-font-mono);
@@ -2777,6 +2845,8 @@ def render_planned_document_html(
   }}
   .letter-closing {{
     margin-top: 8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .letter-sig-space {{
     height: 12mm;
@@ -2793,9 +2863,10 @@ def render_planned_document_html(
     font-size: 8.6pt;
     color: var(--doc-sheet-muted);
   }}
-  /* Compact 600px Email Signature Layout */
+  /* Compact 560px Centered Email Signature Layout (Zero Horizontal Overflow) */
   .sig-stage {{
-    max-width: 648px;
+    width: 100%;
+    max-width: 592px;
     margin: 28px auto;
     padding: 0 16px;
   }}
@@ -2809,27 +2880,34 @@ def render_planned_document_html(
     margin-bottom: 10px;
   }}
   .sig-card {{
-    max-width: 600px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
     background: var(--doc-sheet-bg);
     color: var(--doc-sheet-ink);
     border: 1px solid var(--brand-border);
     border-radius: var(--doc-card-radius);
     padding: 24px;
     box-shadow: var(--doc-shadow);
+    overflow-wrap: anywhere;
+    overflow: hidden;
   }}
   .sig-main {{
     display: flex;
     align-items: center;
     gap: 20px;
+    max-width: 100%;
   }}
   .sig-logo-col {{
     flex: 0 0 auto;
+    max-width: 100%;
     padding-right: 18px;
     border-right: 3px solid var(--brand-primary);
   }}
   .sig-info-col {{
     flex: 1 1 auto;
     min-width: 0;
+    overflow-wrap: anywhere;
   }}
   .sig-name {{
     font-family: var(--brand-font-heading);
@@ -2849,11 +2927,13 @@ def render_planned_document_html(
     gap: 6px 14px;
     margin-top: 10px;
     font-size: 12.5px;
+    overflow-wrap: anywhere;
   }}
   .sig-links a {{
     color: var(--doc-heading-ink);
     text-decoration: none;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }}
   .sig-tagline {{
     margin-top: 16px;
@@ -2862,12 +2942,28 @@ def render_planned_document_html(
     font-family: var(--brand-font-editorial);
     font-size: 12.5px;
     color: var(--doc-sheet-ink);
+    overflow-wrap: break-word;
   }}
   .sig-legal {{
     margin-top: 8px;
     font-size: 10.5px;
     line-height: 1.4;
     color: var(--doc-sheet-muted);
+    overflow-wrap: anywhere;
+  }}
+  @media (max-width: 480px) {{
+    .sig-main {{
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }}
+    .sig-logo-col {{
+      padding-right: 0;
+      padding-bottom: 12px;
+      border-right: none;
+      border-bottom: 3px solid var(--brand-primary);
+      width: 100%;
+    }}
   }}
   .page-spacer {{
     flex: 1 1 auto;
@@ -2880,11 +2976,34 @@ def render_planned_document_html(
     color: var(--doc-sheet-muted);
     display: flex;
     justify-content: space-between;
-    gap: 6mm;
+    flex-wrap: wrap;
+    gap: 3mm 6mm;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   @media print {{
-    html, body {{ background: var(--doc-sheet-bg); padding: 0; }}
-    .page {{ box-shadow: none; border: none; margin: 0; }}
+    html, body {{
+      background: var(--doc-sheet-bg);
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }}
+    .page {{
+      width: 210mm;
+      min-height: 297mm;
+      box-shadow: none;
+      border: none;
+      margin: 0;
+    }}
+    .sig-stage {{
+      margin: 0 auto;
+      padding: 0;
+    }}
+    .sig-card {{
+      box-shadow: none;
+    }}
   }}
 """
 
@@ -2901,7 +3020,7 @@ def render_planned_document_html(
         )
         body_html = f"""
 <main class="sig-stage" data-doc-type="email-signature" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
-  <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 600px</div>
+  <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 560px</div>
   <section class="sig-card">
     <div class="sig-main">
       <div class="sig-logo-col">{logo_light_html}</div>
@@ -3080,6 +3199,13 @@ def render_planned_document_html(
 
   <h2>Technical Parameters &amp; Verification Matrix</h2>
   <table>
+    <colgroup>
+      <col style="width:10%;" />
+      <col style="width:38%;" />
+      <col style="width:17%;" />
+      <col style="width:17%;" />
+      <col style="width:18%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>Code</th>
@@ -3152,6 +3278,13 @@ def render_planned_document_html(
 
   <h2>Packing Manifest &amp; Lot Traceability</h2>
   <table>
+    <colgroup>
+      <col style="width:8%;" />
+      <col style="width:34%;" />
+      <col style="width:26%;" />
+      <col style="width:13%;" />
+      <col style="width:19%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>Pos.</th>
@@ -3222,6 +3355,14 @@ def render_planned_document_html(
 
   <h2>Control Characteristics &amp; Verification Gates</h2>
   <table>
+    <colgroup>
+      <col style="width:8%;" />
+      <col style="width:24%;" />
+      <col style="width:24%;" />
+      <col style="width:14%;" />
+      <col style="width:15%;" />
+      <col style="width:15%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>ID</th>
@@ -3312,6 +3453,13 @@ def render_planned_document_html(
 
   <h2>Items &amp; Commercial Breakdown</h2>
   <table>
+    <colgroup>
+      <col style="width:8%;" />
+      <col style="width:46%;" />
+      <col style="width:11%;" />
+      <col style="width:17%;" />
+      <col style="width:18%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>Pos.</th>

@@ -1,5 +1,16 @@
 "use client";
 
+import {
+  Brain,
+  FileText,
+  Images,
+  Layers,
+  LayoutDashboard,
+  LayoutGrid,
+  Palette,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
@@ -7,15 +18,16 @@ import { greeting, type ChatImageAttachment, type ChatStreamEvent, type ClientAc
 import { seedActivity, type ActivityEntry, type Artifact, type GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
-import type { MasterBrand } from "@/lib/types";
+import type { BrandV2Patch, MasterBrand } from "@/lib/types";
 import { VoiceEngine, type VoiceState } from "@/lib/voice";
-import { ArtifactViewer } from "./ArtifactViewer";
+import { ArtifactViewer, normalizeEngineUrl } from "./ArtifactViewer";
 import { Copilot } from "./Copilot";
 import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
 import { GlobalSearch } from "./GlobalSearch";
 import { Sidebar } from "./Sidebar";
 import { SourceViewer } from "./SourceViewer";
+import "./embed.css";
 
 export type Page = PageName;
 
@@ -44,9 +56,12 @@ export interface DashboardContextValue {
   generatingKinds: Record<AssetKind, number>;
   fileRuleCount: number;
   paused: Record<number, boolean>;
+  isEmbedded: boolean;
   togglePause: (i: number) => void;
   openEditor: OpenEditor;
   stageEdit: (path: string, label: string, value: string | string[]) => void;
+  saveV2Patch: (v2Patch: BrandV2Patch, summary?: string, actor?: string) => Promise<MasterBrand | null>;
+  refreshArtifacts: () => Promise<Artifact[]>;
   openJson: () => void;
   ask: (q: string, images?: ChatImageAttachment[]) => void;
   generateVisual: (prompt: string, kind?: AssetKind) => void;
@@ -64,6 +79,136 @@ export function useDashboard(): DashboardContextValue {
 
 const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
 const COPILOT_OPEN_KEY = "markedown:copilot-open";
+const EMBED_SESSION_KEY = "markedown:embed";
+
+const EMBED_TABS: Page[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Brands"];
+
+const EMBED_TAB_ICON: Record<Page, LucideIcon> = {
+  Overview: LayoutDashboard,
+  "Brand kit": Palette,
+  "Design systems": Layers,
+  Artifacts: FileText,
+  Assets: Images,
+  Memory: Brain,
+  Brands: LayoutGrid,
+};
+
+const KNOWN_ROUTES = new Set<string>(["/", ...Object.values(PAGE_TO_ROUTE)]);
+
+function isInsideIframe(): boolean {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function isAllowedMessageOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (typeof window !== "undefined" && origin === window.location.origin) return true;
+  try {
+    const parsed = new URL(origin);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.port === "8000"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function resolveValidPage(raw: unknown): Page | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/")) {
+    const cleanPath = trimmed.split("?")[0].replace(/\/+$/, "") || "/";
+    return KNOWN_ROUTES.has(cleanPath) ? pageFromPathname(cleanPath) : null;
+  }
+  return EMBED_TABS.find((p) => p.toLowerCase() === trimmed.toLowerCase()) ?? null;
+}
+
+function notifyParentBrandUpdated(brandId: string, isEmbedded: boolean): void {
+  if (typeof window === "undefined") return;
+  if (!isEmbedded && !isInsideIframe()) return;
+  try {
+    window.parent.postMessage({ type: "markedown:brand-updated", brandId }, "*");
+  } catch {
+    // Ignore cross-frame messaging errors if parent frame is unreachable
+  }
+}
+
+function artifactsToVisuals(list: Artifact[]): GeneratedVisual[] {
+  return list
+    .filter((a) => Boolean(a.imageUrl))
+    .map((a, idx) => ({
+      id: -(idx + 100),
+      title: a.name,
+      prompt: a.prompt || a.summary || a.name,
+      bg: "var(--color-neutral-200)",
+      imageUrl: normalizeEngineUrl(a.imageUrl) ?? a.imageUrl,
+      model: a.model,
+      status: "Published",
+    }));
+}
+
+function EmbedNavBar({
+  brand,
+  page,
+  counts,
+}: {
+  brand: MasterBrand | null;
+  page: Page;
+  counts: Partial<Record<Page, string>>;
+}) {
+  return (
+    <nav className="embed-nav" aria-label="Platform sections">
+      {EMBED_TABS.map((tab) => {
+        const Icon = EMBED_TAB_ICON[tab];
+        const live = Boolean(brand) || tab === "Brands";
+        const count = tab === "Brands" ? counts.Brands : brand ? counts[tab] : "";
+        const content = (
+          <>
+            <Icon className="embed-nav-ico" size={14} strokeWidth={1.95} aria-hidden="true" />
+            <span>{tab}</span>
+            {count ? (
+              <span className="embed-nav-count" data-alert={tab === "Brand kit"}>
+                {count}
+              </span>
+            ) : null}
+          </>
+        );
+
+        if (!live) {
+          return (
+            <span
+              key={tab}
+              className="plain embed-nav-pill"
+              data-live={false}
+              data-active={false}
+              aria-disabled="true"
+            >
+              {content}
+            </span>
+          );
+        }
+
+        return (
+          <Link
+            key={tab}
+            href={PAGE_TO_ROUTE[tab]}
+            className="plain embed-nav-pill"
+            data-live={true}
+            data-active={page === tab}
+          >
+            {content}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 function useViewportWidth() {
   const [vw, setVw] = useState(1440);
@@ -86,13 +231,90 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
   const [brands, setBrands] = useState(initial);
   const [activeId, setActiveId] = useState<string | null>(initial[0]?.brand_id ?? null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isEmbedded, setIsEmbedded] = useState(false);
   const vw = useViewportWidth();
   const pathname = usePathname();
   const router = useRouter();
 
+  const brandsRef = useRef(brands);
+  brandsRef.current = brands;
+
+  const upsertBrandRecord = useCallback((incoming: MasterBrand) => {
+    setBrands((list) => {
+      const idx = list.findIndex((x) => x.brand_id === incoming.brand_id);
+      if (idx >= 0) {
+        const cur = list[idx];
+        if (
+          cur.updated_at === incoming.updated_at &&
+          cur.onboarding.rule_set_version === incoming.onboarding.rule_set_version
+        ) {
+          return list;
+        }
+        const next = [...list];
+        next[idx] = incoming;
+        return next;
+      }
+      return [...list, incoming].sort((a, b) => a.identity.name.localeCompare(b.identity.name));
+    });
+  }, []);
+
+  const syncOrSelectBrand = useCallback(
+    async (requestedId: string) => {
+      const cleanId = requestedId.trim();
+      if (!cleanId) return;
+      const existing = brandsRef.current.find((b) => b.brand_id === cleanId);
+      if (existing) {
+        setActiveId(existing.brand_id);
+      }
+      try {
+        const res = await fetch(`/api/brand?brandId=${encodeURIComponent(cleanId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { brand?: MasterBrand };
+        if (data.brand) {
+          upsertBrandRecord(data.brand);
+          setActiveId(data.brand.brand_id);
+        }
+      } catch {
+        // Ignore transient network errors when refreshing brand state
+      }
+    },
+    [upsertBrandRecord],
+  );
+
   useEffect(() => {
     if (window.innerWidth < 820) setSidebarOpen(false);
-  }, []);
+
+    const params = new URLSearchParams(window.location.search);
+    const embedParam = params.get("embed");
+    const framed = isInsideIframe();
+    let storedEmbed = false;
+    try {
+      storedEmbed = window.sessionStorage.getItem(EMBED_SESSION_KEY) === "1";
+    } catch {
+      storedEmbed = false;
+    }
+
+    if (embedParam === "1" || framed) {
+      try {
+        window.sessionStorage.setItem(EMBED_SESSION_KEY, "1");
+      } catch {
+        // Ignore sessionStorage restrictions in sandboxed frames
+      }
+      setIsEmbedded(true);
+    } else if (storedEmbed) {
+      setIsEmbedded(true);
+    }
+
+    const requestedBrand = params.get("brand")?.trim();
+    if (requestedBrand) {
+      const match = brandsRef.current.find((b) => b.brand_id === requestedBrand);
+      if (match) {
+        setActiveId(match.brand_id);
+      } else {
+        void syncOrSelectBrand(requestedBrand);
+      }
+    }
+  }, [syncOrSelectBrand]);
 
   const page = pageFromPathname(pathname);
   const brand = brands.find((b) => b.brand_id === activeId) ?? null;
@@ -112,6 +334,24 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
     [router],
   );
 
+  // Cross-frame postMessage bridge for Unified Studio (:8000) <-> Platform (:3200).
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (!isAllowedMessageOrigin(ev.origin)) return;
+      const data = ev.data as Record<string, unknown> | null;
+      if (!data || typeof data !== "object") return;
+      const msgType = typeof data.type === "string" ? data.type : "";
+      if (msgType === "markedown:select-brand" && typeof data.brandId === "string" && data.brandId.trim()) {
+        void syncOrSelectBrand(data.brandId);
+      } else if (msgType === "markedown:navigate") {
+        const target = resolveValidPage(data.page ?? data.route);
+        if (target) navigate(target);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [navigate, syncOrSelectBrand]);
+
   if (!brand) {
     const emptyCtx: DashboardContextValue = {
       brands,
@@ -128,9 +368,12 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       generatingKinds: { visual: 0, hero_image: 0, logo_light: 0, logo_dark: 0, favicon: 0 },
       fileRuleCount: 0,
       paused: {},
+      isEmbedded,
       togglePause: () => {},
       openEditor: () => {},
       stageEdit: () => {},
+      saveV2Patch: async () => null,
+      refreshArtifacts: async () => [],
       openJson: () => {},
       ask: () => {},
       generateVisual: () => {},
@@ -139,18 +382,30 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
     };
     return (
       <DashboardContext.Provider value={emptyCtx}>
-        <div className="app">
-          <Sidebar
-            brand={null}
-            page="Brands"
-            onPage={navigate}
-            full={sidebarOpen}
-            onToggle={() => setSidebarOpen((o) => !o)}
-            counts={{}}
-          />
+        <div className="app" data-embedded={isEmbedded}>
+          {!isEmbedded && (
+            <Sidebar
+              brand={null}
+              page="Brands"
+              onPage={navigate}
+              full={sidebarOpen}
+              onToggle={() => setSidebarOpen((o) => !o)}
+              counts={{}}
+            />
+          )}
           <main className="main">
-            <header className="topbar">
-              <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
+            <header className={isEmbedded ? "topbar embed-topbar" : "topbar"}>
+              {isEmbedded ? (
+                <EmbedNavBar
+                  brand={null}
+                  page="Brands"
+                  counts={{ Brands: brands.length ? String(brands.length) : "" }}
+                />
+              ) : (
+                <div className="crumbs">
+                  Markedown <span className="faint">/</span> <b>Brands</b>
+                </div>
+              )}
             </header>
             {children}
           </main>
@@ -172,6 +427,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       navigate={navigate}
       vw={vw}
       sidebarOpen={sidebarOpen}
+      isEmbedded={isEmbedded}
       onToggleSidebar={() => setSidebarOpen((o) => !o)}
     >
       {children}
@@ -190,11 +446,26 @@ interface WorkspaceProps {
   navigate: (p: Page) => void;
   vw: number;
   sidebarOpen: boolean;
+  isEmbedded: boolean;
   onToggleSidebar: () => void;
   children: React.ReactNode;
 }
 
-function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublished, page, navigate, vw, sidebarOpen, onToggleSidebar, children }: WorkspaceProps) {
+function Workspace({
+  brands,
+  activeId,
+  loadErrors,
+  selectBrand,
+  brand,
+  onPublished,
+  page,
+  navigate,
+  vw,
+  sidebarOpen,
+  isEmbedded,
+  onToggleSidebar,
+  children,
+}: WorkspaceProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatStateLoaded, setChatStateLoaded] = useState(false);
@@ -310,17 +581,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         if (cancelled || !data) return;
         if (Array.isArray(data.artifacts)) {
           setArtifacts(data.artifacts);
-          const persistedVisuals: GeneratedVisual[] = data.artifacts
-            .filter((a) => Boolean(a.imageUrl))
-            .map((a, idx) => ({
-              id: -(idx + 100),
-              title: a.name,
-              prompt: a.prompt || a.summary || a.name,
-              bg: "var(--color-neutral-200)",
-              imageUrl: a.imageUrl,
-              model: a.model,
-              status: "Published",
-            }));
+          const persistedVisuals = artifactsToVisuals(data.artifacts);
           if (persistedVisuals.length > 0) setGenerated(persistedVisuals);
         }
         if (Array.isArray(data.activity) && data.activity.length > 0) {
@@ -355,9 +616,23 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     void fetch(`/api/chat?brandId=${encodeURIComponent(brand.brand_id)}`, { method: "DELETE" }).catch(() => {});
   };
 
-  // Latest values for async Copilot & asset requests.
-  const latest = useRef({ brand, messages, page, scopes, thinking });
-  latest.current = { brand, messages, page, scopes, thinking };
+  // Latest values for async Copilot, artifact refresh, and asset requests.
+  const latest = useRef({ brand, messages, page, scopes, thinking, artifacts });
+  latest.current = { brand, messages, page, scopes, thinking, artifacts };
+
+  const refreshArtifacts = useCallback(async (): Promise<Artifact[]> => {
+    const id = encodeURIComponent(latest.current.brand.brand_id);
+    const res = await fetch(`/api/artifacts?brandId=${id}`, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`Failed to reload artifacts (${res.status})`);
+    }
+    const data = (await res.json()) as { artifacts?: Artifact[] };
+    const next = Array.isArray(data.artifacts) ? data.artifacts : [];
+    setArtifacts(next);
+    const persistedVisuals = artifactsToVisuals(next);
+    if (persistedVisuals.length > 0) setGenerated(persistedVisuals);
+    return next;
+  }, []);
 
   const openEditor: OpenEditor = useCallback(
     (path, label, preset) => {
@@ -398,12 +673,13 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           const data = (await res.json()) as { brand?: MasterBrand; activity?: ActivityEntry[] };
           if (data.brand) onPublished(data.brand);
           if (Array.isArray(data.activity) && data.activity.length > 0) setActivity(data.activity);
+          notifyParentBrandUpdated((data.brand ?? optimistic).brand_id, isEmbedded);
         }
       } catch {
         // Optimistic update stays visible
       }
     },
-    [onPublished],
+    [isEmbedded, onPublished],
   );
 
   const stageEdit = useCallback(
@@ -413,6 +689,30 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
       void commitEdits({ [path]: { label, from: fmt(orig), to: value } });
     },
     [commitEdits],
+  );
+
+  const saveV2Patch = useCallback(
+    async (v2Patch: BrandV2Patch, summary?: string, actor = "You"): Promise<MasterBrand | null> => {
+      const current = latest.current.brand;
+      try {
+        const res = await fetch("/api/brand", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ brandId: current.brand_id, v2Patch, actor, summary }),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { brand?: MasterBrand; activity?: ActivityEntry[] };
+        if (data.brand) {
+          onPublished(data.brand);
+          notifyParentBrandUpdated(data.brand.brand_id, isEmbedded);
+        }
+        if (Array.isArray(data.activity) && data.activity.length > 0) setActivity(data.activity);
+        return data.brand ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [isEmbedded, onPublished],
   );
 
   const saveEdit = () => {
@@ -426,6 +726,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
       for (const a of actions) {
         if (a.type === "brand_published") {
           onPublished(a.brand);
+          notifyParentBrandUpdated(a.brand.brand_id, isEmbedded);
           const v = a.brand.onboarding.rule_set_version;
           const desc = a.summary
             ? `${a.summary} in master_brand.json (v${v}).`
@@ -445,7 +746,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               title: a.image.label,
               prompt: a.prompt,
               bg: "var(--color-neutral-200)",
-              imageUrl: a.image.url,
+              imageUrl: normalizeEngineUrl(a.image.url) ?? a.image.url,
               model: a.image.model,
               status: "Published",
             },
@@ -460,7 +761,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         }
       }
     },
-    [navigate, onPublished, openEditor, upsertArtifactState],
+    [isEmbedded, navigate, onPublished, openEditor, upsertArtifactState],
   );
 
   const ask = useCallback(
@@ -692,9 +993,12 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     generatingKinds,
     fileRuleCount,
     paused,
+    isEmbedded,
     togglePause: (i) => setPaused((p) => ({ ...p, [i]: !p[i] })),
     openEditor,
     stageEdit,
+    saveV2Patch,
+    refreshArtifacts,
     openJson: () => setJsonOpen(true),
     ask,
     generateVisual,
@@ -705,42 +1009,87 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const narrow = vw < 1100;
   const panel = editing ? "editor" : chatOpen ? "chat" : "rail";
 
+  const totalMemoryRules =
+    view.learned_preferences.presentation_rules.length +
+    view.learned_preferences.visual_edit_rules.length +
+    (view.learned_preferences.document_rules?.length ?? 0) +
+    (view.learned_preferences.copywriting_rules?.length ?? 0);
+
+  const navCounts: Partial<Record<Page, string>> = {
+    "Brand kit": health.missing.length ? String(health.missing.length) : "",
+    "Design systems": view.onboarding.document_plan.length ? String(view.onboarding.document_plan.length) : "",
+    Artifacts: String(artifacts.length),
+    Assets: String(new Set([...view.visuals.assets.hero_images, ...view.visuals.assets.generated_assets]).size),
+    Memory: String(totalMemoryRules),
+    Brands: brands.length ? String(brands.length) : "",
+  };
+
   return (
     <DashboardContext.Provider value={ctxValue}>
-      <div className="app">
-        <Sidebar
-          brand={view}
-          page={page}
-          onPage={navigate}
-          full={sidebarOpen}
-          onToggle={onToggleSidebar}
-          counts={{
-            "Brand kit": health.missing.length ? String(health.missing.length) : "",
-            "Design systems": view.onboarding.document_plan.length ? String(view.onboarding.document_plan.length) : "",
-            Artifacts: String(artifacts.length),
-            Assets: String(new Set([...view.visuals.assets.hero_images, ...view.visuals.assets.generated_assets]).size),
-            Memory: String(view.learned_preferences.presentation_rules.length),
-          }}
-        />
+      <div className="app" data-embedded={isEmbedded}>
+        {!isEmbedded && (
+          <Sidebar
+            brand={view}
+            page={page}
+            onPage={navigate}
+            full={sidebarOpen}
+            onToggle={onToggleSidebar}
+            counts={navCounts}
+          />
+        )}
 
         <main className="main">
-          <header className="topbar">
-            <div className="crumbs">
-              {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
-            </div>
-            <GlobalSearch
-              brand={view}
-              artifacts={artifacts}
-              onNavigate={navigate}
-              onOpenEditor={openEditor}
-              onOpenArtifact={setSearchArtifact}
-              onOpenSource={setSearchSourceIdx}
-              onAsk={(q) => void ask(q)}
-            />
-            {panel === "rail" && (
-              <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
-                Copilot
-              </button>
+          <header className={isEmbedded ? "topbar embed-topbar" : "topbar"}>
+            {isEmbedded ? (
+              <>
+                <EmbedNavBar brand={view} page={page} counts={navCounts} />
+                <div className="embed-topbar-actions">
+                  <GlobalSearch
+                    brand={view}
+                    artifacts={artifacts}
+                    onNavigate={navigate}
+                    onOpenEditor={openEditor}
+                    onOpenArtifact={setSearchArtifact}
+                    onOpenSource={setSearchSourceIdx}
+                    onAsk={(q) => void ask(q)}
+                  />
+                  {panel === "rail" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ background: "var(--color-neutral-100)", height: 34, paddingInline: 14 }}
+                      onClick={() => setChatOpen(true)}
+                    >
+                      Copilot
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="crumbs">
+                  {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
+                </div>
+                <GlobalSearch
+                  brand={view}
+                  artifacts={artifacts}
+                  onNavigate={navigate}
+                  onOpenEditor={openEditor}
+                  onOpenArtifact={setSearchArtifact}
+                  onOpenSource={setSearchSourceIdx}
+                  onAsk={(q) => void ask(q)}
+                />
+                {panel === "rail" && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ background: "var(--color-neutral-100)" }}
+                    onClick={() => setChatOpen(true)}
+                  >
+                    Copilot
+                  </button>
+                )}
+              </>
             )}
           </header>
 
@@ -786,7 +1135,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
         {panel === "rail" && !narrow && (
           <aside className="rail">
-            <button className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>m</button>
+            <button type="button" className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>
+              m
+            </button>
             <div className="rail-label">Copilot</div>
           </aside>
         )}

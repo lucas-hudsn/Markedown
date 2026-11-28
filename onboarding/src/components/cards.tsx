@@ -659,11 +659,24 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
   );
 }
 
+function brandSlug(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
   const [json, setJson] = useState<string | null>(null);
   const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
-  const [syncState, setSyncState] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncState, setSyncState] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
+  const brandId = brandSlug(session.company?.name ?? "unnamed") || "unnamed";
+
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
     const sid = encodeURIComponent(session.id);
@@ -674,8 +687,33 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
     setJson(await res.text());
     setOpen(which);
   };
+
+  const continueToPlatform = () => {
+    let embedded = false;
+    try {
+      embedded = typeof window !== "undefined" && window.self !== window.top;
+    } catch {
+      embedded = true;
+    }
+    if (embedded) {
+      try {
+        window.parent.postMessage(
+          { type: "markedown:navigate", target: "platform", brandId },
+          "*",
+        );
+        return;
+      } catch {}
+    }
+    if (typeof window !== "undefined") {
+      const targetUrl = "http://localhost:3200/brand-kit";
+      const opened = window.open(targetUrl, "_blank", "noopener,noreferrer");
+      if (!opened) window.location.assign(targetUrl);
+    }
+  };
+
   const syncToEngine = async () => {
-    setSyncState("Syncing to Agentic Engine & Qontext…");
+    setSyncing(true);
+    setSyncState({ text: "Syncing to Agentic Engine & Qontext…", tone: "warn" });
     try {
       const masterRes = await fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`);
       const payload = await masterRes.json();
@@ -686,11 +724,34 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       });
       if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
       const data = await syncRes.json();
-      setSyncState(`Synced '${data.brand?.brand_id}' to Qontext & generated Brand Design Kit.`);
+      setSyncState({
+        text: `Synced ‘${data.brand?.brand_id ?? brandId}’ to Qontext & compiled Brand Design Kit.`,
+        tone: "ok",
+      });
+      try {
+        if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+          window.parent.postMessage(
+            {
+              type: "markedown:onboarding-updated",
+              sessionId: session.id,
+              brandName: session.company?.name,
+              step: session.step,
+              source: "engine-sync",
+            },
+            "*",
+          );
+        }
+      } catch {}
     } catch {
-      setSyncState("Saved locally. Start the FastAPI server (port 8000) for live Qontext & presentation generation.");
+      setSyncState({
+        text: "Saved locally. Start the FastAPI server (port 8000) for live Qontext & presentation generation.",
+        tone: "warn",
+      });
+    } finally {
+      setSyncing(false);
     }
   };
+
   return (
     <Card
       n={7}
@@ -706,6 +767,25 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
         </p>
       )}
 
+      <div className="result-handoff">
+        <div className="result-handoff-copy">
+          <span className="eyebrow">Next step</span>
+          <h3>Ready for Brand Platform &amp; Creation Studio</h3>
+          <p>
+            Review tokens, rules, and brand kit previews in Brand Platform, or push directly to the live Agentic Engine &amp; Qontext memory.
+          </p>
+        </div>
+        <div className="result-handoff-actions">
+          <button type="button" className="primary handoff-cta" onClick={continueToPlatform}>
+            Continue in Brand Platform →
+          </button>
+          <button type="button" className="handoff-sync" disabled={syncing} onClick={() => void syncToEngine()}>
+            {syncing ? "Syncing …" : "Sync to Agentic Engine"}
+          </button>
+        </div>
+        {syncState && <p className={`handoff-status ${syncState.tone}`}>{syncState.text}</p>}
+      </div>
+
       <div className="exports">
         <div className="export">
           <h3>
@@ -719,7 +799,6 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
-          {syncState && <p className="hint">{syncState}</p>}
         </div>
         <div className="export">
           <h3>

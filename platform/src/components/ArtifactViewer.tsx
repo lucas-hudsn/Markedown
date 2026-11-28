@@ -1,27 +1,189 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Sparkles, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileText,
+  Maximize2,
+  Monitor,
+  Smartphone,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { isHex } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { isImageRef } from "./ImagePreview";
 
+/** Engine artifacts persisted into ClickHouse may include additional workflow fields. */
+export type EngineArtifact = Artifact & {
+  previewUrl?: string | null;
+  runId?: string | null;
+  pipelineType?: string | null;
+};
+
+type ViewportMode = "fit" | "a4" | "desktop" | "mobile";
+
 interface Props {
-  artifact: Artifact;
+  artifact: EngineArtifact;
   brand: MasterBrand;
   onClose: () => void;
   onFixWithCopilot: (prompt: string) => void;
+}
+
+const VIEWPORT_OPTIONS: Array<{
+  id: ViewportMode;
+  label: string;
+  hint: string;
+  Icon: typeof Maximize2;
+}> = [
+  { id: "fit", label: "Fit", hint: "Fit stage", Icon: Maximize2 },
+  { id: "a4", label: "A4", hint: "A4 · 210×297mm", Icon: FileText },
+  { id: "desktop", label: "Desktop", hint: "Desktop · 1280px", Icon: Monitor },
+  { id: "mobile", label: "Mobile", hint: "Mobile · 390px", Icon: Smartphone },
+];
+
+/**
+ * Normalizes Agentic Engine (:8000) static paths (`/outputs/...`, `/base-templates/...`,
+ * or localhost:8000 URLs) to Platform's SSRF-safe `/api/engine/...` proxy path.
+ */
+export function normalizeEngineUrl(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/api/engine/outputs/") || trimmed.startsWith("/api/engine/base-templates/")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/outputs/") || trimmed.startsWith("/base-templates/")) {
+    return `/api/engine${trimmed}`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.port === "8000" &&
+      (parsed.pathname.startsWith("/outputs/") || parsed.pathname.startsWith("/base-templates/"))
+    ) {
+      return `/api/engine${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // Keep relative or data URLs unchanged
+  }
+  return trimmed;
+}
+
+function rewriteEngineAssetRefs(html: string): string {
+  return html.replace(/(["'(])(\/(?:outputs|base-templates)\/)/g, "$1/api/engine$2");
+}
+
+function isSvgText(raw: string): boolean {
+  return /^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!DOCTYPE\s+svg[\s\S]*?>\s*)?<svg[\s>]/i.test(raw);
+}
+
+function isSvgUrl(url: string): boolean {
+  return /\.svg(\?.*)?$/i.test(url) || url.startsWith("data:image/svg+xml");
+}
+
+function isDirectImageUrl(url: string): boolean {
+  return (
+    url.startsWith("data:image/") ||
+    /\.(png|jpe?g|webp|gif|svg|ico)(\?.*)?$/i.test(url)
+  );
 }
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?: string[]; html?: string } {
-  if (artifact.slides && artifact.slides.length > 0) return { slides: artifact.slides };
-  if (artifact.html && artifact.html.trim()) return { html: artifact.html };
+function wrapInlineSvgHtml(svgMarkup: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: #f9f4ed;
+      background-image: repeating-conic-gradient(rgba(192, 182, 165, 0.28) 0% 25%, #f9f4ed 0% 50%);
+      background-size: 20px 20px;
+    }
+    svg {
+      max-width: 100%;
+      max-height: calc(100vh - 48px);
+      height: auto;
+      display: block;
+    }
+  </style></head><body>${svgMarkup}</body></html>`;
+}
 
+type ResolvedPreview =
+  | { kind: "slides"; slides: string[]; openUrl: string | null }
+  | { kind: "inline-svg"; svg: string; html: string; openUrl: string | null }
+  | { kind: "inline-html"; html: string; openUrl: string | null }
+  | { kind: "proxied-image"; url: string; isSvg: boolean }
+  | { kind: "proxied-iframe"; url: string }
+  | { kind: "synthetic-html"; html: string; openUrl: string | null };
+
+function resolveArtifactPreview(artifact: EngineArtifact, brand: MasterBrand): ResolvedPreview {
+  const proxiedPreviewUrl = normalizeEngineUrl(artifact.previewUrl);
+  const proxiedImageUrl = normalizeEngineUrl(artifact.imageUrl);
+
+  if (artifact.slides && artifact.slides.length > 0) {
+    return {
+      kind: "slides",
+      slides: artifact.slides.map(rewriteEngineAssetRefs),
+      openUrl: proxiedPreviewUrl,
+    };
+  }
+
+  if (artifact.html && artifact.html.trim()) {
+    const trimmed = artifact.html.trim();
+    if (isSvgText(trimmed)) {
+      return {
+        kind: "inline-svg",
+        svg: trimmed,
+        html: wrapInlineSvgHtml(trimmed),
+        openUrl: proxiedPreviewUrl,
+      };
+    }
+    return {
+      kind: "inline-html",
+      html: rewriteEngineAssetRefs(trimmed),
+      openUrl: proxiedPreviewUrl,
+    };
+  }
+
+  if (proxiedPreviewUrl) {
+    if (isDirectImageUrl(proxiedPreviewUrl)) {
+      return {
+        kind: "proxied-image",
+        url: proxiedPreviewUrl,
+        isSvg: isSvgUrl(proxiedPreviewUrl),
+      };
+    }
+    return {
+      kind: "proxied-iframe",
+      url: proxiedPreviewUrl,
+    };
+  }
+
+  if (proxiedImageUrl && (isDirectImageUrl(proxiedImageUrl) || isImageRef(proxiedImageUrl))) {
+    return {
+      kind: "proxied-image",
+      url: proxiedImageUrl,
+      isSvg: isSvgUrl(proxiedImageUrl),
+    };
+  }
+
+  // Fallback synthetic brand preview for demo artifacts without persisted HTML or previewUrl.
   const c = brand.visuals.colors;
   const primary = c.primary || "#0F172A";
   const secondary = c.secondary || "#3B82F6";
@@ -37,14 +199,10 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const baseTag = origin ? `<base href="${origin}/" />` : "";
 
-  if (artifact.imageUrl && isImageRef(artifact.imageUrl)) {
-    return {
-      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${surface};padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.12);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
-    };
-  }
-
-  const lightLogo = isImageRef(brand.visuals.assets.logo_light) ? brand.visuals.assets.logo_light : null;
-  const darkLogo = isImageRef(brand.visuals.assets.logo_dark) ? brand.visuals.assets.logo_dark : null;
+  const lightLogoRaw = normalizeEngineUrl(brand.visuals.assets.logo_light);
+  const darkLogoRaw = normalizeEngineUrl(brand.visuals.assets.logo_dark);
+  const lightLogo = lightLogoRaw && isImageRef(lightLogoRaw) ? lightLogoRaw : null;
+  const darkLogo = darkLogoRaw && isImageRef(darkLogoRaw) ? darkLogoRaw : null;
 
   const logoLightHtml = lightLogo
     ? `<img src="${esc(lightLogo)}" alt="${name}" style="height:34px;max-width:160px;object-fit:contain;" />`
@@ -79,66 +237,71 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
         </div>
       </body></html>`;
 
-    const slides = [
-      slideBase(
-        `<div style="display:flex;justify-content:space-between;align-items:center">${logoDarkHtml}<span class="pill">${isPitch ? "Series B" : "Sales Deck"}</span></div>
-         <div style="max-width:720px">
-           <h1 style="font-size:52px;line-height:1.06;margin-bottom:18px">${esc(artifact.name)}</h1>
-           <p style="font-size:21px;line-height:1.45;opacity:0.9;margin:0">${tagline}</p>
-         </div>`,
-        primary,
-        "#FFFFFF",
-        1,
-        4,
-      ),
-      slideBase(
-        `<div>
-           <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${accent};margin-bottom:12px">Impact & Traction</div>
-           <h2 style="font-size:38px;line-height:1.15">Measurable outcomes from day one</h2>
-           <div class="grid">
-             <div class="card"><div class="big">98%</div><div style="margin-top:8px;font-size:15px">Inbound call resolution without wait queues</div></div>
-             <div class="card"><div class="big">3.4×</div><div style="margin-top:8px;font-size:15px">Faster response across customer touchpoints</div></div>
-             <div class="card"><div class="big">24/7</div><div style="margin-top:8px;font-size:15px">Always-on brand-consistent voice experience</div></div>
-           </div>
-         </div>`,
-        bg,
-        text,
-        2,
-        4,
-      ),
-      slideBase(
-        `<div>
-           <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${secondary};margin-bottom:12px">Why ${name}</div>
-           <h2 style="font-size:38px;line-height:1.15;margin-bottom:24px">${mission || "Built for enterprise teams"}</h2>
-           <ul>
-             <li>Automates routine customer interactions while escalating edge cases seamlessly.</li>
-             <li>Integrates directly into existing CRM and telephony stacks in days.</li>
-             <li>Enforces consistent tone, compliance, and brand guardrails on every call.</li>
-             <li>Real-time analytics and audit trail for operations leaders.</li>
-           </ul>
-         </div>`,
-        bg,
-        text,
-        3,
-        4,
-      ),
-      slideBase(
-        `<div style="display:flex;justify-content:space-between;align-items:center">${logoDarkHtml}</div>
-         <div style="max-width:680px">
-           <h2 style="font-size:46px;line-height:1.1;margin-bottom:16px">Let’s launch your pilot</h2>
-           <p style="font-size:20px;opacity:0.88;margin:0">${esc(brand.source_url || `${brand.brand_id}.com`)}</p>
-         </div>`,
-        primary,
-        "#FFFFFF",
-        4,
-        4,
-      ),
-    ];
-    return { slides };
+    return {
+      kind: "slides",
+      openUrl: null,
+      slides: [
+        slideBase(
+          `<div style="display:flex;justify-content:space-between;align-items:center">${logoDarkHtml}<span class="pill">${isPitch ? "Series B" : "Sales Deck"}</span></div>
+           <div style="max-width:720px">
+             <h1 style="font-size:52px;line-height:1.06;margin-bottom:18px">${esc(artifact.name)}</h1>
+             <p style="font-size:21px;line-height:1.45;opacity:0.9;margin:0">${tagline}</p>
+           </div>`,
+          primary,
+          "#FFFFFF",
+          1,
+          4,
+        ),
+        slideBase(
+          `<div>
+             <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${accent};margin-bottom:12px">Impact & Traction</div>
+             <h2 style="font-size:38px;line-height:1.15">Measurable outcomes from day one</h2>
+             <div class="grid">
+               <div class="card"><div class="big">98%</div><div style="margin-top:8px;font-size:15px">Inbound call resolution without wait queues</div></div>
+               <div class="card"><div class="big">3.4×</div><div style="margin-top:8px;font-size:15px">Faster response across customer touchpoints</div></div>
+               <div class="card"><div class="big">24/7</div><div style="margin-top:8px;font-size:15px">Always-on brand-consistent voice experience</div></div>
+             </div>
+           </div>`,
+          bg,
+          text,
+          2,
+          4,
+        ),
+        slideBase(
+          `<div>
+             <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${secondary};margin-bottom:12px">Why ${name}</div>
+             <h2 style="font-size:38px;line-height:1.15;margin-bottom:24px">${mission || "Built for enterprise teams"}</h2>
+             <ul>
+               <li>Automates routine customer interactions while escalating edge cases seamlessly.</li>
+               <li>Integrates directly into existing CRM and telephony stacks in days.</li>
+               <li>Enforces consistent tone, compliance, and brand guardrails on every call.</li>
+               <li>Real-time analytics and audit trail for operations leaders.</li>
+             </ul>
+           </div>`,
+          bg,
+          text,
+          3,
+          4,
+        ),
+        slideBase(
+          `<div style="display:flex;justify-content:space-between;align-items:center">${logoDarkHtml}</div>
+           <div style="max-width:680px">
+             <h2 style="font-size:46px;line-height:1.1;margin-bottom:16px">Let’s launch your pilot</h2>
+             <p style="font-size:20px;opacity:0.88;margin:0">${esc(brand.source_url || `${brand.brand_id}.com`)}</p>
+           </div>`,
+          primary,
+          "#FFFFFF",
+          4,
+          4,
+        ),
+      ],
+    };
   }
 
   if (artifact.id === "email-signature") {
     return {
+      kind: "synthetic-html",
+      openUrl: null,
       html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>${commonCss} body{padding:40px;background:#F5F5F4;}</style></head><body>
         <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border-radius:12px;border:1px solid #E5E5E5;padding:28px;">
           <div style="font-size:13px;color:#737373;margin-bottom:18px">Best regards,</div>
@@ -159,7 +322,9 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
   }
 
   if (/generated|image/i.test(artifact.type)) {
-    const imgs = brand.visuals.assets.generated_assets.filter(isImageRef);
+    const imgs = brand.visuals.assets.generated_assets
+      .map((src) => normalizeEngineUrl(src))
+      .filter((src): src is string => Boolean(src) && isImageRef(src));
     const cards = imgs.length
       ? imgs
           .map(
@@ -174,6 +339,8 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
           )
           .join("");
     return {
+      kind: "synthetic-html",
+      openUrl: null,
       html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>
         ${commonCss}
         body { padding: 28px; background: ${bg}; }
@@ -185,9 +352,10 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
     };
   }
 
-  // A4 Document layout (Order form template / SaaS agreement restyle)
   const isLegal = artifact.id === "saas-agreement-restyle";
   return {
+    kind: "synthetic-html",
+    openUrl: null,
     html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>
       ${commonCss}
       body { background: #EFECE6; padding: 28px; }
@@ -231,25 +399,93 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
 
 export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
-  const preview = buildArtifactPreview(artifact, brand);
-  const slides = preview.slides;
-  const activeHtml = slides ? slides[slideIdx] : preview.html ?? "";
+  const [viewport, setViewport] = useState<ViewportMode>("fit");
 
+  const preview = resolveArtifactPreview(artifact, brand);
+  const slides = preview.kind === "slides" ? preview.slides : null;
+  const activeHtml =
+    preview.kind === "slides"
+      ? preview.slides[slideIdx] ?? ""
+      : preview.kind === "inline-svg" || preview.kind === "inline-html" || preview.kind === "synthetic-html"
+        ? preview.html
+        : "";
+
+  const isSvg = preview.kind === "inline-svg" || (preview.kind === "proxied-image" && preview.isSvg);
+  const openUrl =
+    preview.kind === "proxied-iframe" || preview.kind === "proxied-image"
+      ? preview.url
+      : preview.openUrl;
+
+  const findings = Array.isArray(artifact.criticFindings) ? artifact.criticFindings : [];
   const avoidColors = new Set(brand.onboarding.avoid.colors.map((c) => c.toLowerCase()));
   const avoidFonts = new Set(brand.onboarding.avoid.fonts.map((f) => f.toLowerCase()));
 
-  const downloadHtml = () => {
-    const blob = new Blob([activeHtml], { type: "text/html;charset=utf-8" });
+  const triggerBlobDownload = (content: string, mime: string, filename: string) => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${artifact.id}.html`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const handleDownload = async () => {
+    if (preview.kind === "inline-svg") {
+      triggerBlobDownload(preview.svg, "image/svg+xml;charset=utf-8", `${artifact.id}.svg`);
+      return;
+    }
+    if (preview.kind === "proxied-image") {
+      try {
+        const res = await fetch(preview.url);
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const ext = preview.isSvg
+            ? "svg"
+            : (preview.url.match(/\.(png|jpe?g|webp|gif|ico)(\?.*)?$/i)?.[1]?.toLowerCase() ?? "png");
+          a.href = url;
+          a.download = `${artifact.id}.${ext}`;
+          a.click();
+          URL.revokeObjectURL(url);
+          return;
+        }
+      } catch {
+        // Fallback to opening direct asset link
+      }
+      window.open(preview.url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (preview.kind === "proxied-iframe") {
+      try {
+        const res = await fetch(preview.url);
+        if (res.ok) {
+          const text = await res.text();
+          const mime = isSvgText(text) ? "image/svg+xml;charset=utf-8" : "text/html;charset=utf-8";
+          const ext = isSvgText(text) ? "svg" : "html";
+          triggerBlobDownload(text, mime, `${artifact.id}.${ext}`);
+          return;
+        }
+      } catch {
+        // Fallback to direct tab download
+      }
+      window.open(preview.url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    triggerBlobDownload(activeHtml, "text/html;charset=utf-8", `${artifact.id}.html`);
+  };
+
+  const downloadLabel = isSvg
+    ? "Download SVG"
+    : preview.kind === "proxied-image"
+      ? "Download Image"
+      : "Download HTML";
+
+  const activeViewportHint = VIEWPORT_OPTIONS.find((v) => v.id === viewport)?.hint ?? "Fit stage";
+
   const fixPrompt =
-    artifact.status === "Needs fixes" || artifact.criticFindings.length > 0
+    artifact.status === "Needs fixes" || findings.length > 0
       ? `Review the critic findings for “${artifact.name}” and give me exact fixes aligned with our brand file.`
       : `Review “${artifact.name}” against our latest brand rules and suggest improvements.`;
 
@@ -266,13 +502,25 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               <span className="tag tag-neutral">Critic {artifact.score}/100</span>
             </div>
             <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-              {artifact.type} · Updated {artifact.updated}
+              {artifact.type} · Updated {artifact.updated || "Just now"}
             </div>
           </div>
 
-          <button type="button" className="btn btn-secondary btn-sm" onClick={downloadHtml}>
-            <Download size={14} /> Export HTML
+          {openUrl && (
+            <a
+              href={openUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
+            >
+              <ExternalLink size={14} /> Open in New Tab ↗
+            </a>
+          )}
+
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleDownload()}>
+            <Download size={14} /> {downloadLabel}
           </button>
+
           <button
             type="button"
             className="btn btn-dark btn-sm"
@@ -283,6 +531,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           >
             <Sparkles size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
           </button>
+
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close" onClick={onClose}>
             <X size={16} />
           </button>
@@ -290,13 +539,54 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
 
         <div className="artifact-modal-body">
           <div className="artifact-stage-col">
-            <div className="artifact-frame-shell" data-deck={Boolean(slides)}>
-              <iframe
-                title={artifact.name}
-                srcDoc={activeHtml}
-                sandbox="allow-same-origin"
-                className="artifact-iframe"
-              />
+            <div className="artifact-toolbar">
+              <div className="artifact-viewport-seg" role="radiogroup" aria-label="Viewport mode">
+                {VIEWPORT_OPTIONS.map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={viewport === id}
+                    className="plain artifact-viewport-btn"
+                    onClick={() => setViewport(id)}
+                  >
+                    <Icon size={12} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="artifact-toolbar-right">
+                <span className="artifact-viewport-meta">
+                  {isSvg ? `SVG · ${activeViewportHint}` : activeViewportHint}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="artifact-frame-shell"
+              data-deck={Boolean(slides) && viewport === "fit"}
+              data-viewport={viewport}
+              data-svg={isSvg}
+              data-image={preview.kind === "proxied-image"}
+            >
+              {preview.kind === "proxied-image" ? (
+                <div className="artifact-image-stage">
+                  <img src={preview.url} alt={artifact.name} />
+                </div>
+              ) : preview.kind === "proxied-iframe" ? (
+                <iframe
+                  title={artifact.name}
+                  src={preview.url}
+                  className="artifact-iframe"
+                />
+              ) : (
+                <iframe
+                  title={artifact.name}
+                  srcDoc={activeHtml}
+                  sandbox="allow-same-origin"
+                  className="artifact-iframe"
+                />
+              )}
             </div>
 
             {slides && slides.length > 1 && (
@@ -328,9 +618,41 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
             <div>
               <div className="eyebrow">Summary</div>
               <p style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.5, color: "var(--color-neutral-800)" }}>
-                {artifact.summary}
+                {artifact.summary || "Rendered brand artifact persisted from the Agentic Engine."}
               </p>
             </div>
+
+            {(artifact.pipelineType || artifact.runId || openUrl) && (
+              <div className="artifact-provenance-box">
+                <div className="eyebrow">Engine provenance</div>
+                {artifact.pipelineType && (
+                  <div className="artifact-provenance-row">
+                    <span className="muted">Pipeline</span>
+                    <span className="tag tag-neutral tag-sm">{artifact.pipelineType.replace(/_/g, " ")}</span>
+                  </div>
+                )}
+                {artifact.runId && (
+                  <div className="artifact-provenance-row">
+                    <span className="muted">Run ID</span>
+                    <span className="mono ellipsis" style={{ fontSize: 11, maxWidth: 168 }}>{artifact.runId}</span>
+                  </div>
+                )}
+                {openUrl && (
+                  <div className="artifact-provenance-row">
+                    <span className="muted">Asset</span>
+                    <a
+                      href={openUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mono ellipsis"
+                      style={{ fontSize: 11, maxWidth: 168 }}
+                    >
+                      Open ↗
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
 
             {artifact.usedTokens && (
               <div>
@@ -361,11 +683,11 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
 
             <div>
               <div className="eyebrow" style={{ marginBottom: 8 }}>
-                Brand Critic ({artifact.criticFindings.length} finding{artifact.criticFindings.length === 1 ? "" : "s"})
+                Brand Critic ({findings.length} finding{findings.length === 1 ? "" : "s"})
               </div>
-              {artifact.criticFindings.length > 0 ? (
+              {findings.length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {artifact.criticFindings.map((f, i) => (
+                  {findings.map((f, i) => (
                     <div key={i} className="finding-card">
                       <AlertTriangle size={14} style={{ color: "var(--color-accent)", flex: "none", marginTop: 2 }} />
                       <span>{f}</span>
