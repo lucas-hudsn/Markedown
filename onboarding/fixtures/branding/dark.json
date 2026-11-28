@@ -1,0 +1,50 @@
+{
+  "_fixture": {
+    "handwritten": true,
+    "note": "Not a recorded response. A dark-mode site: light text on a near-black page, half-transparent secondary text, no top-level logo (so the fallback to images.logo is used) and no heading font (so the body font stands in). The company is made up."
+  },
+  "success": true,
+  "data": {
+    "markdown": "# Darkline\n\nObservability for teams who ship at night.\n\nTraces, logs and metrics in one query language.\n",
+    "screenshot": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800'%3E%3Crect width='1280' height='800' fill='%230B0D12'/%3E%3Crect x='60' y='26' width='120' height='20' rx='4' fill='%23F2F4F8'/%3E%3Crect x='1090' y='18' width='140' height='36' rx='18' fill='%237C5CFF'/%3E%3Crect x='240' y='200' width='800' height='60' rx='6' fill='%23F2F4F8'/%3E%3Crect x='340' y='280' width='600' height='60' rx='6' fill='%23F2F4F8'/%3E%3Crect x='390' y='372' width='500' height='16' rx='4' fill='%238A8F9C'/%3E%3Crect x='540' y='430' width='200' height='52' rx='26' fill='%237C5CFF'/%3E%3Crect x='140' y='560' width='1000' height='200' rx='14' fill='%23141821' stroke='%23232937'/%3E%3Crect x='170' y='592' width='300' height='12' rx='3' fill='%2322D3A6'/%3E%3Crect x='170' y='622' width='520' height='12' rx='3' fill='%238A8F9C'/%3E%3Crect x='170' y='652' width='420' height='12' rx='3' fill='%238A8F9C'/%3E%3C/svg%3E",
+    "metadata": {
+      "title": "Darkline · Observability",
+      "description": "Traces, logs and metrics in one query language.",
+      "language": "en",
+      "ogSiteName": "Darkline",
+      "favicon": "https://darkline.example/favicon.svg",
+      "sourceURL": "https://darkline.example/",
+      "statusCode": 200,
+      "creditsUsed": 1
+    },
+    "branding": {
+      "colorScheme": "dark",
+      "fonts": [{ "family": "Geist" }, { "family": "Geist Mono" }],
+      "colors": {
+        "primary": "#7C5CFF",
+        "accent": "#22D3A6",
+        "background": "#0B0D12",
+        "textPrimary": "rgb(242 244 248)",
+        "textSecondary": "rgba(242, 244, 248, 0.55)",
+        "link": "#A493FF",
+        "error": "#FF5C7A"
+      },
+      "typography": {
+        "fontFamilies": { "primary": "Geist", "code": "Geist Mono" },
+        "fontSizes": { "h1": "64px", "h2": "40px", "body": "16px" },
+        "fontWeights": { "regular": 400, "medium": 500, "bold": 600 }
+      },
+      "spacing": { "baseUnit": 4, "borderRadius": "9999px" },
+      "components": {
+        "buttonPrimary": { "background": "#7C5CFF", "textColor": "#FFFFFF", "borderRadius": "9999px" },
+        "input": { "background": "#141821", "borderColor": "#232937", "borderRadius": "10px" }
+      },
+      "images": {
+        "logo": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 40'%3E%3Cpath d='M6 30 L18 8 L30 30 Z' fill='%237C5CFF'/%3E%3Ctext x='40' y='27' font-family='Helvetica,Arial,sans-serif' font-size='21' font-weight='600' fill='%23F2F4F8'%3EDarkline%3C/text%3E%3C/svg%3E",
+        "favicon": "https://darkline.example/favicon.svg",
+        "ogImage": null
+      },
+      "personality": { "tone": "modern", "energy": "high", "targetAudience": "Platform and SRE teams at software companies" }
+    }
+  }
+}

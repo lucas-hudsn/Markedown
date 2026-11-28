@@ -58,6 +58,8 @@ export type CssFacts = {
   buttons: { fill: string | null; text: string | null; border: string | null; radius: number; pill: boolean; count: number }[];
   radii: { radius: number; pill: boolean; count: number }[]; // corner radius of boxes with their own background, in px
   theme_color?: string; // <meta name="theme-color">
+  // experiment (FEATURE_BRAND_IMPORT): roles an outside brand scan names for colours of the page. Like a variable's name: a hint.
+  named?: { role: string; value: string; by: string }[];
 };
 
 export type Measurement = {
