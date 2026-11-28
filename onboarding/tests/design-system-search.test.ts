@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designSystemRepos, pickDesignSystemPages } from "../src/lib/tavily";
+import { designSystemRepos, pickDesignSystemPages, probedPageIsCompanys } from "../src/lib/tavily";
 
 const db = [
   { url: "https://github.com/db-ux-design-system", title: "DB UX Design System", content: "The DB UX Design System accelerates the development of digital products at Deutsche Bahn.", score: 0.9 },
@@ -64,10 +64,67 @@ test("the search returned only the code: the repository is followed, and its hom
   assert.deepEqual(pickDesignSystemPages("Deutsche Bahn", "https://www.deutschebahn.com", tavilyDb), []);
   assert.deepEqual(designSystemRepos("Deutsche Bahn", "https://www.deutschebahn.com", tavilyDb), ["db-ux-design-system/core-web"]);
   const home = { url: "https://design-system.deutschebahn.com/core-web/", title: "DB UX Design System Core", content: "DB UX Design System Core", score: 0.5 };
+  // with the address itself also answering (it is asked directly), the front page is the one that is read
+  const front = { url: "https://design-system.deutschebahn.com/", title: "DB UX Design System", content: "", score: 0.5 };
   assert.deepEqual(pickDesignSystemPages("Deutsche Bahn", "https://www.deutschebahn.com", [...tavilyDb, home]).map((p) => p.url), ["https://design-system.deutschebahn.com/core-web"]);
+  assert.deepEqual(pickDesignSystemPages("Deutsche Bahn", "https://www.deutschebahn.com", [...tavilyDb, home, front]).map((p) => p.url), ["https://design-system.deutschebahn.com"]);
 });
 
 test("a repository homepage on someone else's domain is not taken", () => {
   const home = { url: "https://bahn-design.example.org/", title: "Deutsche Bahn design system", content: "design system", score: 0.5 };
   assert.deepEqual(pickDesignSystemPages("Deutsche Bahn", "https://www.deutschebahn.com", [home]), []);
+});
+
+test("Deutsche Telekom: the last word of the name is the domain, and the front page beats a news page of the same site", () => {
+  const pages = pickDesignSystemPages("Deutsche Telekom", undefined, [
+    { url: "https://www.telekom.design/news-mwc-2025.html", title: "Giving technology a heartbeat through design", content: "Central to this initiative is the OneExperience Design System (ODS).", score: 0.8 },
+    { url: "https://www.telekom.design", title: "We are Deutsche Telekom Design & Customer Experience", content: "INTERFACE DESIGN", score: 0.61 },
+    { url: "https://metadesign.com/en/work/deutsche-telekom-liquid", title: "Deutsche Telekom — MetaDesign", content: "design system", score: 0.75 },
+  ]);
+  assert.deepEqual(pages.map((p) => p.url), ["https://www.telekom.design"]);
+});
+
+test("Deutsche Bank: a word many companies share is not a domain name on its own", () => {
+  assert.deepEqual(pickDesignSystemPages("Deutsche Bank", undefined, [{ url: "https://design.bank.com/", title: "Bank Design System", content: "design system", score: 0.9 }]), []);
+});
+
+test("IBM: a design system with a domain of its own counts when its front page says whose it is; a gallery page does not", () => {
+  const pages = pickDesignSystemPages("IBM", "https://www.ibm.com", [
+    { url: "https://getdesign.md/ibm/design-md", title: "IBM DESIGN.md", content: "Carbon Design System — IBM's open-source design system.", score: 0.7 },
+    { url: "https://designsystems.surf/design-systems/ibm", title: "Carbon Design System by IBM", content: "IBM design system", score: 0.7 },
+    { url: "https://www.carbondesignsystem.com", title: "Home | Carbon Design System", content: "Carbon is IBM’s enterprise-ready design system.", score: 0.67 },
+    { url: "https://www.ibm.com/design/language", title: "IBM Design Language", content: "IBM Design Language", score: 0.5 },
+    { url: "https://thedesignsystem.guide", title: "The Design System Guide", content: "Learn design systems.", score: 0.5 },
+  ]);
+  assert.deepEqual(pages.map((p) => p.url), ["https://www.carbondesignsystem.com", "https://www.ibm.com/design/language"]);
+});
+
+test("Bosch: the company's name with what the site is (bosch-ux.com), not just any domain that starts with it", () => {
+  const pages = pickDesignSystemPages("Bosch", "https://www.bosch.com", [
+    { url: "https://www.bosch-softwaretechnologies.com/en/services/design-studio", title: "Design studio", content: "design system", score: 0.5 },
+    { url: "https://www.bosch-ux.com", title: "Bosch User Experience", content: "Methods", score: 0.35 },
+  ]);
+  assert.deepEqual(pages.map((p) => p.url), ["https://www.bosch-ux.com"]);
+});
+
+test("articles, templates, courses and login pages on the company's own site are not its design system", () => {
+  const own = (url: string) => ({ url, title: "Design System", content: "design system", score: 0.9 });
+  assert.deepEqual(
+    pickDesignSystemPages("Zalando", "https://www.zalando.com", [
+      own("https://engineering.zalando.com/posts/2022/07/an-introduction-to-the-zalando-design-system.html"),
+      own("https://globaldigitalfactory.zalando.com/blog.html"),
+      own("https://www.zalando.com/software/templates/design-system"),
+      own("https://designsystem.zalando.com/auth"),
+      own("https://trailhead.zalando.com/es/content/learn/modules/design-system-basics/learn-about-design-systems"),
+    ]),
+    [],
+  );
+});
+
+test("a subdomain that answers is trusted only if its page names the company: a taken-over one does not", () => {
+  const taken = '<title>subdomain takeover by someone · zeroheight</title><script>{"custom_domain":"styleguide.adobe.com"}</script>';
+  assert.equal(probedPageIsCompanys("Adobe", "https://www.adobe.com", "styleguide.adobe.com", taken), false);
+  assert.equal(probedPageIsCompanys("Adobe", "https://www.adobe.com", "styleguide.adobe.com", '<title>Styleguide</title><script>{"custom_domain":"styleguide.adobe.com"}</script>'), false);
+  assert.equal(probedPageIsCompanys("Porsche", "https://www.porsche.com", "brand.porsche.com", "<title>Porsche Brand Guide</title>"), true);
+  assert.equal(probedPageIsCompanys("Deutsche Bahn", "https://www.deutschebahn.com", "design-system.deutschebahn.com", '<title>\nDB UX</title><a href="https://www.deutschebahn.com/impressum">Deutsche Bahn AG</a>'), true);
 });

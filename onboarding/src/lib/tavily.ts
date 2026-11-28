@@ -29,13 +29,16 @@ const hostOf = (url: string): string | null => {
 function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (key.length < 3) return undefined;
+  const hosts: string[] = [];
   for (const r of results) {
     const host = r.url ? hostOf(r.url) : null;
     if (!host || siteDomain(host).split(".")[0] !== key) continue;
     if (r.title && !r.title.toLowerCase().replace(/[^a-z0-9]/g, "").includes(key)) continue;
-    return `https://${host}`;
+    hosts.push(host);
   }
-  return undefined;
+  // the main site rather than jobs.sw.siemens.com, when both were found
+  const main = hosts.find((h) => h === siteDomain(h) || h === `www.${siteDomain(h)}`);
+  return main ? `https://${main}` : hosts[0] ? `https://www.${siteDomain(hosts[0])}` : undefined;
 }
 
 /** A second, narrow search for the company's own site, used when the first search only found pages about it. */
@@ -48,11 +51,24 @@ async function findOwnSite(name: string): Promise<string | undefined> {
   });
   if (!res.ok) return undefined;
   const body = (await res.json().catch(() => ({}))) as TavilySearch;
-  return ownSite(name, body.results ?? []);
+  return ownSite(name, body.results ?? []) ?? cardSite(name, body.results ?? []);
+}
+
+/** Tavily's own company card among the results ("Website: www.telekom.com"), for a company whose domain is not its full name. */
+function cardSite(name: string, results: { url?: string; title?: string; content?: string }[]): string | undefined {
+  for (const r of results) {
+    if (!/^https:\/\/tavily\.com\/knowledge\/company\//.test(r.url ?? "") || (r.title ?? "").trim().toLowerCase() !== name.trim().toLowerCase()) continue;
+    const host = hostOf(/Website:\s*(\S+)/i.exec(r.content ?? "")?.[1] ?? "");
+    if (host && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return `https://${host}`;
+  }
+  return undefined;
 }
 
 // a path segment such as /brand, /brand-kit, /branding, /press, /press-kit, /media-kit, /style-guide, /logos (not /brands)
 const BRAND_PATH = /(^|\/)(brand(-[a-z-]+|ing|book)?|press(-?kit|-?room)?|media-?kit|style-?guide|design-?system|logos?)(\/|$)/i;
+// An article about a brand, a login wall or a PDF is not a page that shows the brand: /blog/…, /posts/2022/07/…, /auth
+// (also /blog.html and /news-mwc-2025.html), nor is a template or a course that has "design system" in its name.
+const NOT_A_SOURCE = /(^|\/)(blog|posts?|news|newsroom|press-releases?|stories|insights|articles?|magazine|jobs|careers?|history|templates?|learn|courses?|auth|login|signin|sso)([-.][^/]*)?(\/|$)|\/20\d\d(\/|-)|\.pdf$/i;
 const BRAND_TITLE = /brand (kit|guide|guidelines|assets|hub|portal|identity)|press kit|media kit|style guide|design system/i;
 
 /**
@@ -80,7 +96,7 @@ async function findBrandPages(name: string, site: string): Promise<{ title: stri
     } catch {
       continue;
     }
-    if (siteDomain(u.hostname) !== domain || u.pathname === "/") continue;
+    if (siteDomain(u.hostname) !== domain || u.pathname === "/" || NOT_A_SOURCE.test(u.pathname)) continue;
     if (!BRAND_PATH.test(u.pathname) && !BRAND_TITLE.test(r.title ?? "")) continue;
     const clean = `${u.origin}${u.pathname}`.replace(/\/+$/, "");
     if (!out.some((x) => x.url === clean)) out.push({ title: (r.title ?? clean).slice(0, 120), url: clean, snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 300) });
@@ -94,9 +110,18 @@ async function findBrandPages(name: string, site: string): Promise<{ title: stri
 const LEGAL = /\b(ag|se|gmbh|mbh|kg|kgaa|ohg|ug|inc|corp|corporation|co|company|ltd|limited|llc|plc|sa|sas|nv|bv|spa|ab|oy|as|group|gruppe|holding|holdings)\b\.?/gi;
 const squash = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
-/** The names a company's own domains carry: "Deutsche Bahn" + bahn.de → deutschebahn, bahn. */
-function companyKeys(name: string, site?: string): string[] {
-  const keys = [squash(name), squash(name.replace(LEGAL, " "))];
+// Words a company shares with many others: never a name for its domain on their own.
+const GENERIC = /^(bank|group|gruppe|systems?|international|global|digital|services?|solutions|technolog(y|ies)|industries|motors?|energy|media|insurance|airlines?|pharma|software|labs?|deutschland|germany|europe)$/;
+
+/**
+ * The names a company's own domains carry: "Deutsche Bahn" + bahn.de → deutschebahn, bahn;
+ * "Deutsche Telekom" → deutschetelekom, telekom (the last word, when it is a name and not a kind of company).
+ */
+function companyKeys(name: string, site?: string, more: string[] = []): string[] {
+  const plain = name.replace(LEGAL, " ").trim();
+  const keys = [squash(name), squash(plain), ...more];
+  const last = squash(plain.split(/\s+/).pop() ?? "");
+  if (last.length >= 5 && !GENERIC.test(last)) keys.push(last);
   const host = site ? hostOf(site) : null;
   if (host) keys.push(siteDomain(host).split(".")[0]);
   return [...new Set(keys)].filter((k) => k.length >= 3);
@@ -107,25 +132,37 @@ function companyKeys(name: string, site?: string): string[] {
 const DS_HOST = /^(design(-?systems?)?|designsystem|styleguide|style-guide|brand|brandportal|storybook|ux|ui)$|design-?system/i;
 const DS_PATH = /(^|\/)(design-?systems?|design-?language|design-?tokens|style-?guide|storybook|brand-?guidelines?)(\/|$)/i;
 const DS_TEXT = /design[- ]systems?|design language|design tokens?|component library|style ?guide|storybook/i;
+// bosch-ux.com, telekom-design.com: the company's name with what the site is
+const DS_AFFIX = "(ux|ui|design|designsystem|design-system|brand|styleguide)";
 // Hosts where anyone can publish under a company's name; a page there is about the design system, not the design system.
-const SHARED_HOSTS = /(^|\.)(github\.com|gitlab\.com|npmjs\.com|figma\.com|medium\.com|linkedin\.com|youtube\.com|wikipedia\.org|reddit\.com|behance\.net|dribbble\.com|zeroheight\.com|notion\.site|vercel\.app|netlify\.app)$/i;
+const SHARED_HOSTS = /(^|\.)(github\.com|gitlab\.com|npmjs\.com|figma\.com|medium\.com|linkedin\.com|youtube\.com|wikipedia\.org|reddit\.com|behance\.net|dribbble\.com|zeroheight\.com|notion\.site|vercel\.app|netlify\.app|framer\.website|webflow\.io|tavily\.com)$/i;
 
 type SearchHit = { title?: string; url?: string; content?: string; score?: number };
 
+/** Tavily's own company card among the results says "Website: www.telekom.com": one more name the company's domains carry. */
+function cardKeys(name: string, results: SearchHit[]): string[] {
+  const host = hostOf(cardSite(name, results) ?? "");
+  return host ? [siteDomain(host).split(".")[0]] : [];
+}
+
 /**
  * The company's own design system among search results. Big companies rarely keep it on the main site:
- * it lives on a subdomain (design-system.deutschebahn.com), on another ending (ix.siemens.io) or on
- * GitHub Pages (telekom.github.io/scale). So a result counts when
+ * it lives on a subdomain (design-system.deutschebahn.com), on another ending (ix.siemens.io, telekom.design),
+ * on a domain with its own name (carbondesignsystem.com) or on GitHub Pages (telekom.github.io/scale).
+ * A result counts when
  *   1. its host belongs to the company: the registered domain is named like the company or like its website,
- *      whatever the ending, or it is the company's own GitHub Pages host; and
+ *      whatever the ending, alone or with what the site is (bosch-ux.com), or it is the company's GitHub Pages host; and
  *   2. host, path, title or text say it is a design system (a product page that has "design" in its name does not).
- * Articles, galleries and agency case studies about the design system fail the first test.
+ * One exception to 1: the front page of a domain that is itself named "…design…" and says whose design system
+ * it is ("Carbon is IBM's …"). Galleries describe a company's design system on an inner page, never on their front page.
+ * Articles, press releases and login pages are left out, also on the company's own site.
  * Best first: a host or title that says "design system" beats a page that only mentions one; at most one page per host.
  */
 export function pickDesignSystemPages(name: string, site: string | undefined, results: SearchHit[]): { title: string; url: string; snippet: string }[] {
-  const keys = companyKeys(name, site);
+  const keys = companyKeys(name, site, cardKeys(name, results));
   if (!keys.length) return [];
-  const ranked: { title: string; url: string; snippet: string; host: string; rank: number }[] = [];
+  const named = new RegExp(`(^|[^a-z0-9])${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "[^a-z0-9]+")}([^a-z0-9]|$)`, "i");
+  const ranked: { title: string; url: string; snippet: string; host: string; rank: number; depth: number }[] = [];
   for (const r of results) {
     let u: URL;
     try {
@@ -133,32 +170,41 @@ export function pickDesignSystemPages(name: string, site: string | undefined, re
     } catch {
       continue;
     }
-    if (!/^https?:$/.test(u.protocol)) continue;
+    if (!/^https?:$/.test(u.protocol) || NOT_A_SOURCE.test(u.pathname)) continue;
     const host = u.hostname.toLowerCase().replace(/^www\./, "");
     if (SHARED_HOSTS.test(host)) continue;
     const labels = host.split(".");
-    const own = labels.length >= 2 && keys.includes(labels[labels.length - 2]);
+    if (labels.length < 2) continue;
+    const label = labels[labels.length - 2];
+    const tld = labels[labels.length - 1];
+    const affixed = keys.some((k) => new RegExp(`^(${k}-?${DS_AFFIX}|${DS_AFFIX}-?${k})$`).test(label));
+    const own = keys.includes(label) || keys.includes(squash(label)) || affixed;
     // <company>.github.io: the account name is the company's
     const pages = /\.github\.io$/.test(host) && keys.includes(squash(labels[0]));
-    if (!own && !pages) continue;
-    const sub = own ? labels.slice(0, -2) : [];
     const title = (r.title ?? "").trim();
     const text = (r.content ?? "").replace(/\s+/g, " ");
-    const inHost = sub.some((l) => DS_HOST.test(l));
+    const depth = u.pathname.split("/").filter(Boolean).length;
+    // carbondesignsystem.com: not named like the company, but a design system's own front page that names it
+    const namesIt = !own && !pages && depth === 0 && /design/.test(label) && named.test(`${title} ${text}`);
+    if (!own && !pages && !namesIt) continue;
+    const sub = own ? labels.slice(0, -2) : [];
+    const inHost = sub.some((l) => DS_HOST.test(l)) || affixed || namesIt || (own && tld === "design");
     const inPath = DS_PATH.test(u.pathname);
     const inTitle = DS_TEXT.test(title);
     const inText = DS_TEXT.test(text);
     if (!inHost && !inPath && !inTitle && !inText) continue;
-    // the front of the design system rather than one page deep inside it
-    const depth = u.pathname.split("/").filter(Boolean).length;
-    const rank = (inHost ? 4 : 0) + (inTitle ? 3 : 0) + (inPath ? 2 : 0) + (inText ? 1 : 0) + (r.score ?? 0) - Math.min(depth, 4) * 0.25;
+    // on a general site (developer.siemens.com, ibm.com/design/language) the design system sits near the top, not five folders down
+    if (!inHost && depth > 3) continue;
+    const rank = (inHost ? 6 : 0) + (inTitle ? 3 : 0) + (inPath ? 2 : 0) + (inText ? 1 : 0) + (r.score ?? 0) - Math.min(depth, 4) * 0.25;
     const clean = `${u.origin}${u.pathname}`.replace(/\/+$/, "");
-    ranked.push({ title: (title || clean).slice(0, 120), url: clean, snippet: text.slice(0, 300), host, rank });
+    ranked.push({ title: (title || clean).slice(0, 120), url: clean, snippet: text.slice(0, 300), host, rank, depth });
   }
-  ranked.sort((a, b) => b.rank - a.rank);
+  // hosts by their best page; of one host, the page nearest its front (telekom.design, not one of its pages)
+  const best = (h: string) => Math.max(...ranked.filter((x) => x.host === h).map((x) => x.rank));
+  ranked.sort((a, b) => (a.host === b.host ? a.depth - b.depth || b.rank - a.rank : best(b.host) - best(a.host)));
   const out: { title: string; url: string; snippet: string }[] = [];
   const hosts = new Set<string>();
-  for (const { host, rank: _rank, ...page } of ranked) {
+  for (const { host, rank: _rank, depth: _depth, ...page } of ranked) {
     if (hosts.has(host)) continue;
     hosts.add(host);
     out.push(page);
@@ -172,7 +218,7 @@ export function pickDesignSystemPages(name: string, site: string | undefined, re
  * "homepage" field then leads to the site. Returns "owner/repo" paths, at most two.
  */
 export function designSystemRepos(name: string, site: string | undefined, results: SearchHit[]): string[] {
-  const keys = companyKeys(name, site);
+  const keys = companyKeys(name, site, cardKeys(name, results));
   const lower = name.toLowerCase();
   const out: string[] = [];
   for (const r of results) {
@@ -201,10 +247,20 @@ const htmlTitle = (html: string) => (/<title[^>]*>([^<]*)/i.exec(html)?.[1] ?? "
 /**
  * Asks the company's own domain directly: does design-system.<domain> (and the like) exist?
  * Many design systems are single-page apps a search index holds nothing of ("no information is available for
- * this page"), so the search never returns them, while the address is right there. A host counts only if it
- * answers with a page and stays where it is: a domain that sends every unknown name to its front page does not.
+ * this page"), so the search never returns them, while the address is right there. A host counts only if
+ *   - it answers with a page and stays where it is: a domain that sends every unknown name to its front page does not;
+ *   - the page names the company somewhere other than in its own address. A forgotten subdomain can be taken over by
+ *     a stranger (styleguide.adobe.com showed "subdomain takeover by …" on 2026-11-28); such a page must never be
+ *     read as the brand. This also drops empty shells that only say "Brand" (styleguide.audi.com).
  */
-async function probeDesignSystemHosts(site: string | undefined): Promise<SearchHit[]> {
+export function probedPageIsCompanys(name: string, site: string, host: string, html: string): boolean {
+  const text = html.toLowerCase().split(host.toLowerCase()).join(" ");
+  if (/takeover|hacked|pwned|domain (is )?for sale|parked/i.test(htmlTitle(html))) return false;
+  const words = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "[^a-z0-9]*");
+  return new RegExp(words).test(text) || companyKeys(name, site).some((k) => k.length >= 4 && text.includes(k));
+}
+
+async function probeDesignSystemHosts(name: string, site: string | undefined): Promise<SearchHit[]> {
   const host = site ? hostOf(site) : null;
   const domain = host ? siteDomain(host) : "";
   if (!/^[a-z0-9-]+\.[a-z]{2,}$/.test(domain)) return [];
@@ -213,8 +269,9 @@ async function probeDesignSystemHosts(site: string | undefined): Promise<SearchH
       try {
         const res = await fetch(`https://${label}.${domain}/`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; markedown-onboarding)" }, signal: AbortSignal.timeout(5_000) });
         const final = new URL(res.url);
-        if (!res.ok || final.hostname.toLowerCase() !== `${label}.${domain}` || !/html/i.test(res.headers.get("content-type") ?? "")) return null;
-        return { url: final.href, title: htmlTitle((await res.text()).slice(0, 20_000)), content: "", score: 0.5 };
+        if (!res.ok || final.hostname.toLowerCase() !== `${label}.${domain}` || NOT_A_SOURCE.test(final.pathname) || !/html/i.test(res.headers.get("content-type") ?? "")) return null;
+        const html = (await res.text()).slice(0, 300_000);
+        return probedPageIsCompanys(name, site ?? "", `${label}.${domain}`, html) ? { url: final.href, title: htmlTitle(html), content: "", score: 0.5 } : null;
       } catch {
         return null; // no such host
       }
@@ -236,7 +293,7 @@ async function findDesignSystem(name: string, site?: string): Promise<{ title: s
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ query: `${name} design system: components, design tokens, UX guidelines`, search_depth: "basic", max_results: 10 }),
+      body: JSON.stringify({ query: `"${name}" design system`, search_depth: "basic", max_results: 10 }),
       signal: AbortSignal.timeout(12_000),
     });
     if (!res.ok) return [];
@@ -244,8 +301,12 @@ async function findDesignSystem(name: string, site?: string): Promise<{ title: s
     const homes = await Promise.all(designSystemRepos(name, site, results).map((repo) => repoHomepage(repo).catch(() => null)));
     return [...results, ...homes.filter((h): h is SearchHit => !!h)];
   };
-  const [found, probed] = await Promise.all([search().catch(() => []), probeDesignSystemHosts(site).catch(() => [])]);
-  return pickDesignSystemPages(name, site, [...found, ...probed]);
+  const [found, probed] = await Promise.all([search().catch(() => []), probeDesignSystemHosts(name, site).catch(() => [])]);
+  const pages = pickDesignSystemPages(name, site, [...found, ...probed]);
+  if (pages.length || site) return pages;
+  // No own site was known, so nothing was asked directly: ask the domain Tavily's company card names.
+  const card = cardSite(name, found);
+  return card ? pickDesignSystemPages(name, undefined, [...found, ...(await probeDesignSystemHosts(name, card).catch(() => []))]) : pages;
 }
 
 const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
@@ -288,7 +349,7 @@ export async function researchCompany(name: string, website?: string): Promise<C
       .map((r) => ({ title: (r.title ?? r.url ?? "").slice(0, 120), url: r.url as string, snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 400) }));
 
     // The company's own site: the one the user typed, else the search result on a domain named like the company.
-    const site = website || ownSite(name, body.results ?? []) || (await findOwnSite(name).catch(() => undefined));
+    const site = website || ownSite(name, body.results ?? []) || (await findOwnSite(name).catch(() => undefined)) || cardSite(name, body.results ?? []);
     // Read its front page (1 credit per 5 URLs), look for its brand pages and for its design system, all at once.
     // The design system is searched for even when no own site was found: it has an address of its own.
     const [page, onSite, designSystem] = await Promise.all([
@@ -297,7 +358,8 @@ export async function researchCompany(name: string, website?: string): Promise<C
       findDesignSystem(name, site).catch(() => []),
     ]);
     // The design system first: it is the most exact account of the brand a company publishes.
-    const brandPages = [...designSystem, ...onSite].filter((p, i, all) => all.findIndex((x) => norm(x.url) === norm(p.url)) === i).slice(0, 3);
+    const hostOnly = (u: string) => hostOf(u) ?? u;
+    const brandPages = [...designSystem, ...onSite].filter((p, i, all) => all.findIndex((x) => hostOnly(x.url) === hostOnly(p.url)) === i || !designSystem.some((d) => hostOnly(d.url) === hostOnly(p.url))).slice(0, 3);
     if (site && page) sources.unshift({ title: `${site} (company website)`, url: site, snippet: page.slice(0, 900) });
     // one entry per page: the website's own front page may also be a search result
     const unique = sources.filter((x, i) => sources.findIndex((y) => norm(y.url) === norm(x.url)) === i);
