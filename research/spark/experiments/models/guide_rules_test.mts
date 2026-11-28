@@ -11,12 +11,35 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import os from "node:os";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repo = process.env.ONBOARDING ?? path.join(here, "../../../../onboarding");
-const scratch =
-  process.env.RULES_LAB ??
-  "/tmp/claude-1000/-home-sebastian--claude-spares-spare-sz659G/80b7d027-c7d2-4b13-8902-9ff06c8cf20b/scratchpad/rules-lab";
-const G = await import(path.join(repo, "src/lib/guide-rules.ts"));
+const repo = path.resolve(here, "../../../../onboarding");
+
+function safePath(rawPath: string): string {
+  if (!rawPath || rawPath.includes("\0") || rawPath.split(/[\\/]/).includes("..")) {
+    throw new Error(`Invalid path: ${rawPath}`);
+  }
+  const abs = path.resolve(rawPath);
+  const dir = path.dirname(abs);
+  const target = path.resolve(dir, path.basename(abs));
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  if (target !== dir && !target.startsWith(prefix)) throw new Error(`Path escapes parent: ${rawPath}`);
+  return target;
+}
+
+function safeChild(baseDir: string, rawName: string): string {
+  const root = safePath(baseDir);
+  const name = path.basename(rawName);
+  if (!name || name === "." || name === "..") throw new Error(`Invalid filename: ${rawName}`);
+  const target = path.resolve(root, name);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!target.startsWith(prefix)) throw new Error(`Path escapes directory: ${target}`);
+  return target;
+}
+
+const scratch = safePath(process.env.RULES_LAB ?? path.join(os.tmpdir(), "rules-lab"));
+const G = await import(path.resolve(repo, "src/lib/guide-rules.ts"));
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -221,9 +244,10 @@ const SPECIMEN_KEY = {
 type Source = { name: string; text: string; control: boolean; key?: { rules: string[]; tone?: string[]; audience?: string | null; keywords?: string[] } };
 const sources: Source[] = [];
 
-const dataDir = path.join(repo, ".data");
-const extraKeys: Record<string, string[]> = fs.existsSync(path.join(scratch, "keys.json"))
-  ? JSON.parse(fs.readFileSync(path.join(scratch, "keys.json"), "utf8"))
+const dataDir = path.resolve(repo, ".data");
+const keysFile = safeChild(scratch, "keys.json");
+const extraKeys: Record<string, string[]> = fs.existsSync(keysFile)
+  ? JSON.parse(fs.readFileSync(keysFile, "utf8"))
   : {};
 const wanted: Record<string, { name: string; control: boolean }> = {
   "https://brand.telli.com/colors": { name: "colors", control: false },
@@ -232,10 +256,13 @@ const wanted: Record<string, { name: string; control: boolean }> = {
   "https://www.telli.com/": { name: "homepage", control: true },
 };
 const taken = new Set<string>();
-for (const f of fs.existsSync(path.join(dataDir, "sessions")) ? fs.readdirSync(path.join(dataDir, "sessions")) : []) {
-  const session = JSON.parse(fs.readFileSync(path.join(dataDir, "sessions", f), "utf8"));
+const sessionsDir = path.resolve(dataDir, "sessions");
+const uploadsDir = path.resolve(dataDir, "uploads");
+for (const f of fs.existsSync(sessionsDir) ? fs.readdirSync(sessionsDir) : []) {
+  const session = JSON.parse(fs.readFileSync(safeChild(sessionsDir, f), "utf8"));
+  const sessionDir = safeChild(uploadsDir, String(session.id));
   for (const file of session.files ?? []) {
-    const p = path.join(dataDir, "uploads", session.id, `${file.id}.measure.json`);
+    const p = safeChild(sessionDir, `${file.id}.measure.json`);
     if (!fs.existsSync(p)) continue;
     const m = JSON.parse(fs.readFileSync(p, "utf8")) as { text: string[]; source: string };
     const w = wanted[file.url ?? ""];
@@ -253,9 +280,14 @@ for (const f of fs.existsSync(path.join(dataDir, "sessions")) ? fs.readdirSync(p
 }
 // Optional extra volume: public DESIGN.md files with a "Do's and Don'ts" section, if the dataset is on disk.
 // They are long enough to need more than one model call. No key: read the output by eye.
-const designSpecs = process.env.DESIGNSPECS ?? path.join(here, "../../../../../DesignSpecs/dataset/contents.jsonl");
+const designSpecs = safePath(process.env.DESIGNSPECS ?? path.resolve(here, "../../../../../DesignSpecs/dataset/contents.jsonl"));
 if (fs.existsSync(designSpecs)) {
-  const fd = fs.openSync(designSpecs, "r");
+  const dsDir = path.dirname(designSpecs);
+  const checkedDs = path.resolve(dsDir, path.basename(designSpecs));
+  if (!checkedDs.startsWith(dsDir.endsWith(path.sep) ? dsDir : dsDir + path.sep)) {
+    throw new Error(`Invalid DesignSpecs path: ${designSpecs}`);
+  }
+  const fd = fs.openSync(checkedDs, "r");
   const buf = Buffer.alloc(4_000_000);
   const lines = buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)).toString("utf8").split("\n");
   fs.closeSync(fd);
@@ -302,7 +334,7 @@ for (const s of picked) {
     notVerbatim ? `  !! ${notVerbatim} sentences not verbatim` : "",
   );
   const dump = sentences.map((x) => `${gate.includes(x.index) ? "*" : G.directiveCue(x.text) ? "c" : " "} ${String(x.index).padStart(3)} [${x.heading ?? ""}] ${x.text}`);
-  fs.writeFileSync(path.join(scratch, `segments-${s.name}.txt`), dump.join("\n") + "\n");
+  fs.writeFileSync(safeChild(scratch, `segments-${s.name.replace(/[^a-zA-Z0-9._-]/g, "_")}.txt`), dump.join("\n") + "\n");
 }
 console.log(`(segment dumps: ${scratch}/segments-<source>.txt; * = shortlisted, c = cue but no brand subject)`);
 
@@ -376,7 +408,7 @@ for (const model of models) {
     }
   }
 }
-fs.writeFileSync(path.join(scratch, "results.json"), JSON.stringify(full, null, 2));
+fs.writeFileSync(safeChild(scratch, "results.json"), JSON.stringify(full, null, 2));
 
 console.log("\n== per model ==");
 for (const model of models) {

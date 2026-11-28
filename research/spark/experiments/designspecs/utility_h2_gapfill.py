@@ -13,13 +13,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
+from dslib import safe_dir_file, safe_file_path
 from utility_common import font_class, hex_colors, is_m3, load, oklch, px, repo_groups, FRAMEWORK_PRIMARIES
 
 ds, cache, out_path = sys.argv[1:4]
 repos = {}
-for line in open(f"{ds}/repositories.jsonl"):
-    r = json.loads(line)
-    repos[r["repo_id"]] = ((r.get("description") or "") + " " + " ".join(r.get("topics") or []))[:400]
+with safe_dir_file(ds, "repositories.jsonl").open() as fh:
+    for line in fh:
+        r = json.loads(line)
+        repos[r["repo_id"]] = ((r.get("description") or "") + " " + " ".join(r.get("topics") or []))[:400]
 
 CATS = {  # same idea as research/designspecs/analyze.py, shortened
     "marketing": r"\blanding|marketing site|homepage|agency|website\b|hero section",
@@ -171,4 +173,5 @@ for i, k in enumerate(CATS):
         if len(v) >= 40: kw[f"{target} | kw_{k}"] = {"n": len(v), "median": round(float(np.median(v)), 2), "p25": round(float(np.quantile(v, .25)), 2), "p75": round(float(np.quantile(v, .75)), 2)}
 res["keyword_tables_authored"] = kw
 for k, v in kw.items(): print(k, v)
-json.dump(res, open(out_path, "w"), indent=1)
+with safe_file_path(out_path).open("w") as fh:
+    json.dump(res, fh, indent=1)

@@ -10,29 +10,58 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+function safePath(rawPath: string): string {
+  if (!rawPath || rawPath.includes("\0") || rawPath.split(/[\\/]/).includes("..")) {
+    throw new Error(`Invalid path: ${rawPath}`);
+  }
+  const abs = path.resolve(rawPath);
+  const dir = path.dirname(abs);
+  const target = path.resolve(dir, path.basename(abs));
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  if (target !== dir && !target.startsWith(prefix)) throw new Error(`Path escapes parent: ${rawPath}`);
+  return target;
+}
+
+function safeChild(baseDir: string, rawName: string): string {
+  const root = safePath(baseDir);
+  const name = path.basename(rawName);
+  if (!name || name === "." || name === "..") throw new Error(`Invalid filename: ${rawName}`);
+  const target = path.resolve(root, name);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!target.startsWith(prefix)) throw new Error(`Path escapes directory: ${target}`);
+  return target;
+}
 
 // taxonomy.ts imports two .json files without an import attribute; Next.js allows that, plain Node does not
 registerHooks({
   load(url, context, next) {
-    if (url.startsWith("file:") && url.endsWith(".json")) return { format: "json", source: readFileSync(fileURLToPath(url)), shortCircuit: true };
+    if (url.startsWith("file:") && url.endsWith(".json")) {
+      const target = path.resolve(fileURLToPath(url));
+      const repoPrefix = REPO.endsWith(path.sep) ? REPO : REPO + path.sep;
+      if (!target.startsWith(repoPrefix)) throw new Error(`JSON import escapes repo: ${target}`);
+      return { format: "json", source: readFileSync(target), shortCircuit: true };
+    }
     return next(url, context);
   },
 });
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const LIB = path.join(REPO, "onboarding/src/lib");
-const SCRATCH = "/tmp/claude-1000/-home-sebastian--claude-spares-spare-sz659G/80b7d027-c7d2-4b13-8902-9ff06c8cf20b/scratchpad";
-const OUT = process.env.V2_OUT ?? path.join(SCRATCH, "v2-lab/out");
-const PYTHON = process.env.V2_PYTHON ?? path.join(SCRATCH, "schema-lab/.venv/bin/python");
-const SCHEMA = path.join(REPO, "research/spark/schema/master_brand.v2.schema.json");
-const DATA = process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data");
+const LIB = path.resolve(REPO, "onboarding/src/lib");
+const SCRATCH = path.join(os.tmpdir(), "markedown-v2-lab");
+const OUT = safePath(process.env.V2_OUT ?? path.join(SCRATCH, "out"));
+const PYTHON = safePath(process.env.V2_PYTHON ?? path.join(SCRATCH, "schema-lab/.venv/bin/python"));
+const SCHEMA = path.resolve(REPO, "research/spark/schema/master_brand.v2.schema.json");
+const DATA = safePath(process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"));
 
-const { buildMasterBrand } = await import(path.join(LIB, "master-brand.ts"));
-const { toV2 } = await import(path.join(LIB, "master-brand-v2.ts"));
-const { createSession } = await import(path.join(LIB, "store.ts"));
-const { contrast } = await import(path.join(LIB, "color.ts"));
+const { buildMasterBrand } = await import(path.resolve(LIB, "master-brand.ts"));
+const { toV2 } = await import(path.resolve(LIB, "master-brand-v2.ts"));
+const { createSession } = await import(path.resolve(LIB, "store.ts"));
+const { contrast } = await import(path.resolve(LIB, "color.ts"));
 
 type Json = Record<string, any>;
 const NS = "app.markedown";
@@ -41,9 +70,9 @@ const NS = "app.markedown";
 
 /** The newest stored session of each kind, so the test keeps working when session ids change. */
 function storedSessions(): { name: string; session: Json }[] {
-  const dir = path.join(DATA, "sessions");
+  const dir = safeChild(DATA, "sessions");
   if (!existsSync(dir)) return [];
-  const all = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(dir, f), "utf8")) as Json).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  const all = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(safeChild(dir, f), "utf8")) as Json).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
   const kinds = (s: Json) => new Set<string>(s.files.map((f: Json) => f.kind ?? "pdf"));
   const only = (s: Json, kind: string) => s.files.length > 0 && [...kinds(s)].every((k) => k === kind);
   const specimen = (s: Json) => s.files.some((f: Json) => f.name === "example-document.pdf");
@@ -285,8 +314,8 @@ for (const [i, c] of cases.entries()) {
   problems.push(...sem.problems, ...semCompact.problems.map((p) => `compact: ${p}`), ...backwardProblems(v1, full));
   if (JSON.stringify(compact).includes('"evidence":[')) problems.push("compact: still carries evidence lists");
   if (compact.tokens.color.ramp) problems.push("compact: still carries ramps");
-  const file = path.join(OUT, `case-${String(i + 1).padStart(2, "0")}.v2.json`);
-  const compactFile = file.replace(".v2.json", ".v2.compact.json");
+  const file = safeChild(OUT, `case-${String(i + 1).padStart(2, "0")}.v2.json`);
+  const compactFile = safeChild(OUT, `case-${String(i + 1).padStart(2, "0")}.v2.compact.json`);
   writeFileSync(file, JSON.stringify(full, null, 2) + "\n");
   writeFileSync(compactFile, JSON.stringify(compact, null, 2) + "\n");
   const failing = (full.quality.contrast_pairs as Json[]).filter((r) => !r.pass).length;
@@ -329,7 +358,7 @@ const damage: [string, "semantic" | "schema", (d: Json) => void][] = [
 const mutants = damage.map(([what, kind, fn], i) => {
   const d = JSON.parse(JSON.stringify(firstFull)) as Json;
   fn(d);
-  const file = path.join(OUT, `mutant-${String(i + 1).padStart(2, "0")}.json`);
+  const file = safeChild(OUT, `mutant-${String(i + 1).padStart(2, "0")}.json`);
   writeFileSync(file, JSON.stringify(d));
   let caught = false;
   if (kind === "semantic") {

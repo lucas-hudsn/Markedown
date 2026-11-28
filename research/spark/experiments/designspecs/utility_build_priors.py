@@ -3,10 +3,28 @@ of any single dataset file. The synonym map is hand-curated; each entry is backe
 
 Usage: python -I utility_build_priors.py <results_dir> <out priors.draft.json>
 """
-import json, sys
+import json, os, sys
+from pathlib import Path
 
 d, out_path = sys.argv[1:3]
-L = lambda n: json.load(open(f"{d}/{n}.json"))
+
+
+def _safe_child(base_dir: str, filename: str) -> Path:
+    base = Path(base_dir).resolve()
+    target = (base / os.path.basename(filename)).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {filename!r}")
+    return target
+
+
+def _safe_out(raw_path: str) -> Path:
+    p = Path(raw_path)
+    if ".." in p.parts:
+        raise ValueError(f"Parent traversal not allowed: {raw_path!r}")
+    return p.resolve()
+
+
+L = lambda n: json.loads(_safe_child(d, f"{n}.json").read_text(encoding="utf-8"))
 h1, h2, h3, h4, h5, h6, h7 = (L(f"h{i}") for i in range(1, 8))
 A = "authored_no_defaults"
 roles = h1[A]["describe"]["roles"]
@@ -109,5 +127,5 @@ priors = {
     },
     "pipeline_calibration": h7["analyze_ts_assumptions"],
 }
-json.dump(priors, open(out_path, "w"), indent=1, ensure_ascii=False)
+_safe_out(out_path).write_text(json.dumps(priors, indent=1, ensure_ascii=False), encoding="utf-8")
 print("written", out_path)

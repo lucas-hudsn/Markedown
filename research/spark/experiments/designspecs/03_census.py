@@ -22,16 +22,21 @@ C = collections.Counter
 random.seed(20261128)
 
 F = {}
-for l in open(f"{SCRATCH}/features.jsonl"):
-    f = json.loads(l)
-    F[f["sha256"]] = f
-CL = json.load(open(f"{SCRATCH}/clusters.json"))
-BR = json.load(open(f"{SCRATCH}/brand_hits.json"))
+with dslib.safe_dir_file(SCRATCH, "features.jsonl").open() as fh:
+    for l in fh:
+        f = json.loads(l)
+        F[f["sha256"]] = f
+with dslib.safe_dir_file(SCRATCH, "clusters.json").open() as fh:
+    CL = json.load(fh)
+with dslib.safe_dir_file(SCRATCH, "brand_hits.json").open() as fh:
+    BR = json.load(fh)
 repos = {}
-for l in open(f"{DATA}/repositories.jsonl"):
-    r = json.loads(l)
-    repos[r["repo_id"]] = r
-files = [json.loads(l) for l in open(f"{SCRATCH}/files_slim.jsonl")]
+with dslib.safe_dir_file(DATA, "repositories.jsonl").open() as fh:
+    for l in fh:
+        r = json.loads(l)
+        repos[r["repo_id"]] = r
+with dslib.safe_dir_file(SCRATCH, "files_slim.jsonl").open() as fh:
+    files = [json.loads(l) for l in fh]
 by_sha = collections.defaultdict(list)
 by_repo = collections.defaultdict(list)
 for fl in files:
@@ -407,7 +412,8 @@ for rid in own_repos:
     if u:
         cands.append({"repo": r["full_name"], "url": u})
 random.shuffle(cands)
-json.dump(cands[:60], open(f"{SCRATCH}/samples_urls.json", "w"), indent=0)
+with dslib.safe_dir_file(SCRATCH, "samples_urls.json").open("w") as fh:
+    json.dump(cands[:60], fh, indent=0)
 res["q4_strong_url_candidates_own_repos"] = len(cands)
 
 # ------------------------------------------------------------------ Q5 quality tiers
@@ -502,8 +508,8 @@ def ref(sha):
 
 gold = sorted((s for s in F if TIER[s] == "gold"), key=lambda s: -CRIT[s][1])
 gold_rel = sorted((s for s in F if TIER[s] == "gold_relaxed_lint"), key=lambda s: -CRIT[s][1])
-json.dump({"gold": [ref(s) for s in gold], "gold_relaxed_lint": [ref(s) for s in gold_rel]},
-          open(f"{SCRATCH}/gold_refs.json", "w"), indent=0)
+with dslib.safe_dir_file(SCRATCH, "gold_refs.json").open("w") as fh:
+    json.dump({"gold": [ref(s) for s in gold], "gold_relaxed_lint": [ref(s) for s in gold_rel]}, fh, indent=0)
 
 # ------------------------------------------------------------------ Q6 licences
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-3-Clause", "BSD-2-Clause", "ISC", "Unlicense", "CC0-1.0", "0BSD",
@@ -564,12 +570,14 @@ res["q7_doc_print_slides"] = {
         and repos[sorted(by_sha[s], key=lambda x: x["path"])[0]["repo_id"]]["license_spdx_id"] in PERMISSIVE),
     "prior_p1_number": "150 document specs in 92 families (research/designspecs/doc-types.md, LLM-labelled)",
 }
-json.dump(sorted(any_doc), open(f"{SCRATCH}/doc_shas.json", "w"))
+with dslib.safe_dir_file(SCRATCH, "doc_shas.json").open("w") as fh:
+    json.dump(sorted(any_doc), fh)
 
 # ------------------------------------------------------------------ dumps for eyeballing
-with open(f"{SCRATCH}/file_classes.jsonl", "w") as out:
+with dslib.safe_dir_file(SCRATCH, "file_classes.jsonl").open("w") as out:
     for fl in files:
         out.write(json.dumps({"repo_id": fl["repo_id"], "path": fl["path"], "sha256": fl["sha256"],
                               "cls": fl["cls"], "tier": TIER[fl["sha256"]]}) + "\n")
-json.dump(res, open(f"{SCRATCH}/census.json", "w"), indent=1)
+with dslib.safe_dir_file(SCRATCH, "census.json").open("w") as fh:
+    json.dump(res, fh, indent=1)
 print(json.dumps(res, indent=1))

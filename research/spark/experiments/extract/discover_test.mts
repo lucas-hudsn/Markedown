@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-const repo = process.env.ONBOARDING ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../onboarding");
-const d = await import(path.join(repo, "src/lib/discover.ts"));
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../onboarding");
+const d = await import(path.resolve(repo, "src/lib/discover.ts"));
 
 // webpage.ts leaves a 25 s timer behind when a page fails to navigate (the fake ".invalid" sites below do);
 // its late rejection is not this test's subject. Anything else unhandled still fails the run.
@@ -238,7 +238,11 @@ const args = process.argv.slice(2);
 if (args.includes("--live")) {
   const named = args.filter((a) => !a.startsWith("--"));
   const sites = named.length ? named : ["linear.app", "ebmpapst.com", "telekom.com", "dm.de", "bundesregierung.de", "telli.com"];
-  const outDir = process.env.DISCOVER_OUT ?? "";
+  const rawOutDir = process.env.DISCOVER_OUT ?? "";
+  if (rawOutDir && (rawOutDir.includes("\0") || rawOutDir.split(/[\\/]/).includes(".."))) {
+    throw new Error(`Invalid DISCOVER_OUT directory: ${rawOutDir}`);
+  }
+  const outDir = rawOutDir ? path.resolve(rawOutDir) : "";
   if (outDir) fs.mkdirSync(outDir, { recursive: true });
   for (const site of sites) {
     const t0 = performance.now();
@@ -251,7 +255,13 @@ if (args.includes("--live")) {
       for (const n of r.notes) console.log(`  note: ${n}`);
       assert.ok(r.requests <= 40 && r.sources.length <= 15 && r.sources.filter((s: any) => s.default_on).length <= 5, "limits hold");
       assert.ok(r.sources.every((s: any) => /^https?:\/\//.test(s.url) && s.title.length <= 80 && s.score >= 0 && s.score <= 1), "output shape holds");
-      if (outDir) fs.writeFileSync(path.join(outDir, `${site}.json`), JSON.stringify({ ...r, seconds: Number(secs) }, null, 2));
+      if (outDir) {
+        const safeFile = path.basename(`${site.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`);
+        const outPath = path.resolve(outDir, safeFile);
+        const prefix = outDir.endsWith(path.sep) ? outDir : outDir + path.sep;
+        if (!outPath.startsWith(prefix)) throw new Error(`Output path escapes directory: ${outPath}`);
+        fs.writeFileSync(outPath, JSON.stringify({ ...r, seconds: Number(secs) }, null, 2));
+      }
     } catch (err) {
       console.log(`\n=== ${site}  FAILED after ${((performance.now() - t0) / 1000).toFixed(1)}s: ${err instanceof Error ? err.message : err}`);
     }

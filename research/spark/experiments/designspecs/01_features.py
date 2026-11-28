@@ -84,121 +84,120 @@ def sketch(body, k=64):
 
 
 def main():
-    out = open(f"{SCRATCH}/features.jsonl", "w")
     n = 0
-    for line in open(f"{DATA}/contents.jsonl"):
-        r = json.loads(line)
-        text = r["content"]
-        fm_text, body = dslib.split_front_matter(text)
-        fm, ok = dslib.parse_front_matter(fm_text)
-        f = {"sha256": r["sha256"], "bytes": len(text.encode()), "yaml_ok": ok}
-        f["name"] = str(fm.get("name"))[:120] if fm.get("name") is not None else None
-        f["description"] = str(fm.get("description"))[:300] if fm.get("description") else None
-        f["fm_keys"] = [str(k) for k in fm.keys()][:40]
+    with dslib.safe_dir_file(SCRATCH, "features.jsonl").open("w", encoding="utf-8") as out, dslib.safe_dir_file(DATA, "contents.jsonl").open(encoding="utf-8") as contents_fh:
+        for line in contents_fh:
+            r = json.loads(line)
+            text = r["content"]
+            fm_text, body = dslib.split_front_matter(text)
+            fm, ok = dslib.parse_front_matter(fm_text)
+            f = {"sha256": r["sha256"], "bytes": len(text.encode()), "yaml_ok": ok}
+            f["name"] = str(fm.get("name"))[:120] if fm.get("name") is not None else None
+            f["description"] = str(fm.get("description"))[:300] if fm.get("description") else None
+            f["fm_keys"] = [str(k) for k in fm.keys()][:40]
 
-        # ---- colours
-        colors = dslib.flatten(fm.get("colors")) if isinstance(fm.get("colors"), dict) else {}
-        flat_rgb = {}
-        for k, v in colors.items():
-            rgb = dslib.to_rgb(v) if isinstance(v, str) else None
-            if rgb:
-                flat_rgb[str(k)] = rgb
-        f["n_colors"] = len(colors)
-        f["n_colors_parsed"] = len(flat_rgb)
-        keys_low = {str(k).lower().replace("_", "-") for k in colors}
-        f["m3_roles"] = len(keys_low & M3_ROLES)
-        f["color_keys_hash"] = hashlib.md5("|".join(sorted(keys_low)).encode()).hexdigest()[:12] if colors else None
-        hexes = [dslib.rgb_hex(v) for v in flat_rgb.values()]
-        f["palette_hash"] = hashlib.md5("|".join(sorted(hexes)).encode()).hexdigest()[:12] if hexes else None
-        f["palette"] = sorted(set(hexes))[:120]
-        pk, prgb = pick_primary(flat_rgb)
-        f["primary_key"] = pk
-        f["primary"] = dslib.rgb_hex(prgb) if prgb else None
-        f["primary_default"] = DEFAULTS.get(f["primary"]) if prgb else None
-        chrom = [h for h, v in zip(hexes, flat_rgb.values()) if dslib.chroma(v) >= 15]
-        f["n_chromatic"] = len(set(chrom))
-        f["n_chromatic_default"] = len({h for h in chrom if h in DEFAULTS})
-        f["n_palette_default"] = len({h for h in hexes if h in DEFAULTS})
-        f["n_palette_unique"] = len(set(hexes))
+            # ---- colours
+            colors = dslib.flatten(fm.get("colors")) if isinstance(fm.get("colors"), dict) else {}
+            flat_rgb = {}
+            for k, v in colors.items():
+                rgb = dslib.to_rgb(v) if isinstance(v, str) else None
+                if rgb:
+                    flat_rgb[str(k)] = rgb
+            f["n_colors"] = len(colors)
+            f["n_colors_parsed"] = len(flat_rgb)
+            keys_low = {str(k).lower().replace("_", "-") for k in colors}
+            f["m3_roles"] = len(keys_low & M3_ROLES)
+            f["color_keys_hash"] = hashlib.sha256("|".join(sorted(keys_low)).encode()).hexdigest()[:12] if colors else None
+            hexes = [dslib.rgb_hex(v) for v in flat_rgb.values()]
+            f["palette_hash"] = hashlib.sha256("|".join(sorted(hexes)).encode()).hexdigest()[:12] if hexes else None
+            f["palette"] = sorted(set(hexes))[:120]
+            pk, prgb = pick_primary(flat_rgb)
+            f["primary_key"] = pk
+            f["primary"] = dslib.rgb_hex(prgb) if prgb else None
+            f["primary_default"] = DEFAULTS.get(f["primary"]) if prgb else None
+            chrom = [h for h, v in zip(hexes, flat_rgb.values()) if dslib.chroma(v) >= 15]
+            f["n_chromatic"] = len(set(chrom))
+            f["n_chromatic_default"] = len({h for h in chrom if h in DEFAULTS})
+            f["n_palette_default"] = len({h for h in hexes if h in DEFAULTS})
+            f["n_palette_unique"] = len(set(hexes))
 
-        # ---- typography
-        typo = fm.get("typography") if isinstance(fm.get("typography"), dict) else {}
-        fams, sizes, levels = collections.Counter(), [], 0
-        for k, v in typo.items():
-            if isinstance(v, dict):
-                levels += 1
-                fl = dslib.font_list(v.get("fontFamily"))
-                if fl:
-                    fams[fl[0]] += 1
-                s = dslib.px(v.get("fontSize"))
-                if s:
-                    sizes.append(s)
-        f["typo_levels"] = levels
-        f["typo_keys_hash"] = hashlib.md5("|".join(sorted(str(k).lower() for k in typo)).encode()).hexdigest()[:12] if typo else None
-        f["fonts"] = [x for x, _ in fams.most_common(6)]
-        f["font_main"] = fams.most_common(1)[0][0] if fams else None
-        f["n_font_sizes"] = len(set(sizes))
+            # ---- typography
+            typo = fm.get("typography") if isinstance(fm.get("typography"), dict) else {}
+            fams, sizes, levels = collections.Counter(), [], 0
+            for k, v in typo.items():
+                if isinstance(v, dict):
+                    levels += 1
+                    fl = dslib.font_list(v.get("fontFamily"))
+                    if fl:
+                        fams[fl[0]] += 1
+                    s = dslib.px(v.get("fontSize"))
+                    if s:
+                        sizes.append(s)
+            f["typo_levels"] = levels
+            f["typo_keys_hash"] = hashlib.sha256("|".join(sorted(str(k).lower() for k in typo)).encode()).hexdigest()[:12] if typo else None
+            f["fonts"] = [x for x, _ in fams.most_common(6)]
+            f["font_main"] = fams.most_common(1)[0][0] if fams else None
+            f["n_font_sizes"] = len(set(sizes))
 
-        # ---- rounded / spacing / components
-        rounded = fm.get("rounded") if isinstance(fm.get("rounded"), dict) else {}
-        rv = {str(k).lower(): dslib.px(v) for k, v in rounded.items()}
-        f["rounded"] = {k: v for k, v in rv.items() if v is not None and k in ("sm", "md", "lg", "default", "xl", "base")}
-        f["n_rounded"] = len(rounded)
-        f["n_spacing"] = len(fm.get("spacing")) if isinstance(fm.get("spacing"), dict) else 0
-        comps = fm.get("components") if isinstance(fm.get("components"), dict) else {}
-        f["n_components"] = len(comps)
+            # ---- rounded / spacing / components
+            rounded = fm.get("rounded") if isinstance(fm.get("rounded"), dict) else {}
+            rv = {str(k).lower(): dslib.px(v) for k, v in rounded.items()}
+            f["rounded"] = {k: v for k, v in rv.items() if v is not None and k in ("sm", "md", "lg", "default", "xl", "base")}
+            f["n_rounded"] = len(rounded)
+            f["n_spacing"] = len(fm.get("spacing")) if isinstance(fm.get("spacing"), dict) else 0
+            comps = fm.get("components") if isinstance(fm.get("components"), dict) else {}
+            f["n_components"] = len(comps)
 
-        # ---- body structure
-        heads = [(len(m.group(1)), m.group(2).strip().lower()) for m in H_RE.finditer(CODE_RE.sub("", body))]
-        h2 = [re.sub(r"^\d+[.)]\s*", "", h) for lvl, h in heads if lvl == 2]
-        f["h1"] = next((h for lvl, h in heads if lvl == 1), None)
-        f["h2"] = h2[:40]
-        f["skeleton_hash"] = hashlib.md5("|".join(h2).encode()).hexdigest()[:12] if h2 else None
-        prose = TABLE_RE.sub(" ", CODE_RE.sub(" ", H_RE.sub(" ", body)))
-        f["prose_words"] = len(re.findall(r"\S+", prose))
-        m = DODONT_RE.search(body)
-        entries = 0
-        if m:
-            sec = body[m.end():]
-            nxt = re.search(r"^#{1,2}\s", sec, re.M)
-            sec = sec[:nxt.start()] if nxt else sec
-            entries = len(re.findall(r"^\s*(?:[-*+]|\d+\.)\s+\S", sec, re.M))
-        f["dodont"] = bool(m)
-        f["dodont_entries"] = entries
-        f["why_words"] = len(re.findall(r"\b(because|so that|rationale|in order to|ensures?|avoids?|rather than|instead of|never|always|must)\b", prose, re.I))
+            # ---- body structure
+            heads = [(len(m.group(1)), m.group(2).strip().lower()) for m in H_RE.finditer(CODE_RE.sub("", body))]
+            h2 = [re.sub(r"^\d+[.)]\s*", "", h) for lvl, h in heads if lvl == 2]
+            f["h1"] = next((h for lvl, h in heads if lvl == 1), None)
+            f["h2"] = h2[:40]
+            f["skeleton_hash"] = hashlib.sha256("|".join(h2).encode()).hexdigest()[:12] if h2 else None
+            prose = TABLE_RE.sub(" ", CODE_RE.sub(" ", H_RE.sub(" ", body)))
+            f["prose_words"] = len(re.findall(r"\S+", prose))
+            m = DODONT_RE.search(body)
+            entries = 0
+            if m:
+                sec = body[m.end():]
+                nxt = re.search(r"^#{1,2}\s", sec, re.M)
+                sec = sec[:nxt.start()] if nxt else sec
+                entries = len(re.findall(r"^\s*(?:[-*+]|\d+\.)\s+\S", sec, re.M))
+            f["dodont"] = bool(m)
+            f["dodont_entries"] = entries
+            f["why_words"] = len(re.findall(r"\b(because|so that|rationale|in order to|ensures?|avoids?|rather than|instead of|never|always|must)\b", prose, re.I))
 
-        # ---- fingerprints, urls
-        f["fp"] = {k: len(rx.findall(text)) for k, rx in FP_RE.items() if rx.search(text)}
-        urls = []
-        for u in URL_RE.findall(text):
-            u = u.rstrip(".;:*")
-            if u not in urls:
-                urls.append(u)
-        f["urls"] = urls[:30]
-        fm_urls = {}
-        for k, v in dslib.flatten(fm).items():
-            if isinstance(v, str) and v.startswith("http") and not k.startswith(("colors", "typography", "components")):
-                fm_urls[k] = v[:300]
-        f["fm_urls"] = fm_urls
-        f["sketch"], f["sketch_words"] = sketch(body)
-        f["lang_cjk"] = len(re.findall(r"[぀-ヿ一-鿿가-힯]", body)) > 50
-        out.write(json.dumps(f, ensure_ascii=False) + "\n")
-        n += 1
-    out.close()
+            # ---- fingerprints, urls
+            f["fp"] = {k: len(rx.findall(text)) for k, rx in FP_RE.items() if rx.search(text)}
+            urls = []
+            for u in URL_RE.findall(text):
+                u = u.rstrip(".;:*")
+                if u not in urls:
+                    urls.append(u)
+            f["urls"] = urls[:30]
+            fm_urls = {}
+            for k, v in dslib.flatten(fm).items():
+                if isinstance(v, str) and v.startswith("http") and not k.startswith(("colors", "typography", "components")):
+                    fm_urls[k] = v[:300]
+            f["fm_urls"] = fm_urls
+            f["sketch"], f["sketch_words"] = sketch(body)
+            f["lang_cjk"] = len(re.findall(r"[぀-ヿ一-鿿가-힯]", body)) > 50
+            out.write(json.dumps(f, ensure_ascii=False) + "\n")
+            n += 1
     print("contents", n)
 
     # ---- slim file index (no content)
-    out = open(f"{SCRATCH}/files_slim.jsonl", "w")
     n = 0
-    for line in open(f"{DATA}/files.jsonl"):
-        r = json.loads(line)
-        rules = collections.Counter(
-            (d.get("rule") or "?") for d in r["linter_diagnostics"] if d["severity"] == "warning")
-        out.write(json.dumps({
-            "sha256": r["sha256"], "repo_id": r["repo_id"], "path": r["path"],
-            "commit_sha": r["commit_sha"], "source_url": r["source_url"], "warn": dict(rules),
-        }) + "\n")
-        n += 1
+    with dslib.safe_dir_file(SCRATCH, "files_slim.jsonl").open("w", encoding="utf-8") as out, dslib.safe_dir_file(DATA, "files.jsonl").open(encoding="utf-8") as files_fh:
+        for line in files_fh:
+            r = json.loads(line)
+            rules = collections.Counter(
+                (d.get("rule") or "?") for d in r["linter_diagnostics"] if d["severity"] == "warning")
+            out.write(json.dumps({
+                "sha256": r["sha256"], "repo_id": r["repo_id"], "path": r["path"],
+                "commit_sha": r["commit_sha"], "source_url": r["source_url"], "warn": dict(rules),
+            }) + "\n")
+            n += 1
     print("files", n)
 
 

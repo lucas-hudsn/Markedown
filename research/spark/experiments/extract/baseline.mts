@@ -3,11 +3,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-const repo = process.env.ONBOARDING ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../onboarding");
-const { measurePdf } = await import(path.join(repo, "src/lib/measure.ts"));
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../onboarding");
+const { measurePdf } = await import(path.resolve(repo, "src/lib/measure.ts"));
 for (const f of process.argv.slice(2)) {
+  if (!f || f.includes("\0") || f.split(/[\\/]/).includes("..")) {
+    throw new Error(`Invalid input file path: ${f}`);
+  }
+  const abs = path.resolve(f);
+  const dir = path.dirname(abs);
+  const safePath = path.resolve(dir, path.basename(abs));
+  if (!safePath.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep)) {
+    throw new Error(`Resolved path escapes directory: ${f}`);
+  }
   const t0 = performance.now();
-  const { measurement: m } = measurePdf(new Uint8Array(fs.readFileSync(f)));
+  const { measurement: m } = measurePdf(new Uint8Array(fs.readFileSync(safePath)));
   const ms = Math.round(performance.now() - t0);
   const byFam = new Map<string, number>();
   for (const r of m.runs) byFam.set(`${r.family} ${r.style}`, (byFam.get(`${r.family} ${r.style}`) ?? 0) + r.chars);

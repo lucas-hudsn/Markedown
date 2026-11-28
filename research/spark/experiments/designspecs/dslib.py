@@ -3,16 +3,40 @@
 No dataset content lives here: only parsing code and public framework palettes.
 """
 import math
+import os
 import re
+from pathlib import Path
 
 import yaml
 
-try:
-    _Loader = yaml.CSafeLoader
-except AttributeError:  # pragma: no cover
-    _Loader = yaml.SafeLoader
-
 FM = re.compile(r"\A﻿?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+
+
+def safe_dir_file(base_dir, filename):
+    """Resolve a filename strictly inside `base_dir` to prevent path traversal."""
+    base = Path(base_dir).resolve()
+    name = os.path.basename(filename)
+    if not name or name in (".", ".."):
+        raise ValueError(f"Invalid filename: {filename!r}")
+    target = (base / name).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {target}")
+    return target
+
+
+def safe_file_path(raw_path):
+    """Validate and resolve a CLI-supplied file path without traversal segments."""
+    if not raw_path or "\x00" in str(raw_path):
+        raise ValueError("Invalid file path")
+    p = Path(raw_path)
+    if ".." in p.parts:
+        raise ValueError(f"Parent traversal not allowed in path: {raw_path!r}")
+    resolved = p.resolve()
+    parent = resolved.parent.resolve()
+    checked = (parent / os.path.basename(resolved.name)).resolve()
+    if not checked.is_relative_to(parent):
+        raise ValueError(f"Invalid resolved path: {raw_path!r}")
+    return checked
 
 
 def split_front_matter(text):
@@ -25,7 +49,7 @@ def split_front_matter(text):
 def parse_front_matter(fm_text):
     """Return (dict, ok). Falls back to an empty dict when YAML is not loadable."""
     try:
-        d = yaml.load(fm_text, Loader=_Loader)
+        d = yaml.safe_load(fm_text)
         if isinstance(d, dict):
             return d, True
     except Exception:
@@ -259,7 +283,7 @@ def default_table(tw4_path=None):
             table.setdefault("#" + h, f"tailwind3:{name}-{shade}")
     if tw4_path:
         try:
-            src = open(tw4_path).read()
+            src = safe_file_path(tw4_path).read_text(encoding="utf-8")
             for fam, block in re.findall(r"(\w+):\{((?:\d+:\"oklch\([^)]*\)\",?)+)\}", src):
                 for shade, L, C, H in re.findall(r"(\d+):\"oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)\"", block):
                     hx = rgb_hex(oklch_to_rgb(float(L) / 100, float(C), float(H)))

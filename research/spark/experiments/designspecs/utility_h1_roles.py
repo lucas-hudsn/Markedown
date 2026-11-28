@@ -14,7 +14,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.model_selection import GroupKFold
-from utility_common import FRAMEWORK_PRIMARIES, contrast, hex_colors, hue_diff, is_m3, load, oklch, quantiles
+from utility_common import FRAMEWORK_PRIMARIES, contrast, hex_colors, hue_diff, is_m3, load, oklch, quantiles, safe_file_path
 
 cache, out_path = sys.argv[1:3]
 ROLES = ["primary", "secondary", "accent", "background", "surface", "text", "text-muted", "border", "error"]
@@ -367,4 +367,4 @@ Xa, Ta, ya, _ = xy(strata["authored_no_defaults"])
 tab = fit_table(Ta, ya)
 res["prior_table_authored_no_defaults"] = {ROLES[k]: {"position_median": round(float(m[0]), 3), "position_sd": round(float(sd[0]), 3), "chroma_median": round(float(m[1]), 3), "chroma_sd": round(float(sd[1]), 3),
                                                       "rel_chroma_median": round(float(m[2]), 3), "rel_chroma_sd": round(float(sd[2]), 3), "red_hue_rate": round(red, 3), "prior": round(prior, 3)} for k, (m, sd, red, prior) in tab.items()}
-json.dump(res, open(out_path, "w"), indent=1)
+safe_file_path(out_path).write_text(json.dumps(res, indent=1), encoding="utf-8")
