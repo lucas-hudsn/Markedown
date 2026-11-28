@@ -1,8 +1,64 @@
 {
   "$defs": {
+    "AccessibleColorPairing": {
+      "additionalProperties": true,
+      "description": "Pre-verified foreground/background WCAG 2.2 pairing.",
+      "properties": {
+        "pair_name": {
+          "title": "Pair Name",
+          "type": "string"
+        },
+        "foreground_token": {
+          "title": "Foreground Token",
+          "type": "string"
+        },
+        "foreground_hex": {
+          "title": "Foreground Hex",
+          "type": "string"
+        },
+        "background_token": {
+          "title": "Background Token",
+          "type": "string"
+        },
+        "background_hex": {
+          "title": "Background Hex",
+          "type": "string"
+        },
+        "contrast_ratio": {
+          "title": "Contrast Ratio",
+          "type": "number"
+        },
+        "wcag_rating": {
+          "default": "AA",
+          "enum": [
+            "AAA",
+            "AA",
+            "AA-Large",
+            "FAIL"
+          ],
+          "title": "Wcag Rating",
+          "type": "string"
+        },
+        "approved_usage": {
+          "default": "",
+          "title": "Approved Usage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pair_name",
+        "foreground_token",
+        "foreground_hex",
+        "background_token",
+        "background_hex",
+        "contrast_ratio"
+      ],
+      "title": "AccessibleColorPairing",
+      "type": "object"
+    },
     "BrandAssets": {
       "additionalProperties": true,
-      "description": "Scraped and Nano Banana generated brand imagery & logos.",
+      "description": "Scraped, curated, and generated brand logos, background imagery, and visual assets.",
       "properties": {
         "logo_light": {
           "anyOf": [
@@ -14,7 +70,7 @@
             }
           ],
           "default": null,
-          "description": "Logo URL/path for light backgrounds",
+          "description": "Primary horizontal logo URL/path for light backgrounds",
           "title": "Logo Light"
         },
         "logo_dark": {
@@ -27,8 +83,47 @@
             }
           ],
           "default": null,
-          "description": "Logo URL/path for dark backgrounds",
+          "description": "Inverted horizontal logo URL/path for dark backgrounds",
           "title": "Logo Dark"
+        },
+        "logo_stacked_light": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stacked/vertical logo lockup for square placements and covers",
+          "title": "Logo Stacked Light"
+        },
+        "logo_mark": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Standalone geometric brand mark/monogram URL/path",
+          "title": "Logo Mark"
+        },
+        "logo_mono_black": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Single-ink monochrome logo for 1-color print, cartons, and laser etching",
+          "title": "Logo Mono Black"
         },
         "favicon": {
           "anyOf": [
@@ -44,11 +139,19 @@
           "title": "Favicon"
         },
         "hero_images": {
-          "description": "Scraped product/hero image URLs",
+          "description": "Primary hero/product image URLs or web-safe paths",
           "items": {
             "type": "string"
           },
           "title": "Hero Images",
+          "type": "array"
+        },
+        "background_images": {
+          "description": "Structured catalog of hero photos, environmental backgrounds, metrology shots, and surface patterns",
+          "items": {
+            "$ref": "#/$defs/BrandVisualAsset"
+          },
+          "title": "Background Images",
           "type": "array"
         },
         "generated_assets": {
@@ -58,9 +161,76 @@
           },
           "title": "Generated Assets",
           "type": "array"
+        },
+        "logo_guidelines": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LogoGuidelines"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Clearspace, minimum sizing, background polarity, and misuse rules for brand marks"
         }
       },
       "title": "BrandAssets",
+      "type": "object"
+    },
+    "BrandCompletenessReport": {
+      "additionalProperties": true,
+      "description": "Holistic 6-pillar readiness report stored on `BrandMaster.onboarding.completeness`.",
+      "properties": {
+        "overall_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Overall Score",
+          "type": "integer"
+        },
+        "market_ready": {
+          "description": "True if overall_score >= 80 and all pillars >= 60",
+          "title": "Market Ready",
+          "type": "boolean"
+        },
+        "arrival_scenario": {
+          "default": "B_unstructured_pdfs",
+          "enum": [
+            "A_ugly_or_thin_web",
+            "B_unstructured_pdfs",
+            "C_zero_assets",
+            "D_complete_brand"
+          ],
+          "title": "Arrival Scenario",
+          "type": "string"
+        },
+        "pillars": {
+          "items": {
+            "$ref": "#/$defs/PillarScore"
+          },
+          "title": "Pillars",
+          "type": "array"
+        },
+        "blocking_gaps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocking Gaps",
+          "type": "array"
+        },
+        "auto_enriched_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Auto Enriched Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "overall_score",
+        "market_ready"
+      ],
+      "title": "BrandCompletenessReport",
       "type": "object"
     },
     "BrandIdentity": {
@@ -107,9 +277,245 @@
           },
           "title": "Keywords",
           "type": "array"
+        },
+        "personas": {
+          "description": "Structured Ideal Customer Profile (ICP) buyer personas",
+          "items": {
+            "$ref": "#/$defs/MarketPersona"
+          },
+          "title": "Personas",
+          "type": "array"
+        },
+        "messaging_pillars": {
+          "description": "Core value pillars backed by verifiable proof points",
+          "items": {
+            "$ref": "#/$defs/MessagingPillar"
+          },
+          "title": "Messaging Pillars",
+          "type": "array"
+        },
+        "competitor_positioning": {
+          "description": "Competitive whitespace & status-quo comparison rows",
+          "items": {
+            "$ref": "#/$defs/CompetitorPositioning"
+          },
+          "title": "Competitor Positioning",
+          "type": "array"
+        },
+        "voice_profile": {
+          "$ref": "#/$defs/VoiceProfile",
+          "description": "Calibrated 4-axis voice sliders and vocabulary guardrails"
+        },
+        "locale_profile": {
+          "$ref": "#/$defs/MarketLocaleProfile",
+          "description": "Regional formatting, DIN/ISO print layout, and cultural persuasion rules"
+        },
+        "company_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompanyProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Company heritage, certifications, industry codes, boilerplate, and flagship offerings"
+        },
+        "legal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LegalAndContactMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "German/EU Impressum, commercial terms, VAT ID, contact channels, and copyright rules"
         }
       },
       "title": "BrandIdentity",
+      "type": "object"
+    },
+    "BrandMeta": {
+      "additionalProperties": true,
+      "description": "Design system versioning, governance, and compliance metadata.",
+      "properties": {
+        "schema_version": {
+          "default": "markedown.brand/v2.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "brand_version": {
+          "default": "3.1.0",
+          "title": "Brand Version",
+          "type": "string"
+        },
+        "design_system_name": {
+          "default": "",
+          "title": "Design System Name",
+          "type": "string"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "draft",
+            "active",
+            "archived"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "maintainers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Maintainers",
+          "type": "array"
+        },
+        "accessibility_standard": {
+          "default": "WCAG_2.2_AA",
+          "title": "Accessibility Standard",
+          "type": "string"
+        },
+        "source_authority": {
+          "default": "",
+          "title": "Source Authority",
+          "type": "string"
+        }
+      },
+      "title": "BrandMeta",
+      "type": "object"
+    },
+    "BrandOffering": {
+      "additionalProperties": true,
+      "description": "Structured flagship product, component family, or service specification.",
+      "properties": {
+        "offering_id": {
+          "title": "Offering Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "drawing_or_sku": {
+          "default": "",
+          "title": "Drawing Or Sku",
+          "type": "string"
+        },
+        "materials": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Materials",
+          "type": "array"
+        },
+        "key_specs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Specs",
+          "type": "array"
+        },
+        "qa_standard": {
+          "default": "",
+          "title": "Qa Standard",
+          "type": "string"
+        },
+        "typical_lead_time": {
+          "default": "",
+          "title": "Typical Lead Time",
+          "type": "string"
+        },
+        "reference_unit_price": {
+          "default": "",
+          "title": "Reference Unit Price",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offering_id",
+        "name"
+      ],
+      "title": "BrandOffering",
+      "type": "object"
+    },
+    "BrandVisualAsset": {
+      "additionalProperties": true,
+      "description": "Structured brand media asset (photography, background texture, pattern, CAD render, or hero image).",
+      "properties": {
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "category": {
+          "default": "hero_photo",
+          "enum": [
+            "hero_photo",
+            "background_photo",
+            "background_pattern",
+            "product_photo",
+            "metrology_photo",
+            "surface_texture",
+            "technical_diagram"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "alt_text": {
+          "default": "",
+          "title": "Alt Text",
+          "type": "string"
+        },
+        "aspect_ratio": {
+          "default": "16:9",
+          "title": "Aspect Ratio",
+          "type": "string"
+        },
+        "dominant_surface": {
+          "default": "light",
+          "enum": [
+            "light",
+            "dark",
+            "neutral"
+          ],
+          "title": "Dominant Surface",
+          "type": "string"
+        },
+        "recommended_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommended Contexts",
+          "type": "array"
+        },
+        "overlay_scrim_rule": {
+          "default": "",
+          "title": "Overlay Scrim Rule",
+          "type": "string"
+        },
+        "provenance": {
+          "default": "brand_studio",
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id",
+        "url"
+      ],
+      "title": "BrandVisualAsset",
       "type": "object"
     },
     "BrandVisuals": {
@@ -119,6 +525,18 @@
         "colors": {
           "$ref": "#/$defs/ColorPalette"
         },
+        "color_system": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtendedColorSystem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Full W3C DTCG color architecture: CMYK/Pantone/RAL print specs, OKLCH tonal ramps, status tokens, dark HMI mode, data viz, and WCAG pairs"
+        },
         "typography": {
           "$ref": "#/$defs/Typography"
         },
@@ -127,6 +545,52 @@
         },
         "layout_preferences": {
           "$ref": "#/$defs/LayoutPreferences"
+        },
+        "spatial_and_surface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpatialAndSurfaceTokens"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Spacing scale, corner radii, hairline borders, elevation, DIN 5008 print grid, responsive breakpoints, and omitted styles"
+        },
+        "grammar": {
+          "$ref": "#/$defs/VisualGrammar",
+          "description": "Photography lighting, iconography geometry, and diagramming conventions"
+        },
+        "sonic_motion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SonicMotionDNA"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sonic voice/chime tokens and deterministic motion/easing/camera choreography"
+        },
+        "component_tokens": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "description": "Declarative W3C-style token bindings for buttons, cards, technical tables, callouts, and headers",
+          "title": "Component Tokens",
+          "type": "object"
+        },
+        "channel_guidelines": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "description": "Channel-specific execution constraints across presentations, print documents, web, email, and merchandise",
+          "title": "Channel Guidelines",
+          "type": "object"
         }
       },
       "title": "BrandVisuals",
@@ -180,6 +644,503 @@
         }
       },
       "title": "ColorPalette",
+      "type": "object"
+    },
+    "ColorSwatchSpec": {
+      "additionalProperties": true,
+      "description": "Cross-medium color swatch with digital, perceptual, and industrial print specifications.",
+      "properties": {
+        "token_path": {
+          "description": "W3C DTCG path, e.g. 'color.primary'",
+          "title": "Token Path",
+          "type": "string"
+        },
+        "name": {
+          "description": "Human-readable swatch name, e.g. 'Signal Blue'",
+          "title": "Name",
+          "type": "string"
+        },
+        "hex": {
+          "description": "Canonical sRGB hex value",
+          "title": "Hex",
+          "type": "string"
+        },
+        "rgb": {
+          "default": "",
+          "description": "sRGB triplet, e.g. 'rgb(0, 80, 216)'",
+          "title": "Rgb",
+          "type": "string"
+        },
+        "oklch": {
+          "default": "",
+          "description": "Perceptual OKLCH coordinate",
+          "title": "Oklch",
+          "type": "string"
+        },
+        "cmyk": {
+          "default": "",
+          "description": "CMYK print process equivalent, e.g. '100 / 63 / 0 / 15'",
+          "title": "Cmyk",
+          "type": "string"
+        },
+        "pantone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Closest Pantone Coated spot equivalent",
+          "title": "Pantone"
+        },
+        "ral": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Closest RAL Classic industrial coating equivalent",
+          "title": "Ral"
+        },
+        "role": {
+          "default": "",
+          "description": "Semantic role in the design system",
+          "title": "Role",
+          "type": "string"
+        },
+        "usage_ratio_target": {
+          "default": "",
+          "description": "Target page/surface share, e.g. '8%' or '\u2264 2%'",
+          "title": "Usage Ratio Target",
+          "type": "string"
+        },
+        "allowed_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Contexts",
+          "type": "array"
+        },
+        "forbidden_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbidden Contexts",
+          "type": "array"
+        },
+        "provenance": {
+          "default": "confirmed",
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token_path",
+        "name",
+        "hex"
+      ],
+      "title": "ColorSwatchSpec",
+      "type": "object"
+    },
+    "CompanyProfile": {
+      "additionalProperties": true,
+      "description": "Structured company heritage, industrial classifications, certifications, and flagship offerings.",
+      "properties": {
+        "legal_name": {
+          "default": "",
+          "title": "Legal Name",
+          "type": "string"
+        },
+        "founded_year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Founded Year"
+        },
+        "headquarters": {
+          "default": "",
+          "title": "Headquarters",
+          "type": "string"
+        },
+        "employee_band": {
+          "default": "",
+          "title": "Employee Band",
+          "type": "string"
+        },
+        "industry_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Industry Codes",
+          "type": "object"
+        },
+        "brand_archetype": {
+          "default": "",
+          "title": "Brand Archetype",
+          "type": "string"
+        },
+        "brand_values": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Brand Values",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "flagship_offerings": {
+          "items": {
+            "$ref": "#/$defs/BrandOffering"
+          },
+          "title": "Flagship Offerings",
+          "type": "array"
+        },
+        "boilerplate_short": {
+          "default": "",
+          "title": "Boilerplate Short",
+          "type": "string"
+        },
+        "boilerplate_long": {
+          "default": "",
+          "title": "Boilerplate Long",
+          "type": "string"
+        }
+      },
+      "title": "CompanyProfile",
+      "type": "object"
+    },
+    "CompetitorPositioning": {
+      "additionalProperties": true,
+      "description": "Competitive whitespace and status-quo comparison baseline.",
+      "properties": {
+        "competitor_or_status_quo": {
+          "default": "Industry Status Quo",
+          "description": "Named competitor or status-quo approach (e.g., 'Legacy Job Shops')",
+          "title": "Competitor Or Status Quo",
+          "type": "string"
+        },
+        "their_weakness": {
+          "default": "",
+          "description": "Where the status quo/competitor falls short",
+          "title": "Their Weakness",
+          "type": "string"
+        },
+        "our_advantage": {
+          "default": "",
+          "description": "How this brand wins directly",
+          "title": "Our Advantage",
+          "type": "string"
+        },
+        "comparison_dimension": {
+          "default": "Core Capability",
+          "description": "Dimension label for comparison_table slides",
+          "title": "Comparison Dimension",
+          "type": "string"
+        },
+        "avoid_visual_cues": {
+          "description": "Competitor hex colors or visual tropes to avoid",
+          "items": {
+            "type": "string"
+          },
+          "title": "Avoid Visual Cues",
+          "type": "array"
+        }
+      },
+      "title": "CompetitorPositioning",
+      "type": "object"
+    },
+    "DIN5008PrintGrid": {
+      "additionalProperties": true,
+      "description": "Exact DIN 5008 Form B / ISO 216 A4 geometric specification for German business stationery.",
+      "properties": {
+        "standard": {
+          "default": "DIN 5008 Form B (ISO 216 A4)",
+          "title": "Standard",
+          "type": "string"
+        },
+        "page_width_mm": {
+          "default": 210.0,
+          "title": "Page Width Mm",
+          "type": "number"
+        },
+        "page_height_mm": {
+          "default": 297.0,
+          "title": "Page Height Mm",
+          "type": "number"
+        },
+        "margin_left_mm": {
+          "default": 25.0,
+          "title": "Margin Left Mm",
+          "type": "number"
+        },
+        "margin_right_mm": {
+          "default": 20.0,
+          "title": "Margin Right Mm",
+          "type": "number"
+        },
+        "margin_top_header_zone_mm": {
+          "default": 45.0,
+          "title": "Margin Top Header Zone Mm",
+          "type": "number"
+        },
+        "margin_bottom_mm": {
+          "default": 20.0,
+          "title": "Margin Bottom Mm",
+          "type": "number"
+        },
+        "address_field_mm": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Address Field Mm",
+          "type": "object"
+        },
+        "info_block_mm": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Info Block Mm",
+          "type": "object"
+        },
+        "fold_marks_from_top_mm": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Fold Marks From Top Mm",
+          "type": "array"
+        },
+        "punch_mark_from_top_mm": {
+          "default": 148.5,
+          "title": "Punch Mark From Top Mm",
+          "type": "number"
+        }
+      },
+      "title": "DIN5008PrintGrid",
+      "type": "object"
+    },
+    "DiagramGrammar": {
+      "additionalProperties": true,
+      "description": "Technical diagramming & data visualization conventions for SVG & slide generators.",
+      "properties": {
+        "archetype": {
+          "default": "orthographic-cad-dimensioned",
+          "enum": [
+            "orthographic-cad-dimensioned",
+            "isometric-30deg-exploded",
+            "system-architecture-block",
+            "process-pipeline-chevron",
+            "minimal-kpi-sparkline"
+          ],
+          "title": "Archetype",
+          "type": "string"
+        },
+        "connector_style": {
+          "default": "orthogonal-90deg",
+          "enum": [
+            "orthogonal-90deg",
+            "straight-vector",
+            "curved-bezier"
+          ],
+          "title": "Connector Style",
+          "type": "string"
+        },
+        "annotation_format": {
+          "default": "monospace-callout-with-leader-line",
+          "enum": [
+            "monospace-callout-with-leader-line",
+            "inline-pill-badge",
+            "numbered-legend-index"
+          ],
+          "title": "Annotation Format",
+          "type": "string"
+        },
+        "show_grid_backdrop": {
+          "default": true,
+          "title": "Show Grid Backdrop",
+          "type": "boolean"
+        }
+      },
+      "title": "DiagramGrammar",
+      "type": "object"
+    },
+    "ExtendedColorSystem": {
+      "additionalProperties": true,
+      "description": "Complete multi-tier W3C DTCG color architecture (primitives, print codes, dark HMI, data viz, WCAG).",
+      "properties": {
+        "swatches": {
+          "items": {
+            "$ref": "#/$defs/ColorSwatchSpec"
+          },
+          "title": "Swatches",
+          "type": "array"
+        },
+        "tonal_scales": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "description": "OKLCH-calibrated 50\u2013950 tonal scales per color family (primary, accent, neutral)",
+          "title": "Tonal Scales",
+          "type": "object"
+        },
+        "semantic_status": {
+          "$ref": "#/$defs/SemanticStatusColors"
+        },
+        "dark_mode_tokens": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Dark slide / industrial HMI color surface mappings",
+          "title": "Dark Mode Tokens",
+          "type": "object"
+        },
+        "data_visualization_palette": {
+          "description": "Ordered, colorblind-safe chart and telemetry series hexes",
+          "items": {
+            "type": "string"
+          },
+          "title": "Data Visualization Palette",
+          "type": "array"
+        },
+        "approved_pairings": {
+          "items": {
+            "$ref": "#/$defs/AccessibleColorPairing"
+          },
+          "title": "Approved Pairings",
+          "type": "array"
+        },
+        "color_rationing_rules": {
+          "description": "Strict surface proportion and accent rationing constraints",
+          "items": {
+            "type": "string"
+          },
+          "title": "Color Rationing Rules",
+          "type": "array"
+        }
+      },
+      "title": "ExtendedColorSystem",
+      "type": "object"
+    },
+    "FontFamilyMeta": {
+      "additionalProperties": true,
+      "description": "Font stack, licensing, and fallback metadata.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "fallback_stack": {
+          "title": "Fallback Stack",
+          "type": "string"
+        },
+        "source": {
+          "default": "system",
+          "enum": [
+            "system",
+            "google_fonts",
+            "self_hosted",
+            "commercial_license"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "weights_available": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Weights Available",
+          "type": "array"
+        },
+        "license_note": {
+          "default": "",
+          "title": "License Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "fallback_stack"
+      ],
+      "title": "FontFamilyMeta",
+      "type": "object"
+    },
+    "IconographyGrammar": {
+      "additionalProperties": true,
+      "description": "Vector stroke, join, and fill geometry for all slide & document icons.",
+      "properties": {
+        "stroke_weight_px": {
+          "default": "1.5px",
+          "enum": [
+            "1.25px",
+            "1.5px",
+            "1.75px",
+            "2.0px"
+          ],
+          "title": "Stroke Weight Px",
+          "type": "string"
+        },
+        "corner_join": {
+          "default": "miter",
+          "enum": [
+            "miter",
+            "round",
+            "bevel"
+          ],
+          "title": "Corner Join",
+          "type": "string"
+        },
+        "line_cap": {
+          "default": "square",
+          "enum": [
+            "square",
+            "butt",
+            "round"
+          ],
+          "title": "Line Cap",
+          "type": "string"
+        },
+        "fill_mode": {
+          "default": "monoline-stroke",
+          "enum": [
+            "monoline-stroke",
+            "duotone-accent-fill",
+            "solid-geometric"
+          ],
+          "title": "Fill Mode",
+          "type": "string"
+        },
+        "grid_size_px": {
+          "default": 24,
+          "enum": [
+            16,
+            20,
+            24
+          ],
+          "title": "Grid Size Px",
+          "type": "integer"
+        }
+      },
+      "title": "IconographyGrammar",
       "type": "object"
     },
     "LayoutPreferences": {
@@ -239,9 +1200,390 @@
           },
           "title": "Visual Edit Rules",
           "type": "array"
+        },
+        "document_rules": {
+          "description": "Rules enforced on A4 print/PDF offers, datasheets, invoices, and delivery notes",
+          "items": {
+            "type": "string"
+          },
+          "title": "Document Rules",
+          "type": "array"
+        },
+        "copywriting_rules": {
+          "description": "Rules enforced on inline copy edits, headlines, and technical descriptions",
+          "items": {
+            "type": "string"
+          },
+          "title": "Copywriting Rules",
+          "type": "array"
         }
       },
       "title": "LearnedPreferences",
+      "type": "object"
+    },
+    "LegalAndContactMetadata": {
+      "additionalProperties": true,
+      "description": "Mandatory German/EU imprint (Impressum), commercial terms, and contact metadata for documents.",
+      "properties": {
+        "street_address": {
+          "default": "",
+          "title": "Street Address",
+          "type": "string"
+        },
+        "postal_code": {
+          "default": "",
+          "title": "Postal Code",
+          "type": "string"
+        },
+        "city": {
+          "default": "",
+          "title": "City",
+          "type": "string"
+        },
+        "country": {
+          "default": "",
+          "title": "Country",
+          "type": "string"
+        },
+        "commercial_register": {
+          "default": "",
+          "title": "Commercial Register",
+          "type": "string"
+        },
+        "managing_directors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Managing Directors",
+          "type": "array"
+        },
+        "vat_id": {
+          "default": "",
+          "title": "Vat Id",
+          "type": "string"
+        },
+        "phone": {
+          "default": "",
+          "title": "Phone",
+          "type": "string"
+        },
+        "email_sales": {
+          "default": "",
+          "title": "Email Sales",
+          "type": "string"
+        },
+        "email_engineering": {
+          "default": "",
+          "title": "Email Engineering",
+          "type": "string"
+        },
+        "website_url": {
+          "default": "",
+          "title": "Website Url",
+          "type": "string"
+        },
+        "terms_url": {
+          "default": "",
+          "title": "Terms Url",
+          "type": "string"
+        },
+        "default_commercial_terms": {
+          "additionalProperties": true,
+          "title": "Default Commercial Terms",
+          "type": "object"
+        },
+        "trademark_notice": {
+          "default": "",
+          "title": "Trademark Notice",
+          "type": "string"
+        },
+        "copyright_template": {
+          "default": "",
+          "title": "Copyright Template",
+          "type": "string"
+        },
+        "social_links": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Social Links",
+          "type": "object"
+        }
+      },
+      "title": "LegalAndContactMetadata",
+      "type": "object"
+    },
+    "LogoGuidelines": {
+      "additionalProperties": true,
+      "description": "Formal logo lockup geometry, clearspace, sizing, and misuse constraints.",
+      "properties": {
+        "mark_description": {
+          "default": "",
+          "title": "Mark Description",
+          "type": "string"
+        },
+        "clearspace_rule": {
+          "default": "Maintain minimum clearspace equal to 1x mark height on all four sides.",
+          "title": "Clearspace Rule",
+          "type": "string"
+        },
+        "minimum_size_print_mm": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Minimum Size Print Mm",
+          "type": "object"
+        },
+        "minimum_size_digital_px": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Minimum Size Digital Px",
+          "type": "object"
+        },
+        "allowed_backgrounds_light_logo": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Backgrounds Light Logo",
+          "type": "array"
+        },
+        "allowed_backgrounds_dark_logo": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Backgrounds Dark Logo",
+          "type": "array"
+        },
+        "misuse_rules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Misuse Rules",
+          "type": "array"
+        }
+      },
+      "title": "LogoGuidelines",
+      "type": "object"
+    },
+    "MarketLocaleProfile": {
+      "additionalProperties": true,
+      "description": "Regional formatting, print layout, and cultural persuasion rules.",
+      "properties": {
+        "locale_code": {
+          "default": "en-DE",
+          "description": "BCP-47 locale tag",
+          "title": "Locale Code",
+          "type": "string"
+        },
+        "region_archetype": {
+          "default": "dach_industrial_b2b",
+          "enum": [
+            "dach_industrial_b2b",
+            "uk_eu_enterprise",
+            "us_enterprise_b2b",
+            "global_velocity_b2c"
+          ],
+          "title": "Region Archetype",
+          "type": "string"
+        },
+        "document_layout_standard": {
+          "default": "din_5008_form_b",
+          "enum": [
+            "din_5008_form_b",
+            "iso_a4_commercial",
+            "us_letter_executive"
+          ],
+          "title": "Document Layout Standard",
+          "type": "string"
+        },
+        "measurement_system": {
+          "default": "metric_si_strict",
+          "enum": [
+            "metric_si_strict",
+            "imperial_us",
+            "dual_metric_imperial"
+          ],
+          "title": "Measurement System",
+          "type": "string"
+        },
+        "currency_symbol": {
+          "default": "\u20ac",
+          "title": "Currency Symbol",
+          "type": "string"
+        },
+        "salutation_register": {
+          "default": "formal_title_last_name",
+          "enum": [
+            "formal_title_last_name",
+            "professional_first_name",
+            "direct_casual"
+          ],
+          "title": "Salutation Register",
+          "type": "string"
+        },
+        "persuasion_style": {
+          "default": "understated_engineering_proof",
+          "enum": [
+            "understated_engineering_proof",
+            "compliance_and_tco_governance",
+            "roi_multiplier_and_velocity",
+            "aspirational_lifestyle_outcome"
+          ],
+          "title": "Persuasion Style",
+          "type": "string"
+        },
+        "cultural_dont_phrases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cultural Dont Phrases",
+          "type": "array"
+        }
+      },
+      "title": "MarketLocaleProfile",
+      "type": "object"
+    },
+    "MarketPersona": {
+      "additionalProperties": true,
+      "description": "Structured Ideal Customer Profile (ICP) & buyer persona.",
+      "properties": {
+        "persona_id": {
+          "default": "primary-icp",
+          "description": "Slug ID for the persona",
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "role_title": {
+          "default": "Technical Decision Maker",
+          "description": "e.g., 'VP of Manufacturing Engineering' or 'Lead Technical Buyer'",
+          "title": "Role Title",
+          "type": "string"
+        },
+        "company_profile": {
+          "default": "",
+          "description": "e.g., 'Mid-market DACH industrial OEMs (200-2,000 employees)'",
+          "title": "Company Profile",
+          "type": "string"
+        },
+        "pain_points": {
+          "description": "Top 2-4 concrete operational bottlenecks or frustrations",
+          "items": {
+            "type": "string"
+          },
+          "title": "Pain Points",
+          "type": "array"
+        },
+        "evaluation_metrics": {
+          "description": "Metrics this buyer judges vendors on (e.g., '\u00b10.01mm tolerance', 'lead time < 6 wks', 'TCO')",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evaluation Metrics",
+          "type": "array"
+        },
+        "objections": {
+          "description": "Common buying objections that presentations/offers must preempt",
+          "items": {
+            "type": "string"
+          },
+          "title": "Objections",
+          "type": "array"
+        }
+      },
+      "title": "MarketPersona",
+      "type": "object"
+    },
+    "MessagingPillar": {
+      "additionalProperties": true,
+      "description": "Core value pillar backed by verifiable proof points.",
+      "properties": {
+        "pillar_id": {
+          "default": "pillar-1",
+          "description": "Slug identifier",
+          "title": "Pillar Id",
+          "type": "string"
+        },
+        "title": {
+          "default": "Core Capability",
+          "description": "Short pillar headline (2-5 words), e.g., 'Zero-Defect Metrology'",
+          "title": "Title",
+          "type": "string"
+        },
+        "value_claim": {
+          "default": "",
+          "description": "1-sentence explanation of customer benefit",
+          "title": "Value Claim",
+          "type": "string"
+        },
+        "proof_points": {
+          "description": "Quantified metrics, certifications, or concrete technical capabilities",
+          "items": {
+            "type": "string"
+          },
+          "title": "Proof Points",
+          "type": "array"
+        },
+        "example_metric": {
+          "default": "",
+          "description": "Headline KPI token for cards (e.g., '\u00b1 0.01 mm', '99.8%', '6 Wks')",
+          "title": "Example Metric",
+          "type": "string"
+        }
+      },
+      "title": "MessagingPillar",
+      "type": "object"
+    },
+    "MotionDNA": {
+      "additionalProperties": true,
+      "description": "Deterministic easing curves, durations, camera choreography, and banned motion tropes.",
+      "properties": {
+        "easing_curve_css": {
+          "default": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "title": "Easing Curve Css",
+          "type": "string"
+        },
+        "easing_curve_dtcg": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Easing Curve Dtcg",
+          "type": "array"
+        },
+        "micro_transition_ms": {
+          "default": 240,
+          "title": "Micro Transition Ms",
+          "type": "integer"
+        },
+        "slide_reveal_ms": {
+          "default": 680,
+          "title": "Slide Reveal Ms",
+          "type": "integer"
+        },
+        "camera_movement_archetype": {
+          "default": "orthographic-macro-dolly",
+          "title": "Camera Movement Archetype",
+          "type": "string"
+        },
+        "genie_world_preset": {
+          "default": "cleanroom-metrology-lab",
+          "title": "Genie World Preset",
+          "type": "string"
+        },
+        "allow_overshoot_spring": {
+          "default": false,
+          "title": "Allow Overshoot Spring",
+          "type": "boolean"
+        },
+        "banned_motion_tropes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Banned Motion Tropes",
+          "type": "array"
+        }
+      },
+      "title": "MotionDNA",
       "type": "object"
     },
     "OnboardingAvoidTokens": {
@@ -365,6 +1707,18 @@
           "default": 1,
           "title": "Rule Set Version",
           "type": "integer"
+        },
+        "completeness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BrandCompletenessReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "6-pillar holistic brand readiness diagnostic report"
         }
       },
       "title": "OnboardingExtension",
@@ -427,9 +1781,399 @@
       "title": "OnboardingSourceFile",
       "type": "object"
     },
+    "PhotographyGrammar": {
+      "additionalProperties": true,
+      "description": "Deterministic lighting, lens, and color-grading rules for Nano Banana 2.1 / Pro.",
+      "properties": {
+        "lighting_style": {
+          "default": "high-key-clinical-daylight",
+          "enum": [
+            "high-key-clinical-daylight",
+            "dark-studio-rim-lit",
+            "industrial-shopfloor-natural",
+            "warm-editorial-directional",
+            "clean-architectural-diffused"
+          ],
+          "title": "Lighting Style",
+          "type": "string"
+        },
+        "color_temperature": {
+          "default": "neutral-5600k",
+          "enum": [
+            "cool-6500k",
+            "neutral-5600k",
+            "warm-4800k"
+          ],
+          "title": "Color Temperature",
+          "type": "string"
+        },
+        "subject_framing": {
+          "default": "macro-precision-detail",
+          "enum": [
+            "macro-precision-detail",
+            "isometric-product-cutout",
+            "contextual-workspace-hero",
+            "human-in-the-loop-operations"
+          ],
+          "title": "Subject Framing",
+          "type": "string"
+        },
+        "background_treatment": {
+          "default": "brand-primary-dark-stage",
+          "enum": [
+            "pure-paper-isolated",
+            "brand-primary-dark-stage",
+            "subtle-surface-gradient",
+            "shallow-dof-environment"
+          ],
+          "title": "Background Treatment",
+          "type": "string"
+        },
+        "surface_materials": {
+          "description": "Material textures injected into Nano Banana product/logo compositing prompts",
+          "items": {
+            "type": "string"
+          },
+          "title": "Surface Materials",
+          "type": "array"
+        }
+      },
+      "title": "PhotographyGrammar",
+      "type": "object"
+    },
+    "PillarScore": {
+      "additionalProperties": true,
+      "description": "Completeness diagnostic for a single brand pillar.",
+      "properties": {
+        "pillar_id": {
+          "enum": [
+            "core_identity",
+            "target_market_icp",
+            "visual_accessibility",
+            "typography_hierarchy",
+            "voice_messaging_proofs",
+            "guardrails_constraints"
+          ],
+          "title": "Pillar Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Score",
+          "type": "integer"
+        },
+        "weight": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "strong",
+            "needs_refinement",
+            "critical_gap"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "missing_signals": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Signals",
+          "type": "array"
+        },
+        "recommended_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommended Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pillar_id",
+        "label",
+        "score",
+        "weight",
+        "status"
+      ],
+      "title": "PillarScore",
+      "type": "object"
+    },
+    "SemanticStatusColors": {
+      "additionalProperties": true,
+      "description": "Functional UI, QA inspection, and document status tokens.",
+      "properties": {
+        "success": {
+          "default": "#1E7B4F",
+          "title": "Success",
+          "type": "string"
+        },
+        "success_surface": {
+          "default": "#E2F3EA",
+          "title": "Success Surface",
+          "type": "string"
+        },
+        "warning": {
+          "default": "#FFB000",
+          "title": "Warning",
+          "type": "string"
+        },
+        "warning_text": {
+          "default": "#8C5E00",
+          "title": "Warning Text",
+          "type": "string"
+        },
+        "warning_surface": {
+          "default": "#FFF8E1",
+          "title": "Warning Surface",
+          "type": "string"
+        },
+        "error": {
+          "default": "#B3261E",
+          "title": "Error",
+          "type": "string"
+        },
+        "error_surface": {
+          "default": "#FBE4E1",
+          "title": "Error Surface",
+          "type": "string"
+        },
+        "info": {
+          "default": "#0050D8",
+          "title": "Info",
+          "type": "string"
+        },
+        "info_surface": {
+          "default": "#EBF2FF",
+          "title": "Info Surface",
+          "type": "string"
+        },
+        "border_default": {
+          "default": "#D5DAE0",
+          "title": "Border Default",
+          "type": "string"
+        },
+        "border_strong": {
+          "default": "#8A94A0",
+          "title": "Border Strong",
+          "type": "string"
+        },
+        "focus_ring": {
+          "default": "#0050D8",
+          "title": "Focus Ring",
+          "type": "string"
+        }
+      },
+      "title": "SemanticStatusColors",
+      "type": "object"
+    },
+    "SonicDNA": {
+      "additionalProperties": true,
+      "description": "Brand voice synthesis, acoustic prosody, and sonic mnemonic specification.",
+      "properties": {
+        "voice_persona": {
+          "default": "Charon",
+          "title": "Voice Persona",
+          "type": "string"
+        },
+        "speaking_wpm": {
+          "default": 138,
+          "title": "Speaking Wpm",
+          "type": "integer"
+        },
+        "clause_pause_ms": {
+          "default": 280,
+          "title": "Clause Pause Ms",
+          "type": "integer"
+        },
+        "metric_callout_pause_ms": {
+          "default": 420,
+          "title": "Metric Callout Pause Ms",
+          "type": "integer"
+        },
+        "acoustic_environment": {
+          "default": "dry-studio-close-mic",
+          "title": "Acoustic Environment",
+          "type": "string"
+        },
+        "sonic_chime_frequencies_hz": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Sonic Chime Frequencies Hz",
+          "type": "array"
+        },
+        "prosody_directive": {
+          "default": "Read technical units and tolerances distinctly; pause 420ms before numerical proof points.",
+          "title": "Prosody Directive",
+          "type": "string"
+        }
+      },
+      "title": "SonicDNA",
+      "type": "object"
+    },
+    "SonicMotionDNA": {
+      "additionalProperties": true,
+      "description": "Combined sonic and motion design tokens.",
+      "properties": {
+        "sonic": {
+          "$ref": "#/$defs/SonicDNA"
+        },
+        "motion": {
+          "$ref": "#/$defs/MotionDNA"
+        }
+      },
+      "title": "SonicMotionDNA",
+      "type": "object"
+    },
+    "SpatialAndSurfaceTokens": {
+      "additionalProperties": true,
+      "description": "Spacing scale, border radii, stroke weights, elevation, grids, breakpoints, and omitted styles.",
+      "properties": {
+        "base_unit_px": {
+          "default": 8,
+          "title": "Base Unit Px",
+          "type": "integer"
+        },
+        "spacing_scale": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Spacing Scale",
+          "type": "object"
+        },
+        "radii": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Radii",
+          "type": "object"
+        },
+        "borders": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Borders",
+          "type": "object"
+        },
+        "elevation": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Elevation",
+          "type": "object"
+        },
+        "grid_web": {
+          "additionalProperties": true,
+          "title": "Grid Web",
+          "type": "object"
+        },
+        "grid_slide_16x9": {
+          "additionalProperties": true,
+          "title": "Grid Slide 16X9",
+          "type": "object"
+        },
+        "print_din_5008": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DIN5008PrintGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "breakpoints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Breakpoints",
+          "type": "object"
+        },
+        "omitted_styles": {
+          "description": "Explicitly forbidden visual styles (e.g. gradients, pill badges, drop shadows) with rationale",
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Omitted Styles",
+          "type": "array"
+        }
+      },
+      "title": "SpatialAndSurfaceTokens",
+      "type": "object"
+    },
+    "TypeStyleToken": {
+      "additionalProperties": true,
+      "description": "W3C DTCG composite typography token for a specific print, web, or slide role.",
+      "properties": {
+        "font_family": {
+          "title": "Font Family",
+          "type": "string"
+        },
+        "font_size": {
+          "title": "Font Size",
+          "type": "string"
+        },
+        "font_weight": {
+          "default": 400,
+          "title": "Font Weight",
+          "type": "integer"
+        },
+        "line_height": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": 1.5,
+          "title": "Line Height"
+        },
+        "letter_spacing": {
+          "default": "0em",
+          "title": "Letter Spacing",
+          "type": "string"
+        },
+        "text_transform": {
+          "default": "none",
+          "title": "Text Transform",
+          "type": "string"
+        },
+        "font_variant_numeric": {
+          "default": "normal",
+          "title": "Font Variant Numeric",
+          "type": "string"
+        },
+        "usage": {
+          "default": "",
+          "title": "Usage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "font_family",
+        "font_size"
+      ],
+      "title": "TypeStyleToken",
+      "type": "object"
+    },
     "Typography": {
       "additionalProperties": true,
-      "description": "Brand font families and size scale.",
+      "description": "Brand font families, print/web/slide scale, and W3C DTCG composite type styles.",
       "properties": {
         "heading_font": {
           "default": "Inter",
@@ -451,6 +2195,30 @@
         },
         "scale": {
           "$ref": "#/$defs/TypographyScale"
+        },
+        "font_stacks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FontFamilyMeta"
+          },
+          "description": "Fallback stacks, weights, and licensing metadata for heading, body, and mono fonts",
+          "title": "Font Stacks",
+          "type": "object"
+        },
+        "type_styles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TypeStyleToken"
+          },
+          "description": "Composite DTCG typography styles (display, h1_print, h1_slide, h2_print, body_print, kicker, table_numeric, etc.)",
+          "title": "Type Styles",
+          "type": "object"
+        },
+        "typographic_rules": {
+          "description": "Alignment, tabular-numeral, line-length, and micro-typography directives",
+          "items": {
+            "type": "string"
+          },
+          "title": "Typographic Rules",
+          "type": "array"
         }
       },
       "title": "Typography",
@@ -481,6 +2249,125 @@
       },
       "title": "TypographyScale",
       "type": "object"
+    },
+    "VisualGrammar": {
+      "additionalProperties": true,
+      "description": "Complete Visual DNA specification stored on `BrandVisuals.grammar`.",
+      "properties": {
+        "photography": {
+          "$ref": "#/$defs/PhotographyGrammar"
+        },
+        "iconography": {
+          "$ref": "#/$defs/IconographyGrammar"
+        },
+        "diagram": {
+          "$ref": "#/$defs/DiagramGrammar"
+        }
+      },
+      "title": "VisualGrammar",
+      "type": "object"
+    },
+    "VoiceProfile": {
+      "additionalProperties": true,
+      "description": "Calibrated 4-axis voice sliders, copywriting mechanics, and rewrite exemplars.",
+      "properties": {
+        "formality": {
+          "default": 4,
+          "description": "1=Conversational .. 5=Institutional",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Formality",
+          "type": "integer"
+        },
+        "technicality": {
+          "default": 4,
+          "description": "1=Plain Outcome .. 5=Deep Spec/Engineering",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Technicality",
+          "type": "integer"
+        },
+        "boldness": {
+          "default": 3,
+          "description": "1=Conservative .. 5=Challenger/Provocative",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Boldness",
+          "type": "integer"
+        },
+        "warmth": {
+          "default": 2,
+          "description": "1=Clinical/Objective .. 5=Empathetic/Warm",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Warmth",
+          "type": "integer"
+        },
+        "preferred_vocabulary": {
+          "description": "Domain terms & verbs to favor",
+          "items": {
+            "type": "string"
+          },
+          "title": "Preferred Vocabulary",
+          "type": "array"
+        },
+        "banned_phrases": {
+          "description": "Clich\u00e9s and off-brand phrases to block in lint checks",
+          "items": {
+            "type": "string"
+          },
+          "title": "Banned Phrases",
+          "type": "array"
+        },
+        "grammar_and_mechanics": {
+          "description": "Unit formatting, punctuation, capitalization, and sentence-structure mechanics",
+          "items": {
+            "type": "string"
+          },
+          "title": "Grammar And Mechanics",
+          "type": "array"
+        },
+        "sample_rewrites": {
+          "description": "Before/after copywriting examples anchoring LLM tone",
+          "items": {
+            "$ref": "#/$defs/VoiceRewriteExample"
+          },
+          "title": "Sample Rewrites",
+          "type": "array"
+        }
+      },
+      "title": "VoiceProfile",
+      "type": "object"
+    },
+    "VoiceRewriteExample": {
+      "additionalProperties": true,
+      "description": "Concrete on-brand vs. off-brand copywriting rewrite exemplar.",
+      "properties": {
+        "context": {
+          "default": "",
+          "title": "Context",
+          "type": "string"
+        },
+        "off_brand": {
+          "title": "Off Brand",
+          "type": "string"
+        },
+        "on_brand": {
+          "title": "On Brand",
+          "type": "string"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "off_brand",
+        "on_brand"
+      ],
+      "title": "VoiceRewriteExample",
+      "type": "object"
     }
   },
   "additionalProperties": true,
@@ -502,6 +2389,18 @@
       "description": "ISO-8601 UTC timestamp of last update",
       "title": "Updated At",
       "type": "string"
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BrandMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Design system governance, semantic version, maintainers, and accessibility target"
     },
     "identity": {
       "$ref": "#/$defs/BrandIdentity"

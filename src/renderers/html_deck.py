@@ -311,6 +311,31 @@ def _render_slide_inner(slide: Slide, brand: BrandMaster, index: int, total: int
     """
 
 
+def _render_brand_logo_lockup(brand: BrandMaster, subtitle: str) -> str:
+    """Render the brand's official SVG logo lockup if available on disk, falling back to the geometric mark."""
+    logo_ref = (brand.visuals.assets.logo_light or "").strip()
+    candidate: Path | None = None
+    if logo_ref:
+        if logo_ref.startswith("/outputs/"):
+            candidate = DEFAULT_OUTPUT_DIR / logo_ref[len("/outputs/") :]
+        elif logo_ref.startswith("outputs/"):
+            candidate = PROJECT_ROOT / logo_ref
+        else:
+            p = Path(logo_ref)
+            if p.is_absolute():
+                candidate = p
+    if candidate and candidate.exists() and candidate.suffix.lower() == ".svg":
+        svg_raw = candidate.read_text(encoding="utf-8").strip()
+        return f'<div class="logo logo-svg">{svg_raw}</div>'
+    return f"""<div class="logo">
+                            <div class="mark"></div>
+                            <div class="name">
+                                {_esc(brand.identity.name)}
+                                <small>{_esc(subtitle)}</small>
+                            </div>
+                        </div>"""
+
+
 def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
     """Compile a `SlideDeck` and `BrandMaster` into a paper-first Swiss editorial HTML5 presentation."""
     css_vars = brand.to_css_variables()
@@ -327,6 +352,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             else "Brand & Technical Presentation"
         )
     )
+    logo_lockup_html = _render_brand_logo_lockup(brand, subtitle)
     sections: list[str] = []
     total = len(deck.slides)
     for idx, slide in enumerate(deck.slides, start=1):
@@ -342,13 +368,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             >
                 <div class="slide-frame">
                     <header class="slide-topbar">
-                        <div class="logo">
-                            <div class="mark"></div>
-                            <div class="name">
-                                {_esc(brand.identity.name)}
-                                <small>{_esc(subtitle)}</small>
-                            </div>
-                        </div>
+                        {logo_lockup_html}
                         <div class="specimen-meta">
                             Slide {idx} of {total}
                         </div>
@@ -497,6 +517,11 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             display: flex;
             align-items: center;
             gap: 14px;
+        }}
+        .logo.logo-svg svg {{
+            height: 44px;
+            width: auto;
+            display: block;
         }}
         .logo .mark {{
             width: 34px;

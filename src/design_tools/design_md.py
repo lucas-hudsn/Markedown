@@ -189,12 +189,17 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
     c = brand.visuals.colors
     t = brand.visuals.typography
     layout = brand.visuals.layout_preferences
+    assets = brand.visuals.assets
     ob = brand.onboarding
+    cs = brand.visuals.color_system
+    sp = brand.visuals.spatial_and_surface
+    sm = brand.visuals.sonic_motion
 
-    return {
+    fm: dict[str, Any] = {
         "schema": "design.md/v1",
         "brand_id": brand.brand_id,
         "name": brand.identity.name,
+        "brand_version": brand.meta.brand_version if brand.meta else "1.0.0",
         "source_url": brand.source_url,
         "updated_at": brand.updated_at,
         "archetype": layout.style_archetype,
@@ -207,6 +212,7 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
             "surface": c.surface,
             "text_primary": c.text_primary,
             "text_secondary": c.text_secondary,
+            "border": cs.semantic_status.border_default if cs else "#D5DAE0",
         },
         "typography": {
             "heading_font": t.heading_font,
@@ -222,18 +228,37 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
             },
         },
         "spacing": {
-            "grid_unit": "8px",
+            "grid_unit": f"{sp.base_unit_px}px" if sp else "8px",
             "border_radius": layout.border_radius,
-            "slide_padding": "56px 72px",
+            "slide_padding": (
+                str(sp.grid_slide_16x9.get("padding", "56px 72px"))
+                if (sp and sp.grid_slide_16x9)
+                else "56px 72px"
+            ),
             "card_padding": "28px",
             "max_bullets_per_slide": 4,
             "max_words_per_headline": 12,
             "max_words_per_bullet": 22,
         },
+        "assets": {
+            "logo_light": assets.logo_light,
+            "logo_dark": assets.logo_dark,
+            "logo_mark": assets.logo_mark,
+            "logo_mono_black": assets.logo_mono_black,
+            "favicon": assets.favicon,
+            "hero_images": list(assets.hero_images),
+            "background_images_count": len(assets.background_images),
+        },
         "wcag": {
             "accessibility_score": wcag_report.accessibility_score,
             "overall_passed": wcag_report.overall_passed,
+            "standard": brand.meta.accessibility_standard if brand.meta else "WCAG_2.1_AA",
         },
+        "omitted_styles": (
+            [item.get("style", "") for item in sp.omitted_styles if item.get("style")]
+            if (sp and sp.omitted_styles)
+            else []
+        ),
         "provenance": {
             "sector": ob.sector.model_dump(mode="json") if (ob and ob.sector) else None,
             "field_status": dict(ob.field_status) if ob else {},
@@ -244,6 +269,20 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
             "rule_set_version": ob.rule_set_version if ob else 1,
         },
     }
+    if sp and sp.print_din_5008:
+        fm["print_standard"] = {
+            "standard": sp.print_din_5008.standard,
+            "page_mm": f"{sp.print_din_5008.page_width_mm}x{sp.print_din_5008.page_height_mm}",
+            "margins_mm": f"T:{sp.print_din_5008.margin_top_header_zone_mm} R:{sp.print_din_5008.margin_right_mm} B:{sp.print_din_5008.margin_bottom_mm} L:{sp.print_din_5008.margin_left_mm}",
+        }
+    if sm:
+        fm["motion"] = {
+            "easing": sm.motion.easing_curve_css,
+            "micro_ms": sm.motion.micro_transition_ms,
+            "reveal_ms": sm.motion.slide_reveal_ms,
+            "allow_overshoot_spring": sm.motion.allow_overshoot_spring,
+        }
+    return fm
 
 
 def _dict_to_yaml_frontmatter(data: dict[str, Any], indent: int = 0) -> list[str]:
@@ -317,22 +356,36 @@ def compile_design_md(
         "DO: Keep slide copy scannable and executive-ready: maximum 4 bullet points per slide, ≤12 words per headline, and ≤22 words per bullet.",
         "DO: Alternate layout archetypes and surface themes (`dark`, `light`, `accent`) across consecutive slides so no two adjacent slides share the same layout.",
     ]
-    for rule in brand.learned_preferences.presentation_rules:
-        clean_r = rule.strip()
-        if clean_r and not any(clean_r.lower() in existing.lower() for existing in do_rules):
-            do_rules.append(f"DO: {clean_r}")
-
-    if ob and ob.sector and "manufacturing" in ob.sector.sector.lower():
-        do_rules.append(
-            "DO: Write engineering measurements with explicit units and tolerances (e.g., `Ø 28.00 mm ± 0.01 mm`) and reference concrete materials (`42CrMo4`, `EN AW-6082`) and QA standards (`3D CMM first-article inspection`)."
-        )
-
     dont_rules: list[str] = [
         f"DON'T: Never use `{c.accent}` as a full-bleed slide background or apply `{c.primary}` to long-form body paragraphs on light backgrounds.",
         "DON'T: Never hardcode off-brand hex literals in HTML/CSS artifacts; always bind colors to `var(--brand-*)` tokens.",
         "DON'T: Never leak prompt instructions, narrative goals, or truncated mid-word strings (`...`) into rendered slide headlines or subheadlines.",
         "DON'T: Never exceed 4 bullets on a single slide or repeat the same `layout_type` on consecutive slides.",
     ]
+    for rule in (
+        *brand.learned_preferences.presentation_rules,
+        *brand.learned_preferences.document_rules,
+        *brand.learned_preferences.visual_edit_rules,
+        *brand.learned_preferences.copywriting_rules,
+    ):
+        clean_r = rule.strip()
+        if not clean_r:
+            continue
+        lower_r = clean_r.lower()
+        if lower_r.startswith(("never ", "do not ", "don't ", "avoid ", "eliminate ")):
+            if not any(lower_r in existing.lower() for existing in dont_rules):
+                dont_rules.append(f"DON'T: {clean_r}")
+        elif not any(lower_r in existing.lower() for existing in do_rules):
+            do_rules.append(f"DO: {clean_r}")
+
+    if ob and ob.sector and "manufacturing" in ob.sector.sector.lower():
+        eng_rule = (
+            "DO: Write engineering measurements with explicit units and tolerances (e.g., `Ø 28.00 mm ± 0.01 mm`) "
+            "and reference concrete materials (`42CrMo4`, `EN AW-6082`) and QA standards (`3D CMM first-article inspection`)."
+        )
+        if not any("42crmo4" in existing.lower() for existing in do_rules):
+            do_rules.append(eng_rule)
+
     for bad_c in avoid_colors:
         dont_rules.append(
             f"DON'T: Never use rejected onboarding color `{bad_c}` anywhere in slides, tables, or visual prompts (use confirmed primary `{c.primary}` instead)."
@@ -359,8 +412,337 @@ def compile_design_md(
     if ob and ob.document_plan:
         doc_plan_str = ", ".join(
             f"{d.label} ({'measured' if d.has_example else 'planned'})"
-            for d in ob.document_plan[:8]
+            for d in ob.document_plan[:11]
         )
+
+    # Rich optional sections compiled dynamically whenever populated in master_brand.json
+    cs = brand.visuals.color_system
+    sp = brand.visuals.spatial_and_surface
+    assets = brand.visuals.assets
+    grammar = brand.visuals.grammar
+    sm = brand.visuals.sonic_motion
+    cp = brand.identity.company_profile
+    legal = brand.identity.legal
+    vp = brand.identity.voice_profile
+    lp = brand.identity.locale_profile
+
+    # 1. Company heritage, values, certifications & flagship offerings block
+    company_extra_lines: list[str] = []
+    if cp:
+        if cp.legal_name or cp.founded_year or cp.headquarters:
+            company_extra_lines.append(
+                f"- **Legal Entity & Heritage:** {cp.legal_name or brand.identity.name}"
+                + (f" · Founded **{cp.founded_year}**" if cp.founded_year else "")
+                + (f" · HQ: {cp.headquarters}" if cp.headquarters else "")
+            )
+        if cp.brand_archetype:
+            company_extra_lines.append(f"- **Brand Archetype:** {cp.brand_archetype}")
+        if cp.certifications:
+            company_extra_lines.append(
+                f"- **Certifications & Standards:** {' · '.join(f'`{cert}`' for cert in cp.certifications)}"
+            )
+        if cp.brand_values:
+            company_extra_lines.append("\n### Core Brand Principles")
+            for val in cp.brand_values:
+                company_extra_lines.append(f"- {val}")
+        if cp.flagship_offerings:
+            company_extra_lines.append("\n### Flagship Offerings & Verifiable Technical Specs")
+            company_extra_lines.append(
+                "| Offering | Drawing / SKU | Materials | Key Tolerance & Specs | Reference Price / Lead Time |"
+            )
+            company_extra_lines.append("| :--- | :--- | :--- | :--- | :--- |")
+            for off in cp.flagship_offerings:
+                mats = ", ".join(off.materials)
+                specs = "; ".join(off.key_specs[:3])
+                ref_pl = " · ".join(filter(None, [off.reference_unit_price, off.typical_lead_time]))
+                company_extra_lines.append(
+                    f"| **{off.name}** | `{off.drawing_or_sku}` | {mats} | {specs} | {ref_pl} |"
+                )
+    company_extra_block = ("\n" + "\n".join(company_extra_lines) + "\n") if company_extra_lines else ""
+
+    # 2. Cross-medium print color codes (CMYK / Pantone / RAL / OKLCH), tonal scales, dark mode & rationing
+    color_extra_lines: list[str] = []
+    if cs:
+        if cs.swatches:
+            color_extra_lines.append("\n### Cross-Medium Swatch Matrix (Digital Hex · OKLCH · CMYK · Pantone · RAL)")
+            color_extra_lines.append(
+                "| Token | Name | Hex | OKLCH | CMYK (Print) | Pantone / RAL | Target Share |"
+            )
+            color_extra_lines.append("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
+            for sw in cs.swatches:
+                spot = " / ".join(filter(None, [sw.pantone, sw.ral])) or "—"
+                color_extra_lines.append(
+                    f"| `{sw.token_path}` | **{sw.name}** | `{sw.hex}` | `{sw.oklch}` | `{sw.cmyk or '—'}` | {spot} | {sw.usage_ratio_target or '—'} |"
+                )
+        if cs.tonal_scales:
+            color_extra_lines.append("\n### OKLCH-Calibrated Tonal Ramps (Primitive Layer)")
+            for fam, scale_map in cs.tonal_scales.items():
+                steps_str = " · ".join(f"`{k}:{v}`" for k, v in scale_map.items())
+                color_extra_lines.append(f"- **{fam.capitalize()}:** {steps_str}")
+        if cs.semantic_status:
+            st = cs.semantic_status
+            color_extra_lines.append(
+                "\n### Functional Status & UI Border Tokens\n"
+                f"- **Success / QA Pass:** `{st.success}` on `{st.success_surface}` · **Warning:** `{st.warning_text}` on `{st.warning_surface}` (`{st.warning}` badge)\n"
+                f"- **Error / Defect:** `{st.error}` on `{st.error_surface}` · **Info:** `{st.info}` on `{st.info_surface}`\n"
+                f"- **Borders & Focus:** Hairline `{st.border_default}`, Strong `{st.border_strong}`, Focus Ring `{st.focus_ring}`"
+            )
+        if cs.dark_mode_tokens:
+            dm_str = " · ".join(f"`{k}: {v}`" for k, v in cs.dark_mode_tokens.items())
+            color_extra_lines.append(f"\n### Industrial Dark Mode / HMI Surface Tokens\n- {dm_str}")
+        if cs.data_visualization_palette:
+            color_extra_lines.append(
+                "\n### Data Visualization Series Order\n- "
+                + " → ".join(f"`{hx}`" for hx in cs.data_visualization_palette)
+            )
+        if cs.color_rationing_rules:
+            color_extra_lines.append("\n### Strict Color Rationing & Surface Proportions")
+            for r in cs.color_rationing_rules:
+                color_extra_lines.append(f"- {r}")
+    color_extra_block = ("\n" + "\n".join(color_extra_lines) + "\n") if color_extra_lines else ""
+
+    # 3. Composite typography styles & rules
+    typo_extra_lines: list[str] = []
+    if t.type_styles:
+        typo_extra_lines.append("\n### Composite W3C DTCG Type Styles (Print · Slide · Technical)")
+        typo_extra_lines.append(
+            "| Style Token | Family | Size | Weight | Line Height | Tracking | Usage |"
+        )
+        typo_extra_lines.append("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
+        for style_id, ts in t.type_styles.items():
+            typo_extra_lines.append(
+                f"| `{style_id}` | `{ts.font_family}` | `{ts.font_size}` | `{ts.font_weight}` | `{ts.line_height}` | `{ts.letter_spacing}` | {ts.usage} |"
+            )
+    if t.typographic_rules:
+        typo_extra_lines.append("\n### Micro-Typography & Alignment Rules")
+        for tr in t.typographic_rules:
+            typo_extra_lines.append(f"- {tr}")
+    typo_extra_block = ("\n" + "\n".join(typo_extra_lines) + "\n") if typo_extra_lines else ""
+
+    # 4. Spatial scale, DIN 5008 print geometry & omitted styles
+    layout_extra_lines: list[str] = []
+    if sp:
+        if sp.spacing_scale:
+            sp_str = " · ".join(f"`space-{k}: {v}`" for k, v in sp.spacing_scale.items())
+            layout_extra_lines.append(f"- **Spacing Scale (`{sp.base_unit_px}px` base):** {sp_str}")
+        if sp.borders:
+            bd_str = " · ".join(f"`{k}: {v}`" for k, v in sp.borders.items())
+            layout_extra_lines.append(f"- **Structural Borders & Rules:** {bd_str}")
+        if sp.elevation:
+            el_str = " · ".join(f"`{k}: {v}`" for k, v in sp.elevation.items())
+            layout_extra_lines.append(f"- **Elevation System:** {el_str}")
+        if sp.breakpoints:
+            bp_str = " · ".join(f"`{k}: {v}`" for k, v in sp.breakpoints.items())
+            layout_extra_lines.append(f"- **Responsive Breakpoints:** {bp_str}")
+        if sp.print_din_5008:
+            d = sp.print_din_5008
+            layout_extra_lines.append(
+                f"\n### Print & Business Stationery Geometry ({d.standard})\n"
+                f"- **Sheet Dimensions:** `{d.page_width_mm} mm × {d.page_height_mm} mm` (ISO A4)\n"
+                f"- **Margins:** Left `{d.margin_left_mm} mm` (punch-safe) · Right `{d.margin_right_mm} mm` · Top Header Zone `{d.margin_top_header_zone_mm} mm` · Bottom `{d.margin_bottom_mm} mm`\n"
+                f"- **Address Window:** `x={d.address_field_mm.get('x', 20)} mm`, `y={d.address_field_mm.get('y', 45)} mm`, `{d.address_field_mm.get('width', 85)} × {d.address_field_mm.get('height', 45)} mm`\n"
+                f"- **Info Block:** `x={d.info_block_mm.get('x', 125)} mm`, `y={d.info_block_mm.get('y', 50)} mm`, max-width `{d.info_block_mm.get('max_width', 75)} mm`\n"
+                f"- **Fold & Punch Marks:** Fold marks at `{' mm / '.join(str(x) for x in d.fold_marks_from_top_mm)} mm` · Punch mark (*Lochmarke*) at `{d.punch_mark_from_top_mm} mm`"
+            )
+        if sp.omitted_styles:
+            layout_extra_lines.append("\n### Explicitly Omitted Styles (Zero AI-Slop Policy)")
+            for om in sp.omitted_styles:
+                layout_extra_lines.append(f"- **Omitted `{om.get('style', '')}`:** {om.get('reason', '')}")
+    layout_extra_block = ("\n" + "\n".join(layout_extra_lines) + "\n") if layout_extra_lines else ""
+
+    # 5. Declarative Component Token Map
+    comp_extra_lines: list[str] = []
+    if brand.visuals.component_tokens:
+        comp_extra_lines.append("\n### Declarative Component Token Bindings (`{path.to.token}`)")
+        comp_extra_lines.append("```yaml")
+        comp_extra_lines.extend(_dict_to_yaml_frontmatter({"components": brand.visuals.component_tokens}))
+        comp_extra_lines.append("```")
+    comp_extra_block = ("\n" + "\n".join(comp_extra_lines) + "\n") if comp_extra_lines else ""
+
+    # 6. Additional sections 7..11 (Logos & Visual Assets, Visual Grammar, Voice/Personas/Messaging, Motion/Sonic/Channels, Legal & Agent Prompt Guide)
+    extra_sections: list[str] = []
+
+    # Section 7: Logos, Photography & Background Asset Library
+    has_assets = any([
+        assets.logo_light,
+        assets.logo_dark,
+        assets.logo_mark,
+        assets.favicon,
+        assets.hero_images,
+        assets.background_images,
+    ])
+    if has_assets or assets.logo_guidelines:
+        s7: list[str] = ["\n## 7. Logo System, Photography & Background Asset Library"]
+        s7.append("\n### Official Logo Variants")
+        s7.append("| Variant | Asset Path / URL | Target Surface |")
+        s7.append("| :--- | :--- | :--- |")
+        if assets.logo_light:
+            s7.append(f"| **Primary Horizontal (Light)** | `{assets.logo_light}` | Light paper `#FFFFFF` & surface `#F4F6F9` |")
+        if assets.logo_dark:
+            s7.append(f"| **Inverted Horizontal (Dark)** | `{assets.logo_dark}` | Signal Blue `#0050D8`, Navy `#003A9B`, Graphite `#1F2933` |")
+        if assets.logo_stacked_light:
+            s7.append(f"| **Stacked Lockup** | `{assets.logo_stacked_light}` | Square covers, banners, trade-show displays |")
+        if assets.logo_mark:
+            s7.append(f"| **Geometric Mark (1:1)** | `{assets.logo_mark}` | Title blocks, email signature, laser etching, app icon |")
+        if assets.logo_mono_black:
+            s7.append(f"| **Monochrome Single-Ink** | `{assets.logo_mono_black}` | Shipping cartons, fax, 1-color print, engraving |")
+        if assets.favicon:
+            s7.append(f"| **Favicon** | `{assets.favicon}` | Browser tabs & bookmarks (`16px–32px`) |")
+
+        if assets.logo_guidelines:
+            lg = assets.logo_guidelines
+            s7.append("\n### Logo Clearspace, Sizing & Misuse Guardrails")
+            if lg.mark_description:
+                s7.append(f"- **Mark Geometry:** {lg.mark_description}")
+            s7.append(f"- **Clearspace Rule:** {lg.clearspace_rule}")
+            s7.append(
+                f"- **Minimum Print Size:** Mark `{lg.minimum_size_print_mm.get('mark_only', 8.0)} mm` · Full lockup `{lg.minimum_size_print_mm.get('full_lockup_width', 45.0)} mm`"
+            )
+            s7.append(
+                f"- **Minimum Digital Size:** Mark `{lg.minimum_size_digital_px.get('mark_only', 24)} px` · Full lockup `{lg.minimum_size_digital_px.get('full_lockup_width', 160)} px`"
+            )
+            for mr in lg.misuse_rules:
+                s7.append(f"- **DON'T (Logo Misuse):** {mr}")
+
+        if assets.background_images:
+            s7.append("\n### Curated Photography, Backgrounds & Technical Diagrams")
+            s7.append("| Asset ID | Category | Surface | Asset Path | Recommended Contexts & Scrim Rule |")
+            s7.append("| :--- | :--- | :--- | :--- | :--- |")
+            for bg in assets.background_images:
+                ctxs = ", ".join(bg.recommended_contexts[:3])
+                scrim = f" · *Scrim:* {bg.overlay_scrim_rule}" if bg.overlay_scrim_rule else ""
+                s7.append(
+                    f"| `{bg.asset_id}` | `{bg.category}` | `{bg.dominant_surface}` | `{bg.url}` | {ctxs}{scrim} |"
+                )
+        extra_sections.append("\n".join(s7))
+
+    # Section 8: Visual Grammar (Photography, Iconography, Diagramming)
+    s8: list[str] = ["\n## 8. Visual Grammar (Photography, Iconography & Technical Diagrams)"]
+    ph = grammar.photography
+    ic = grammar.iconography
+    dg = grammar.diagram
+    s8.append(
+        f"- **Photography Direction:** Lighting `{ph.lighting_style}` · Color Temp `{ph.color_temperature}` · Framing `{ph.subject_framing}` · Backdrop `{ph.background_treatment}`"
+    )
+    if ph.surface_materials:
+        s8.append(f"- **Signature Materials:** {', '.join(ph.surface_materials)}")
+    ph_extra = ph.model_dump()
+    if ph_extra.get("do_subjects"):
+        s8.append("- **Photography DO Subjects:** " + " · ".join(ph_extra["do_subjects"]))
+    if ph_extra.get("dont_subjects"):
+        s8.append("- **Photography DON'T Subjects:** " + " · ".join(ph_extra["dont_subjects"]))
+    s8.append(
+        f"- **Iconography Geometry:** `{ic.grid_size_px}px` grid · `{ic.stroke_weight_px}` stroke · `{ic.corner_join}` join · `{ic.line_cap}` cap · `{ic.fill_mode}`"
+    )
+    s8.append(
+        f"- **Diagramming Grammar:** Archetype `{dg.archetype}` · Connectors `{dg.connector_style}` · Annotations `{dg.annotation_format}` · Grid Backdrop `{dg.show_grid_backdrop}`"
+    )
+    extra_sections.append("\n".join(s8))
+
+    # Section 9: Personas, Messaging Pillars, Competitive Positioning & Voice Mechanics
+    if (
+        brand.identity.personas
+        or brand.identity.messaging_pillars
+        or brand.identity.competitor_positioning
+        or vp.sample_rewrites
+    ):
+        s9: list[str] = ["\n## 9. Audience Personas, Messaging Pillars & Voice Calibration"]
+        s9.append(
+            f"- **Voice Sliders (1–5):** Formality `{vp.formality}/5` · Technicality `{vp.technicality}/5` · Boldness `{vp.boldness}/5` · Warmth `{vp.warmth}/5`"
+        )
+        s9.append(
+            f"- **Locale & Persuasion:** `{lp.locale_code}` (`{lp.region_archetype}`) · Units `{lp.measurement_system}` · Salutation `{lp.salutation_register}` · Persuasion `{lp.persuasion_style}`"
+        )
+        if vp.preferred_vocabulary:
+            s9.append("- **Preferred Vocabulary:** " + ", ".join(f"`{w}`" for w in vp.preferred_vocabulary))
+        if vp.banned_phrases:
+            s9.append("- **Banned Marketing Clichés:** " + ", ".join(f"`{w}`" for w in vp.banned_phrases))
+        if vp.grammar_and_mechanics:
+            s9.append("\n### Copywriting & Technical Unit Mechanics")
+            for gm in vp.grammar_and_mechanics:
+                s9.append(f"- {gm}")
+        if brand.identity.personas:
+            s9.append("\n### Target Buyer Personas (ICP)")
+            for p in brand.identity.personas:
+                s9.append(f"- **{p.role_title}** (*{p.company_profile}*)")
+                if p.pain_points:
+                    s9.append(f"  - *Pain Points:* {' · '.join(p.pain_points)}")
+                if p.evaluation_metrics:
+                    s9.append(f"  - *Evaluation Metrics:* {' · '.join(p.evaluation_metrics)}")
+        if brand.identity.messaging_pillars:
+            s9.append("\n### Core Messaging Pillars & Proof Points")
+            s9.append("| Pillar | Headline KPI | Value Claim | Proof Points |")
+            s9.append("| :--- | :--- | :--- | :--- |")
+            for mp in brand.identity.messaging_pillars:
+                s9.append(
+                    f"| **{mp.title}** | `{mp.example_metric}` | {mp.value_claim} | {'; '.join(mp.proof_points[:2])} |"
+                )
+        if brand.identity.competitor_positioning:
+            s9.append("\n### Competitive Positioning Matrix")
+            s9.append("| Dimension | Status Quo / Competitor | Their Weakness | Our Advantage |")
+            s9.append("| :--- | :--- | :--- | :--- |")
+            for comp in brand.identity.competitor_positioning:
+                s9.append(
+                    f"| **{comp.comparison_dimension}** | {comp.competitor_or_status_quo} | {comp.their_weakness} | {comp.our_advantage} |"
+                )
+        if vp.sample_rewrites:
+            s9.append("\n### Copywriting Calibration (Off-Brand vs. On-Brand Rewrites)")
+            for rw in vp.sample_rewrites:
+                s9.append(f"- **{rw.context or 'Copy Rewrite'}:**")
+                s9.append(f"  - *DON'T:* \"{rw.off_brand}\"")
+                s9.append(f"  - *DO:* \"{rw.on_brand}\" — {rw.rationale}")
+        extra_sections.append("\n".join(s9))
+
+    # Section 10: Motion, Sonic & Multi-Channel Execution Guidelines
+    if sm or brand.visuals.channel_guidelines:
+        s10: list[str] = ["\n## 10. Motion, Sonic DNA & Multi-Channel Execution"]
+        if sm:
+            s10.append(
+                f"- **Motion Tokens:** Easing `{sm.motion.easing_curve_css}` · Micro `{sm.motion.micro_transition_ms}ms` · Reveal `{sm.motion.slide_reveal_ms}ms` · Overshoot Spring `{sm.motion.allow_overshoot_spring}` · Camera `{sm.motion.camera_movement_archetype}` · Genie Preset `{sm.motion.genie_world_preset}`"
+            )
+            if sm.motion.banned_motion_tropes:
+                s10.append(
+                    "- **Banned Motion Tropes:** " + ", ".join(f"`{m}`" for m in sm.motion.banned_motion_tropes)
+                )
+            s10.append(
+                f"- **Sonic Tokens:** Persona `{sm.sonic.voice_persona}` · Pace `{sm.sonic.speaking_wpm} WPM` · Metric Pause `{sm.sonic.metric_callout_pause_ms}ms` · Chime Hz `{sm.sonic.sonic_chime_frequencies_hz}` · *Directive:* {sm.sonic.prosody_directive}"
+            )
+        if brand.visuals.channel_guidelines:
+            s10.append("\n### Channel-Specific Adaptation Rules")
+            for ch_name, ch_map in brand.visuals.channel_guidelines.items():
+                summary_parts = [f"**{k.replace('_', ' ')}:** {v}" for k, v in ch_map.items()]
+                s10.append(f"- **`{ch_name}`:** " + " · ".join(summary_parts))
+        extra_sections.append("\n".join(s10))
+
+    # Section 11: Legal Imprint (Impressum), Commercial Boilerplate & Agent Prompt Guide
+    if legal or brand.learned_preferences.document_rules or brand.learned_preferences.copywriting_rules:
+        s11: list[str] = ["\n## 11. Legal Imprint, Commercial Terms & Agent Prompt Guide"]
+        if legal:
+            s11.append(
+                f"- **Mandatory Document Footer (Impressum):** `{cp.legal_name if cp and cp.legal_name else brand.identity.name}` · `{legal.street_address}` · `{legal.postal_code} {legal.city}` · `{legal.commercial_register}` · Managing Director: `{', '.join(legal.managing_directors)}` · VAT ID: `{legal.vat_id}`"
+            )
+            if legal.phone or legal.email_sales or legal.website_url:
+                s11.append(
+                    f"- **Official Contacts:** Tel. `{legal.phone}` · Sales `{legal.email_sales}` · Engineering `{legal.email_engineering}` · Web `{legal.website_url}`"
+                )
+            if legal.default_commercial_terms:
+                ct = legal.default_commercial_terms
+                s11.append(
+                    f"- **Default Commercial Terms:** Incoterms `{ct.get('incoterms', '')}` · Payment `{ct.get('payment_terms', '')}` · Lead Time `{ct.get('standard_lead_time', '')}` · VAT `{ct.get('vat_rate_percent', 19)}%` · Validity `{ct.get('quote_validity_days', 30)} days`"
+                )
+        s11.append(
+            "\n### Canonical AI Agent System Prompt Snippet\n"
+            "```text\n"
+            f"Generate all artifacts strictly following DESIGN.md for {brand.identity.name} ({brand.brand_id}).\n"
+            f"Bind colors exclusively via CSS variables (--brand-primary: {c.primary}, --brand-accent: {c.accent}, --brand-text-primary: {c.text_primary}, --brand-background: {c.background}).\n"
+            f"Use {t.heading_font} for headings/tables, {t.body_font} for body copy, and {t.mono_font} for tolerances and tabular figures.\n"
+            f"NEVER emit rejected tokens ({', '.join(avoid_colors + avoid_fonts) or 'none'}), CSS gradients, or 999px pill badges.\n"
+            f"Ration {c.accent} to at most ONE focal notice/callout per page and ground every technical claim in verified SI units.\n"
+            "```"
+        )
+        extra_sections.append("\n".join(s11))
+
+    extra_sections_block = ("\n" + "\n".join(extra_sections)) if extra_sections else ""
 
     return f"""---
 {chr(10).join(yaml_lines)}
@@ -380,7 +762,7 @@ def compile_design_md(
 - **Target Audience (ICP):** {brand.identity.target_audience}
 - **Domain Keywords:** {', '.join(f'`{k}`' for k in brand.identity.keywords) if brand.identity.keywords else 'Precision, reliability, quality assurance'}
 - **Planned Brand Touchpoints:** {doc_plan_str}
-
+{company_extra_block}
 ## 2. Color Hierarchy & Semantic Application
 
 | Token | CSS Variable | Hex Value | Provenance | Semantic Role & Intent |
@@ -398,7 +780,7 @@ def compile_design_md(
 | Semantic Pairing | Foreground / Background | Contrast Ratio | WCAG Rating | Remediation |
 | :--- | :--- | :--- | :--- | :--- |
 {wcag_rows}
-
+{color_extra_block}
 ## 3. Typography & Hierarchy
 
 - **Heading Font (`--brand-font-heading`):** `{t.heading_font}` (`{status_map.get('visuals.typography.heading_font', 'confirmed')}`) — Bold (`700`–`800`), tight tracking (`-0.02em`), authoritative geometric structure.
@@ -408,7 +790,7 @@ def compile_design_md(
   - **Headline 1 (`h1`):** Print measured `{t.scale.h1}` → 16:9 Slide Projection `{slide_h1}` (`--brand-scale-h1`)
   - **Headline 2 (`h2`):** Print/Base `{t.scale.h2}` → 16:9 Slide Projection `{slide_h2}` (`--brand-scale-h2`)
   - **Body Copy (`body`):** Print measured `{t.scale.body}` → 16:9 Slide Projection `{slide_body}` (`--brand-scale-body`)
-
+{typo_extra_block}
 ## 4. Layout, Spacing & Elevation
 
 - **Spatial Grid:** 8px base spatial unit (`56px 72px` slide frame padding, `24px` card grid gap, `28px` internal card padding).
@@ -417,7 +799,7 @@ def compile_design_md(
   - `dark`: Deep `{c.primary}` surface with crisp `#FFFFFF` typography and `{c.accent}` focal badges. Required on Slide 1 (`hero_title`) and closing/divider slides.
   - `light`: Clean `{c.background}` paper canvas with `{c.text_primary}` copy and `{c.surface}` elevated cards bordered by `{c.accent}` top accents.
   - `accent`: High-contrast executive highlight surface pairing `{c.primary}` with `{c.secondary}` structural depth and `#FFFFFF` copy.
-
+{layout_extra_block}
 ## 5. Component & Slide Archetype Rules
 
 All presentations must compose from the 7 deterministic Markedown slide archetypes (`{', '.join(ALL_SLIDE_LAYOUTS)}`):
@@ -429,7 +811,7 @@ All presentations must compose from the 7 deterministic Markedown slide archetyp
 5. **`comparison_table`**: Structured table (`Dimension` | `{brand.identity.name}` | `Industry Standard / Status Quo`) with `{c.primary}` table headers and high-contrast checkmarks.
 6. **`quote_spotlight`**: Executive statement, customer proof, or quality guarantee set in `{t.body_font}` with clear attribution and zero duplicate quotation marks.
 7. **`closing_cta`**: Dark primary summary slide with concrete next steps, contact/terms metadata, and a high-contrast `{c.accent}` action button.
-
+{comp_extra_block}
 ## 6. Do's and Don'ts (Guardrails & Negative Constraints)
 
 ### Explicit DO Rules
@@ -437,7 +819,7 @@ All presentations must compose from the 7 deterministic Markedown slide archetyp
 
 ### Explicit DON'T Rules
 {dont_block}
-{exemplars_block}"""
+{exemplars_block}{extra_sections_block}"""
 
 
 def lint_design_md(
@@ -611,7 +993,19 @@ def lint_artifact_against_design_md(
         "#FFFFFF",
         "#000000",
     }
+    if brand.visuals.color_system:
+        for ramp in brand.visuals.color_system.tonal_scales.values():
+            for hx in ramp.values():
+                if isinstance(hx, str) and hx.startswith("#"):
+                    allowed_hexes.add(hx.upper())
+        for hx in brand.visuals.color_system.semantic_status.model_dump().values():
+            if isinstance(hx, str) and hx.startswith("#"):
+                allowed_hexes.add(hx.upper())
+        for hx in brand.visuals.color_system.dark_mode_tokens.values():
+            if isinstance(hx, str) and hx.startswith("#"):
+                allowed_hexes.add(hx.upper())
     avoid_colors = {x.upper() for x in (brand.onboarding.avoid.colors if brand.onboarding else [])}
+    allowed_hexes -= avoid_colors
     avoid_fonts = [x for x in (brand.onboarding.avoid.fonts if brand.onboarding else [])]
 
     is_non_software_sector = bool(

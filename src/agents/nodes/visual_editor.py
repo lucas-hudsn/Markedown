@@ -302,6 +302,19 @@ def visual_editor(state: PresentationState) -> dict[str, Any]:
     edited_count = 0
     for slide in deck.slides:
         if slide.layout_type in {"hero_title", "split_feature"} or slide.visual_prompt:
+            # Preserve verified local brand studio photography & vector diagrams if already bound on the slide
+            existing_ref = (slide.image_url or "").strip()
+            existing_local = (
+                PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / existing_ref[len("/outputs/") :]
+                if existing_ref.startswith("/outputs/assets/brand/")
+                else None
+            )
+            if existing_local and existing_local.exists():
+                if existing_ref not in brand.visuals.assets.generated_assets:
+                    brand.visuals.assets.generated_assets.append(existing_ref)
+                edited_count += 1
+                continue
+
             prompt = slide.visual_prompt or f"{brand.identity.name} — {slide.headline}"
             result = edit_visual_asset(
                 brand=brand,

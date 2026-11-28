@@ -70,6 +70,43 @@ class QontextClient:
             f"- **Target Audience:** {brand.identity.target_audience}",
             f"- **Core Keywords:** {', '.join(brand.identity.keywords) or 'N/A'}",
         ]
+        if brand.identity.company_profile:
+            cp = brand.identity.company_profile
+            identity_lines.extend(["", "## Company Profile & Flagship Offerings"])
+            if cp.legal_name:
+                identity_lines.append(
+                    f"- **Legal Entity:** {cp.legal_name}"
+                    + (f" (Founded {cp.founded_year})" if cp.founded_year else "")
+                    + (f" · {cp.headquarters}" if cp.headquarters else "")
+                )
+            if cp.certifications:
+                identity_lines.append(f"- **Certifications:** {', '.join(cp.certifications)}")
+            if cp.boilerplate_short:
+                identity_lines.append(f"- **Boilerplate:** {cp.boilerplate_short}")
+            for off in cp.flagship_offerings:
+                identity_lines.append(
+                    f"- **Offering `{off.drawing_or_sku}` — {off.name}:** {', '.join(off.materials)} · {'; '.join(off.key_specs[:2])}"
+                )
+        if brand.identity.legal:
+            lg = brand.identity.legal
+            identity_lines.extend(["", "## Legal Imprint & Commercial Terms"])
+            identity_lines.append(
+                f"- **Address & Register:** {lg.street_address}, {lg.postal_code} {lg.city} · {lg.commercial_register} · VAT {lg.vat_id}"
+            )
+            if lg.managing_directors:
+                identity_lines.append(f"- **Managing Directors:** {', '.join(lg.managing_directors)}")
+            if lg.default_commercial_terms:
+                identity_lines.append(
+                    f"- **Commercial Terms:** {json.dumps(lg.default_commercial_terms, ensure_ascii=False)}"
+                )
+        if brand.identity.personas:
+            identity_lines.extend(["", "## Target Buyer Personas (ICP)"])
+            for p in brand.identity.personas:
+                identity_lines.append(f"- **{p.role_title}** ({p.company_profile}): Pain points — {'; '.join(p.pain_points[:2])}")
+        if brand.identity.messaging_pillars:
+            identity_lines.extend(["", "## Messaging Pillars"])
+            for mp in brand.identity.messaging_pillars:
+                identity_lines.append(f"- **{mp.title} (`{mp.example_metric}`):** {mp.value_claim}")
         if brand.onboarding:
             ob = brand.onboarding
             identity_lines.extend(["", "## Onboarding & Sector Classification"])
@@ -118,8 +155,15 @@ class QontextClient:
             f"- **Border Radius:** `{layout.border_radius}`",
             f"- **Logo Light:** `{brand.visuals.assets.logo_light or 'None'}`",
             f"- **Logo Dark:** `{brand.visuals.assets.logo_dark or 'None'}`",
+            f"- **Logo Mark:** `{brand.visuals.assets.logo_mark or 'None'}`",
+            f"- **Logo Mono:** `{brand.visuals.assets.logo_mono_black or 'None'}`",
+            f"- **Favicon:** `{brand.visuals.assets.favicon or 'None'}`",
             f"- **Hero Images:** {', '.join(brand.visuals.assets.hero_images) or 'None'}",
+            f"- **Curated Background & Media Assets:** {len(brand.visuals.assets.background_images)} asset(s)",
         ]
+        if brand.visuals.assets.background_images:
+            for bg in brand.visuals.assets.background_images:
+                visual_lines.append(f"  - `{bg.asset_id}` ({bg.category}, {bg.dominant_surface}): `{bg.url}`")
         if brand.onboarding:
             ob = brand.onboarding
             if ob.avoid.colors or ob.avoid.fonts:

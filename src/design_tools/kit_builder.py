@@ -14,6 +14,7 @@ with zero dark-mode AI-slop gradients, glowing cards, or rounded pill clichés):
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
@@ -314,6 +315,139 @@ def generate_component_workbench_html(
     specimen_total = html.escape(sample_doc_slots.net_total)
     specimen_note = html.escape(sample_doc_slots.amber_callout_note)
 
+    def _resolve_asset_file(ref: str | None) -> Path | None:
+        if not ref:
+            return None
+        cleaned = ref.strip()
+        if cleaned.startswith("/outputs/"):
+            p = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / cleaned[len("/outputs/") :]
+            return p if p.exists() else None
+        if cleaned.startswith("outputs/"):
+            p = PROJECT_ROOT / cleaned
+            return p if p.exists() else None
+        return None
+
+    def _embed_asset_markup(ref: str | None, alt: str, css_class: str = "gallery-img") -> str:
+        f = _resolve_asset_file(ref)
+        if not f:
+            return ""
+        suf = f.suffix.lower()
+        if suf == ".svg":
+            return f'<div class="{css_class} svg-embed">{f.read_text(encoding="utf-8").strip()}</div>'
+        if suf in {".png", ".jpg", ".jpeg", ".webp"}:
+            mime = "image/png" if suf == ".png" else ("image/webp" if suf == ".webp" else "image/jpeg")
+            b64 = base64.b64encode(f.read_bytes()).decode("ascii")
+            return f'<img class="{css_class}" src="data:{mime};base64,{b64}" alt="{html.escape(alt)}" />'
+        return ""
+
+    # Sheet header logo lockup: embed real SVG logo if available, otherwise crisp square mark
+    header_logo_svg = _resolve_asset_file(brand.visuals.assets.logo_light)
+    if header_logo_svg and header_logo_svg.suffix.lower() == ".svg":
+        sheet1_logo_html = f'<div class="logo logo-svg">{header_logo_svg.read_text(encoding="utf-8").strip()}</div>'
+    else:
+        sheet1_logo_html = f"""<div class="logo">
+        <div class="mark"></div>
+        <div class="name">
+          {html.escape(brand.identity.name)}
+          <small>{html.escape(subtitle)}{f' · {html.escape(sector_crumb)}' if sector_crumb else ''}</small>
+        </div>
+      </div>"""
+
+    # Sheet 3: Logo System, Print Color Codes (CMYK/Pantone/RAL), and Brand Photography & Backgrounds Gallery
+    assets = brand.visuals.assets
+    logo_cards: list[str] = []
+    for lbl, ref, bg_cls in (
+        ("Primary Horizontal (Light)", assets.logo_light, "logo-stage-light"),
+        ("Inverted Horizontal (Dark)", assets.logo_dark, "logo-stage-dark"),
+        ("Stacked Lockup", assets.logo_stacked_light, "logo-stage-light"),
+        ("Geometric Mark (1:1)", assets.logo_mark, "logo-stage-light"),
+        ("Monochrome Single-Ink", assets.logo_mono_black, "logo-stage-light"),
+        ("Favicon (32×32)", assets.favicon, "logo-stage-light"),
+    ):
+        markup = _embed_asset_markup(ref, lbl, css_class="logo-preview")
+        if markup:
+            logo_cards.append(
+                f"""
+                <div class="asset-card">
+                  <div class="logo-stage {bg_cls}">{markup}</div>
+                  <div class="asset-meta">
+                    <strong>{html.escape(lbl)}</strong>
+                    <code>{html.escape(ref or '')}</code>
+                  </div>
+                </div>
+                """.strip()
+            )
+
+    gallery_cards: list[str] = []
+    for bg_item in assets.background_images:
+        markup = _embed_asset_markup(bg_item.url, bg_item.alt_text or bg_item.title, css_class="gallery-media")
+        if markup:
+            gallery_cards.append(
+                f"""
+                <div class="gallery-card">
+                  <div class="gallery-frame">{markup}</div>
+                  <div class="asset-meta">
+                    <span class="status-pill">{html.escape(bg_item.category)}</span>
+                    <strong>{html.escape(bg_item.title or bg_item.asset_id)}</strong>
+                    <p class="asset-desc">{html.escape(', '.join(bg_item.recommended_contexts[:3]))}</p>
+                    <code>{html.escape(bg_item.url)}</code>
+                  </div>
+                </div>
+                """.strip()
+            )
+
+    print_swatch_rows = ""
+    if brand.visuals.color_system and brand.visuals.color_system.swatches:
+        print_swatch_rows = "\n".join(
+            f"""
+            <tr>
+              <td class="tok-sample"><span class="dot" style="background:{html.escape(sw.hex)};"></span></td>
+              <td><strong>{html.escape(sw.name)}</strong> <code>{html.escape(sw.token_path)}</code></td>
+              <td class="tok-val">{html.escape(sw.hex)}</td>
+              <td class="tok-val">{html.escape(sw.cmyk or '—')}</td>
+              <td>{html.escape(' / '.join(filter(None, [sw.pantone, sw.ral])) or '—')}</td>
+              <td class="n">{html.escape(sw.usage_ratio_target or '—')}</td>
+            </tr>
+            """.strip()
+            for sw in brand.visuals.color_system.swatches
+        )
+
+    sheet3_html = ""
+    if logo_cards or gallery_cards or print_swatch_rows:
+        logo_section = (
+            f'<h2>Official Logo Variants &amp; Surface Polarity</h2><div class="logo-grid">{"".join(logo_cards)}</div>'
+            if logo_cards
+            else ""
+        )
+        print_section = (
+            f"""<h2>Cross-Medium Color Specs (Digital Hex · CMYK Print · Pantone · RAL)</h2>
+            <table class="spec-table">
+              <thead><tr><th></th><th>Swatch &amp; Token</th><th>Hex</th><th>CMYK</th><th>Pantone / RAL</th><th class="n">Target Share</th></tr></thead>
+              <tbody>{print_swatch_rows}</tbody>
+            </table>"""
+            if print_swatch_rows
+            else ""
+        )
+        gallery_section = (
+            f'<h2>Brand Photography, Background Imagery &amp; Technical Diagrams</h2><div class="gallery-grid">{"".join(gallery_cards)}</div>'
+            if gallery_cards
+            else ""
+        )
+        sheet3_html = f"""
+    <!-- Sheet 3: Logo System, Cross-Medium Print Codes & Curated Visual Asset Library -->
+    <section class="sheet">
+      <div class="specimen-tag">Visual Assets · Logos, Print Codes &amp; Photography</div>
+      {sheet1_logo_html}
+      {logo_section}
+      {print_section}
+      {gallery_section}
+      <footer class="sheet-footer">
+        <span>{html.escape(brand.identity.name)} · Visual Asset &amp; Print Specification Sheet</span>
+        <span>All assets bound in master_brand.json &amp; DESIGN.md</span>
+      </footer>
+    </section>
+        """.strip()
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -363,6 +497,75 @@ def generate_component_workbench_html(
       display: flex;
       align-items: center;
       gap: 14px;
+    }}
+    .logo.logo-svg svg {{
+      height: 48px;
+      width: auto;
+      display: block;
+    }}
+    .logo-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 10px;
+    }}
+    .asset-card, .gallery-card {{
+      border: 1px solid #D5DAE0;
+      background: var(--brand-background);
+    }}
+    .logo-stage {{
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      border-bottom: 1px solid #D5DAE0;
+    }}
+    .logo-stage-light {{ background: var(--brand-background); }}
+    .logo-stage-dark {{ background: var(--brand-primary); }}
+    .logo-preview svg {{ max-height: 76px; max-width: 100%; width: auto; height: auto; display: block; }}
+    .gallery-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      margin-top: 10px;
+    }}
+    .gallery-frame {{
+      height: 210px;
+      background: var(--brand-surface);
+      border-bottom: 1px solid #D5DAE0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }}
+    .gallery-media {{
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }}
+    .gallery-media.svg-embed svg {{
+      width: 100%;
+      height: 100%;
+      display: block;
+    }}
+    .asset-meta {{
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 8.5pt;
+    }}
+    .asset-meta code {{
+      font-family: var(--brand-font-mono);
+      font-size: 7.5pt;
+      color: var(--brand-text-secondary);
+      word-break: break-all;
+    }}
+    .asset-desc {{
+      color: var(--brand-text-secondary);
+      font-size: 8.5pt;
     }}
     .logo .mark {{
       width: 38px;
@@ -569,13 +772,7 @@ def generate_component_workbench_html(
     <!-- Sheet 1: Brand Basics (Matches Page 1 of Mustermann Specimen) -->
     <section class="sheet">
       <div class="specimen-tag">Brand Basics · Rule Set v{ob.rule_set_version if ob else 2}</div>
-      <div class="logo">
-        <div class="mark"></div>
-        <div class="name">
-          {html.escape(brand.identity.name)}
-          <small>{html.escape(subtitle)}{f' · {html.escape(sector_crumb)}' if sector_crumb else ''}</small>
-        </div>
-      </div>
+      {sheet1_logo_html}
 
       <h1>Brand basics</h1>
       <p class="lead">
@@ -689,6 +886,7 @@ def generate_component_workbench_html(
         <span>CIEDE2000 Exact Check: {'PASS' if bundle.rule_evaluation.passed else 'REVIEW'}</span>
       </footer>
     </section>
+    {sheet3_html}
   </div>
 </body>
 </html>

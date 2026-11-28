@@ -176,7 +176,17 @@ def _build_slide_from_outline_item(
                 f"surface, {colors.secondary} grid lines, and {colors.accent} focal indicators."
             )
         if brand.visuals.assets.hero_images:
-            image_url = brand.visuals.assets.hero_images[0]
+            # Prefer a secondary metrology/CAD asset on split_feature when multiple curated images exist
+            bg_cad = next(
+                (bg.url for bg in brand.visuals.assets.background_images if bg.category == "technical_diagram"),
+                None,
+            )
+            if bg_cad:
+                image_url = bg_cad
+            elif len(brand.visuals.assets.hero_images) > 1:
+                image_url = brand.visuals.assets.hero_images[1]
+            else:
+                image_url = brand.visuals.assets.hero_images[0]
 
     elif item.layout_type == "three_column_grid":
         if industrial:

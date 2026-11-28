@@ -195,10 +195,28 @@ def build_default_document_slots(
             footer_text=footer_generic,
         )
 
-    footer = (
-        f"{name} GmbH · Musterstraße 1 · 12345 Musterstadt · "
-        f"Amtsgericht Musterstadt HRB 00000 · DESIGN.md & Sebastian DTCG Token Verified"
-    )
+    if brand.identity.legal:
+        lg = brand.identity.legal
+        legal_name = (
+            brand.identity.company_profile.legal_name
+            if (brand.identity.company_profile and brand.identity.company_profile.legal_name)
+            else f"{name} GmbH"
+        )
+        directors = ", ".join(lg.managing_directors) if lg.managing_directors else ""
+        footer_parts = [
+            legal_name,
+            lg.street_address,
+            f"{lg.postal_code} {lg.city}".strip(),
+            lg.commercial_register,
+            f"Managing director: {directors}" if directors else "",
+            f"VAT ID {lg.vat_id}" if lg.vat_id else "",
+        ]
+        footer = " · ".join(p for p in footer_parts if p)
+    else:
+        footer = (
+            f"{name} GmbH · Musterstraße 1 · 12345 Musterstadt · "
+            f"Amtsgericht Musterstadt HRB 00000 · DESIGN.md & Sebastian DTCG Token Verified"
+        )
 
     if doc_type == "offer":
         return PlannedDocumentSlotData(
@@ -452,6 +470,15 @@ def render_planned_document_html(
     )
 
     subtitle = brand.identity.tagline or "CNC parts and assemblies since 1987"
+    logo_block = f"""<div class="logo">
+    <div class="mark"></div>
+    <div class="name">{_esc(brand.identity.name)}<small>{_esc(subtitle)}</small></div>
+  </div>"""
+    logo_ref = (brand.visuals.assets.logo_light or "").strip()
+    if logo_ref.startswith("/outputs/"):
+        logo_file = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / logo_ref[len("/outputs/") :]
+        if logo_file.exists() and logo_file.suffix.lower() == ".svg":
+            logo_block = f'<div class="logo logo-svg">{logo_file.read_text(encoding="utf-8").strip()}</div>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -494,6 +521,11 @@ def render_planned_document_html(
     display: flex;
     align-items: center;
     gap: 4mm;
+  }}
+  .logo.logo-svg svg {{
+    height: 13mm;
+    width: auto;
+    display: block;
   }}
   .logo .mark {{
     width: 11mm;
@@ -603,10 +635,7 @@ def render_planned_document_html(
 <body>
 <section class="page" data-doc-type="{_esc(slots.doc_type)}" data-brand-id="{_esc(brand.brand_id)}">
   <div class="specimen">Token-Verified · {_esc(slots.doc_type)} · Rule Set v{brand.onboarding.rule_set_version if brand.onboarding else 2}</div>
-  <div class="logo">
-    <div class="mark"></div>
-    <div class="name">{_esc(brand.identity.name)}<small>{_esc(subtitle)}</small></div>
-  </div>
+  {logo_block}
 
   <div class="meta">
     <div>

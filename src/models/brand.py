@@ -112,8 +112,115 @@ DEFAULT_FONTS: dict[str, str] = {
 }
 
 
+class ColorSwatchSpec(BaseModel):
+    """Cross-medium color swatch with digital, perceptual, and industrial print specifications."""
+
+    model_config = ConfigDict(extra="allow")
+
+    token_path: str = Field(..., description="W3C DTCG path, e.g. 'color.primary'")
+    name: str = Field(..., description="Human-readable swatch name, e.g. 'Signal Blue'")
+    hex: str = Field(..., description="Canonical sRGB hex value")
+    rgb: str = Field(default="", description="sRGB triplet, e.g. 'rgb(0, 80, 216)'")
+    oklch: str = Field(default="", description="Perceptual OKLCH coordinate")
+    cmyk: str = Field(default="", description="CMYK print process equivalent, e.g. '100 / 63 / 0 / 15'")
+    pantone: str | None = Field(default=None, description="Closest Pantone Coated spot equivalent")
+    ral: str | None = Field(default=None, description="Closest RAL Classic industrial coating equivalent")
+    role: str = Field(default="", description="Semantic role in the design system")
+    usage_ratio_target: str = Field(default="", description="Target page/surface share, e.g. '8%' or '≤ 2%'")
+    allowed_contexts: list[str] = Field(default_factory=list)
+    forbidden_contexts: list[str] = Field(default_factory=list)
+    provenance: str = Field(default="confirmed")
+
+
+class SemanticStatusColors(BaseModel):
+    """Functional UI, QA inspection, and document status tokens."""
+
+    model_config = ConfigDict(extra="allow")
+
+    success: str = "#1E7B4F"
+    success_surface: str = "#E2F3EA"
+    warning: str = "#FFB000"
+    warning_text: str = "#8C5E00"
+    warning_surface: str = "#FFF8E1"
+    error: str = "#B3261E"
+    error_surface: str = "#FBE4E1"
+    info: str = "#0050D8"
+    info_surface: str = "#EBF2FF"
+    border_default: str = "#D5DAE0"
+    border_strong: str = "#8A94A0"
+    focus_ring: str = "#0050D8"
+
+
+class AccessibleColorPairing(BaseModel):
+    """Pre-verified foreground/background WCAG 2.2 pairing."""
+
+    model_config = ConfigDict(extra="allow")
+
+    pair_name: str
+    foreground_token: str
+    foreground_hex: str
+    background_token: str
+    background_hex: str
+    contrast_ratio: float
+    wcag_rating: Literal["AAA", "AA", "AA-Large", "FAIL"] = "AA"
+    approved_usage: str = ""
+
+
+class ExtendedColorSystem(BaseModel):
+    """Complete multi-tier W3C DTCG color architecture (primitives, print codes, dark HMI, data viz, WCAG)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    swatches: list[ColorSwatchSpec] = Field(default_factory=list)
+    tonal_scales: dict[str, dict[str, str]] = Field(
+        default_factory=dict,
+        description="OKLCH-calibrated 50–950 tonal scales per color family (primary, accent, neutral)",
+    )
+    semantic_status: SemanticStatusColors = Field(default_factory=SemanticStatusColors)
+    dark_mode_tokens: dict[str, str] = Field(
+        default_factory=dict,
+        description="Dark slide / industrial HMI color surface mappings",
+    )
+    data_visualization_palette: list[str] = Field(
+        default_factory=list,
+        description="Ordered, colorblind-safe chart and telemetry series hexes",
+    )
+    approved_pairings: list[AccessibleColorPairing] = Field(default_factory=list)
+    color_rationing_rules: list[str] = Field(
+        default_factory=list,
+        description="Strict surface proportion and accent rationing constraints",
+    )
+
+
+class TypeStyleToken(BaseModel):
+    """W3C DTCG composite typography token for a specific print, web, or slide role."""
+
+    model_config = ConfigDict(extra="allow")
+
+    font_family: str
+    font_size: str
+    font_weight: int = 400
+    line_height: float | str = 1.5
+    letter_spacing: str = "0em"
+    text_transform: str = "none"
+    font_variant_numeric: str = "normal"
+    usage: str = ""
+
+
+class FontFamilyMeta(BaseModel):
+    """Font stack, licensing, and fallback metadata."""
+
+    model_config = ConfigDict(extra="allow")
+
+    name: str
+    fallback_stack: str
+    source: Literal["system", "google_fonts", "self_hosted", "commercial_license"] = "system"
+    weights_available: list[int] = Field(default_factory=lambda: [400, 700])
+    license_note: str = ""
+
+
 class Typography(BaseModel):
-    """Brand font families and size scale."""
+    """Brand font families, print/web/slide scale, and W3C DTCG composite type styles."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -121,6 +228,18 @@ class Typography(BaseModel):
     body_font: str = Field(default="Plus Jakarta Sans", description="Font family for body copy")
     mono_font: str = Field(default="JetBrains Mono", description="Font family for code/metrics")
     scale: TypographyScale = Field(default_factory=TypographyScale)
+    font_stacks: dict[str, FontFamilyMeta] = Field(
+        default_factory=dict,
+        description="Fallback stacks, weights, and licensing metadata for heading, body, and mono fonts",
+    )
+    type_styles: dict[str, TypeStyleToken] = Field(
+        default_factory=dict,
+        description="Composite DTCG typography styles (display, h1_print, h1_slide, h2_print, body_print, kicker, table_numeric, etc.)",
+    )
+    typographic_rules: list[str] = Field(
+        default_factory=list,
+        description="Alignment, tabular-numeral, line-length, and micro-typography directives",
+    )
 
     @field_validator("heading_font", "body_font", "mono_font", mode="before")
     @classmethod
@@ -162,24 +281,84 @@ class Typography(BaseModel):
         }
 
 
+class BrandVisualAsset(BaseModel):
+    """Structured brand media asset (photography, background texture, pattern, CAD render, or hero image)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    asset_id: str
+    url: str
+    category: Literal[
+        "hero_photo",
+        "background_photo",
+        "background_pattern",
+        "product_photo",
+        "metrology_photo",
+        "surface_texture",
+        "technical_diagram",
+    ] = "hero_photo"
+    title: str = ""
+    alt_text: str = ""
+    aspect_ratio: str = "16:9"
+    dominant_surface: Literal["light", "dark", "neutral"] = "light"
+    recommended_contexts: list[str] = Field(default_factory=list)
+    overlay_scrim_rule: str = ""
+    provenance: str = "brand_studio"
+
+
+class LogoGuidelines(BaseModel):
+    """Formal logo lockup geometry, clearspace, sizing, and misuse constraints."""
+
+    model_config = ConfigDict(extra="allow")
+
+    mark_description: str = ""
+    clearspace_rule: str = "Maintain minimum clearspace equal to 1x mark height on all four sides."
+    minimum_size_print_mm: dict[str, float] = Field(
+        default_factory=lambda: {"mark_only": 11.0, "full_lockup_width": 45.0}
+    )
+    minimum_size_digital_px: dict[str, int] = Field(
+        default_factory=lambda: {"mark_only": 24, "full_lockup_width": 140}
+    )
+    allowed_backgrounds_light_logo: list[str] = Field(default_factory=lambda: ["#FFFFFF", "#F4F6F9"])
+    allowed_backgrounds_dark_logo: list[str] = Field(default_factory=lambda: ["#0050D8", "#003A9B", "#1F2933"])
+    misuse_rules: list[str] = Field(default_factory=list)
+
+
 class BrandAssets(BaseModel):
-    """Scraped and Nano Banana generated brand imagery & logos."""
+    """Scraped, curated, and generated brand logos, background imagery, and visual assets."""
 
     model_config = ConfigDict(extra="allow")
 
     logo_light: str | None = Field(
-        default=None, description="Logo URL/path for light backgrounds"
+        default=None, description="Primary horizontal logo URL/path for light backgrounds"
     )
     logo_dark: str | None = Field(
-        default=None, description="Logo URL/path for dark backgrounds"
+        default=None, description="Inverted horizontal logo URL/path for dark backgrounds"
+    )
+    logo_stacked_light: str | None = Field(
+        default=None, description="Stacked/vertical logo lockup for square placements and covers"
+    )
+    logo_mark: str | None = Field(
+        default=None, description="Standalone geometric brand mark/monogram URL/path"
+    )
+    logo_mono_black: str | None = Field(
+        default=None, description="Single-ink monochrome logo for 1-color print, cartons, and laser etching"
     )
     favicon: str | None = Field(default=None, description="Brand favicon URL/path")
     hero_images: list[str] = Field(
-        default_factory=list, description="Scraped product/hero image URLs"
+        default_factory=list, description="Primary hero/product image URLs or web-safe paths"
+    )
+    background_images: list[BrandVisualAsset] = Field(
+        default_factory=list,
+        description="Structured catalog of hero photos, environmental backgrounds, metrology shots, and surface patterns",
     )
     generated_assets: list[str] = Field(
         default_factory=list,
         description="Nano Banana 2 / Pro generated or edited asset URLs/paths",
+    )
+    logo_guidelines: LogoGuidelines | None = Field(
+        default=None,
+        description="Clearspace, minimum sizing, background polarity, and misuse rules for brand marks",
     )
 
     @field_validator("hero_images", "generated_assets", mode="before")
@@ -188,6 +367,99 @@ class BrandAssets(BaseModel):
         if v is None:
             return []
         return [str(x) for x in v if x is not None]
+
+    @field_validator("background_images", mode="before")
+    @classmethod
+    def coerce_null_bg_list(cls, v: Any) -> list[Any]:
+        return v if v is not None else []
+
+
+class DIN5008PrintGrid(BaseModel):
+    """Exact DIN 5008 Form B / ISO 216 A4 geometric specification for German business stationery."""
+
+    model_config = ConfigDict(extra="allow")
+
+    standard: str = "DIN 5008 Form B (ISO 216 A4)"
+    page_width_mm: float = 210.0
+    page_height_mm: float = 297.0
+    margin_left_mm: float = 25.0
+    margin_right_mm: float = 20.0
+    margin_top_header_zone_mm: float = 45.0
+    margin_bottom_mm: float = 20.0
+    address_field_mm: dict[str, float] = Field(
+        default_factory=lambda: {"x": 20.0, "y": 45.0, "width": 85.0, "height": 45.0}
+    )
+    info_block_mm: dict[str, float] = Field(
+        default_factory=lambda: {"x": 125.0, "y": 50.0, "max_width": 75.0}
+    )
+    fold_marks_from_top_mm: list[float] = Field(default_factory=lambda: [105.0, 210.0])
+    punch_mark_from_top_mm: float = 148.5
+
+
+class SpatialAndSurfaceTokens(BaseModel):
+    """Spacing scale, border radii, stroke weights, elevation, grids, breakpoints, and omitted styles."""
+
+    model_config = ConfigDict(extra="allow")
+
+    base_unit_px: int = 8
+    spacing_scale: dict[str, str] = Field(default_factory=dict)
+    radii: dict[str, str] = Field(default_factory=dict)
+    borders: dict[str, str] = Field(default_factory=dict)
+    elevation: dict[str, str] = Field(default_factory=dict)
+    grid_web: dict[str, Any] = Field(default_factory=dict)
+    grid_slide_16x9: dict[str, Any] = Field(default_factory=dict)
+    print_din_5008: DIN5008PrintGrid | None = None
+    breakpoints: dict[str, str] = Field(default_factory=dict)
+    omitted_styles: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Explicitly forbidden visual styles (e.g. gradients, pill badges, drop shadows) with rationale",
+    )
+
+
+class SonicDNA(BaseModel):
+    """Brand voice synthesis, acoustic prosody, and sonic mnemonic specification."""
+
+    model_config = ConfigDict(extra="allow")
+
+    voice_persona: str = "Charon"
+    speaking_wpm: int = 138
+    clause_pause_ms: int = 280
+    metric_callout_pause_ms: int = 420
+    acoustic_environment: str = "dry-studio-close-mic"
+    sonic_chime_frequencies_hz: list[float] = Field(default_factory=lambda: [293.66, 440.0, 659.25])
+    prosody_directive: str = (
+        "Read technical units and tolerances distinctly; pause 420ms before numerical proof points."
+    )
+
+
+class MotionDNA(BaseModel):
+    """Deterministic easing curves, durations, camera choreography, and banned motion tropes."""
+
+    model_config = ConfigDict(extra="allow")
+
+    easing_curve_css: str = "cubic-bezier(0.22, 1, 0.36, 1)"
+    easing_curve_dtcg: list[float] = Field(default_factory=lambda: [0.22, 1.0, 0.36, 1.0])
+    micro_transition_ms: int = 240
+    slide_reveal_ms: int = 680
+    camera_movement_archetype: str = "orthographic-macro-dolly"
+    genie_world_preset: str = "cleanroom-metrology-lab"
+    allow_overshoot_spring: bool = False
+    banned_motion_tropes: list[str] = Field(
+        default_factory=lambda: [
+            "elastic-spring-bounce",
+            "handheld-camera-shake",
+            "neon-cyberpunk-glitch",
+        ]
+    )
+
+
+class SonicMotionDNA(BaseModel):
+    """Combined sonic and motion design tokens."""
+
+    model_config = ConfigDict(extra="allow")
+
+    sonic: SonicDNA = Field(default_factory=SonicDNA)
+    motion: MotionDNA = Field(default_factory=MotionDNA)
 
 
 class LayoutPreferences(BaseModel):
@@ -409,8 +681,75 @@ class CompetitorPositioning(BaseModel):
     )
 
 
+class BrandOffering(BaseModel):
+    """Structured flagship product, component family, or service specification."""
+
+    model_config = ConfigDict(extra="allow")
+
+    offering_id: str
+    name: str
+    drawing_or_sku: str = ""
+    materials: list[str] = Field(default_factory=list)
+    key_specs: list[str] = Field(default_factory=list)
+    qa_standard: str = ""
+    typical_lead_time: str = ""
+    reference_unit_price: str = ""
+
+
+class CompanyProfile(BaseModel):
+    """Structured company heritage, industrial classifications, certifications, and flagship offerings."""
+
+    model_config = ConfigDict(extra="allow")
+
+    legal_name: str = ""
+    founded_year: int | None = None
+    headquarters: str = ""
+    employee_band: str = ""
+    industry_codes: dict[str, str] = Field(default_factory=dict)
+    brand_archetype: str = ""
+    brand_values: list[str] = Field(default_factory=list)
+    certifications: list[str] = Field(default_factory=list)
+    flagship_offerings: list[BrandOffering] = Field(default_factory=list)
+    boilerplate_short: str = ""
+    boilerplate_long: str = ""
+
+
+class LegalAndContactMetadata(BaseModel):
+    """Mandatory German/EU imprint (Impressum), commercial terms, and contact metadata for documents."""
+
+    model_config = ConfigDict(extra="allow")
+
+    street_address: str = ""
+    postal_code: str = ""
+    city: str = ""
+    country: str = ""
+    commercial_register: str = ""
+    managing_directors: list[str] = Field(default_factory=list)
+    vat_id: str = ""
+    phone: str = ""
+    email_sales: str = ""
+    email_engineering: str = ""
+    website_url: str = ""
+    terms_url: str = ""
+    default_commercial_terms: dict[str, Any] = Field(default_factory=dict)
+    trademark_notice: str = ""
+    copyright_template: str = ""
+    social_links: dict[str, str] = Field(default_factory=dict)
+
+
+class VoiceRewriteExample(BaseModel):
+    """Concrete on-brand vs. off-brand copywriting rewrite exemplar."""
+
+    model_config = ConfigDict(extra="allow")
+
+    context: str = ""
+    off_brand: str
+    on_brand: str
+    rationale: str = ""
+
+
 class VoiceProfile(BaseModel):
-    """Calibrated 4-axis voice sliders and copywriting guardrails."""
+    """Calibrated 4-axis voice sliders, copywriting mechanics, and rewrite exemplars."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -424,6 +763,14 @@ class VoiceProfile(BaseModel):
     banned_phrases: list[str] = Field(
         default_factory=lambda: ["synergy", "world-class", "cutting-edge", "seamlessly", "game-changer"],
         description="Clichés and off-brand phrases to block in lint checks",
+    )
+    grammar_and_mechanics: list[str] = Field(
+        default_factory=list,
+        description="Unit formatting, punctuation, capitalization, and sentence-structure mechanics",
+    )
+    sample_rewrites: list[VoiceRewriteExample] = Field(
+        default_factory=list,
+        description="Before/after copywriting examples anchoring LLM tone",
     )
 
 
@@ -503,6 +850,14 @@ class BrandIdentity(BaseModel):
         default_factory=MarketLocaleProfile,
         description="Regional formatting, DIN/ISO print layout, and cultural persuasion rules",
     )
+    company_profile: CompanyProfile | None = Field(
+        default=None,
+        description="Company heritage, certifications, industry codes, boilerplate, and flagship offerings",
+    )
+    legal: LegalAndContactMetadata | None = Field(
+        default=None,
+        description="German/EU Impressum, commercial terms, VAT ID, contact channels, and copyright rules",
+    )
 
     @field_validator("name", mode="before")
     @classmethod
@@ -537,18 +892,52 @@ class BrandVisuals(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     colors: ColorPalette = Field(default_factory=ColorPalette)
+    color_system: ExtendedColorSystem | None = Field(
+        default=None,
+        description="Full W3C DTCG color architecture: CMYK/Pantone/RAL print specs, OKLCH tonal ramps, status tokens, dark HMI mode, data viz, and WCAG pairs",
+    )
     typography: Typography = Field(default_factory=Typography)
     assets: BrandAssets = Field(default_factory=BrandAssets)
     layout_preferences: LayoutPreferences = Field(default_factory=LayoutPreferences)
+    spatial_and_surface: SpatialAndSurfaceTokens | None = Field(
+        default=None,
+        description="Spacing scale, corner radii, hairline borders, elevation, DIN 5008 print grid, responsive breakpoints, and omitted styles",
+    )
     grammar: VisualGrammar = Field(
         default_factory=VisualGrammar,
         description="Photography lighting, iconography geometry, and diagramming conventions",
+    )
+    sonic_motion: SonicMotionDNA | None = Field(
+        default=None,
+        description="Sonic voice/chime tokens and deterministic motion/easing/camera choreography",
+    )
+    component_tokens: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Declarative W3C-style token bindings for buttons, cards, technical tables, callouts, and headers",
+    )
+    channel_guidelines: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Channel-specific execution constraints across presentations, print documents, web, email, and merchandise",
     )
 
     @field_validator("colors", "typography", "assets", "layout_preferences", mode="before")
     @classmethod
     def coerce_null_nested(cls, v: Any) -> Any:
         return v if v is not None else {}
+
+
+class BrandMeta(BaseModel):
+    """Design system versioning, governance, and compliance metadata."""
+
+    model_config = ConfigDict(extra="allow")
+
+    schema_version: str = "markedown.brand/v2.0"
+    brand_version: str = "3.1.0"
+    design_system_name: str = ""
+    status: Literal["draft", "active", "archived"] = "active"
+    maintainers: list[str] = Field(default_factory=list)
+    accessibility_standard: str = "WCAG_2.2_AA"
+    source_authority: str = ""
 
 
 class LearnedPreferences(BaseModel):
@@ -564,8 +953,18 @@ class LearnedPreferences(BaseModel):
         default_factory=list,
         description="Rules enforced on Nano Banana 2 image/product edits",
     )
+    document_rules: list[str] = Field(
+        default_factory=list,
+        description="Rules enforced on A4 print/PDF offers, datasheets, invoices, and delivery notes",
+    )
+    copywriting_rules: list[str] = Field(
+        default_factory=list,
+        description="Rules enforced on inline copy edits, headlines, and technical descriptions",
+    )
 
-    @field_validator("presentation_rules", "visual_edit_rules", mode="before")
+    @field_validator(
+        "presentation_rules", "visual_edit_rules", "document_rules", "copywriting_rules", mode="before"
+    )
     @classmethod
     def coerce_null_rules(cls, v: Any) -> list[str]:
         if not v:
@@ -680,6 +1079,10 @@ class BrandMaster(BaseModel):
     updated_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         description="ISO-8601 UTC timestamp of last update",
+    )
+    meta: BrandMeta | None = Field(
+        default=None,
+        description="Design system governance, semantic version, maintainers, and accessibility target",
     )
     identity: BrandIdentity
     visuals: BrandVisuals = Field(default_factory=BrandVisuals)
