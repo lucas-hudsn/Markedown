@@ -1,6 +1,6 @@
 {
   "schema": "markedown.onboarding/v0.1",
-  "generated_at": "2026-11-28T13:42:32.543Z",
+  "generated_at": "2026-11-28T13:59:55.635Z",
   "brand": {
     "slug": "telli",
     "name": "telli",
@@ -122,18 +122,18 @@
       "why": "Software firms sign one per customer.",
       "status": "example uploaded",
       "covered_by": [
-        "f_fbefdb6e4154c9a2",
-        "f_c9e923d1274c3dd4"
+        "f_cce554bc9e5bf6af",
+        "f_fc0ecfa1f527a4c3"
       ]
     }
   ],
   "sources": [
     {
-      "id": "f_765c7d6d2338caa5",
+      "id": "f_1caf4e57d5650d1e",
       "name": "brand.telli.com/colors",
       "sha256": "d19368d30b505296943f36b7cbdc4ab7cfbe69a5a5439ed3e083241ce2167eec",
       "pages": 1,
-      "uploaded_at": "2026-11-28T13:42:15.292Z",
+      "uploaded_at": "2026-11-28T13:59:37.721Z",
       "labels": [
         {
           "page": 1,
@@ -144,11 +144,11 @@
       ]
     },
     {
-      "id": "f_a662739c2482a1c8",
+      "id": "f_2a84fc71ca32e508",
       "name": "brand.telli.com/typography",
       "sha256": "79c8bdcba42b117a2d4d184ece8edc0790b060acf9918056c455818c6a6e796c",
       "pages": 1,
-      "uploaded_at": "2026-11-28T13:42:19.057Z",
+      "uploaded_at": "2026-11-28T13:59:42.065Z",
       "labels": [
         {
           "page": 1,
@@ -159,11 +159,11 @@
       ]
     },
     {
-      "id": "f_afa5da6cd914e8d2",
+      "id": "f_32e1317a4f9359bc",
       "name": "brand.telli.com/story",
       "sha256": "891aa27578733370c5cb3a41af678169e4246ce11a28add66032ffd90e51040c",
       "pages": 1,
-      "uploaded_at": "2026-11-28T13:42:23.130Z",
+      "uploaded_at": "2026-11-28T13:59:46.775Z",
       "labels": [
         {
           "page": 1,
@@ -174,11 +174,11 @@
       ]
     },
     {
-      "id": "f_4d895ff9534b26d8",
+      "id": "f_ca54219863ae9ef0",
       "name": "telli.com",
       "sha256": "953b8010720ede6bb19fedfc24b140f941695e1cea3d4b01792461b767ac39da",
       "pages": 1,
-      "uploaded_at": "2026-11-28T13:42:30.199Z",
+      "uploaded_at": "2026-11-28T13:59:52.620Z",
       "labels": [
         {
           "page": 1,
@@ -189,11 +189,11 @@
       ]
     },
     {
-      "id": "f_fbefdb6e4154c9a2",
+      "id": "f_cce554bc9e5bf6af",
       "name": "telli-terms-of-service-en.pdf",
       "sha256": "6b64e3a6cd7f66c7c70ad33674e9752a64d7a165bbf123b2bb5bdb1a0da34230",
       "pages": 16,
-      "uploaded_at": "2026-11-28T13:42:31.378Z",
+      "uploaded_at": "2026-11-28T13:59:54.159Z",
       "labels": [
         {
           "page": 1,
@@ -204,11 +204,11 @@
       ]
     },
     {
-      "id": "f_c9e923d1274c3dd4",
+      "id": "f_fc0ecfa1f527a4c3",
       "name": "telli-data-processing-agreement-en.pdf",
       "sha256": "b323fd6bf12d9a4b7157ef691dc0bd4b050860f78692638ec43317d3fb38775d",
       "pages": 12,
-      "uploaded_at": "2026-11-28T13:42:32.500Z",
+      "uploaded_at": "2026-11-28T13:59:55.559Z",
       "labels": [
         {
           "page": 1,
@@ -789,7 +789,7 @@
         "ev_033"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:32.517Z"
+      "confirmed_at": "2026-11-28T13:59:55.591Z"
     },
     {
       "path": "color.background",
@@ -1013,7 +1013,7 @@
         "ev_097"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:32.522Z"
+      "confirmed_at": "2026-11-28T13:59:55.605Z"
     },
     {
       "path": "font.body",
@@ -1165,7 +1165,7 @@
         "ev_095"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:32.528Z"
+      "confirmed_at": "2026-11-28T13:59:55.615Z"
     }
   ],
   "rules": [
@@ -1198,7 +1198,7 @@
       "source": "onboarding",
       "version": 1,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:32.517Z"
+      "confirmed_at": "2026-11-28T13:59:55.591Z"
     },
     {
       "id": "font-body-value",
@@ -1228,7 +1228,7 @@
       "source": "onboarding",
       "version": 2,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:32.528Z"
+      "confirmed_at": "2026-11-28T13:59:55.615Z"
     }
   ],
   "exemplars": [
@@ -1309,7 +1309,7 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:32.517Z"
+        "at": "2026-11-28T13:59:55.591Z"
       }
     },
     {
@@ -1335,7 +1335,7 @@
       "answer": {
         "choice": "both",
         "via": "click",
-        "at": "2026-11-28T13:42:32.522Z"
+        "at": "2026-11-28T13:59:55.605Z"
       }
     },
     {
@@ -1361,14 +1361,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:32.528Z"
+        "at": "2026-11-28T13:59:55.615Z"
       }
     }
   ],
   "evidence": [
     {
       "id": "ev_001",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1389,7 +1389,7 @@
     },
     {
       "id": "ev_002",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1411,7 +1411,7 @@
     },
     {
       "id": "ev_003",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "ev_004",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1454,7 +1454,7 @@
     },
     {
       "id": "ev_005",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1475,7 +1475,7 @@
     },
     {
       "id": "ev_006",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1496,7 +1496,7 @@
     },
     {
       "id": "ev_007",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1518,7 +1518,7 @@
     },
     {
       "id": "ev_008",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1540,7 +1540,7 @@
     },
     {
       "id": "ev_009",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1561,7 +1561,7 @@
     },
     {
       "id": "ev_010",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1582,7 +1582,7 @@
     },
     {
       "id": "ev_011",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1603,7 +1603,7 @@
     },
     {
       "id": "ev_012",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1623,7 +1623,7 @@
     },
     {
       "id": "ev_013",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1643,7 +1643,7 @@
     },
     {
       "id": "ev_014",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1663,7 +1663,7 @@
     },
     {
       "id": "ev_015",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1683,7 +1683,7 @@
     },
     {
       "id": "ev_016",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1703,7 +1703,7 @@
     },
     {
       "id": "ev_017",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1723,7 +1723,7 @@
     },
     {
       "id": "ev_018",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1743,7 +1743,7 @@
     },
     {
       "id": "ev_019",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1763,7 +1763,7 @@
     },
     {
       "id": "ev_020",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1783,7 +1783,7 @@
     },
     {
       "id": "ev_021",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1803,7 +1803,7 @@
     },
     {
       "id": "ev_022",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1823,7 +1823,7 @@
     },
     {
       "id": "ev_023",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1843,7 +1843,7 @@
     },
     {
       "id": "ev_024",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1863,7 +1863,7 @@
     },
     {
       "id": "ev_025",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1884,7 +1884,7 @@
     },
     {
       "id": "ev_026",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1905,7 +1905,7 @@
     },
     {
       "id": "ev_027",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1925,7 +1925,7 @@
     },
     {
       "id": "ev_028",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1945,7 +1945,7 @@
     },
     {
       "id": "ev_029",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1965,7 +1965,7 @@
     },
     {
       "id": "ev_030",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1985,7 +1985,7 @@
     },
     {
       "id": "ev_031",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2005,7 +2005,7 @@
     },
     {
       "id": "ev_032",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2025,7 +2025,7 @@
     },
     {
       "id": "ev_033",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2045,7 +2045,7 @@
     },
     {
       "id": "ev_034",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2065,7 +2065,7 @@
     },
     {
       "id": "ev_035",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2085,7 +2085,7 @@
     },
     {
       "id": "ev_036",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2105,7 +2105,7 @@
     },
     {
       "id": "ev_037",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2125,7 +2125,7 @@
     },
     {
       "id": "ev_038",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2145,7 +2145,7 @@
     },
     {
       "id": "ev_039",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2165,7 +2165,7 @@
     },
     {
       "id": "ev_040",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2185,7 +2185,7 @@
     },
     {
       "id": "ev_041",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2205,7 +2205,7 @@
     },
     {
       "id": "ev_042",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2225,7 +2225,7 @@
     },
     {
       "id": "ev_043",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2245,7 +2245,7 @@
     },
     {
       "id": "ev_044",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2265,7 +2265,7 @@
     },
     {
       "id": "ev_045",
-      "source_ref": "f_765c7d6d2338caa5",
+      "source_ref": "f_1caf4e57d5650d1e",
       "source_name": "brand.telli.com/colors",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2285,7 +2285,7 @@
     },
     {
       "id": "ev_046",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2306,7 +2306,7 @@
     },
     {
       "id": "ev_047",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2328,7 +2328,7 @@
     },
     {
       "id": "ev_048",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2350,7 +2350,7 @@
     },
     {
       "id": "ev_049",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2371,7 +2371,7 @@
     },
     {
       "id": "ev_050",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2393,7 +2393,7 @@
     },
     {
       "id": "ev_051",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2415,7 +2415,7 @@
     },
     {
       "id": "ev_052",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2436,7 +2436,7 @@
     },
     {
       "id": "ev_053",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2458,7 +2458,7 @@
     },
     {
       "id": "ev_054",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2479,7 +2479,7 @@
     },
     {
       "id": "ev_055",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2500,7 +2500,7 @@
     },
     {
       "id": "ev_056",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2522,7 +2522,7 @@
     },
     {
       "id": "ev_057",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2543,7 +2543,7 @@
     },
     {
       "id": "ev_058",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2564,7 +2564,7 @@
     },
     {
       "id": "ev_059",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2585,7 +2585,7 @@
     },
     {
       "id": "ev_060",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2606,7 +2606,7 @@
     },
     {
       "id": "ev_061",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2627,7 +2627,7 @@
     },
     {
       "id": "ev_062",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2647,7 +2647,7 @@
     },
     {
       "id": "ev_063",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2667,7 +2667,7 @@
     },
     {
       "id": "ev_064",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2687,7 +2687,7 @@
     },
     {
       "id": "ev_065",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2707,7 +2707,7 @@
     },
     {
       "id": "ev_066",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2727,7 +2727,7 @@
     },
     {
       "id": "ev_067",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2747,7 +2747,7 @@
     },
     {
       "id": "ev_068",
-      "source_ref": "f_a662739c2482a1c8",
+      "source_ref": "f_2a84fc71ca32e508",
       "source_name": "brand.telli.com/typography",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2767,7 +2767,7 @@
     },
     {
       "id": "ev_069",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2788,7 +2788,7 @@
     },
     {
       "id": "ev_070",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2810,7 +2810,7 @@
     },
     {
       "id": "ev_071",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2831,7 +2831,7 @@
     },
     {
       "id": "ev_072",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2853,7 +2853,7 @@
     },
     {
       "id": "ev_073",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2874,7 +2874,7 @@
     },
     {
       "id": "ev_074",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2895,7 +2895,7 @@
     },
     {
       "id": "ev_075",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2916,7 +2916,7 @@
     },
     {
       "id": "ev_076",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2937,7 +2937,7 @@
     },
     {
       "id": "ev_077",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2959,7 +2959,7 @@
     },
     {
       "id": "ev_078",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -2980,7 +2980,7 @@
     },
     {
       "id": "ev_079",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3001,7 +3001,7 @@
     },
     {
       "id": "ev_080",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3022,7 +3022,7 @@
     },
     {
       "id": "ev_081",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3043,7 +3043,7 @@
     },
     {
       "id": "ev_082",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3064,7 +3064,7 @@
     },
     {
       "id": "ev_083",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3085,7 +3085,7 @@
     },
     {
       "id": "ev_084",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3106,7 +3106,7 @@
     },
     {
       "id": "ev_085",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3127,7 +3127,7 @@
     },
     {
       "id": "ev_086",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3147,7 +3147,7 @@
     },
     {
       "id": "ev_087",
-      "source_ref": "f_afa5da6cd914e8d2",
+      "source_ref": "f_32e1317a4f9359bc",
       "source_name": "brand.telli.com/story",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -3167,7 +3167,7 @@
     },
     {
       "id": "ev_088",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3188,7 +3188,7 @@
     },
     {
       "id": "ev_089",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3209,7 +3209,7 @@
     },
     {
       "id": "ev_090",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3230,7 +3230,7 @@
     },
     {
       "id": "ev_091",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3251,7 +3251,7 @@
     },
     {
       "id": "ev_092",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3272,7 +3272,7 @@
     },
     {
       "id": "ev_093",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3293,7 +3293,7 @@
     },
     {
       "id": "ev_094",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3314,7 +3314,7 @@
     },
     {
       "id": "ev_095",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3335,7 +3335,7 @@
     },
     {
       "id": "ev_096",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3356,7 +3356,7 @@
     },
     {
       "id": "ev_097",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3377,7 +3377,7 @@
     },
     {
       "id": "ev_098",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3398,7 +3398,7 @@
     },
     {
       "id": "ev_099",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3418,7 +3418,7 @@
     },
     {
       "id": "ev_100",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3438,7 +3438,7 @@
     },
     {
       "id": "ev_101",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3458,7 +3458,7 @@
     },
     {
       "id": "ev_102",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3478,7 +3478,7 @@
     },
     {
       "id": "ev_103",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3498,7 +3498,7 @@
     },
     {
       "id": "ev_104",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3518,7 +3518,7 @@
     },
     {
       "id": "ev_105",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3538,7 +3538,7 @@
     },
     {
       "id": "ev_106",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3558,7 +3558,7 @@
     },
     {
       "id": "ev_107",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3578,7 +3578,7 @@
     },
     {
       "id": "ev_108",
-      "source_ref": "f_4d895ff9534b26d8",
+      "source_ref": "f_ca54219863ae9ef0",
       "source_name": "telli.com",
       "source_type": "Website",
       "source_doc_type": "website",
@@ -3598,7 +3598,7 @@
     },
     {
       "id": "ev_109",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3619,7 +3619,7 @@
     },
     {
       "id": "ev_110",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3640,7 +3640,7 @@
     },
     {
       "id": "ev_111",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3661,7 +3661,7 @@
     },
     {
       "id": "ev_112",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3682,7 +3682,7 @@
     },
     {
       "id": "ev_113",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3703,7 +3703,7 @@
     },
     {
       "id": "ev_114",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3724,7 +3724,7 @@
     },
     {
       "id": "ev_115",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3745,7 +3745,7 @@
     },
     {
       "id": "ev_116",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3766,7 +3766,7 @@
     },
     {
       "id": "ev_117",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3787,7 +3787,7 @@
     },
     {
       "id": "ev_118",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3808,7 +3808,7 @@
     },
     {
       "id": "ev_119",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3829,7 +3829,7 @@
     },
     {
       "id": "ev_120",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3850,7 +3850,7 @@
     },
     {
       "id": "ev_121",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3871,7 +3871,7 @@
     },
     {
       "id": "ev_122",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3892,7 +3892,7 @@
     },
     {
       "id": "ev_123",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3913,7 +3913,7 @@
     },
     {
       "id": "ev_124",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3934,7 +3934,7 @@
     },
     {
       "id": "ev_125",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3955,7 +3955,7 @@
     },
     {
       "id": "ev_126",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3976,7 +3976,7 @@
     },
     {
       "id": "ev_127",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -3997,7 +3997,7 @@
     },
     {
       "id": "ev_128",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4018,7 +4018,7 @@
     },
     {
       "id": "ev_129",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4039,7 +4039,7 @@
     },
     {
       "id": "ev_130",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4060,7 +4060,7 @@
     },
     {
       "id": "ev_131",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4081,7 +4081,7 @@
     },
     {
       "id": "ev_132",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4102,7 +4102,7 @@
     },
     {
       "id": "ev_133",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4123,7 +4123,7 @@
     },
     {
       "id": "ev_134",
-      "source_ref": "f_fbefdb6e4154c9a2",
+      "source_ref": "f_cce554bc9e5bf6af",
       "source_name": "telli-terms-of-service-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4144,7 +4144,7 @@
     },
     {
       "id": "ev_135",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4165,7 +4165,7 @@
     },
     {
       "id": "ev_136",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4186,7 +4186,7 @@
     },
     {
       "id": "ev_137",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4207,7 +4207,7 @@
     },
     {
       "id": "ev_138",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4228,7 +4228,7 @@
     },
     {
       "id": "ev_139",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4249,7 +4249,7 @@
     },
     {
       "id": "ev_140",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4270,7 +4270,7 @@
     },
     {
       "id": "ev_141",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4291,7 +4291,7 @@
     },
     {
       "id": "ev_142",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4312,7 +4312,7 @@
     },
     {
       "id": "ev_143",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4333,7 +4333,7 @@
     },
     {
       "id": "ev_144",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4354,7 +4354,7 @@
     },
     {
       "id": "ev_145",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4375,7 +4375,7 @@
     },
     {
       "id": "ev_146",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4396,7 +4396,7 @@
     },
     {
       "id": "ev_147",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4417,7 +4417,7 @@
     },
     {
       "id": "ev_148",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4438,7 +4438,7 @@
     },
     {
       "id": "ev_149",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4459,7 +4459,7 @@
     },
     {
       "id": "ev_150",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4480,7 +4480,7 @@
     },
     {
       "id": "ev_151",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4501,7 +4501,7 @@
     },
     {
       "id": "ev_152",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4522,7 +4522,7 @@
     },
     {
       "id": "ev_153",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4543,7 +4543,7 @@
     },
     {
       "id": "ev_154",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4564,7 +4564,7 @@
     },
     {
       "id": "ev_155",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4585,7 +4585,7 @@
     },
     {
       "id": "ev_156",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4606,7 +4606,7 @@
     },
     {
       "id": "ev_157",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4627,7 +4627,7 @@
     },
     {
       "id": "ev_158",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4648,7 +4648,7 @@
     },
     {
       "id": "ev_159",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4669,7 +4669,7 @@
     },
     {
       "id": "ev_160",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4690,7 +4690,7 @@
     },
     {
       "id": "ev_161",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4711,7 +4711,7 @@
     },
     {
       "id": "ev_162",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4732,7 +4732,7 @@
     },
     {
       "id": "ev_163",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4753,7 +4753,7 @@
     },
     {
       "id": "ev_164",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4774,7 +4774,7 @@
     },
     {
       "id": "ev_165",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4795,7 +4795,7 @@
     },
     {
       "id": "ev_166",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4816,7 +4816,7 @@
     },
     {
       "id": "ev_167",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4837,7 +4837,7 @@
     },
     {
       "id": "ev_168",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4858,7 +4858,7 @@
     },
     {
       "id": "ev_169",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4879,7 +4879,7 @@
     },
     {
       "id": "ev_170",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4900,7 +4900,7 @@
     },
     {
       "id": "ev_171",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4921,7 +4921,7 @@
     },
     {
       "id": "ev_172",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4942,7 +4942,7 @@
     },
     {
       "id": "ev_173",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4963,7 +4963,7 @@
     },
     {
       "id": "ev_174",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -4984,7 +4984,7 @@
     },
     {
       "id": "ev_175",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5005,7 +5005,7 @@
     },
     {
       "id": "ev_176",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5026,7 +5026,7 @@
     },
     {
       "id": "ev_177",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5047,7 +5047,7 @@
     },
     {
       "id": "ev_178",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5068,7 +5068,7 @@
     },
     {
       "id": "ev_179",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5089,7 +5089,7 @@
     },
     {
       "id": "ev_180",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5110,7 +5110,7 @@
     },
     {
       "id": "ev_181",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5131,7 +5131,7 @@
     },
     {
       "id": "ev_182",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5152,7 +5152,7 @@
     },
     {
       "id": "ev_183",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5173,7 +5173,7 @@
     },
     {
       "id": "ev_184",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5194,7 +5194,7 @@
     },
     {
       "id": "ev_185",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5215,7 +5215,7 @@
     },
     {
       "id": "ev_186",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5236,7 +5236,7 @@
     },
     {
       "id": "ev_187",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5257,7 +5257,7 @@
     },
     {
       "id": "ev_188",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5278,7 +5278,7 @@
     },
     {
       "id": "ev_189",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5299,7 +5299,7 @@
     },
     {
       "id": "ev_190",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5320,7 +5320,7 @@
     },
     {
       "id": "ev_191",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5341,7 +5341,7 @@
     },
     {
       "id": "ev_192",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5362,7 +5362,7 @@
     },
     {
       "id": "ev_193",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5383,7 +5383,7 @@
     },
     {
       "id": "ev_194",
-      "source_ref": "f_c9e923d1274c3dd4",
+      "source_ref": "f_fc0ecfa1f527a4c3",
       "source_name": "telli-data-processing-agreement-en.pdf",
       "source_type": "SaaS agreement / terms",
       "source_doc_type": "saas-agreement",
@@ -5442,25 +5442,25 @@
         "model": "qwen3.8:27b",
         "purpose": "classify sector",
         "calls": 1,
-        "ms": 3558
+        "ms": 10087
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "classify category",
         "calls": 1,
-        "ms": 1663
+        "ms": 3236
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "suggest extra documents",
         "calls": 1,
-        "ms": 629
+        "ms": 942
       },
       {
         "model": "gemma4:12b",
         "purpose": "label page",
         "calls": 6,
-        "ms": 6794
+        "ms": 13101
       }
     ]
   }

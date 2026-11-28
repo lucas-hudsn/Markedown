@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
 import { config } from "./config";
+import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
 import { writeMasterBrandFile } from "./master-brand";
 import { measurePdf, type Measurement } from "./measure";
 import { sparkChat } from "./spark";
@@ -36,8 +37,10 @@ function finish(session: Session, say: string[]): EngineResult {
 
 /** Save the session and, if MASTER_BRAND_PATH is set, the team's master_brand.json. */
 async function persist(session: Session) {
+  if (session.plan.length) await assignArchetypes(session); // every planned document gets a format
   await saveSession(session);
   await writeMasterBrandFile(session).catch((err) => console.error("[engine] could not write master_brand.json:", err));
+  await writeDesignSystemFiles(session).catch((err) => console.error("[engine] could not write the design system files:", err));
 }
 
 function heard(session: Session, text: string, via: Via) {
@@ -475,7 +478,7 @@ function wrapUp(session: Session): string {
   return (
     `That's all I need for now. ${confirmed === 1 ? "One rule is" : `${confirmed} rules are`} confirmed` +
     (review ? `, ${review} ${review === 1 ? "is" : "are"} waiting for review` : "") +
-    ", and your brand file is ready to download. " +
+    `, and your brand file is ready to download, with a design system for each of your ${session.plan.filter((p) => p.selected || p.covered_by.length).length} document types. ` +
     (missing.length
       ? `I haven't seen ${list(missing.slice(0, 3)).replace(/ and ([^,]+)$/, " or $1")} yet` +
         (missing.length > 3 ? `, nor ${missing.length - 3} other documents on your plan` : "") +

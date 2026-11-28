@@ -1,0 +1,448 @@
+{
+  "schema": "markedown.design-system/v0.1",
+  "generated_at": "2026-11-28T14:00:17.308Z",
+  "brand": {
+    "id": "mustermann-prazisionstechnik",
+    "name": "Mustermann Präzisionstechnik",
+    "rule_set_version": 2
+  },
+  "document": {
+    "id": "product-catalogue",
+    "label": "Product catalogue",
+    "why": "The range in one place for buyers.",
+    "origin": "sector",
+    "archetype": {
+      "id": "list",
+      "label": "List or catalogue"
+    },
+    "medium": "print",
+    "page": {
+      "format": "A4",
+      "width": 210,
+      "height": 297,
+      "unit": "mm",
+      "orientation": "portrait",
+      "margins": {
+        "top": 22,
+        "right": 20,
+        "bottom": 22,
+        "left": 20
+      },
+      "columns": 2
+    },
+    "priced": false,
+    "has_example": false
+  },
+  "colors": {
+    "text": {
+      "value": "#1F2933",
+      "token": "color.text",
+      "name": "Graphite",
+      "status": "declared"
+    },
+    "background": {
+      "value": "#FFFFFF",
+      "token": "color.background",
+      "name": "Paper",
+      "status": "declared"
+    },
+    "surface": {
+      "value": "#FFFFFF",
+      "token": "color.background",
+      "name": "Paper",
+      "status": "fallback: no surface found, using color.background"
+    },
+    "primary": {
+      "value": "#0050D8",
+      "token": "color.primary",
+      "name": "Signal Blue",
+      "status": "confirmed"
+    },
+    "secondary": {
+      "value": "#0050D8",
+      "token": "color.primary",
+      "name": "Signal Blue",
+      "status": "fallback: no secondary found, using color.primary"
+    },
+    "accent": {
+      "value": "#FFB000",
+      "token": "color.accent",
+      "name": "Amber",
+      "status": "declared"
+    },
+    "on-primary": {
+      "value": "#FFFFFF",
+      "token": "color.background",
+      "name": "Paper",
+      "status": "computed: best contrast on color.primary (6.7:1)"
+    },
+    "on-accent": {
+      "value": "#1F2933",
+      "token": "color.text",
+      "name": "Graphite",
+      "status": "computed: best contrast on color.accent (8.1:1)"
+    }
+  },
+  "palette": [
+    {
+      "token": "color.primary",
+      "name": "Signal Blue",
+      "value": "#0050D8"
+    },
+    {
+      "token": "color.accent",
+      "name": "Amber",
+      "value": "#FFB000"
+    },
+    {
+      "token": "color.text",
+      "name": "Graphite",
+      "value": "#1F2933"
+    },
+    {
+      "token": "color.background",
+      "name": "Paper",
+      "value": "#FFFFFF"
+    }
+  ],
+  "typography": {
+    "unit": "pt",
+    "body_size": "10pt",
+    "roles": {
+      "title": {
+        "font": "Helvetica Neue",
+        "size": "28pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (2.8× body); the brand states no type scale"
+      },
+      "h1": {
+        "font": "Helvetica Neue",
+        "size": "16pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (1.6× body); the brand states no type scale"
+      },
+      "h2": {
+        "font": "Helvetica Neue",
+        "size": "12pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (1.2× body); the brand states no type scale"
+      },
+      "lead": {
+        "font": "Georgia",
+        "size": "11.5pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1.15× body); the brand states no type scale"
+      },
+      "body": {
+        "font": "Georgia",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1× body); the brand states no type scale"
+      },
+      "small": {
+        "font": "Georgia",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.9× body); the brand states no type scale"
+      },
+      "caption": {
+        "font": "Georgia",
+        "size": "7.5pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.75× body); the brand states no type scale"
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "title",
+      "label": "Title",
+      "required": true,
+      "holds": [
+        "what the list is",
+        "valid from",
+        "logo"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "Helvetica Neue",
+        "size": "28pt",
+        "weight": 700,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#0050D8"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 6.69,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "group-heading",
+      "label": "Group heading",
+      "required": true,
+      "holds": [
+        "one line"
+      ],
+      "type_role": "h1",
+      "typography": {
+        "font": "Helvetica Neue",
+        "size": "16pt",
+        "weight": 700,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        },
+        "rule": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#0050D8"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "item",
+      "label": "Item row",
+      "required": true,
+      "holds": [
+        "name",
+        "short description",
+        "price or time, right-aligned"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "Georgia",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#DBDDDE",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "label": "Note",
+      "required": false,
+      "holds": [
+        "conditions, allergens, validity"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "Georgia",
+        "size": "7.5pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "highlight",
+      "label": "Highlight",
+      "required": false,
+      "holds": [
+        "one offer or new item"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "Georgia",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "on-accent",
+          "token": "color.text",
+          "value": "#1F2933"
+        },
+        "fill": {
+          "role": "accent",
+          "token": "color.accent",
+          "value": "#FFB000"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on accent",
+          "ratio": 8.05,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "label": "Footer",
+      "required": true,
+      "holds": [
+        "legal entity",
+        "contact",
+        "page number"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "Georgia",
+        "size": "7.5pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#1F2933"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.76,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "brand": [
+      {
+        "id": "color-primary-value",
+        "statement": "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.primary",
+          "expected": "#0050D8",
+          "banned": [
+            "#2F6BFF"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "font-heading-value",
+        "statement": "Set headings in Helvetica Neue; avoid Arial.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.heading",
+          "expected": "Helvetica Neue",
+          "banned": [
+            "Arial"
+          ]
+        }
+      }
+    ],
+    "avoid": {
+      "colors": [
+        "#2F6BFF"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "format_guidance": [
+      "Prices and times align on the right edge.",
+      "One highlight per page."
+    ]
+  },
+  "examples": [],
+  "status": {
+    "ready": true,
+    "values": {
+      "confirmed": 2,
+      "declared": 3,
+      "measured": 0,
+      "flexible": 0,
+      "computed": 1,
+      "assumed": 1
+    },
+    "open_questions": [],
+    "drift_in_examples": 0,
+    "notes": [
+      "fallback: no surface found, using color.background",
+      "No example of this document was uploaded: the format is a convention, the values are the brand's."
+    ]
+  },
+  "css_variables": {
+    "--brand-primary": "#0050D8",
+    "--brand-secondary": "#0050D8",
+    "--brand-accent": "#FFB000",
+    "--brand-background": "#FFFFFF",
+    "--brand-surface": "#FFFFFF",
+    "--brand-text-primary": "#1F2933",
+    "--brand-on-primary": "#FFFFFF",
+    "--brand-on-accent": "#1F2933",
+    "--brand-font-heading": "'Helvetica Neue', system-ui, sans-serif",
+    "--brand-font-title": "'Helvetica Neue', system-ui, sans-serif",
+    "--brand-font-body": "'Georgia', system-ui, sans-serif",
+    "--doc-size-title": "28pt",
+    "--doc-size-h1": "16pt",
+    "--doc-size-h2": "12pt",
+    "--doc-size-lead": "11.5pt",
+    "--doc-size-body": "10pt",
+    "--doc-size-small": "9pt",
+    "--doc-size-caption": "7.5pt"
+  }
+}

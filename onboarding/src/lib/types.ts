@@ -47,6 +47,7 @@ export type PlanItem = {
   label: string;
   why: string;
   origin: "core" | "sector" | "sector-maybe" | "suggested" | "user";
+  archetype?: string; // the format this document takes (letter, slides, one-pager ...), see data/document-archetypes.json
   selected: boolean;
   asked: boolean; // the guide has asked about it out loud
   covered_by: string[]; // file ids whose pages were labelled as this type
@@ -209,5 +210,6 @@ export type Health = {
   gradium: { configured: boolean; voice_id: string; language: string };
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
+  design_systems_path: string | null; // folder that gets one design system JSON per planned document, in <brand_id>/
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
 };

@@ -16,6 +16,7 @@ Or run everything from the terminal: `npm run example:local` (writes to `output/
 | `example.json` | The company and the list of sources | yes |
 | `output/master_brand.json` | What onboarding produced, in the team contract format | yes |
 | `output/brand-file.json` | The full result: evidence rows, scores, questions and answers | yes |
+| `output/design-systems/` | One design system per planned document (10 files) and an `index.json` | yes |
 | `documents/*.pdf` | telli's Terms of Service and Data Processing Agreement | **no** |
 
 The four web pages are read live each time; nothing of them is stored here.

@@ -24,7 +24,9 @@ export const config = {
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
   /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
   masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
-  /** Optional: a local example set in local-examples/<name>/example.json (real brand material, never committed). */
+  /** One design system JSON per planned document is written here, in <brand_id>/ (relative to onboarding/). */
+  designSystemsPath: process.env.DESIGN_SYSTEMS_PATH ?? ".data/design-systems",
+  /** Optional: an example set for a real brand in local-examples/<name>/example.json. */
   exampleSet: process.env.EXAMPLE_SET ?? "",
   projectDir: process.cwd(),
 };

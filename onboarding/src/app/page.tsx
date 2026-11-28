@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CompanyCard, DecisionCards, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { CompanyCard, DecisionCards, DesignSystemsCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
@@ -210,6 +210,7 @@ export default function Page() {
             )}
             {session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
+            {session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
           </main>
           <aside className="side">
             <GuidePanel

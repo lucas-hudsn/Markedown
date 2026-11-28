@@ -7,6 +7,7 @@ A web page where a voice guide takes a company from "here is our name" to one br
 3. **Files and pages.** You drop in PDFs or give it web pages (a brand portal, your homepage). Code measures every font, size and colour, and picks up the values a source states in writing. A local vision model only labels what each source is (offer, brand guideline, website ...).
 4. **Which one is right?** Where the files disagree, the guide asks an A/B question and says why it is asking. You answer by voice, text or click.
 5. **Brand file.** Each answer becomes a confirmed token and a rule with a good and a bad example. The result is `master_brand.json` in the team's contract format, plus a fuller file with all the evidence.
+6. **Design systems.** One JSON file per document on the plan (offer, pitch deck, SaaS agreement ...): its format and blocks, with every colour, typeface and size taken from the brand.
 
 Status: a working draft, built Sat 28 Nov 2026. See "What is checked and what is not" below.
 
@@ -27,6 +28,7 @@ npm run dev                  # http://localhost:3100
 | `GRADIUM_API_KEY` | Realtime voice in and out | The guide uses the browser's own voice; you can type |
 | `TAVILY_API_KEY` | Web research on the company name | Tavily's keyless mode, which has a small daily cap per network; after that the guide classifies from the name and what you tell it |
 | `MASTER_BRAND_PATH` | Keeping `master_brand.json` up to date on disk, e.g. `../data/master_brand.json` | The file is only available as a download and through the API |
+| `DESIGN_SYSTEMS_PATH` | Where the design system files go, in `<brand_id>/` | `.data/design-systems` |
 | `CHROME_PATH` | Reading web pages, if Chrome is not in the usual place | The usual macOS and Linux paths are tried |
 | `EXAMPLE_SET` | An example set for a real brand, e.g. `telli` (see below) | The built-in specimen is the example |
 
@@ -143,6 +145,31 @@ Two things to agree with the team:
 
 The contract describes onboarding as "website URL → master_brand.json". Web pages are now a source, so colours, typefaces, type scale, mission and a tagline come from the URL. Logos, tone of voice, target audience and keywords are still not extracted.
 
+## Output 3: one design system per document
+
+`master_brand.json` says what the brand is. A design system file says how one kind of document is built from it. Every document on the plan gets one, so a company with ten planned documents gets eleven files: ten design systems and an `index.json`.
+
+- On disk: `<DESIGN_SYSTEMS_PATH>/<brand_id>/<document-id>.json`, rewritten after every step.
+- By API: `GET /api/design-systems?sessionId=…` (index), `&doc=<id>` (one document), `&all=1` (everything in one JSON); add `&download=1` for a file.
+- On the page: the "Design systems" card lists them, shows type and blocks for each, and downloads them.
+
+What one file holds:
+
+| Key | Holds | Where it comes from |
+|---|---|---|
+| `document` | id, label, format (`archetype`), medium, page size and margins | `data/document-archetypes.json` |
+| `colors` | text, background, surface, primary, secondary, accent, each with its token and status; `on-primary` and `on-accent` | the brand's tokens; the two "on" colours are whichever of background, white or text reads best, computed |
+| `typography.roles` | title, h1, h2, lead, body, small, caption: font, size, weight, line height, and the source of each size | the brand's own type scale kept in proportion (telli's "Heading 1 · 52/55" becomes a 91 px title on a slide with a 28 px body), capped for the format; a format default where the brand states no scale |
+| `blocks` | the parts of the document (letterhead, items table, cover, title slide ...), each with its resolved type and colours and the contrast of every text-on-fill pair (WCAG 2.2) | format from the catalogue, values from the brand |
+| `rules` | the brand's confirmed rules, the values to avoid, and the format's own conventions (kept apart: they are not brand rules) | onboarding answers; the catalogue |
+| `examples` | uploaded sources of this document type, what was measured in them, and where they drift from the brand | measured |
+| `status` | `ready`, open questions that touch this document, counts of confirmed / declared / assumed values, notes | computed |
+| `css_variables` | `--brand-*` (the engine's names) and `--doc-size-*` | computed |
+
+The format catalogue has 12 archetypes (letter, agreement, report, one-pager, slides, social, email, small print, form, list, large format, on-screen document). A document type is matched to one by its name; all 116 types in `data/document-sets.json` match. For a type the user adds that matches nothing, the fast model on the Spark picks a format from the list. No model writes a colour, a typeface or a size.
+
+Page sizes, margins and the blocks of each format are conventions from the catalogue, not measurements of the brand. A divider line that would not show on the page (a surface colour equal to the background) is replaced by a tint of the text colour and marked as computed.
+
 ## Output 2: the full brand file
 
 `GET /api/profile?sessionId=…` returns everything behind it. Object and field names follow BUILD_PLAN §4.
@@ -163,12 +190,15 @@ The contract describes onboarding as "website URL → master_brand.json". Web pa
 ```
 data/chatgpt_business_taxonomy.json   the sector taxonomy
 data/document-sets.json               sector → document types (typical / maybe); a first draft from template galleries
+data/document-archetypes.json         the 12 formats a document can take: page, blocks, size limits
 data/examples/                        example document and example output
 local-examples/                       example sets for real brands (downloaded documents stay local)
 scripts/                              run the examples, check the colour maths, check the voice round trip
 src/lib/engine.ts                     the guide: script, steps, answers → rules
 src/lib/analyze.ts                    evidence, scores, questions
 src/lib/master-brand.ts               the team's master_brand.json contract
+src/lib/design-system.ts              one design system per planned document
+src/lib/type-scale.ts                 reading a type scale a brand guide states
 src/lib/profile.ts                    the full brand file
 src/lib/measure.ts                    MuPDF extraction, and finding the values a source states in writing
 src/lib/webpage.ts                    web pages through headless Chrome
@@ -190,10 +220,12 @@ Checked on 28 Nov 2026:
 - CIEDE2000 matches 11 reference pairs from Sharma et al. (`npm run check:color`).
 - `npm run build` and `npm run typecheck` pass.
 - `master_brand.json` has exactly the contract's keys in strict mode; the optional file output was written and read back.
+- Design systems: 10 files for telli and 11 for the specimen were generated, written to disk and opened on the page; every text-on-fill pair in them passes its contrast check.
 
 Not checked yet:
 - **Voice in the browser with a real microphone.** The round trip above ran from a script. Nobody has yet spoken to the page: microphone capture, echo while the guide talks, and turn-taking in a noisy hall are untested.
 - Real offers, invoices or decks: the real documents measured so far are two legal PDFs.
+- Nothing has yet rendered a document from a design system file, so the formats are untested as layouts.
 - Web pages behind a login, and pages that only render after a click.
 - `master_brand.json` in the generation engine: the field types were matched by reading its loader code; the loader itself was not run on these files.
 

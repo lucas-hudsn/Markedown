@@ -66,3 +66,14 @@ const master = await (await fetch(`${base}/api/master-brand?sessionId=${sessionI
 const masterOut = path.join(root, "data", "examples", "example-master_brand.json");
 await fs.writeFile(masterOut, master);
 console.log(`wrote ${path.relative(root, masterOut)}`);
+
+// One design system per planned document: index.json plus a file each.
+{
+  const all = await (await fetch(`${base}/api/design-systems?sessionId=${sessionId}&all=1`)).json();
+  const dsDir = path.join(path.join(root, "data", "examples"), "design-systems");
+  await fs.rm(dsDir, { recursive: true, force: true });
+  await fs.mkdir(dsDir, { recursive: true });
+  await fs.writeFile(path.join(dsDir, "index.json"), JSON.stringify(all.index, null, 2) + "\n");
+  for (const [id, doc] of Object.entries(all.documents)) await fs.writeFile(path.join(dsDir, `${id}.json`), JSON.stringify(doc, null, 2) + "\n");
+  console.log(`wrote ${path.relative(root, dsDir)}/: index.json and ${all.index.count} design systems`);
+}

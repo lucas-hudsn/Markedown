@@ -1,6 +1,6 @@
 {
   "schema": "markedown.onboarding/v0.1",
-  "generated_at": "2026-11-28T13:42:45.176Z",
+  "generated_at": "2026-11-28T14:00:17.299Z",
   "brand": {
     "slug": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
@@ -50,7 +50,7 @@
       "why": "Almost every company sends priced offers.",
       "status": "example uploaded",
       "covered_by": [
-        "f_0e7d50b37eb10fe3"
+        "f_be27a67e49b3d8d8"
       ]
     },
     {
@@ -136,11 +136,11 @@
   ],
   "sources": [
     {
-      "id": "f_0e7d50b37eb10fe3",
+      "id": "f_be27a67e49b3d8d8",
       "name": "example-document.pdf",
       "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694",
       "pages": 2,
-      "uploaded_at": "2026-11-28T13:42:45.157Z",
+      "uploaded_at": "2026-11-28T14:00:17.271Z",
       "labels": [
         {
           "page": 1,
@@ -225,7 +225,7 @@
         "ev_029"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.167Z"
+      "confirmed_at": "2026-11-28T14:00:17.284Z"
     },
     {
       "path": "color.accent",
@@ -398,7 +398,7 @@
         "ev_033"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.171Z"
+      "confirmed_at": "2026-11-28T14:00:17.291Z"
     },
     {
       "path": "font.body",
@@ -498,7 +498,7 @@
       "source": "onboarding",
       "version": 1,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.167Z"
+      "confirmed_at": "2026-11-28T14:00:17.284Z"
     },
     {
       "id": "font-heading-value",
@@ -528,7 +528,7 @@
       "source": "onboarding",
       "version": 2,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.171Z"
+      "confirmed_at": "2026-11-28T14:00:17.291Z"
     }
   ],
   "exemplars": [
@@ -609,7 +609,7 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:45.167Z"
+        "at": "2026-11-28T14:00:17.284Z"
       }
     },
     {
@@ -635,14 +635,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:45.171Z"
+        "at": "2026-11-28T14:00:17.291Z"
       }
     }
   ],
   "evidence": [
     {
       "id": "ev_001",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -663,7 +663,7 @@
     },
     {
       "id": "ev_002",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -685,7 +685,7 @@
     },
     {
       "id": "ev_003",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -706,7 +706,7 @@
     },
     {
       "id": "ev_004",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -727,7 +727,7 @@
     },
     {
       "id": "ev_005",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -749,7 +749,7 @@
     },
     {
       "id": "ev_006",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -770,7 +770,7 @@
     },
     {
       "id": "ev_007",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -791,7 +791,7 @@
     },
     {
       "id": "ev_008",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -812,7 +812,7 @@
     },
     {
       "id": "ev_009",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -833,7 +833,7 @@
     },
     {
       "id": "ev_010",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -854,7 +854,7 @@
     },
     {
       "id": "ev_011",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -875,7 +875,7 @@
     },
     {
       "id": "ev_012",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -896,7 +896,7 @@
     },
     {
       "id": "ev_013",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -917,7 +917,7 @@
     },
     {
       "id": "ev_014",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -938,7 +938,7 @@
     },
     {
       "id": "ev_015",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -959,7 +959,7 @@
     },
     {
       "id": "ev_016",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -980,7 +980,7 @@
     },
     {
       "id": "ev_017",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1001,7 +1001,7 @@
     },
     {
       "id": "ev_018",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1022,7 +1022,7 @@
     },
     {
       "id": "ev_019",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1043,7 +1043,7 @@
     },
     {
       "id": "ev_020",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1064,7 +1064,7 @@
     },
     {
       "id": "ev_021",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1084,7 +1084,7 @@
     },
     {
       "id": "ev_022",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1104,7 +1104,7 @@
     },
     {
       "id": "ev_023",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1124,7 +1124,7 @@
     },
     {
       "id": "ev_024",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1144,7 +1144,7 @@
     },
     {
       "id": "ev_025",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1164,7 +1164,7 @@
     },
     {
       "id": "ev_026",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1184,7 +1184,7 @@
     },
     {
       "id": "ev_027",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1204,7 +1204,7 @@
     },
     {
       "id": "ev_028",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1224,7 +1224,7 @@
     },
     {
       "id": "ev_029",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1244,7 +1244,7 @@
     },
     {
       "id": "ev_030",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1264,7 +1264,7 @@
     },
     {
       "id": "ev_031",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1284,7 +1284,7 @@
     },
     {
       "id": "ev_032",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1304,7 +1304,7 @@
     },
     {
       "id": "ev_033",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "ev_034",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_be27a67e49b3d8d8",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1372,31 +1372,31 @@
         "model": "qwen3.8:27b",
         "purpose": "classify sector",
         "calls": 1,
-        "ms": 2140
+        "ms": 3648
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "classify category",
         "calls": 1,
-        "ms": 1265
+        "ms": 2799
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "suggest extra documents",
         "calls": 1,
-        "ms": 4010
+        "ms": 4818
       },
       {
         "model": "qwen3.5:9b",
         "purpose": "understand answer: document plan",
         "calls": 2,
-        "ms": 2601
+        "ms": 6023
       },
       {
         "model": "gemma4:12b",
         "purpose": "label page",
         "calls": 2,
-        "ms": 2076
+        "ms": 2893
       }
     ]
   }

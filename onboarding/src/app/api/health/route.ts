@@ -16,6 +16,7 @@ export async function GET() {
     gradium: { configured: !!config.gradium.apiKey, voice_id: config.gradium.voiceId, language: config.gradium.language },
     tavily: { mode: config.tavily.apiKey ? "key" : "keyless" },
     master_brand_path: config.masterBrandPath || null,
+    design_systems_path: config.designSystemsPath || null,
     example: set
       ? {
           name: set.name,
