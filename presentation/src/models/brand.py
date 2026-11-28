@@ -1731,6 +1731,13 @@ class BrandMaster(BaseModel):
         description="Optional onboarding provenance, sector taxonomy, document plan, and rejected tokens from Sebastian's onboarding app",
     )
 
+    @field_validator("brand_id", mode="before")
+    @classmethod
+    def validate_brand_id_slug(cls, v: Any) -> str:
+        from src.security import validate_safe_slug
+
+        return validate_safe_slug(str(v or ""), field_name="brand_id")
+
     @field_validator("source_url", mode="before")
     @classmethod
     def coerce_source_url(cls, v: Any) -> str:

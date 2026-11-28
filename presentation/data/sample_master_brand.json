@@ -1,7 +1,7 @@
 {
   "brand_id": "mustermann-prazisionstechnik",
   "source_url": "https://mustermann-praezision.example.de",
-  "updated_at": "2026-11-28T17:08:38Z",
+  "updated_at": "2026-11-28T19:43:12Z",
   "meta": {
     "schema_version": "markedown.brand/v2.0",
     "brand_version": "3.1.0",
@@ -1051,6 +1051,7 @@
         "max_words_per_headline": 12,
         "max_words_per_bullet": 22
       },
+      "presentation_layout": null,
       "print_din_5008": {
         "standard": "DIN 5008 Form B (ISO 216 A4)",
         "page_width_mm": 210.0,

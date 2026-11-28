@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from src.context.brand_store import load_brand
@@ -62,17 +62,18 @@ from src.renderers.document_templates import (
     render_planned_document,
 )
 from src.renderers.html_deck import DEFAULT_OUTPUT_DIR, save_rendered_artifacts
+from src.security import resolve_contained_path, resolve_safe_asset_path, validate_safe_slug
 from src.skills.skill_registry import summarize_skills_for_tool_context
 
 router = APIRouter(tags=["Phase 2 — Multimodal Gemini Editions"])
 
 
 def _load_deck_or_none(deck_id: str | None = None) -> SlideDeck | None:
-    candidate = (
-        DEFAULT_OUTPUT_DIR / deck_id / "deck.json"
-        if deck_id
-        else DEFAULT_OUTPUT_DIR / "latest_deck.json"
-    )
+    if deck_id:
+        safe_deck_id = validate_safe_slug(deck_id, "deck_id")
+        candidate = resolve_contained_path(DEFAULT_OUTPUT_DIR, safe_deck_id, "deck.json")
+    else:
+        candidate = resolve_contained_path(DEFAULT_OUTPUT_DIR, "latest_deck.json")
     if not candidate.exists():
         return None
     try:
@@ -272,6 +273,7 @@ def micro_edit_visual_endpoint(request: MicroEditEndpointRequest) -> dict[str, A
 @router.post("/api/critic/vision")
 def vision_critic_endpoint(request: VisionCriticEndpointRequest) -> dict[str, Any]:
     """Edition B: Multimodal Vision Critic (`gemini-3.1-flash` Vision) for rendered slide & canvas snapshots."""
+    safe_slide_id = validate_safe_slug(request.slide_id, "slide_id")
     brand = load_brand(request.brand_path)
     target_slide: Slide | None = None
 
@@ -281,12 +283,12 @@ def vision_critic_endpoint(request: VisionCriticEndpointRequest) -> dict[str, An
         deck = _load_deck_or_none(request.deck_id)
         if deck is not None:
             for s in deck.slides:
-                if s.slide_id == request.slide_id:
+                if s.slide_id == safe_slide_id:
                     target_slide = s
                     break
         if target_slide is None:
             target_slide = Slide(
-                slide_id=request.slide_id,
+                slide_id=safe_slide_id,
                 layout_type="hero_title",
                 theme_variant="dark",
                 headline=f"{brand.identity.name}: {brand.identity.tagline or 'Executive Overview'}",
@@ -578,9 +580,15 @@ def generate_merch_studio_lookbook_endpoint(
 def critique_visual_artifact_endpoint(request: CritiqueArtifactEndpointRequest) -> dict[str, Any]:
     """Run generalized multimodal Vision + DESIGN.md + Sebastian CIEDE2000 critique on any generated SVG/merch/motion/image artifact."""
     brand = load_brand(request.brand_path)
+    safe_asset = resolve_safe_asset_path(request.asset_path)
+    if safe_asset is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or inaccessible asset_path. Assets must reside in allowed output directories.",
+        )
     report = critique_visual_artifact(
         brand=brand,
-        asset_path=request.asset_path,
+        asset_path=safe_asset,
         artifact_type=request.artifact_type,
         prompt=request.prompt,
         model_override=request.model_override,

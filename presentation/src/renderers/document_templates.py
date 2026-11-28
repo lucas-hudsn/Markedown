@@ -2832,7 +2832,15 @@ def render_planned_document_html(
 
     # ── BUILD ARCHETYPE-SPECIFIC BODY HTML ────────────────────────────────────────────────
     if doc_type == "email-signature":
-        clean_web_label = sender_website.replace("https://", "").replace("http://", "").rstrip("/")
+        from src.security import sanitize_url
+
+        safe_website = sanitize_url(sender_website, allow_relative=False)
+        clean_web_label = safe_website.replace("https://", "").replace("http://", "").rstrip("/")
+        web_link_html = (
+            f'<a href="{_esc(safe_website)}" rel="noopener noreferrer">{_esc(clean_web_label)}</a>'
+            if safe_website
+            else ""
+        )
         body_html = f"""
 <main class="sig-stage" data-doc-type="email-signature" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
   <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 600px</div>
@@ -2845,7 +2853,7 @@ def render_planned_document_html(
         <div class="sig-links">
           <a href="mailto:{_esc(sender_email)}">{_esc(sender_email)}</a>
           <span>{_esc(sender_phone)}</span>
-          <a href="{_esc(sender_website)}">{_esc(clean_web_label)}</a>
+          {web_link_html}
         </div>
       </div>
     </div>

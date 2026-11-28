@@ -1277,7 +1277,10 @@ def build_brand_design_kit(
     if not base_dir.is_absolute():
         base_dir = PROJECT_ROOT / base_dir
 
-    kit_dir = base_dir / brand.brand_id
+    from src.security import resolve_contained_path, validate_safe_slug
+
+    safe_brand_id = validate_safe_slug(brand.brand_id, "brand_id")
+    kit_dir = resolve_contained_path(base_dir, safe_brand_id)
     kit_dir.mkdir(parents=True, exist_ok=True)
 
     # Guarantee crisp brand SVG logos exist on disk for fresh onboarding JSONs as well as curated brands

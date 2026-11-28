@@ -22,6 +22,8 @@ from typing import Any, TypeVar
 import httpx
 from pydantic import BaseModel
 
+from src.security import validate_model_name
+
 try:
     from dotenv import load_dotenv
 
@@ -178,12 +180,13 @@ def generate_structured(
     except Exception:
         pass
 
-    # 2. Direct REST call via httpx with tight timeout
+    # 2. Direct REST call via httpx with tight timeout (API key passed in header, never URL)
     for candidate in candidates:
         try:
+            safe_model = validate_model_name(candidate)
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{candidate}:generateContent?key={api_key}"
+                f"{safe_model}:generateContent"
             )
             payload = {
                 "systemInstruction": {
@@ -196,7 +199,11 @@ def generate_structured(
                 },
             }
             with httpx.Client(timeout=10.0) as client:
-                resp = client.post(url, json=payload)
+                resp = client.post(
+                    url,
+                    headers={"x-goog-api-key": api_key},
+                    json=payload,
+                )
                 resp.raise_for_status()
                 body = resp.json()
                 text = (

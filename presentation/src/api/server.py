@@ -14,13 +14,14 @@ Endpoints:
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -72,6 +73,17 @@ from src.design_tools.kit_builder import DEFAULT_KITS_DIR, build_brand_design_ki
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.models.presentation import SlideDeck, SlideLayoutType, ThemeVariant
 from src.renderers.html_deck import DEFAULT_OUTPUT_DIR, save_rendered_artifacts
+from src.security import (
+    build_security_headers,
+    get_cors_settings,
+    resolve_contained_path,
+    resolve_safe_brand_path,
+    validate_onboarding_base_url,
+    validate_safe_slug,
+    validate_session_id,
+)
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Markedown Agentic Engine API",
@@ -82,13 +94,37 @@ app = FastAPI(
     ),
 )
 
+_cors_origins, _cors_credentials = get_cors_settings()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_cors_origins,
+    allow_credentials=_cors_credentials,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Requested-With", "Accept"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers_middleware(request: Request, call_next: Any) -> Any:
+    """Attach OWASP security headers to every HTTP response."""
+    response = await call_next(request)
+    for header_name, header_val in build_security_headers(request.url.path).items():
+        response.headers.setdefault(header_name, header_val)
+    return response
+
+
+@app.exception_handler(ValueError)
+async def value_error_exception_handler(request: Request, exc: ValueError) -> JSONResponse:
+    """Return a clean 400 Bad Request for path/slug/URL validation errors without leaking internals."""
+    logger.warning("Validation error on %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(FileNotFoundError)
+async def file_not_found_exception_handler(request: Request, exc: FileNotFoundError) -> JSONResponse:
+    """Return a clean 404 Not Found without exposing server filesystem paths."""
+    logger.warning("Resource not found on %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=404, content={"detail": "Requested resource not found."})
 
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(DEFAULT_OUTPUT_DIR)), name="outputs")
@@ -238,7 +274,11 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
             saved_path = DEFAULT_BRAND_PATH
             sync_mode = "partial_patch"
     except Exception as exc:
-        raise HTTPException(status_code=422, detail=f"Invalid brand payload: {exc}") from exc
+        logger.warning("Brand sync validation failed: %s", exc)
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid brand payload. Verify schema fields and token formats.",
+        ) from exc
 
     prev_md = compile_design_md(prev_brand) if prev_brand else None
     design_kit = build_brand_design_kit(brand)
@@ -320,7 +360,9 @@ def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -
     wcag = audit_color_accessibility(brand)
 
     # Check if an existing DESIGN.md on disk differs
-    disk_md_path = DEFAULT_KITS_DIR / brand.brand_id / "DESIGN.md"
+    disk_md_path = resolve_contained_path(
+        DEFAULT_KITS_DIR, validate_safe_slug(brand.brand_id, "brand_id"), "DESIGN.md"
+    )
     prev_md = disk_md_path.read_text(encoding="utf-8") if disk_md_path.exists() else None
     diff_report = diff_design_md(prev_md, target_md, current_brand=brand)
 
@@ -406,28 +448,29 @@ def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[s
         if not ONBOARDING_EXAMPLE_BRAND_PATH.exists():
             raise HTTPException(
                 status_code=404,
-                detail=f"Onboarding example not found at {ONBOARDING_EXAMPLE_BRAND_PATH}",
+                detail="Onboarding example fixture is not available.",
             )
         raw_payload = json.loads(ONBOARDING_EXAMPLE_BRAND_PATH.read_text(encoding="utf-8"))
-        source_desc = str(ONBOARDING_EXAMPLE_BRAND_PATH)
+        source_desc = "onboarding_example"
     elif request.brand_path:
-        target = Path(request.brand_path)
-        if not target.exists():
-            raise HTTPException(status_code=404, detail=f"File not found: {target}")
+        target = resolve_safe_brand_path(request.brand_path)
         raw_payload = json.loads(target.read_text(encoding="utf-8"))
-        source_desc = str(target)
+        source_desc = target.name
     elif request.session_id:
-        url = f"{request.onboarding_url.rstrip('/')}/api/master-brand?sessionId={request.session_id}"
+        base_url = validate_onboarding_base_url(request.onboarding_url)
+        safe_session_id = validate_session_id(request.session_id)
+        endpoint_url = f"{base_url}/api/master-brand"
         try:
-            with httpx.Client(timeout=5.0) as client:
-                resp = client.get(url)
+            with httpx.Client(timeout=5.0, follow_redirects=False) as client:
+                resp = client.get(endpoint_url, params={"sessionId": safe_session_id})
                 resp.raise_for_status()
                 raw_payload = resp.json()
-                source_desc = url
+                source_desc = f"{base_url}/api/master-brand"
         except Exception as exc:
+            logger.warning("Onboarding session fetch failed for session '%s': %s", safe_session_id, exc)
             raise HTTPException(
                 status_code=502,
-                detail=f"Could not fetch session '{request.session_id}' from onboarding server at {url}: {exc}",
+                detail="Could not fetch onboarding session from the configured onboarding server.",
             ) from exc
     else:
         raise HTTPException(
@@ -525,9 +568,14 @@ def generate_presentation_endpoint(
     stream: bool = Query(default=False, description="Enable SSE streaming via query param"),
 ) -> Any:
     """Run the LangGraph presentation workflow (supports synchronous JSON and SSE streaming)."""
+    resolved_brand_path = (
+        str(resolve_safe_brand_path(request.brand_path))
+        if request.brand_path
+        else str(DEFAULT_BRAND_PATH)
+    )
     graph = build_presentation_graph()
     initial_state: PresentationState = {
-        "brand_path": request.brand_path or str(DEFAULT_BRAND_PATH),
+        "brand_path": resolved_brand_path,
         "user_prompt": request.prompt,
         "slide_count": request.slide_count,
         "enable_nano_banana": request.enable_nano_banana,
@@ -594,14 +642,15 @@ def generate_presentation_endpoint(
 
 def _load_target_deck(deck_id: str | None = None) -> tuple[SlideDeck, Path]:
     if deck_id:
-        candidate = DEFAULT_OUTPUT_DIR / deck_id / "deck.json"
+        safe_deck_id = validate_safe_slug(deck_id, "deck_id")
+        candidate = resolve_contained_path(DEFAULT_OUTPUT_DIR, safe_deck_id, "deck.json")
     else:
-        candidate = DEFAULT_OUTPUT_DIR / "latest_deck.json"
+        candidate = resolve_contained_path(DEFAULT_OUTPUT_DIR, "latest_deck.json")
 
     if not candidate.exists():
         raise HTTPException(
             status_code=404,
-            detail=f"Deck not found at {candidate}. Generate a presentation first.",
+            detail="Requested presentation deck not found. Generate a presentation first.",
         )
     raw = json.loads(candidate.read_text(encoding="utf-8"))
     return SlideDeck.model_validate(raw), candidate
@@ -613,19 +662,20 @@ def regenerate_slide_endpoint(
     request: RegenerateSlideRequest,
 ) -> dict[str, Any]:
     """Regenerate a single slide given user feedback, re-render, and re-lint against `DESIGN.md`."""
+    safe_slide_id = validate_safe_slug(slide_id, "slide_id")
     deck, _ = _load_target_deck(request.deck_id)
     brand = load_brand()
 
     target_idx: int | None = None
     for idx, s in enumerate(deck.slides):
-        if s.slide_id == slide_id:
+        if s.slide_id == safe_slide_id:
             target_idx = idx
             break
 
     if target_idx is None:
         raise HTTPException(
             status_code=404,
-            detail=f"Slide '{slide_id}' not found in deck '{deck.deck_id}'.",
+            detail=f"Slide '{safe_slide_id}' not found in deck '{deck.deck_id}'.",
         )
 
     updated_slide = regenerate_single_slide(
