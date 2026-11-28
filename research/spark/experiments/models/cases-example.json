@@ -1,0 +1,31 @@
+[
+  {
+    "name": "example-offer-p2",
+    "note": "The sample offer only: nothing on this page says which colour is which. The page uses the drifted blue.",
+    "pdf": "../../../../onboarding/data/examples/example-document.pdf",
+    "pages": [2],
+    "truth": {"primary": ["#2F6BFF"], "accent": ["#FFB000"], "background": ["#FFFFFF"], "text": ["#1F2933"]}
+  },
+  {
+    "name": "example-both-pages",
+    "note": "Brand basics plus offer. Two blues compete (the planted disagreement): either counts as primary here, the choice between them is the human's.",
+    "pdf": "../../../../onboarding/data/examples/example-document.pdf",
+    "pages": [1, 2],
+    "truth": {"primary": ["#0050D8", "#2F6BFF"], "accent": ["#FFB000"], "background": ["#FFFFFF"], "text": ["#1F2933"]}
+  },
+  {
+    "name": "telli-homepage",
+    "note": "Measured rows of the homepage only. Truth is the palette the brand hub declares. The declared accent orange is not on the homepage, so the right accent is none.",
+    "brand_file": "../../../../onboarding/local-examples/telli/output/brand-file.json",
+    "sources": ["telli.com"],
+    "truth": {"primary": ["#004FE1"], "accent": ["none"], "background": ["#FCFAF5"], "text": ["#252525"]}
+  },
+  {
+    "name": "telli-all-sources",
+    "note": "Measured rows of all six sources (brand hub pages with their own dark styling, homepage, two legal PDFs set in black). The orange accent appears only as a declared swatch, which is left out here, so accent is not scored.",
+    "brand_file": "../../../../onboarding/local-examples/telli/output/brand-file.json",
+    "sources": ["telli.com", "brand.telli.com/colors", "brand.telli.com/typography", "brand.telli.com/story",
+                "telli-terms-of-service-en.pdf", "telli-data-processing-agreement-en.pdf"],
+    "truth": {"primary": ["#004FE1"], "background": ["#FCFAF5"], "text": ["#252525", "#000000"]}
+  }
+]

@@ -1,0 +1,727 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://markedown.local/schema/master_brand.v2.schema.json",
+  "title": "Markedown master_brand.json v2",
+  "description": "Backward compatible with the v1 contract (repo README, 'Data Contract'): every v1 key is still present, flat, and read exactly as before. v2 adds (1) never-null flat values where a deterministic derivation exists, (2) a `tokens` tree in the W3C Design Tokens (DTCG) Format Module 2025.10 with provenance on every token, (3) optional blocks for modes, fonts, assets, style, voice, rules and a quality score. REQUIRED = the v1 keys + schema_version + tokens. Everything else is optional. Checks JSON Schema cannot express (aliases resolve, a mode's default is one of its contexts, the flat values equal the resolved tokens) are listed in research/spark/07-design-json-schema.md §2.6.",
+  "type": "object",
+  "required": ["schema_version", "brand_id", "source_url", "updated_at", "identity", "visuals", "learned_preferences", "tokens"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "const": "2.0" },
+    "brand_id": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "source_url": { "type": ["string", "null"], "description": "null when no website was entered. The generator turns null into https://example.com and links to it from the closing slide." },
+    "updated_at": { "type": "string", "format": "date-time" },
+
+    "identity": {
+      "description": "v1 block, unchanged. Stays null/[] when onboarding has no evidence: no deterministic derivation exists for text. The provenance of these values is in `voice`.",
+      "type": "object",
+      "required": ["name", "tagline", "mission", "target_audience", "tone_of_voice", "keywords"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "tagline": { "type": ["string", "null"] },
+        "mission": { "type": ["string", "null"] },
+        "target_audience": { "type": ["string", "null"] },
+        "tone_of_voice": { "type": "array", "items": { "type": "string" } },
+        "keywords": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "visuals": {
+      "description": "v1 block = the flat projection of `tokens` (default modes: theme light, medium screen). Read-only for onboarding's consumers in the sense that `tokens` is the source of truth; see the doc for how a dashboard patch to a flat key is taken back into `tokens`.",
+      "type": "object",
+      "required": ["colors", "typography", "assets", "layout_preferences"],
+      "properties": {
+        "colors": {
+          "type": "object",
+          "required": ["primary", "secondary", "accent", "background", "surface", "text_primary", "text_secondary"],
+          "properties": {
+            "primary": { "$ref": "#/$defs/hex" },
+            "secondary": { "$ref": "#/$defs/hex" },
+            "accent": { "$ref": "#/$defs/hex" },
+            "background": { "$ref": "#/$defs/hex" },
+            "surface": { "$ref": "#/$defs/hex" },
+            "text_primary": { "$ref": "#/$defs/hex" },
+            "text_secondary": { "$ref": "#/$defs/hex" },
+            "on_primary": { "$ref": "#/$defs/hex", "description": "v2 extra. Text colour on `primary`." },
+            "on_secondary": { "$ref": "#/$defs/hex" },
+            "on_accent": { "$ref": "#/$defs/hex" },
+            "surface_container": { "$ref": "#/$defs/hex" },
+            "outline": { "$ref": "#/$defs/hex" },
+            "outline_variant": { "$ref": "#/$defs/hex" },
+            "success": { "$ref": "#/$defs/hex" },
+            "warning": { "$ref": "#/$defs/hex" },
+            "error": { "$ref": "#/$defs/hex" },
+            "chart": { "type": "array", "items": { "$ref": "#/$defs/hex" }, "maxItems": 6, "description": "v2 extra. Chart series colours in order; also PPTX accent1-6." }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "required": ["heading_font", "body_font", "mono_font", "scale"],
+          "properties": {
+            "heading_font": { "type": "string", "minLength": 1, "description": "The brand's family name, even when it cannot be loaded. How to render it is in `stacks` and `font_css_url`." },
+            "body_font": { "type": "string", "minLength": 1 },
+            "mono_font": { "type": "string", "minLength": 1 },
+            "scale": {
+              "type": "object",
+              "required": ["h1", "h2", "body"],
+              "properties": {
+                "h1": { "$ref": "#/$defs/cssLength" },
+                "h2": { "$ref": "#/$defs/cssLength" },
+                "body": { "$ref": "#/$defs/cssLength" }
+              }
+            },
+            "display_font": { "type": ["string", "null"], "description": "v2 extra. Family of the top heading level when it differs from heading_font." },
+            "h1_font": { "type": "string", "description": "v2 extra. The family scale.h1 is actually declared for." },
+            "stacks": { "type": "object", "additionalProperties": { "type": "string" }, "description": "v2 extra. Ready-to-use CSS font-family values per role (display, heading, body, mono)." },
+            "weights": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 1000 } },
+            "line_heights": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 } },
+            "font_css_url": { "type": ["string", "null"], "description": "v2 extra. One stylesheet URL that loads every loadable family in the stacks. null when nothing needs loading." },
+            "slide_scale": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cssLength" }, "description": "v2 extra. Sizes for a 1280 x 720 px slide (x 0.75 = pt on a 960 x 540 pt PPTX slide)." }
+          }
+        },
+        "assets": {
+          "type": "object",
+          "required": ["logo_light", "logo_dark", "favicon", "hero_images", "generated_assets"],
+          "properties": {
+            "logo_light": { "type": ["string", "null"], "description": "Logo for light backgrounds. null = not found; never derived." },
+            "logo_dark": { "type": ["string", "null"] },
+            "favicon": { "type": ["string", "null"] },
+            "hero_images": { "type": "array", "items": { "type": "string" } },
+            "generated_assets": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "layout_preferences": {
+          "type": "object",
+          "required": ["border_radius", "style_archetype", "density"],
+          "properties": {
+            "border_radius": { "type": "string", "pattern": "^\\d+(\\.\\d+)?px$" },
+            "style_archetype": { "$ref": "#/$defs/archetype" },
+            "density": { "$ref": "#/$defs/density" }
+          }
+        }
+      }
+    },
+
+    "learned_preferences": {
+      "type": "object",
+      "required": ["presentation_rules", "visual_edit_rules"],
+      "properties": {
+        "presentation_rules": { "type": "array", "items": { "type": "string" }, "description": "Projection: `statement` of every rule with status confirmed whose scope covers presentations." },
+        "visual_edit_rules": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "onboarding": {
+      "description": "OPTIONAL. The v1 extension, kept because the generator reads it (summary, sector, document_plan, field_status, avoid, open_questions, sources, rule_set_version).",
+      "type": "object",
+      "properties": {
+        "open_questions": { "type": "integer", "minimum": 0, "description": "Must stay a number: the generator's loader types it as int." },
+        "field_status": { "type": "object", "additionalProperties": { "type": "string" } },
+        "avoid": {
+          "type": "object",
+          "properties": {
+            "colors": { "type": "array", "items": { "type": "string" } },
+            "fonts": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+
+    "tokens": {
+      "description": "REQUIRED. A DTCG 2025.10 token tree for the default modes (theme light, medium screen). Tier 1: color.brand.* (measured, named), color.ramp.*, font.weight.*, type.*, space.*, radius.*. Tier 2: color.role.*, color.chart.*, font.family.*. Tier 3: component.*. v2 adds two constraints on top of DTCG: every token states its own $type, and every token carries $extensions['app.markedown'].",
+      "allOf": [
+        { "$ref": "#/$defs/tokenGroup" },
+        {
+          "required": ["color", "font", "type"],
+          "properties": {
+            "color": {
+              "required": ["role"],
+              "properties": {
+                "role": { "required": ["primary", "on-primary", "background", "surface", "on-surface", "on-surface-variant"] }
+              }
+            },
+            "font": {
+              "required": ["family"],
+              "properties": { "family": { "required": ["heading", "body"] } }
+            },
+            "type": { "required": ["body"] }
+          }
+        }
+      ]
+    },
+
+    "modes": {
+      "description": "OPTIONAL. Overrides per mode. Shaped so that each entry becomes a DTCG Resolver Module 2025.10 `modifier` by wrapping every context in an array: { contexts: { light: [ {} ], dark: [ {...} ] }, default }. A context holds only the tokens that differ from `tokens`.",
+      "type": "object",
+      "properties": {
+        "theme": { "$ref": "#/$defs/mode" },
+        "medium": { "$ref": "#/$defs/mode" }
+      },
+      "additionalProperties": { "$ref": "#/$defs/mode" }
+    },
+
+    "fonts": {
+      "description": "OPTIONAL. One entry per family in tokens.font.family: what is needed to actually render it.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/font" }
+    },
+
+    "assets": {
+      "description": "OPTIONAL. The rich form of visuals.assets.",
+      "type": "object",
+      "required": ["logos"],
+      "properties": {
+        "logos": { "type": "array", "items": { "$ref": "#/$defs/logo" } },
+        "favicon": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/assetRef" }] },
+        "hero_images": { "type": "array", "items": { "$ref": "#/$defs/assetRef" } },
+        "generated_assets": { "type": "array", "items": { "$ref": "#/$defs/assetRef" } },
+        "imagery": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["status"],
+              "properties": {
+                "kind": { "type": "array", "items": { "enum": ["photo", "illustration", "3d", "icon", "screenshot", "data-graphic", "abstract"] } },
+                "descriptors": { "type": "array", "items": { "type": "string" }, "description": "Fixed-vocabulary style words a human confirmed (ONBOARDING_RULES B10.3)." },
+                "subjects": { "type": "array", "items": { "type": "string" } },
+                "treatment": { "type": ["string", "null"] },
+                "avoid": { "type": "array", "items": { "type": "string" } },
+                "status": { "$ref": "#/$defs/textStatus" },
+                "evidence": { "$ref": "#/$defs/evidenceIds" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "style": {
+      "description": "OPTIONAL. Provenance for visuals.layout_preferences.",
+      "type": "object",
+      "properties": {
+        "archetype": { "allOf": [{ "$ref": "#/$defs/statement" }, { "properties": { "value": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/archetype" }] } } }] },
+        "density": { "allOf": [{ "$ref": "#/$defs/statement" }, { "properties": { "value": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/density" }] } } }] }
+      },
+      "additionalProperties": false
+    },
+
+    "voice": {
+      "description": "OPTIONAL. The rich form of `identity`. Text is quoted from a source or confirmed by a human; a model may only write `boilerplate.about`.",
+      "type": "object",
+      "properties": {
+        "locale": { "$ref": "#/$defs/statement" },
+        "reference_sentence": { "$ref": "#/$defs/statement", "description": "One concrete reference the brand resembles (BUILD_PLAN §4 Brand.reference_sentence). Never a list of adjectives." },
+        "audience": { "$ref": "#/$defs/statement" },
+        "tone": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["adjective", "status"],
+            "properties": {
+              "adjective": { "type": "string", "minLength": 1 },
+              "rules_out": { "type": ["string", "null"], "description": "What the adjective excludes, e.g. 'direct, never blunt'." },
+              "quote": { "type": ["string", "null"], "description": "Verbatim from the source, original language." },
+              "source_name": { "type": ["string", "null"] },
+              "evidence": { "$ref": "#/$defs/evidenceIds" },
+              "status": { "$ref": "#/$defs/status" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "keywords": { "type": "array", "items": { "$ref": "#/$defs/statement" } },
+        "boilerplate": {
+          "type": "object",
+          "properties": {
+            "tagline": { "$ref": "#/$defs/statement" },
+            "mission": { "$ref": "#/$defs/statement" },
+            "vision": { "$ref": "#/$defs/statement" },
+            "about": { "$ref": "#/$defs/statement" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/statement" }
+        },
+        "legal_lines": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/statement" },
+              { "required": ["kind"], "properties": { "kind": { "enum": ["company_footer", "copyright", "disclaimer", "trademark", "confidentiality", "other"] }, "scope": { "$ref": "#/$defs/scope" } } }
+            ]
+          }
+        },
+        "banned_terms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["term", "status"],
+            "properties": {
+              "term": { "type": "string" },
+              "instead": { "type": ["string", "null"] },
+              "quote": { "type": ["string", "null"] },
+              "status": { "$ref": "#/$defs/status" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "rules": {
+      "description": "OPTIONAL. Machine-checkable do/don't. Field names follow onboarding/src/lib/types.ts `Rule` and BUILD_PLAN §4; `check.type` follows the exact-check catalogue in BUILD_PLAN §8. A checker enforces a rule when status = confirmed, or when source is computed or law.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    },
+
+    "derivation_rules": {
+      "description": "OPTIONAL. id -> one sentence, for every rule id used in a provenance block of this file.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+
+    "quality": { "$ref": "#/$defs/quality" },
+
+    "evidence_ref": {
+      "description": "OPTIONAL. Where the evidence ids point (the full brand file).",
+      "type": "object",
+      "properties": {
+        "file": { "type": "string" },
+        "schema": { "type": "string" },
+        "id_prefix": { "type": "string" },
+        "rows": { "type": "integer" }
+      }
+    }
+  },
+
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "#RRGGBB. Never null in v2. The generator rejects anything else (ValueError in ColorPalette)." },
+    "cssLength": { "type": "string", "pattern": "^\\d+(\\.\\d+)?(px|rem)$", "description": "px or rem. pt and mm are converted at 96 dpi (1 pt = 1.3333 px) and the original is kept in the token's $extensions.original." },
+    "archetype": { "enum": ["minimal-technical", "corporate-modern", "bold-editorial", "warm-human", "playful", "luxury-classic"] },
+    "density": { "enum": ["compact", "balanced", "spacious"] },
+    "status": {
+      "description": "How a value got here. confirmed: a human chose it. declared: a source states it in writing. measured: code measured it in the sources. derived: computed from other values by a named rule. defaulted: no brand evidence at all; a fixed fallback.",
+      "enum": ["confirmed", "declared", "measured", "derived", "defaulted"]
+    },
+    "textStatus": { "enum": ["confirmed", "declared", "measured", "derived", "defaulted", "not_found"] },
+    "evidenceIds": { "type": "array", "items": { "type": "string", "pattern": "^ev_[0-9A-Za-z_]+$" } },
+    "tokenPath": { "type": "string", "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$" },
+    "alias": { "type": "string", "pattern": "^\\{[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\}$", "description": "DTCG curly-brace reference to a whole token." },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "doc_types": { "type": "array", "items": { "type": "string" }, "description": "Document-plan ids, or \"*\"." },
+        "medium": { "type": "array", "items": { "type": "string" }, "description": "screen, print, pdf, pptx, html, or \"*\"." },
+        "sections": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+
+    "provenance": {
+      "description": "$extensions['app.markedown'] on a token. Required on every token.",
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "$ref": "#/$defs/status" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Share of the weighted evidence before a human answer, Bayes posterior after. Omitted on derived tokens (read the inputs)." },
+        "evidence": { "$ref": "#/$defs/evidenceIds" },
+        "sources": { "type": "integer", "minimum": 0, "description": "Independent sources behind the value." },
+        "source_name": { "type": "string" },
+        "name": { "type": "string", "description": "The brand's own name for the value, e.g. 'Hero blue'." },
+        "v1_path": { "type": "string", "description": "Path of the same token in brand-file.json." },
+        "rule": { "type": "string", "description": "Derivation rule id; a key of `derivation_rules`." },
+        "from": { "type": "array", "items": { "$ref": "#/$defs/tokenPath" }, "description": "Token paths the derivation read." },
+        "params": { "type": "object" },
+        "role_assumed": { "type": "boolean", "description": "The value is a brand fact, its role is a guess." },
+        "needs_confirmation": { "type": "boolean", "description": "Should become an A/B question." },
+        "flexible": { "type": "boolean", "description": "The owner said both candidates are fine." },
+        "alternatives": { "type": "array" },
+        "confirmed_by": { "type": "string" },
+        "confirmed_at": { "type": "string", "format": "date-time" },
+        "original": { "type": "object", "description": "The value before unit conversion, e.g. {value: 11, unit: 'pt'}." },
+        "print": {
+          "type": "object",
+          "description": "Print values next to the sRGB $value. Only from a source that states them; never converted from sRGB.",
+          "properties": {
+            "cmyk": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 4, "maxItems": 4 },
+            "spot": { "type": "string", "description": "e.g. 'PANTONE 2728 C', 'HKS 43', 'RAL 5002'." },
+            "status": { "$ref": "#/$defs/status" },
+            "evidence": { "$ref": "#/$defs/evidenceIds" }
+          },
+          "additionalProperties": false
+        },
+        "contrast": {
+          "type": "object",
+          "required": ["against", "wcag"],
+          "properties": {
+            "against": { "$ref": "#/$defs/tokenPath" },
+            "wcag": { "type": "number", "minimum": 1, "maximum": 21, "description": "Rounded for display only; pass flags come from the unrounded ratio." },
+            "apca_lc": { "type": "number", "description": "Informative." },
+            "passes_4_5": { "type": "boolean" },
+            "passes_3": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "defaulted_fields": { "type": "array", "items": { "type": "string" }, "description": "Sub-properties of a composite value that have no evidence." },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "status": { "enum": ["derived", "defaulted"] } } }, "then": { "required": ["rule"] } }
+      ]
+    },
+
+    "colorValue": {
+      "type": "object",
+      "required": ["colorSpace", "components"],
+      "properties": {
+        "colorSpace": { "enum": ["srgb", "srgb-linear", "hsl", "hwb", "lab", "lch", "oklab", "oklch", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz-d65", "xyz-d50"] },
+        "components": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "oneOf": [{ "type": "number" }, { "const": "none" }] } },
+        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hex": { "$ref": "#/$defs/hex" }
+      },
+      "additionalProperties": false
+    },
+    "dimensionValue": {
+      "type": "object",
+      "required": ["value", "unit"],
+      "properties": { "value": { "type": "number" }, "unit": { "enum": ["px", "rem"] } },
+      "additionalProperties": false
+    },
+    "fontFamilyValue": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      ]
+    },
+    "fontWeightValue": {
+      "oneOf": [
+        { "type": "number", "minimum": 1, "maximum": 1000 },
+        { "enum": ["thin", "hairline", "extra-light", "ultra-light", "light", "normal", "regular", "book", "medium", "semi-bold", "demi-bold", "bold", "extra-bold", "ultra-bold", "black", "heavy", "extra-black", "ultra-black"] }
+      ]
+    },
+    "typographyValue": {
+      "type": "object",
+      "required": ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight"],
+      "properties": {
+        "fontFamily": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "array", "minItems": 1, "items": { "type": "string" } }, { "type": "string", "pattern": "^[^{]" }] },
+        "fontSize": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "fontWeight": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "number", "minimum": 1, "maximum": 1000 }] },
+        "letterSpacing": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "lineHeight": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "number", "exclusiveMinimum": 0 }], "description": "Multiplier of fontSize." }
+      },
+      "additionalProperties": false
+    },
+    "borderValue": {
+      "type": "object",
+      "required": ["color", "width", "style"],
+      "properties": {
+        "color": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/colorValue" }] },
+        "width": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "style": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "enum": ["solid", "dashed", "dotted", "double", "groove", "ridge", "outset", "inset"] }, { "type": "object" }] }
+      },
+      "additionalProperties": false
+    },
+    "shadowLayer": {
+      "type": "object",
+      "required": ["color", "offsetX", "offsetY", "blur", "spread"],
+      "properties": {
+        "color": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/colorValue" }] },
+        "offsetX": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "offsetY": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "blur": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "spread": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] },
+        "inset": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "gradientStop": {
+      "type": "object",
+      "required": ["color", "position"],
+      "properties": {
+        "color": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/colorValue" }] },
+        "position": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "number", "minimum": 0, "maximum": 1 }] }
+      },
+      "additionalProperties": false
+    },
+
+    "token": {
+      "description": "A DTCG token. v2 requires $type on the token itself (DTCG also allows inheriting it from a group) and the provenance extension.",
+      "type": "object",
+      "required": ["$type", "$value", "$extensions"],
+      "properties": {
+        "$type": { "enum": ["color", "dimension", "fontFamily", "fontWeight", "number", "duration", "cubicBezier", "typography", "border", "shadow", "gradient", "strokeStyle", "transition"] },
+        "$value": {},
+        "$description": { "type": "string" },
+        "$deprecated": { "type": ["boolean", "string"] },
+        "$extensions": {
+          "type": "object",
+          "required": ["app.markedown"],
+          "properties": { "app.markedown": { "$ref": "#/$defs/provenance" } }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "$type": { "const": "color" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/colorValue" }] } } } },
+        { "if": { "properties": { "$type": { "const": "dimension" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimensionValue" }] } } } },
+        { "if": { "properties": { "$type": { "const": "fontFamily" } } }, "then": { "properties": { "$value": { "$ref": "#/$defs/fontFamilyValue" } } } },
+        { "if": { "properties": { "$type": { "const": "fontWeight" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/fontWeightValue" }] } } } },
+        { "if": { "properties": { "$type": { "const": "number" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "number" }] } } } },
+        { "if": { "properties": { "$type": { "const": "typography" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/typographyValue" }] } } } },
+        { "if": { "properties": { "$type": { "const": "border" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/borderValue" }] } } } },
+        { "if": { "properties": { "$type": { "const": "shadow" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/shadowLayer" }, { "type": "array", "items": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/shadowLayer" }] } }] } } } },
+        { "if": { "properties": { "$type": { "const": "gradient" } } }, "then": { "properties": { "$value": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "type": "array", "items": { "oneOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/gradientStop" }] } }] } } } }
+      ]
+    },
+    "tokenGroup": {
+      "description": "A DTCG group: an object without $value. Names must not start with $ or contain { } .",
+      "type": "object",
+      "properties": {
+        "$type": { "type": "string" },
+        "$description": { "type": "string" },
+        "$deprecated": { "type": ["boolean", "string"] },
+        "$extensions": { "type": "object" }
+      },
+      "patternProperties": {
+        "^[^${}.][^{}.]*$": { "$ref": "#/$defs/node" }
+      },
+      "additionalProperties": false
+    },
+    "node": {
+      "if": { "type": "object", "required": ["$value"] },
+      "then": { "$ref": "#/$defs/token" },
+      "else": { "$ref": "#/$defs/tokenGroup" }
+    },
+
+    "mode": {
+      "type": "object",
+      "required": ["default", "contexts"],
+      "properties": {
+        "default": { "type": "string", "description": "Must be a key of contexts (checked in code)." },
+        "description": { "type": "string" },
+        "contexts": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/tokenGroup" } }
+      },
+      "additionalProperties": false
+    },
+
+    "fontSource": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["google", "file", "url", "system", "unknown"] },
+        "family": { "type": "string", "description": "Google Fonts family name when kind = google." },
+        "url": { "type": ["string", "null"], "description": "Stylesheet URL (google, url) or path of the uploaded file (file)." },
+        "sha256": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "font": {
+      "type": "object",
+      "required": ["family", "roles", "status", "weights", "source", "licence", "stack"],
+      "properties": {
+        "family": { "type": "string", "minLength": 1 },
+        "roles": { "type": "array", "minItems": 1, "items": { "enum": ["display", "heading", "body", "mono"] } },
+        "status": { "$ref": "#/$defs/status" },
+        "class": { "enum": ["sans-serif", "serif", "monospace", "cursive", "unknown"], "description": "CSS generic family; last entry of the stack." },
+        "class_status": { "$ref": "#/$defs/status" },
+        "weights": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 1000 }, "description": "Weights the sources show or declare. Never request others." },
+        "italic": { "type": "boolean" },
+        "source": { "$ref": "#/$defs/fontSource" },
+        "licence": { "enum": ["unknown", "open", "licensed", "not-licensed", "system"], "description": "unknown: do not embed or ship the files; use the substitute. open: OFL/Apache, free to load. licensed: the owner confirmed a licence that covers this use." },
+        "substitute": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["family", "status", "source"],
+              "properties": {
+                "family": { "type": "string" },
+                "status": { "$ref": "#/$defs/status" },
+                "rule": { "type": "string" },
+                "needs_confirmation": { "type": "boolean" },
+                "source": { "$ref": "#/$defs/fontSource" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "stack": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Ordered CSS fallback list: brand family, substitute, generic. Equals tokens.font.family.<role>.$value." },
+        "evidence": { "$ref": "#/$defs/evidenceIds" },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "assetRef": {
+      "type": "object",
+      "required": ["url", "status"],
+      "properties": {
+        "url": { "type": "string" },
+        "sha256": { "type": "string" },
+        "status": { "$ref": "#/$defs/status" },
+        "approved": { "type": "boolean" },
+        "license_verified": { "type": "boolean" },
+        "evidence": { "$ref": "#/$defs/evidenceIds" }
+      },
+      "additionalProperties": false
+    },
+    "logo": {
+      "type": "object",
+      "required": ["id", "variant", "for_background", "format", "url", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "variant": { "enum": ["lockup", "wordmark", "mark", "mono"], "description": "lockup = mark + wordmark." },
+        "for_background": { "enum": ["light", "dark", "any"], "description": "light -> visuals.assets.logo_light, dark -> logo_dark." },
+        "format": { "enum": ["svg", "png", "webp", "jpg", "pdf"] },
+        "url": { "type": "string" },
+        "sha256": { "type": "string" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "clear_space": {
+          "type": "object",
+          "required": ["unit", "multiple"],
+          "properties": { "unit": { "enum": ["logo-height", "mark-height", "x-height", "px", "mm"] }, "multiple": { "type": "number", "minimum": 0 }, "status": { "$ref": "#/$defs/status" } },
+          "additionalProperties": false
+        },
+        "min_size": {
+          "type": "object",
+          "properties": { "px": { "type": "number" }, "mm": { "type": "number" }, "status": { "$ref": "#/$defs/status" } },
+          "additionalProperties": false
+        },
+        "allowed_backgrounds": { "type": "array", "items": { "oneOf": [{ "$ref": "#/$defs/tokenPath" }, { "$ref": "#/$defs/hex" }] } },
+        "status": { "$ref": "#/$defs/status" },
+        "approved": { "type": "boolean", "description": "Only approved assets are served to a generator." },
+        "license_verified": { "type": "boolean" },
+        "evidence": { "$ref": "#/$defs/evidenceIds" }
+      },
+      "additionalProperties": false
+    },
+
+    "statement": {
+      "description": "A text value with its provenance.",
+      "type": "object",
+      "required": ["value", "status"],
+      "properties": {
+        "value": { "type": ["string", "null"] },
+        "status": { "$ref": "#/$defs/textStatus" },
+        "quote": { "type": "string", "description": "Verbatim from the source." },
+        "source_name": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidenceIds" },
+        "rule": { "type": "string" },
+        "needs_confirmation": { "type": "boolean" },
+        "note": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "not_found" } } }, "then": { "properties": { "value": { "type": "null" } } }, "else": { "properties": { "value": { "type": "string" } } } },
+        { "if": { "properties": { "status": { "enum": ["derived", "defaulted"] } } }, "then": { "required": ["rule"] } }
+      ]
+    },
+
+    "rule": {
+      "type": "object",
+      "required": ["id", "statement", "rationale", "scope", "severity", "check", "status", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "statement": { "type": "string", "description": "<= 25 words, one attribute, quantified." },
+        "rationale": { "type": "string", "minLength": 1 },
+        "scope": { "$ref": "#/$defs/scope" },
+        "severity": { "enum": ["blocking", "warning", "advisory"] },
+        "check": {
+          "type": "object",
+          "required": ["kind", "type", "params"],
+          "properties": {
+            "kind": { "enum": ["exact", "judge", "human_first"] },
+            "type": {
+              "description": "params per type: color_equals {token, expected, banned[], tolerance_de00}; palette_only {tokens[], tolerance_de00}; color_role_forbidden {token, as: text|fill}; contrast_min {foreground, background, min}; font_family {token, expected, banned[]}; font_weight_in {token, allowed[]}; font_size_min {role, min_px}; logo {asset_id, min_px, clear_space}; banned_terms {terms[]}; required_strings {strings[]}; heading_case {case}; sentence_length_max {words}; max_items {selector, max}; max_words {selector, max}; theme_required {slide, theme}; judge_prompt {prompt}.",
+              "enum": ["color_equals", "palette_only", "color_role_forbidden", "contrast_min", "font_family", "font_weight_in", "font_size_min", "logo", "banned_terms", "required_strings", "heading_case", "sentence_length_max", "max_items", "max_words", "theme_required", "judge_prompt"]
+            },
+            "params": { "type": "object" },
+            "catalogue": { "type": ["string", "null"], "description": "Id in BUILD_PLAN §8, e.g. C1, C3, C6a, C8, C16." }
+          },
+          "additionalProperties": false
+        },
+        "status": { "enum": ["candidate", "confirmed", "flexible", "rejected", "deprecated"] },
+        "source": { "enum": ["extraction", "onboarding", "review", "agent_proposal", "manual", "computed", "law", "generator_default"] },
+        "version": { "type": "integer", "minimum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "confirmed_by": { "type": ["string", "null"] },
+        "confirmed_at": { "type": ["string", "null"] },
+        "evidence": { "$ref": "#/$defs/evidenceIds" },
+        "exemplars": {
+          "type": "object",
+          "properties": {
+            "good": { "type": "array", "items": { "$ref": "#/$defs/exemplar" } },
+            "bad": { "type": "array", "items": { "$ref": "#/$defs/exemplar" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exemplar": {
+      "type": "object",
+      "required": ["content", "why"],
+      "properties": { "content": { "type": "string" }, "why": { "type": "string" } },
+      "additionalProperties": false
+    },
+
+    "quality": {
+      "description": "OPTIONAL. Computed on every write; see the doc §5 for the definition.",
+      "type": "object",
+      "required": ["score", "coverage", "trust", "contrast", "consistency", "next_actions"],
+      "properties": {
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "grade": { "enum": ["A", "B", "C", "D"] },
+        "renderable": { "type": "boolean", "description": "Hard gate: every weight-3 slot has a brand value (not defaulted, not missing)." },
+        "formula": { "type": "string" },
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "trust": { "type": "number", "minimum": 0, "maximum": 1 },
+        "contrast": { "type": "number", "minimum": 0, "maximum": 1 },
+        "consistency": { "type": "number", "minimum": 0, "maximum": 1 },
+        "tokens": { "type": "object" },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "weight", "status"],
+            "properties": { "id": { "type": "string" }, "weight": { "type": "integer", "minimum": 1, "maximum": 3 }, "status": { "$ref": "#/$defs/textStatus" } },
+            "additionalProperties": false
+          }
+        },
+        "contrast_pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["foreground", "background", "wcag", "min", "pass"],
+            "properties": {
+              "foreground": { "type": "string" }, "background": { "type": "string" }, "theme": { "type": "string" },
+              "fg_hex": { "$ref": "#/$defs/hex" }, "bg_hex": { "$ref": "#/$defs/hex" },
+              "wcag": { "type": "number" }, "apca_lc": { "type": "number" }, "min": { "type": "number" }, "pass": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "consistency_checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "pass"],
+            "properties": { "id": { "type": "string" }, "pass": { "type": "boolean" }, "detail": { "type": "string" } },
+            "additionalProperties": false
+          }
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slot", "ask", "gain_points"],
+            "properties": { "slot": { "type": "string" }, "ask": { "type": "string" }, "status": { "$ref": "#/$defs/textStatus" }, "gain_points": { "type": "number", "minimum": 0 } },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
