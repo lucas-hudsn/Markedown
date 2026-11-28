@@ -57,6 +57,8 @@ export function assetUrl(v: unknown): string | null {
   }
 }
 
+/** A score between 0 and 1, as Firecrawl sends it, or null. */
+const score = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? round(v) : null);
 const share = (found: unknown[]) => round(found.filter((v) => v !== null && v !== undefined).length / found.length);
 
 /**
@@ -112,9 +114,16 @@ export function normalizeBranding(raw: RawBranding): BrandDraft {
     semantic: { success: hex(c.success), warning: hex(c.warning), error: hex(c.error), link: hex(c.link) },
   };
 
-  const fonts = Array.isArray(b.fonts) ? b.fonts.map(fontName).filter((f): f is string => !!f) : [];
-  const bodyFont = fontName(families.primary) ?? fontName(families.body) ?? fontName(stacks.body) ?? fontName(stacks.primary) ?? fonts[0] ?? null;
-  const detectedHeading = fontName(families.heading) ?? fontName(stacks.heading);
+  // real answers list each font with a role ("body", "heading", "monospace"); the docs show the family only
+  const listed = (Array.isArray(b.fonts) ? b.fonts : []).flatMap((f) => {
+    const name = fontName(f);
+    return name ? [{ family: name, role: isObject(f) ? (text(f.role)?.toLowerCase() ?? "") : "" }] : [];
+  });
+  const byRole = (role: RegExp) => listed.find((f) => role.test(f.role))?.family ?? null;
+  const MONO = /mono|code/;
+  const bodyFont =
+    fontName(families.primary) ?? fontName(families.body) ?? fontName(stacks.body) ?? fontName(stacks.paragraph) ?? fontName(stacks.primary) ?? byRole(/body|paragraph|primary|text/) ?? listed.find((f) => !MONO.test(f.role))?.family ?? null;
+  const detectedHeading = fontName(families.heading) ?? fontName(stacks.heading) ?? byRole(/heading|display|title/);
   const scale: Record<string, number> = {};
   for (const [key, value] of Object.entries(sizes)) {
     const n = px(value);
@@ -123,7 +132,7 @@ export function normalizeBranding(raw: RawBranding): BrandDraft {
   const typography: BrandDraft["typography"] = {
     headingFont: detectedHeading ?? bodyFont,
     bodyFont,
-    monoFont: fontName(families.code) ?? fontName(families.mono) ?? fontName(stacks.code),
+    monoFont: fontName(families.code) ?? fontName(families.mono) ?? fontName(stacks.code) ?? fontName(stacks.mono) ?? byRole(MONO),
     headingFromBody: !detectedHeading && !!bodyFont,
     scale,
     weights: { light: weight(weights.light), regular: weight(weights.regular), medium: weight(weights.medium), bold: weight(weights.bold) },
@@ -168,6 +177,7 @@ export function normalizeBranding(raw: RawBranding): BrandDraft {
       provider: "firecrawl",
       brandName: text(b.brandName, 120) ?? text(meta.ogSiteName, 120),
       mock: raw.mock,
+      providerConfidence: Object.keys(obj(b.confidence)).length ? { overall: score(obj(b.confidence).overall), colors: score(obj(b.confidence).colors), buttons: score(obj(b.confidence).buttons) } : null,
       confidence: {
         colors: share([colors.primary, colors.secondary, colors.accent, colors.background, colors.text, colors.textMuted]),
         typography: share([detectedHeading, bodyFont, Object.keys(scale).length ? 1 : null, Object.values(typography.weights).some((w) => w !== null) ? 1 : null]),

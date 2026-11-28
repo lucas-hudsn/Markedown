@@ -122,6 +122,59 @@ test("dark fixture: light text on a dark page, fallbacks for logo and heading fo
   assert.deepEqual(d.warnings.map((w) => w.pair), ["button-text-on-primary"]);
 });
 
+test("recorded fixture: a real answer for firecrawl.dev maps cleanly", async () => {
+  const raw = await load("www.firecrawl.dev");
+  assert.equal(raw.fixture, "firecrawl.dev.json"); // a fixture named after the domain wins over the samples
+  const d = normalizeBranding(raw);
+
+  assert.equal(d.colorScheme, "light");
+  assert.deepEqual(d.colors, {
+    primary: "#FF4C00",
+    secondary: "#F9C2AB",
+    accent: "#FF4D00",
+    background: "#F9F9F9",
+    surface: null, // the input's background is "transparent": no colour
+    text: "#262626",
+    textMuted: null, // this answer has no textSecondary
+    onPrimary: "#FFFFFF",
+    semantic: { success: null, warning: null, error: null, link: "#FF4D00" },
+  });
+  // real answers give each font a role; "Geist Mono" is only found through role "monospace"
+  assert.deepEqual(d.typography, {
+    headingFont: "Suisse",
+    bodyFont: "Suisse",
+    monoFont: "Geist Mono",
+    headingFromBody: false,
+    scale: { h1: 52, h2: 52, body: 16 },
+    weights: { light: null, regular: null, medium: null, bold: null }, // no fontWeights in this answer
+  });
+  assert.deepEqual(d.spacing, { baseUnit: 4, radius: 6 });
+  assert.equal(d.assets.logoSource, "logo");
+  assert.match(d.assets.logoUrl ?? "", /^data:image\/svg\+xml;utf8,%3Csvg/); // the logo comes inline, not as a link
+  assert.match(d.assets.faviconUrl ?? "", /^https:\/\/www\.firecrawl\.dev\//);
+  assert.match(d.assets.ogImageUrl ?? "", /^https:\/\/www\.firecrawl\.dev\//);
+  assert.match(d.assets.screenshotUrl ?? "", /^https:\/\/storage\.googleapis\.com\//);
+  assert.deepEqual(d.voice, { tone: "modern", energy: "medium", audience: "developers" });
+  assert.equal(d.meta.brandName, "Firecrawl");
+  // Firecrawl's own scores are kept next to our coverage count
+  assert.deepEqual(d.meta.providerConfidence, { overall: 0.94, colors: 0.88, buttons: 1 });
+  assert.deepEqual(d.meta.confidence, { colors: 0.83, typography: 0.75, spacing: 1, assets: 1, voice: 1 });
+  // white on Firecrawl's own orange button is 3.34:1
+  assert.deepEqual(d.warnings.map((w) => [w.pair, w.ratio]), [["button-text-on-primary", 3.34]]);
+  assert.equal(raw.metadata.creditsUsed, 1);
+});
+
+test("font roles: a family listed only in `fonts` is placed by its role", () => {
+  const raw = (fonts: unknown[]): RawBranding => ({ requestedUrl: "https://x.example/", fetchedAt: new Date().toISOString(), mock: true, branding: { fonts }, screenshot: null, metadata: {}, markdown: null, warning: null });
+  const t = normalizeBranding(raw([{ family: "JetBrains Mono", role: "monospace" }, { family: "Recoleta", role: "heading" }, { family: "Inter", role: "body" }])).typography;
+  assert.deepEqual([t.headingFont, t.bodyFont, t.monoFont, t.headingFromBody], ["Recoleta", "Inter", "JetBrains Mono", false]);
+  // a mono font is never taken for the body font just because it is listed first
+  const mono = normalizeBranding(raw([{ family: "Geist Mono", role: "monospace" }, { family: "Geist" }])).typography;
+  assert.deepEqual([mono.bodyFont, mono.monoFont], ["Geist", "Geist Mono"]);
+  assert.equal(normalizeBranding(raw([{ family: "Geist Mono", role: "code" }])).typography.bodyFont, null);
+  assert.equal(normalizeBranding(raw([])).meta.providerConfidence, null);
+});
+
 test("logo fallback order: logo, images.logo, favicon, og image", () => {
   const raw = (branding: RawBranding["branding"], metadata: Record<string, unknown> = {}): RawBranding => ({ requestedUrl: "https://x.example/", fetchedAt: new Date().toISOString(), mock: true, branding, screenshot: null, metadata, markdown: null, warning: null });
   const images = { logo: "https://x.example/l.svg", favicon: "https://x.example/f.ico", ogImage: "https://x.example/o.png" };

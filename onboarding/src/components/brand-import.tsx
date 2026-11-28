@@ -302,7 +302,9 @@ function Review(props: {
     <div className="bi-review">
       <p className="sub first">
         Read from <b>{host}</b>
-        {s?.from_cache ? ` · stored copy from ${day(s.cached_at)}, no credit used` : ""}. Check each value and change what is wrong. Empty fields were not found on the page.
+        {s?.from_cache ? ` · stored copy from ${day(s.cached_at)}, no credit used` : ""}.
+        {typeof brand.meta.providerConfidence?.overall === "number" ? ` Firecrawl rates its own reading at ${Math.round(brand.meta.providerConfidence.overall * 100)} %.` : ""} Check each value and change what is wrong. Empty fields were not found
+        on the page.
       </p>
       {props.sample && (
         <p className="note">

@@ -26,6 +26,10 @@ export type FirecrawlBranding = {
   layout?: Record<string, unknown>;
   tone?: Record<string, unknown>;
   personality?: Record<string, unknown>;
+  /** Not in the docs or the SDK type, but in real answers: { buttons, colors, overall }, each 0..1. */
+  confidence?: Record<string, unknown>;
+  /** Also only in real answers: { framework: "tailwind", componentLibrary }. Kept in the raw payload, not used. */
+  designSystem?: Record<string, unknown>;
   [key: string]: unknown;
 };
 
@@ -129,7 +133,9 @@ export type BrandDraft = {
     provider: "firecrawl";
     brandName: string | null;
     mock: boolean;
-    /** 0..1 per section: the share of that section's fields that were detected. Firecrawl sends no score of its own. */
+    /** Firecrawl's own scores (0..1), when the answer carries them. Missing on drafts stored before 28 Nov 2026. */
+    providerConfidence?: { overall: number | null; colors: number | null; buttons: number | null } | null;
+    /** 0..1 per section: the share of that section's fields that were detected (our own count, not Firecrawl's score). */
     confidence: { colors: number; typography: number; spacing: number; assets: number; voice: number };
   };
 };

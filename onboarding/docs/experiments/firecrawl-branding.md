@@ -1,8 +1,9 @@
 # Experiment: brand import from a website (Firecrawl `branding`)
 
 Status: experiment, behind `FEATURE_BRAND_IMPORT`. Built on the `onboarding` branch, inside `onboarding/` only.
-Not yet run against the real Firecrawl API: no key was available while it was built, so everything below was checked
-in mock mode and against the live documentation.
+Run once against the real Firecrawl API on 28 Nov 2026: `https://firecrawl.dev`, through the app's own client,
+6.8 s, 1 credit. That answer is kept as `fixtures/branding/firecrawl.dev.json`. Everything else was checked in mock
+mode and against the live documentation.
 
 ## What was built
 
@@ -22,7 +23,7 @@ editable draft. "Looks right, save" stores a brand profile (`version: 1`, `sourc
 | W3C design tokens and CSS variables | `src/lib/brandImport/tokens.ts` |
 | API | `src/app/api/brand-import/**`, `src/app/api/brand/[id]/tokens` |
 | The card | `src/components/brand-import.tsx`, styles at the end of `src/app/globals.css` |
-| Fixtures | `fixtures/branding/{complete,sparse,dark}.json` |
+| Fixtures | `fixtures/branding/{complete,sparse,dark}.json` (hand-written), `firecrawl.dev.json` (a real answer) |
 | Tests | `tests/brand-import/*.test.ts`, `tests/setup.mjs` |
 
 Edits to existing files are small and marked with "experiment (FEATURE_BRAND_IMPORT)": `src/app/page.tsx` (renders the
@@ -37,7 +38,7 @@ feature answers 404. The `Session` type and `master_brand.json` are untouched.
 
 ```bash
 cd onboarding
-npm test          # 57 tests, no network, no key
+npm test          # 59 tests, no network, no key
 npm run dev       # http://localhost:3100
 ```
 
@@ -57,12 +58,19 @@ Mock mode: any address gives the complete sample. A host with `dark` in its name
 `timeout.example`, `no-credits.example`, `rate-limited.example`, `unknown.example`. A fixture named after a domain
 (`fixtures/branding/firecrawl.dev.json`) wins for that domain.
 
-Real mode: set the key and `FIRECRAWL_MOCK=false`. To record one real answer as a fixture (about one credit):
+Real mode: set the key and `FIRECRAWL_MOCK=false`. To read one site through the app's own client and keep the
+answer as a fixture (one credit; the flag and the mock setting do not matter for this):
 
 ```bash
 npm run brand:record                        # https://firecrawl.dev
 npm run brand:record -- https://telli.com   # another site
+npm run brand:record -- telli.com --fresh   # read again although a copy from the last 7 days is stored
 ```
+
+The script prints what the answer became in our tokens. It also fills the 7-day cache, so importing the same site
+in the app afterwards costs nothing. The fixture it writes is trimmed for the repository: `data.branding` is
+untouched, the screenshot link loses its signature, `metadata` keeps only the keys this feature reads, and
+`markdown` is cut to its first lines.
 
 Export for agents, once a profile is saved (the links are on the card):
 `GET /api/brand/<id>/tokens` (W3C design tokens) and `GET /api/brand/<id>/tokens?format=css` (CSS variables).
@@ -93,7 +101,9 @@ An uploaded logo goes to `.data/uploads/<sessionId>/brand-logo.<ext>`.
   the body font, and the card says so.
 - Contrast: text on background, and button text on the primary colour, against 4.5:1. Pairs below it are flagged
   on the card. Nothing is changed for the owner.
-- `meta.confidence` is the share of a section's fields that were detected. Firecrawl sends no score of its own.
+- `meta.confidence` is our own count: the share of a section's fields that were detected. Firecrawl's own scores
+  (`confidence.overall`, `.colors`, `.buttons` in real answers) are kept next to it as `meta.providerConfidence`,
+  and the card shows the overall one.
 - "Re-import" skips our cache and asks Firecrawl for a fresh read (`maxAge: 0`).
 
 ## Differences between the task text and the live reference / SDK types
@@ -111,7 +121,7 @@ and the SDK's `BrandingProfile` (`apps/js-sdk/firecrawl/src/v2/types.ts`). Where
 | `components.input` | `borderColor`, `focusBorderColor`, `borderRadius`; no background | no surface colour comes from it unless a site adds one |
 | `personality {tone, energy, targetAudience}` | `tone` is one of professional, playful, modern, traditional, minimalist, bold; `energy` is low, medium, high | stored as text, editable |
 | `logo`: string URL | `string or null`; `images.*` may be null too | null-safe |
-| a confidence per section | no confidence field anywhere | ours is coverage, see above |
+| a confidence per section | none in the docs or the SDK type; real answers carry `confidence: { buttons, colors, overall }` | both are kept: our coverage per section, and Firecrawl's scores as `meta.providerConfidence` |
 | our schema asks for `surface` | Firecrawl names no surface colour | `null` ("not detected") unless a response carries one as an extra key |
 | timeout "e.g. 45s" | request field `timeout` is in milliseconds (default 60 000, maximum 300 000) | we send 40 000 and hang up at 45 000 |
 | not mentioned | Firecrawl keeps its own cache (`maxAge`, default 2 days) | left at the default; "Re-import" sends `maxAge: 0` |
@@ -119,8 +129,28 @@ and the SDK's `BrandingProfile` (`apps/js-sdk/firecrawl/src/v2/types.ts`). Where
 | 402 / 429 | 402 body carries `code: "insufficient_credits"`; the 429 body has only `error`; 408 carries `SCRAPE_TIMEOUT`; 500 `UNKNOWN_ERROR` | mapped by status first, then by code and text |
 | not mentioned | two layers: HTTP 200 means the API call worked, `data.metadata.statusCode` is the page's own status | a page status of 401/403/451 → `SITE_BLOCKED`, 404/410 → `INVALID_URL` |
 
-Not confirmed by a real response: the exact value formats (the docs example is all hex), whether `colors` can carry
-extra keys such as `surface`, and whether a failed or retried scrape is billed.
+### What the real answer showed (firecrawl.dev, 28 Nov 2026)
+
+Things that are in neither the docs pages nor the SDK type:
+
+| In the real answer | Handling |
+| --- | --- |
+| each entry of `fonts` has a `role` (`"body"`, `"monospace"`); the mono font appeared only there | fonts are placed by role when `typography` does not name them (this was a bug the real run found: the mono font was missed) |
+| `confidence: { buttons: 1, colors: 0.88, overall: 0.94 }` | kept as `meta.providerConfidence` |
+| `designSystem: { framework: "tailwind", componentLibrary: "" }` | not used; stays in the raw payload |
+| `components.*` also carry `borderRadiusCorners` and `shadow`; `input` has `background` and `textColor`; `borderColor` can be `null` | only background, text colour and radius are read; `"transparent"` is no colour |
+| `images.logoHref` | not used |
+| the logo is an inline `data:image/svg+xml;utf8,…` picture (4 400 characters), not a link | accepted up to 200 000 characters |
+| the screenshot is a signed Google Cloud Storage link (`GoogleAccessId`, `Expires`, `Signature`) | used as is in the app; the signature is dropped from the committed fixture |
+| `metadata` carries the page's own meta tags (`og:*`, `twitter:*`, tracing headers) next to Firecrawl's fields (`scrapeId`, `proxyUsed`, `creditsUsed`) | only favicon, og image and site name are read |
+
+Confirmed by it: colours come as uppercase `#RRGGBB`; sizes as `"52px"`; `baseUnit` as a number and `borderRadius`
+as `"6px"`; `personality` as documented; `timeout: 40000` in the request is accepted; `creditsUsed` is 1 for the
+three formats together. This answer had no `fontWeights`, no `lineHeights`, no `textSecondary` and no `tone`, so
+"treat everything as optional" holds.
+
+Still not confirmed: the real bodies of 402 and 429 answers, how a blocked site looks, whether a failed or retried
+scrape is billed, and how other sites differ (one site was read).
 
 ## Credits per onboarding
 
@@ -131,8 +161,8 @@ The docs say a scrape costs 1 credit and name no extra charge for `branding`, `s
 - Each "Re-import": 1 credit.
 - Mock mode: 0.
 
-So a normal onboarding costs 1 credit, 2 if the owner re-imports once. Check `data.metadata.creditsUsed` in the
-first recorded answer to confirm.
+So a normal onboarding costs 1 credit, 2 if the owner re-imports once. The recorded answer confirms it:
+`data.metadata.creditsUsed` is 1 for branding, screenshot and markdown together.
 
 ## Dependencies
 
@@ -141,7 +171,8 @@ Ollama with `fetch`; the SDK would bring axios and zod for a single POST. Tests 
 
 ## Known gaps
 
-- Never run against the real API. The three fixtures are hand-written from the reference.
+- One site has been read for real (firecrawl.dev). The error paths (402, 429, blocked sites, timeouts) are tested
+  against the documented answers only, and three of the four fixtures are hand-written.
 - The profile stays separate: it does not feed `session.tokens`, the decisions, or `master_brand.json`. That is a
   change to the team contract and is left to the owner (see "Open decisions").
 - The voice guide only points at the card. Saying a company name while the card is open moves on to the company
