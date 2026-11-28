@@ -195,6 +195,7 @@ type Cluster = {
   label: string;
   role_hint: string;
   hinted: boolean; // the role hint comes from a stylesheet name or a button, not from writing next to the value
+  shown: boolean; // a brand guide shows this colour in a picture: not written down, but the guide vouches for it
   evidence: string[];
   files: Set<string>;
   sources: Set<string>;
@@ -206,7 +207,7 @@ type Cluster = {
 };
 
 const newCluster = (value: string): Cluster => ({
-  value, raw: 0, score: 0, declared: false, firstDeclared: Infinity, label: "", role_hint: "", hinted: false, evidence: [], files: new Set(), sources: new Set(), names: new Set(), types: new Set(), variants: new Set(), sample: "", detail: "",
+  value, raw: 0, score: 0, declared: false, firstDeclared: Infinity, label: "", role_hint: "", hinted: false, shown: false, evidence: [], files: new Set(), sources: new Set(), names: new Set(), types: new Set(), variants: new Set(), sample: "", detail: "",
 });
 
 function addRow(c: Cluster, e: Evidence, position: number) {
@@ -228,6 +229,7 @@ function addRow(c: Cluster, e: Evidence, position: number) {
     if ((!c.role_hint || c.hinted) && e.role !== "declared") [c.role_hint, c.hinted] = [e.role, false];
   }
   if (e.role === "hint" && e.hint && !c.role_hint) [c.role_hint, c.hinted] = [e.hint, true];
+  if (e.extractor === "pixels" && e.source_doc_type === "brand-guideline") c.shown = true;
   if (e.sample && e.role === "heading" && e.sample.length > c.sample.length) c.sample = e.sample;
   if (e.sample && !c.sample) c.sample = e.sample;
   if (!c.detail && e.detail && !e.declared) c.detail = e.detail;
@@ -240,6 +242,7 @@ function merge(into: Cluster, c: Cluster) {
   for (const k of ["sources", "files", "names", "types"] as const) c[k].forEach((s) => into[k].add(s));
   into.variants.add(c.value);
   c.variants.forEach((v) => into.variants.add(v));
+  if (c.shown) into.shown = true;
 }
 
 const toCandidate = (c: Cluster, total: number): Candidate => ({
@@ -288,6 +291,14 @@ function decide(cands: Cluster[], originOf: Map<string, string>): Decision {
         why: mostUsed.declared ? "both are declared in writing, and the other one is used more" : "the declared value is not the one your documents use most",
       };
   }
+  // A colour a brand guide shows in a picture (a swatch, a specification sheet) is not written down, but
+  // the guide vouches for it. If the documents mostly use another colour of that family, that is the old
+  // colour against the new one: the guide's colour leads and the owner is asked. Measured on Zalando,
+  // 28 Nov: the guide shows #FF4C00 at a fifth of the weight, three older documents use #FF6900.
+  const shown = declared ? undefined : byScore.find((c) => c.shown);
+  if (shown && mostUsed !== shown && !mostUsed.shown && shown.score / total >= THIN_EVIDENCE_SHARE && mostUsed.score / total >= ACCIDENT_SHARE && !together(shown, mostUsed))
+    return { status: "question", top: shown, rival: mostUsed, why: "your brand guide shows one colour and your documents mostly use another" };
+
   const share = rival.score / total;
   if (share >= THIN_EVIDENCE_SHARE && together(top, rival)) return { status: "derived", top, shade: rival };
   if (share >= CONFLICT_SHARE)

@@ -1,7 +1,7 @@
 {
   "brand_id": "zalando",
   "source_url": "https://corporate.zalando.com",
-  "updated_at": "2026-11-28T16:31:24.556Z",
+  "updated_at": "2026-11-28T17:53:10.141Z",
   "identity": {
     "name": "Zalando",
     "tagline": "Zalando and DFB kick off a five-year partnership",
@@ -12,9 +12,9 @@
   },
   "visuals": {
     "colors": {
-      "primary": "#FF6900",
-      "secondary": "#FF6900",
-      "accent": "#FF6900",
+      "primary": "#FF4C00",
+      "secondary": "#5B1B00",
+      "accent": "#008848",
       "background": "#FFFFFF",
       "surface": "#F1F1F1",
       "text_primary": "#000000",
@@ -31,7 +31,7 @@
       }
     },
     "assets": {
-      "logo_light": "/api/file?sessionId=6d07ae077a649595&name=f_6a87dd6101de3b9e-logo.png",
+      "logo_light": "/api/file?sessionId=e4cef4d5aa69e37f&name=f_021aab41356ffed4-logo.png",
       "logo_dark": null,
       "favicon": "https://corporate.zalando.com/themes/custom/zalando_rebrush/favicons/apple-touch-icon.png",
       "hero_images": [],
@@ -46,8 +46,9 @@
   "learned_preferences": {
     "presentation_rules": [
       "Set headings in Zalando Sans Semi Expanded; avoid ZalandoSans-RegularExtended.",
-      "Use #FF6900 for the primary colour; avoid #E78860.",
-      "Use #000000 for the text colour; avoid #1A1A1A."
+      "Use #FF4C00 for the primary colour; avoid #FF6900.",
+      "Use #008848 for the accent colour; avoid #6AA84F.",
+      "Use #5B1B00 for the secondary colour; avoid #460408."
     ],
     "visual_edit_rules": []
   },
@@ -65,14 +66,26 @@
       {
         "token": "color.primary",
         "name": null,
-        "value": "#FF6900",
+        "value": "#FF4C00",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.accent",
+        "name": null,
+        "value": "#008848",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.secondary",
+        "name": null,
+        "value": "#5B1B00",
         "status": "confirmed"
       },
       {
         "token": "color.text",
         "name": null,
         "value": "#000000",
-        "status": "confirmed"
+        "status": "conflict"
       },
       {
         "token": "color.background",
@@ -122,7 +135,7 @@
         "candidates_looked_at": 2
       },
       {
-        "source": "brand.zalando.com/brand-writing/glossary/identity",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark",
         "how": "inline SVG in the footer, named logo",
         "picked_by": "model",
         "confidence": 1,
@@ -245,6 +258,60 @@
     ],
     "rule_candidates": [
       {
+        "statement": "The Zalando brand mark should always be used in Zalando orange, regardless of background or motif. It must be applied consistently and should never be altered, stretched or modified in any way.",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "When the brand mark in Zalando orange is restricted due to technical limitations, such as printing issues, use the word mark in black or white instead.",
+        "about": "logo",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Colour version: Do not use brand mark in black on white background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Colour version: Do not use brand mark in white on black background (unless printing in b/w)",
+        "about": "logo",
+        "kind": "dont",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "The Zalando brand mark should always be surrounded by sufficient clear space in order to appear as clear and distinct as possible.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "The clear space is based on 1/2 of the height of the brand mark. This measurement is the minimum space allowed around the symbol and should always be applied in all instances.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "It is important to point out that the defined clear space is minimum, however it is of course allowed and recommended to go above this in order to create clear and consistent designs.",
+        "about": "layout",
+        "kind": "prefer",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "To ensure the integrity and visibility of our brand mark, it is crucial that it always maintains sufficient contrast against its background.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
+        "statement": "Whether it is displayed on digital screens, printed materials or physical products, it should stand out distinctly, ensuring that its shape remains clear and well-defined at all times.",
+        "about": "layout",
+        "kind": "do",
+        "source": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark"
+      },
+      {
         "statement": "White serves as our core base, while black is used for engaging content, such as marketing applications.",
         "about": "colour",
         "kind": "prefer",
@@ -263,12 +330,6 @@
         "source": "brand.zalando.com/identity/colour/colour-primary"
       },
       {
-        "statement": "When the brand mark in Zalando orange is restricted due to technical limitations, such as printing issues, use the word mark in black or white instead.",
-        "about": "logo",
-        "kind": "do",
-        "source": "brand.zalando.com/identity/colour/colour-primary"
-      },
-      {
         "statement": "Brand mark colour version: Do not use brand mark in white on black background (unless printing in b/w)",
         "about": "logo",
         "kind": "dont",
@@ -278,18 +339,6 @@
         "statement": "Brand mark colour version: Do not use brand mark in black on white background (unless printing in b/w)",
         "about": "logo",
         "kind": "dont",
-        "source": "brand.zalando.com/identity/colour/colour-primary"
-      },
-      {
-        "statement": "To ensure the integrity and visibility of our brand mark, it is crucial that it always maintains sufficient contrast against its background.",
-        "about": "layout",
-        "kind": "do",
-        "source": "brand.zalando.com/identity/colour/colour-primary"
-      },
-      {
-        "statement": "Whether it is displayed on digital screens, printed materials or physical products, it should stand out distinctly, ensuring that its shape remains clear and well-defined at all times.",
-        "about": "layout",
-        "kind": "do",
         "source": "brand.zalando.com/identity/colour/colour-primary"
       },
       {
@@ -789,11 +838,11 @@
     ],
     "field_status": {
       "visuals.colors.primary": "confirmed",
-      "visuals.colors.secondary": "derived",
-      "visuals.colors.accent": "derived",
+      "visuals.colors.secondary": "confirmed",
+      "visuals.colors.accent": "confirmed",
       "visuals.colors.background": "measured",
       "visuals.colors.surface": "measured",
-      "visuals.colors.text_primary": "confirmed",
+      "visuals.colors.text_primary": "open_question",
       "visuals.colors.text_secondary": "css_variable",
       "visuals.typography.scale.h1": "measured",
       "visuals.typography.scale.h2": "measured",
@@ -814,24 +863,21 @@
       "visuals.layout_preferences.style_archetype": "not_found",
       "visuals.layout_preferences.density": "not_found"
     },
-    "derived": {
-      "visuals.colors.secondary": "No secondary colour in the sources: repeats the primary.",
-      "visuals.colors.accent": "No accent colour in the sources: repeats the primary."
-    },
+    "derived": {},
     "companions": {
       "on_primary": {
         "value": "#000000",
-        "ratio": 7.27,
+        "ratio": 6.29,
         "passes_aa": true
       },
       "on_secondary": {
-        "value": "#000000",
-        "ratio": 7.27,
+        "value": "#FFFFFF",
+        "ratio": 13.11,
         "passes_aa": true
       },
       "on_accent": {
         "value": "#000000",
-        "ratio": 7.27,
+        "ratio": 4.62,
         "passes_aa": true
       },
       "border": {
@@ -856,7 +902,7 @@
         },
         {
           "pair": "primary on background",
-          "ratio": 2.89,
+          "ratio": 3.34,
           "passes_aa": false
         }
       ]
@@ -919,8 +965,9 @@
     "dark": null,
     "avoid": {
       "colors": [
-        "#E78860",
-        "#1A1A1A"
+        "#FF6900",
+        "#6AA84F",
+        "#460408"
       ],
       "fonts": [
         "ZalandoSans-RegularExtended"
@@ -928,7 +975,17 @@
     },
     "open_questions": 0,
     "open_question_details": [],
-    "parked_questions": [],
+    "parked_questions": [
+      {
+        "token": "color.text",
+        "question": "Which text colour is right?",
+        "options": [
+          "#000000",
+          "#1A1A1A"
+        ],
+        "priority": 0.192
+      }
+    ],
     "sources": [
       {
         "name": "corporate.zalando.com/en",
@@ -939,12 +996,12 @@
         "sha256": "ac72a4a2f511dd9585f34bf8f743bf463486f72b4ce9327a519e3470be401663"
       },
       {
-        "name": "brand.zalando.com/brand-writing/glossary/identity",
+        "name": "brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark",
         "kind": "web",
-        "url": "https://brand.zalando.com/brand-writing/glossary/identity/",
+        "url": "https://brand.zalando.com/toolkits/identity/logo-system/brand-brand-mark/",
         "pages": 1,
         "labelled_as": "brand-guideline",
-        "sha256": "7f269bdbe18a7ac3e482e093e7027089ab38651ae017e1638eac277c3019aabe"
+        "sha256": "a67c4af76ebe250a7e06beaaaa3b365b8f7c84c8713db9cbf2b8c206780141c1"
       },
       {
         "name": "corporate.zalando.com/en/fashion/zalando-unveils-new-brand-positioning-focus-qua",
@@ -1051,6 +1108,6 @@
         "sha256": "f754dfc7f5f2195a90c212bfb96127f04f03dfc15cf8c663f057575565510441"
       }
     ],
-    "rule_set_version": 3
+    "rule_set_version": 4
   }
 }
