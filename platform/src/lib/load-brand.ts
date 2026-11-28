@@ -1,5 +1,5 @@
-// Server-only: reads master_brand.json from disk.
-// For now the file comes from the onboarding example output; set MASTER_BRAND_PATH to point elsewhere.
+// Server-only: reads and writes master_brand.json and sibling JSON artifacts on disk.
+// For now the files come from the onboarding example output; set MASTER_BRAND_PATH to point elsewhere.
 
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -29,6 +29,55 @@ async function loadFile(file: string): Promise<MasterBrand> {
     onboarding?: Partial<OnboardingExtension>;
   };
   return { ...raw, onboarding: withDefaults(raw) };
+}
+
+/** Resolve a brand_id to its on-disk master_brand.json path and parsed brand. */
+export async function findBrandRecord(brandId?: string | null): Promise<{ file: string; dir: string; brand: MasterBrand } | null> {
+  for (const file of await masterBrandPaths()) {
+    try {
+      const brand = await loadFile(file);
+      if (!brandId || brand.brand_id === brandId) {
+        return { file, dir: path.dirname(file), brand };
+      }
+    } catch {
+      // Skip malformed files
+    }
+  }
+  return null;
+}
+
+/** Write an updated MasterBrand back to its master_brand.json file on disk. */
+export async function saveBrand(brand: MasterBrand): Promise<{ file: string; brand: MasterBrand }> {
+  const record = await findBrandRecord(brand.brand_id);
+  if (!record) throw new Error(`Brand "${brand.brand_id}" not found on disk.`);
+  await fs.writeFile(/*turbopackIgnore: true*/ record.file, JSON.stringify(brand, null, 2) + "\n", "utf8");
+  return { file: record.file, brand };
+}
+
+/** Read sibling brand-file.json (raw onboarding evidence, tokens, rules, exemplars) if present. */
+export async function loadBrandEvidenceFile(brandId: string): Promise<Record<string, unknown> | null> {
+  const record = await findBrandRecord(brandId);
+  if (!record) return null;
+  const file = path.join(/*turbopackIgnore: true*/ record.dir, "brand-file.json");
+  try {
+    return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Read design-systems/index.json or a specific design-systems/<docId>.json for a brand. */
+export async function loadDesignSystemFile(brandId: string, docId?: string): Promise<Record<string, unknown> | null> {
+  const record = await findBrandRecord(brandId);
+  if (!record) return null;
+  const safeName = docId ? docId.replace(/[^a-z0-9_-]/gi, "") : "index";
+  if (!safeName) return null;
+  const file = path.join(/*turbopackIgnore: true*/ record.dir, "design-systems", `${safeName}.json`);
+  try {
+    return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 /** All readable brand files. A file that fails to parse is skipped and reported in `errors`. */

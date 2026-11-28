@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
 
@@ -12,7 +14,7 @@ interface Props {
   counts: Partial<Record<Page, string>>;
 }
 
-export function Sidebar({ brand, page, onPage, full, counts }: Props) {
+export function Sidebar({ brand, page, full, counts }: Props) {
   return (
     <aside className="sidebar" style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
@@ -22,16 +24,8 @@ export function Sidebar({ brand, page, onPage, full, counts }: Props) {
 
       {NAV.map((label) => {
         const live = !!brand;
-        return (
-          <button
-            key={label}
-            className="plain nav-item"
-            data-live={live}
-            data-active={page === label}
-            aria-disabled={!live}
-            title={full ? undefined : label}
-            onClick={() => live && onPage(label)}
-          >
+        const inner = (
+          <>
             <span className="dot" />
             {full && (
               <>
@@ -39,11 +33,30 @@ export function Sidebar({ brand, page, onPage, full, counts }: Props) {
                 <span className="nav-count" data-alert={label === "Brand kit"}>{brand ? counts[label] : ""}</span>
               </>
             )}
-          </button>
+          </>
+        );
+        if (!live) {
+          return (
+            <span key={label} className="plain nav-item" data-live={false} data-active={false} aria-disabled="true" title={full ? undefined : label}>
+              {inner}
+            </span>
+          );
+        }
+        return (
+          <Link
+            key={label}
+            href={PAGE_TO_ROUTE[label]}
+            className="plain nav-item"
+            data-live={true}
+            data-active={page === label}
+            title={full ? undefined : label}
+          >
+            {inner}
+          </Link>
         );
       })}
 
-      <button className="plain brand-chip" title="All brands" data-active={page === "Brands"} onClick={() => onPage("Brands")}>
+      <Link href={PAGE_TO_ROUTE.Brands} className="plain brand-chip" title="All brands" data-active={page === "Brands"}>
         <div
           className="brand-avatar"
           style={
@@ -65,7 +78,7 @@ export function Sidebar({ brand, page, onPage, full, counts }: Props) {
             <span aria-hidden style={{ fontSize: 13, color: "var(--color-neutral-500)" }}>⇅</span>
           </>
         )}
-      </button>
+      </Link>
     </aside>
   );
 }
