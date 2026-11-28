@@ -236,5 +236,7 @@ export type Health = {
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
   design_systems_path: string | null; // folder that gets one design system JSON per planned document, in <brand_id>/
+  // experiment (FEATURE_BRAND_IMPORT): the website import step. "mock" answers from fixtures; key: FIRECRAWL_API_KEY is set
+  brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
 };

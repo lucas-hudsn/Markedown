@@ -1,3 +1,4 @@
+import { brandImportEnabled, firecrawlApiKey, firecrawlMock } from "@/lib/brandImport/config";
 import { config } from "@/lib/config";
 import { loadExampleSet } from "@/lib/engine";
 import { json } from "@/lib/http";
@@ -17,6 +18,7 @@ export async function GET() {
     tavily: { mode: config.tavily.apiKey ? "key" : "keyless" },
     master_brand_path: config.masterBrandPath || null,
     design_systems_path: config.designSystemsPath || null,
+    brand_import: { enabled: brandImportEnabled(), mode: firecrawlMock() ? "mock" : "live", key: !!firecrawlApiKey() },
     example: set
       ? {
           name: set.name,

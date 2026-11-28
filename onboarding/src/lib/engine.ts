@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
+import { brandImportEnabled } from "./brandImport/config";
 import { config } from "./config";
 import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
 import { writeMasterBrandFile } from "./master-brand";
@@ -56,7 +57,10 @@ export async function start(): Promise<EngineResult> {
   const session = createSession();
   const result = finish(session, [
     "Hi, I'm your Markedown guide. I'll get your brand in with a few questions and a few of your files.",
-    "First: what is your company called?",
+    // experiment (FEATURE_BRAND_IMPORT): the website import card comes first
+    brandImportEnabled()
+      ? "Start with your website: type the address into the first card and I'll read your colours, fonts and logo from it. Or skip that and tell me what your company is called."
+      : "First: what is your company called?",
   ]);
   await persist(session);
   return result;

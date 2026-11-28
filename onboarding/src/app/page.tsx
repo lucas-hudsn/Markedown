@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BrandImportCard } from "@/components/brand-import";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
+import type { PublicBrandImportState } from "@/lib/brandImport/types";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
 
 const STEPS: { id: Step; label: string }[] = [
@@ -27,6 +29,22 @@ export default function Page() {
   const [voice, setVoice] = useState<VoiceState>(engine.state);
   const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
+  // experiment (FEATURE_BRAND_IMPORT): where this session stands with the website import; undefined = not asked yet
+  const [brandImport, setBrandImport] = useState<PublicBrandImportState | null | undefined>(undefined);
+  const importOn = !!health?.brand_import?.enabled;
+  const sessionId = session?.id;
+  useEffect(() => {
+    if (!importOn || !sessionId) return;
+    let stale = false;
+    setBrandImport(undefined);
+    fetch(`/api/brand-import?sessionId=${sessionId}`)
+      .then((r) => (r.ok ? r.json() : { state: null }))
+      .then((d: { state: PublicBrandImportState | null }) => !stale && setBrandImport(d.state ?? null))
+      .catch(() => !stale && setBrandImport(null));
+    return () => {
+      stale = true;
+    };
+  }, [importOn, sessionId]);
 
   useEffect(() => engine.subscribe(setVoice), [engine]);
   useEffect(() => () => engine.stopMic(), [engine]);
@@ -194,6 +212,9 @@ export default function Page() {
   };
 
   const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
+  // the import step is open until it is saved or skipped, or until the company is known another way (by voice)
+  const importSettled = brandImport?.status === "saved" || brandImport?.status === "skipped";
+  const importOpen = importOn && !!session && !session.company && !importSettled;
 
   return (
     <div className="shell">
@@ -221,8 +242,14 @@ export default function Page() {
         <div className="grid">
           <main className="stage">
             <ol className="steps" aria-label="Progress">
+              {importOn && (
+                <li className={importOpen ? "now" : "past"}>
+                  <span>0</span>
+                  Website
+                </li>
+              )}
               {STEPS.map((s, i) => (
-                <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
+                <li key={s.id} className={importOpen ? "" : i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
                   <span>{i + 1}</span>
                   {s.label}
                 </li>
@@ -233,7 +260,10 @@ export default function Page() {
                 {error}
               </div>
             )}
-            <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
+            {importOn && brandImport !== undefined && (
+              <BrandImportCard sessionId={session.id} state={brandImport} mode={health?.brand_import.mode ?? "mock"} open={importOpen} onState={setBrandImport} />
+            )}
+            {!importOpen && <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />}
             {session.company && session.step !== "company" && (
               <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onUrls={actions.urls} onExample={actions.example} />
             )}
