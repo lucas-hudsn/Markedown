@@ -26,6 +26,11 @@ export const config = {
    * Set READ_COMPANY_WEB=0 to switch that off (then only files and pages the user names are read).
    */
   readCompanyWeb: process.env.READ_COMPANY_WEB !== "0",
+  /**
+   * How many "which one is right?" questions one onboarding may ask. The rest is parked: the leading
+   * value is kept, unconfirmed, and the owner can still ask for the question. 2 suits a short demo.
+   */
+  questionBudget: Math.max(0, Number(process.env.QUESTION_BUDGET ?? 10) || 0),
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
   /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
   masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
