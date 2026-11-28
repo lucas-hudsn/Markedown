@@ -14,7 +14,11 @@ export function hexToRgb(hex: string): RGB {
   return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
 }
 
-/** Any device colour (gray, RGB or CMYK components) to sRGB. CMYK uses the naive conversion. */
+/**
+ * Device colour components (gray, RGB or CMYK) to sRGB. CMYK uses the naive conversion.
+ * Only for colours MuPDF has already converted (text); a shape's colour depends on its colour space
+ * and goes through toSrgb in measure.ts.
+ */
 export function componentsToRgb(c: number[]): RGB {
   if (c.length === 1) return [c[0], c[0], c[0]];
   if (c.length === 3) return [c[0], c[1], c[2]];

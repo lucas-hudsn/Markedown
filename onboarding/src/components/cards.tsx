@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 
 type Example = Health["example"] | undefined;
 const exampleLabel = (e: Example) =>
@@ -195,14 +196,15 @@ export function PlanCard(props: {
 
 // ------------------------------------------------------------------------------- 3 upload
 
-export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (f: File) => void; onUrl: (url: string) => void; onExample: () => void }) {
+export function UploadCard(props: { session: Session; busy: boolean; example?: Example; onUpload: (files: File[]) => void; onUrl: (url: string) => void; onExample: () => void }) {
   const { files, id, step } = props.session;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [url, setUrl] = useState("");
+  // every file of a drop or a selection, not only the first
   const take = (list: FileList | null) => {
-    const f = list?.[0];
-    if (f) props.onUpload(f);
+    const all = Array.from(list ?? []);
+    if (all.length) props.onUpload(all);
   };
   const hasExample = files.some((f) => f.name === "example-document.pdf") || (props.example?.name !== "specimen" && files.length >= (props.example?.web ?? 0) + (props.example?.pdf ?? 0));
   return (
@@ -214,11 +216,11 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
         onDrop={(e) => (e.preventDefault(), setOver(false), take(e.dataTransfer.files))}
       >
         <p>
-          <b>Drop a PDF here</b> — an offer, an invoice, a brand guide, a deck. Messy is fine.
+          <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
         </p>
         <div className="row center">
           <button onClick={() => input.current?.click()} disabled={props.busy}>
-            Choose a file
+            Choose files
           </button>
           {!hasExample && (
             <button onClick={props.onExample} disabled={props.busy}>
@@ -226,7 +228,7 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
             </button>
           )}
         </div>
-        <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
+        <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
         <form
           className="row center"
           onSubmit={(e) => {
@@ -282,6 +284,13 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
               <li className="hint-li">
                 {f.labels[0]?.note}
               </li>
+              {f.logo && (
+                <li className="hint-li">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/file?sessionId=${id}&name=${f.logo.image}`} alt="logo found in this source" style={{ maxHeight: 32, maxWidth: 120, verticalAlign: "middle", background: f.logo.background ?? "transparent" }} /> logo, {f.logo.how} ·{" "}
+                  {f.logo.picked_by === "model" ? "picked by the vision model" : "code's first choice"}, not confirmed
+                </li>
+              )}
             </ul>
           </div>
         </div>
@@ -298,15 +307,18 @@ function readableOn(hex: string): string {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#17181A" : "#FFFFFF";
 }
 
-function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; rejected: boolean; disabled: boolean; onPick: () => void }) {
+function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; rejected: boolean; disabled: boolean; theme?: BrandTheme; onPick: () => void }) {
   const { q, o } = props;
   const sample = o.sample ?? (q.kind === "color" ? "Heading" : "Heading sample");
+  // a colour is easier to judge in use than as a chip: the same sample slide, with this option in place
+  const key = q.kind === "color" && props.theme ? themeKey(q.token_path) : null;
   return (
     <button className={`opt ${props.chosen ? "chosen" : ""} ${props.rejected ? "rejected" : ""}`} onClick={props.onPick} disabled={props.disabled}>
       <span className="key">{o.key}</span>
       {q.kind === "color" ? (
         <>
-          <span className="swatch" style={{ background: o.value, color: readableOn(o.value) }}>
+          {key && <Slide theme={{ ...props.theme!, [key]: o.value }} mark={key} />}
+          <span className="swatch" style={key ? { background: o.value, color: readableOn(o.value), height: 34 } : { background: o.value, color: readableOn(o.value) }}>
             {o.value}
           </span>
           <span className="specimen" style={{ color: o.value }}>
@@ -332,10 +344,13 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   );
 }
 
-export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither") => void }) {
-  const { questions, step } = props.session;
+export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "ask") => void }) {
+  const { step } = props.session;
+  const parked = props.session.questions.filter((q) => q.status === "parked");
+  const questions = props.session.questions.filter((q) => q.status !== "parked");
   const open = questions.filter((q) => q.status === "open");
   const current = open[0];
+  const theme = themeFromSession(props.session);
   return (
     <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to settle` : "all settled"}</span>}>
       {questions.map((q) => {
@@ -355,6 +370,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
                   chosen={choice === o.key || choice === "both"}
                   rejected={done && choice !== o.key && choice !== "both"}
                   disabled={props.busy || !isCurrent}
+                  theme={theme}
                   onPick={() => props.onChoose(q.id, o.key)}
                 />
               ))}
@@ -385,6 +401,24 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
           </div>
         );
       })}
+      {parked.length > 0 && (
+        <div className="q done">
+          <h3>
+            {parked.length} smaller {parked.length === 1 ? "point" : "points"}, parked
+          </h3>
+          <p className="reason">The answer would change little, or enough has been asked. The leading value is kept and stays unconfirmed.</p>
+          {parked.map((q) => (
+            <div className="row" key={q.id} style={{ marginTop: 6 }}>
+              <span className="count" style={{ flex: "1 1 260px" }}>
+                {q.title} {q.options[0].value} or {q.options[1].value}
+              </span>
+              <button disabled={props.busy} onClick={() => props.onChoose(q.id, "ask")}>
+                Ask me
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }
@@ -405,6 +439,48 @@ const EXPORTS = {
   full: { route: "/api/profile", label: "full brand file" },
 } as const;
 
+// ------------------------------------------------------------------------------- rules a guide states in words
+
+/** Sentences from a brand guide's own text that read as rules. The owner confirms or drops each; nothing counts before. */
+export function GuideRulesCard(props: { session: Session; busy: boolean; onDecide: (ids: string[] | "all", action: "confirm" | "drop") => void }) {
+  const rules = props.session.rules.filter((r) => r.check_spec.type === "guide_statement");
+  const open = rules.filter((r) => r.status === "candidate");
+  return (
+    <Card n={5} title="Rules your guide states" state={open.length ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to confirm` : `${rules.length} confirmed`}</span>}>
+      <p className="reason">
+        Copied word for word from your brand guide. A local model only marked which sentences are rules; you decide which ones count.
+      </p>
+      {rules.map((r) => (
+        <div className={`q ${r.status === "candidate" ? "current" : "done"}`} key={r.id}>
+          <p>
+            <b>{String(r.check_spec.topic ?? "rule")}</b> · {r.statement}
+          </p>
+          <p className="reason">{String(r.check_spec.source_name ?? "")}</p>
+          {r.status === "candidate" ? (
+            <div className="row end">
+              <button disabled={props.busy} onClick={() => props.onDecide([r.id], "drop")}>
+                Not a rule
+              </button>
+              <button disabled={props.busy} onClick={() => props.onDecide([r.id], "confirm")}>
+                Confirm
+              </button>
+            </div>
+          ) : (
+            <p className="reason">confirmed</p>
+          )}
+        </div>
+      ))}
+      {open.length > 1 && (
+        <div className="row end">
+          <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
+            Confirm all {open.length}
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
   const [json, setJson] = useState<string | null>(null);
   const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
@@ -417,7 +493,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
   };
   return (
     <Card
-      n={5}
+      n={7}
       title="Your brand file"
       state={session.step === "done" ? "now" : "idle"}
       aside={<span className="count">rule set v{session.rule_set_version}</span>}

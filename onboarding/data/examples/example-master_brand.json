@@ -1,7 +1,7 @@
 {
   "brand_id": "mustermann-prazisionstechnik",
   "source_url": null,
-  "updated_at": "2026-11-28T13:42:45.171Z",
+  "updated_at": "2026-11-28T15:54:56.337Z",
   "identity": {
     "name": "Mustermann Präzisionstechnik",
     "tagline": null,
@@ -13,12 +13,12 @@
   "visuals": {
     "colors": {
       "primary": "#0050D8",
-      "secondary": null,
+      "secondary": "#0050D8",
       "accent": "#FFB000",
       "background": "#FFFFFF",
-      "surface": null,
+      "surface": "#FFFFFF",
       "text_primary": "#1F2933",
-      "text_secondary": null
+      "text_secondary": "#5B6672"
     },
     "typography": {
       "heading_font": "Helvetica Neue",
@@ -26,12 +26,12 @@
       "mono_font": null,
       "scale": {
         "h1": "30pt",
-        "h2": null,
+        "h2": "15pt",
         "body": "10.5pt"
       }
     },
     "assets": {
-      "logo_light": null,
+      "logo_light": "/api/file?sessionId=c25a911622185a8a&name=f_113f9c2bd645e4ca-logo.png",
       "logo_dark": null,
       "favicon": null,
       "hero_images": [],
@@ -51,7 +51,7 @@
     "visual_edit_rules": []
   },
   "onboarding": {
-    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
     "summary": "Mustermann Präzisionstechnik manufactures CNC turned and milled precision parts and assemblies for machine builders.",
     "vision": null,
     "sector": {
@@ -86,7 +86,42 @@
         "status": "declared"
       }
     ],
+    "logo": [
+      {
+        "source": "example-document.pdf",
+        "how": "top left on page 1, vector shapes, mark with its name in text beside it",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.98,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      }
+    ],
+    "rule_candidates": [
+      {
+        "statement": "Signal Blue is for headings, the logo mark and table headers. Never use it for body text.",
+        "about": "colour",
+        "kind": "dont",
+        "source": "example-document.pdf"
+      },
+      {
+        "statement": "Amber marks one thing per page: a deadline, a warning or a price change.",
+        "about": "colour",
+        "kind": "do",
+        "source": "example-document.pdf"
+      },
+      {
+        "statement": "Write measurements with a unit and a tolerance, for example 12.00 mm ± 0.01 mm.",
+        "about": "voice",
+        "kind": "do",
+        "source": "example-document.pdf"
+      }
+    ],
+    "source_notes": [],
     "type_scale": null,
+    "typography_roles": null,
     "document_plan": [
       {
         "id": "offer",
@@ -146,14 +181,14 @@
     ],
     "field_status": {
       "visuals.colors.primary": "confirmed",
-      "visuals.colors.secondary": "not_found",
+      "visuals.colors.secondary": "derived",
       "visuals.colors.accent": "declared",
       "visuals.colors.background": "declared",
-      "visuals.colors.surface": "not_found",
+      "visuals.colors.surface": "derived",
       "visuals.colors.text_primary": "declared",
-      "visuals.colors.text_secondary": "not_found",
+      "visuals.colors.text_secondary": "measured",
       "visuals.typography.scale.h1": "measured",
-      "visuals.typography.scale.h2": "not_found",
+      "visuals.typography.scale.h2": "measured",
       "visuals.typography.scale.body": "measured",
       "visuals.typography.heading_font": "confirmed",
       "visuals.typography.body_font": "declared",
@@ -163,9 +198,64 @@
       "identity.target_audience": "not_found",
       "identity.tone_of_voice": "not_found",
       "identity.keywords": "not_found",
-      "visuals.assets": "not_found",
-      "visuals.layout_preferences": "not_found"
+      "visuals.assets.logo_light": "picked_by_model",
+      "visuals.assets.logo_dark": "not_found",
+      "visuals.assets.favicon": "not_found",
+      "visuals.assets.hero_images": "not_found",
+      "visuals.layout_preferences.border_radius": "not_found",
+      "visuals.layout_preferences.style_archetype": "not_found",
+      "visuals.layout_preferences.density": "not_found"
     },
+    "derived": {
+      "visuals.colors.secondary": "No secondary colour in the sources: repeats the primary.",
+      "visuals.colors.surface": "No second light neutral in the sources: repeats the background."
+    },
+    "companions": {
+      "on_primary": {
+        "value": "#FFFFFF",
+        "ratio": 6.69,
+        "passes_aa": true
+      },
+      "on_secondary": {
+        "value": "#FFFFFF",
+        "ratio": 6.69,
+        "passes_aa": true
+      },
+      "on_accent": {
+        "value": "#1F2933",
+        "ratio": 8.05,
+        "passes_aa": true
+      },
+      "border": {
+        "value": "#D5DAE0",
+        "status": "measured"
+      },
+      "contrast": [
+        {
+          "pair": "text_primary on background",
+          "ratio": 14.76,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_secondary on background",
+          "ratio": 5.85,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_primary on surface",
+          "ratio": 14.76,
+          "passes_aa": true
+        },
+        {
+          "pair": "primary on background",
+          "ratio": 6.69,
+          "passes_aa": true
+        }
+      ]
+    },
+    "shape": null,
+    "web_fonts": null,
+    "dark": null,
     "avoid": {
       "colors": [
         "#2F6BFF"

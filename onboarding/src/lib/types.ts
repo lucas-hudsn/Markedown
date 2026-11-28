@@ -63,7 +63,7 @@ export type PageLabel = {
 export type SourceFile = {
   id: string;
   name: string;
-  kind?: "pdf" | "web"; // a PDF file or a web page read with a headless browser
+  kind?: "pdf" | "web" | "office"; // a PDF file, a web page read with a headless browser, or a PowerPoint / Word file
   url?: string;
   bytes: number;
   sha256: string;
@@ -72,6 +72,22 @@ export type SourceFile = {
   thumbs: string[]; // file names under the session's upload folder
   labels: PageLabel[];
   stats: { colors: number; fonts: number; declared: number };
+  // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
+  // took for the company's logo. Not confirmed by a person.
+  logo?: {
+    image: string; // file name under the session's upload folder (PNG crop)
+    url?: string; // web: the address of the asset
+    has_svg: boolean; // a vector copy is stored next to the crop
+    how: string; // "image inside the home link in the header", "repeats top left on 9 of 12 pages"
+    picked_by: "model" | "code";
+    confidence: number;
+    tone?: "dark" | "light" | "colour"; // of the mark itself: a light mark is for dark backgrounds
+    background?: string;
+    clear_space?: number;
+    candidates: number;
+    confirmed?: boolean; // the owner confirmed it with "looks right"
+  };
+  favicon?: string; // web: the icon the page names in its head
 };
 
 export type Evidence = {
@@ -90,7 +106,8 @@ export type Evidence = {
   raw_value: string; // "#0050D8" or "Helvetica Neue"
   detail?: string; // e.g. "Bold 30 pt", label next to a declared value
   sample?: string; // text set in this value
-  extractor: "mupdf" | "computed" | "regex"; // PDF measurement, computed styles of a web page, or a value found in the text
+  extractor: "mupdf" | "computed" | "regex" | "css" | "office"; // PDF measurement, computed styles of a web page, a value found in the text, or a name in a stylesheet
+  hint?: string; // role "hint" only: the role a stylesheet name or a button points at (primary | secondary | accent). It names; it adds no weight
   declared: boolean;
   approx: boolean;
   visible: boolean;
@@ -117,7 +134,7 @@ export type Token = {
   value: string;
   name?: string; // declared name, e.g. "Signal Blue"
   role: string;
-  context: "screen-light";
+  context: "screen-light" | "screen-dark"; // which page the value was read on: dark text on a light page, or the reverse
   status: TokenStatus;
   confidence: number;
   declared: boolean;
@@ -145,7 +162,9 @@ export type Question = {
   spoken: string; // what the guide says
   reason: string; // "asking because ..."
   options: [QuestionOption, QuestionOption];
-  status: "open" | "answered" | "review";
+  // parked: not asked, because the answer would change little or the budget of questions is used up
+  status: "open" | "answered" | "review" | "parked";
+  priority?: number; // 0..1: how much the answer changes what gets made (role × how undecided × how visible)
   answer?: {
     choice: "A" | "B" | "both" | "neither";
     via: "voice" | "click" | "text";
@@ -197,6 +216,8 @@ export type Session = {
   rules: Rule[];
   exemplars: Exemplar[];
   rule_set_version: number;
+  // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
+  voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[] };
   transcript: Turn[];
   model_calls: ModelCall[];
 };

@@ -1,6 +1,6 @@
 {
   "schema": "markedown.onboarding/v0.1",
-  "generated_at": "2026-11-28T13:42:45.176Z",
+  "generated_at": "2026-11-28T15:54:56.356Z",
   "brand": {
     "slug": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
@@ -12,19 +12,19 @@
       "family": "Manufacturing",
       "category": "Machine shop",
       "confidence": 0.95,
-      "reason": "Industrial manufacturing of precision metal components."
+      "reason": "Precision engineering and metalworking for industrial machinery."
     },
     "research": {
       "provider": "tavily",
-      "mode": "key",
+      "mode": "keyless",
       "sources": [
         {
           "title": "Mustermann",
           "url": "https://tavily.com/knowledge/company/L7GwbL681wuz"
         },
         {
-          "title": "Mustermann Information",
-          "url": "https://rocketreach.co/mustermann-profile_b4501ae2fc7b7a9e"
+          "title": "Max Mustermann Email & Phone Number | tab-GmbH Technical Manager Contact Information",
+          "url": "https://rocketreach.co/max-mustermann-email_38384372"
         },
         {
           "title": "Top Lenser Prazisionstechnik Alternatives, Competitors",
@@ -50,7 +50,7 @@
       "why": "Almost every company sends priced offers.",
       "status": "example uploaded",
       "covered_by": [
-        "f_0e7d50b37eb10fe3"
+        "f_113f9c2bd645e4ca"
       ]
     },
     {
@@ -136,11 +136,11 @@
   ],
   "sources": [
     {
-      "id": "f_0e7d50b37eb10fe3",
+      "id": "f_113f9c2bd645e4ca",
       "name": "example-document.pdf",
       "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694",
       "pages": 2,
-      "uploaded_at": "2026-11-28T13:42:45.157Z",
+      "uploaded_at": "2026-11-28T15:54:53.545Z",
       "labels": [
         {
           "page": 1,
@@ -225,7 +225,7 @@
         "ev_029"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.167Z"
+      "confirmed_at": "2026-11-28T15:54:56.320Z"
     },
     {
       "path": "color.accent",
@@ -398,7 +398,7 @@
         "ev_033"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.171Z"
+      "confirmed_at": "2026-11-28T15:54:56.337Z"
     },
     {
       "path": "font.body",
@@ -470,6 +470,97 @@
   ],
   "rules": [
     {
+      "id": "guide-f_113f9c2bd645e4ca-s3-4",
+      "statement": "Signal Blue is for headings, the logo mark and table headers. Never use it for body text.",
+      "rationale": "Stated in example-document.pdf. Code copied the words; a local model only labelled them as a dont rule about colour.",
+      "scope": {
+        "doc_types": [
+          "*"
+        ],
+        "medium": [
+          "*"
+        ]
+      },
+      "severity": "advisory",
+      "check_kind": "human_first",
+      "check_spec": {
+        "type": "guide_statement",
+        "polarity": "dont",
+        "topic": "colour",
+        "file_id": "f_113f9c2bd645e4ca",
+        "source_name": "example-document.pdf",
+        "sentences": [
+          3,
+          4
+        ]
+      },
+      "status": "candidate",
+      "prior": 0.5,
+      "posterior": 0.5,
+      "source": "onboarding",
+      "version": 0
+    },
+    {
+      "id": "guide-f_113f9c2bd645e4ca-s5",
+      "statement": "Amber marks one thing per page: a deadline, a warning or a price change.",
+      "rationale": "Stated in example-document.pdf. Code copied the words; a local model only labelled them as a do rule about colour.",
+      "scope": {
+        "doc_types": [
+          "*"
+        ],
+        "medium": [
+          "*"
+        ]
+      },
+      "severity": "advisory",
+      "check_kind": "human_first",
+      "check_spec": {
+        "type": "guide_statement",
+        "polarity": "do",
+        "topic": "colour",
+        "file_id": "f_113f9c2bd645e4ca",
+        "source_name": "example-document.pdf",
+        "sentences": [
+          5
+        ]
+      },
+      "status": "candidate",
+      "prior": 0.5,
+      "posterior": 0.5,
+      "source": "onboarding",
+      "version": 0
+    },
+    {
+      "id": "guide-f_113f9c2bd645e4ca-s6",
+      "statement": "Write measurements with a unit and a tolerance, for example 12.00 mm ± 0.01 mm.",
+      "rationale": "Stated in example-document.pdf. Code copied the words; a local model only labelled them as a do rule about voice.",
+      "scope": {
+        "doc_types": [
+          "*"
+        ],
+        "medium": [
+          "*"
+        ]
+      },
+      "severity": "advisory",
+      "check_kind": "human_first",
+      "check_spec": {
+        "type": "guide_statement",
+        "polarity": "do",
+        "topic": "voice",
+        "file_id": "f_113f9c2bd645e4ca",
+        "source_name": "example-document.pdf",
+        "sentences": [
+          6
+        ]
+      },
+      "status": "candidate",
+      "prior": 0.5,
+      "posterior": 0.5,
+      "source": "onboarding",
+      "version": 0
+    },
+    {
       "id": "color-primary-value",
       "statement": "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
       "rationale": "The owner chose it in onboarding. Asking because #0050D8 is declared as \"Signal Blue (primary)\" (75 % of the weighted evidence) but #2F6BFF is used on page 2 (24 %); they are 10.4 ΔE00 apart, and the declared value is not the one your documents use most.",
@@ -498,12 +589,12 @@
       "source": "onboarding",
       "version": 1,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.167Z"
+      "confirmed_at": "2026-11-28T15:54:56.320Z"
     },
     {
       "id": "font-heading-value",
       "statement": "Set headings in Helvetica Neue; avoid Arial.",
-      "rationale": "The owner chose it in onboarding. Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and fewer than 3 independent sources, so one file cannot settle it.",
+      "rationale": "The owner chose it in onboarding. Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and only one independent source backs the leading value, and that cannot settle it.",
       "scope": {
         "doc_types": [
           "*"
@@ -528,7 +619,7 @@
       "source": "onboarding",
       "version": 2,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T13:42:45.171Z"
+      "confirmed_at": "2026-11-28T15:54:56.337Z"
     }
   ],
   "exemplars": [
@@ -609,14 +700,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:45.167Z"
+        "at": "2026-11-28T15:54:56.320Z"
       }
     },
     {
       "id": "q_font.heading_arial_helveticaneue",
       "token": "font.heading",
       "title": "Which typeface is right for headings?",
-      "reason": "Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and fewer than 3 independent sources, so one file cannot settle it.",
+      "reason": "Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 is set in Arial (12 %), and only one independent source backs the leading value, and that cannot settle it.",
       "options": [
         {
           "key": "A",
@@ -635,14 +726,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T13:42:45.171Z"
+        "at": "2026-11-28T15:54:56.337Z"
       }
     }
   ],
   "evidence": [
     {
       "id": "ev_001",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -663,7 +754,7 @@
     },
     {
       "id": "ev_002",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -685,7 +776,7 @@
     },
     {
       "id": "ev_003",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -706,7 +797,7 @@
     },
     {
       "id": "ev_004",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -727,7 +818,7 @@
     },
     {
       "id": "ev_005",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -749,7 +840,7 @@
     },
     {
       "id": "ev_006",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -770,7 +861,7 @@
     },
     {
       "id": "ev_007",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -791,7 +882,7 @@
     },
     {
       "id": "ev_008",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -812,7 +903,7 @@
     },
     {
       "id": "ev_009",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -833,7 +924,7 @@
     },
     {
       "id": "ev_010",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -854,7 +945,7 @@
     },
     {
       "id": "ev_011",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -875,7 +966,7 @@
     },
     {
       "id": "ev_012",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -896,7 +987,7 @@
     },
     {
       "id": "ev_013",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -917,7 +1008,7 @@
     },
     {
       "id": "ev_014",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -938,7 +1029,7 @@
     },
     {
       "id": "ev_015",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -959,7 +1050,7 @@
     },
     {
       "id": "ev_016",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -980,7 +1071,7 @@
     },
     {
       "id": "ev_017",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1001,7 +1092,7 @@
     },
     {
       "id": "ev_018",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1022,7 +1113,7 @@
     },
     {
       "id": "ev_019",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1043,7 +1134,7 @@
     },
     {
       "id": "ev_020",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1055,7 +1146,7 @@
       "authority": 0.9,
       "kind": "color",
       "role": "divider",
-      "salience": 0.0021,
+      "salience": 0.0028,
       "raw_value": "#D5DAE0",
       "detail": "thin line · the guide's own styling",
       "extractor": "mupdf",
@@ -1064,7 +1155,7 @@
     },
     {
       "id": "ev_021",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1084,7 +1175,7 @@
     },
     {
       "id": "ev_022",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1104,7 +1195,7 @@
     },
     {
       "id": "ev_023",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1124,7 +1215,7 @@
     },
     {
       "id": "ev_024",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1144,7 +1235,7 @@
     },
     {
       "id": "ev_025",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1164,7 +1255,7 @@
     },
     {
       "id": "ev_026",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1184,7 +1275,7 @@
     },
     {
       "id": "ev_027",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1204,7 +1295,7 @@
     },
     {
       "id": "ev_028",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Offer / quote",
       "source_doc_type": "offer",
@@ -1224,7 +1315,7 @@
     },
     {
       "id": "ev_029",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1244,7 +1335,7 @@
     },
     {
       "id": "ev_030",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1264,7 +1355,7 @@
     },
     {
       "id": "ev_031",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1284,7 +1375,7 @@
     },
     {
       "id": "ev_032",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1304,7 +1395,7 @@
     },
     {
       "id": "ev_033",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1324,7 +1415,7 @@
     },
     {
       "id": "ev_034",
-      "source_ref": "f_0e7d50b37eb10fe3",
+      "source_ref": "f_113f9c2bd645e4ca",
       "source_name": "example-document.pdf",
       "source_type": "Brand guideline",
       "source_doc_type": "brand-guideline",
@@ -1372,31 +1463,43 @@
         "model": "qwen3.8:27b",
         "purpose": "classify sector",
         "calls": 1,
-        "ms": 2140
+        "ms": 2112
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "classify category",
         "calls": 1,
-        "ms": 1265
+        "ms": 1157
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "suggest extra documents",
         "calls": 1,
-        "ms": 4010
+        "ms": 4222
       },
       {
         "model": "qwen3.5:9b",
         "purpose": "understand answer: document plan",
         "calls": 2,
-        "ms": 2601
+        "ms": 2711
       },
       {
         "model": "gemma4:12b",
         "purpose": "label page",
         "calls": 2,
-        "ms": 2076
+        "ms": 1942
+      },
+      {
+        "model": "gemma4:12b",
+        "purpose": "pick the logo among the candidates",
+        "calls": 1,
+        "ms": 845
+      },
+      {
+        "model": "gemma4:12b",
+        "purpose": "label guide sentences: example-document.pdf",
+        "calls": 1,
+        "ms": 1862
       }
     ]
   }

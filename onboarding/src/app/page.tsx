@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CompanyCard, DecisionCards, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { CompanyCard, DecisionCards, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
@@ -136,14 +137,18 @@ export default function Page() {
     },
     addPlan: (label: string) => session && run(null, post("/api/plan", { sessionId: session.id, add: [label] })),
     confirmPlan: () => session && run("Saving the plan", post("/api/plan", { sessionId: session.id, confirm: true })),
-    upload: (file: File) => {
+    // one request per file, one after the other: each answer carries the session the next one builds on
+    upload: async (files: File[]) => {
       if (!session) return;
-      const form = new FormData();
-      form.set("sessionId", session.id);
-      form.set("file", file);
-      return run(`Measuring ${file.name} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
-        fetch("/api/upload", { method: "POST", body: form }),
-      );
+      for (const [i, file] of files.entries()) {
+        const form = new FormData();
+        form.set("sessionId", session.id);
+        form.set("file", file);
+        const nth = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
+        await run(`Measuring ${file.name}${nth} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
+          fetch("/api/upload", { method: "POST", body: form }),
+        );
+      }
     },
     url: (url: string) =>
       session &&
@@ -159,7 +164,10 @@ export default function Page() {
           : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, example: true }),
       ),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither") =>
+    rules: (ids: string[] | "all", action: "confirm" | "drop") =>
+      session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
+    looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
   };
 
@@ -209,6 +217,8 @@ export default function Page() {
               <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
             )}
             {session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
+            {session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">

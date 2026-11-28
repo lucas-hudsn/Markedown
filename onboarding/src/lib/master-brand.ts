@@ -4,6 +4,9 @@
 // Rules for this mapping:
 //   - Every key of the contract is present. A value onboarding did not find is null (or an empty list).
 //     Nothing is invented: no tagline, mission, tone of voice or logo comes from a model.
+//   - A colour the sources do not give is never left for a consumer to fill with a stock colour: where a
+//     fixed rule can build it from the brand's own colours (no secondary: repeat the primary), that value
+//     is written, marked "derived", and the rule is spelled out in onboarding.derived.
 //   - Colours and fonts are the declared, measured or human-confirmed tokens.
 //   - Mission and tagline are copied word for word from a source that states them, or stay null.
 //   - One extra top-level key, `onboarding`, says how sure each value is and carries what the
@@ -11,9 +14,9 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isNeutral } from "./color";
+import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { config } from "./config";
-import type { Measurement } from "./measure";
+import type { CssFacts, Measurement } from "./measure";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
 import type { Session, SourceFile, Token } from "./types";
@@ -27,6 +30,10 @@ export type FieldStatus =
   | "palette_order" // a declared brand colour; its role here is assumed from its place in the palette
   | "flexible" // a human said both candidates are fine
   | "open_question" // the sources disagree and the question is not answered; the value is the current leader
+  | "picked_by_model" // code cropped the candidates and a local vision model said which one is the logo; nobody has confirmed it yet
+  | "guide_text" // words copied from a brand guide's text by code; a local model only pointed at them; nobody has confirmed them yet
+  | "css_variable" // the website's stylesheet names it (--radius, --font-mono, --muted-foreground) and the page uses it; a hint, not a brand statement
+  | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
   | "not_found"; // onboarding has no evidence for it
 
 type Loaded = { file: SourceFile; m: Measurement };
@@ -61,8 +68,13 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const websites = loaded.filter((l) => typeOf(l.file) === "website");
 
   // ---- colours
+  const derived: Record<string, string> = {};
+  const derive = (field: string, value: string, rule: string) => {
+    status[field] = "derived";
+    derived[field] = rule;
+    return value;
+  };
   const text = token("color.text");
-  const textSecondary = text?.score_breakdown.find((x) => x.value !== text.value && x.share >= 0.1 && !session.questions.some((q) => q.token_path === "color.text" && q.options.some((o) => o.value === x.value)))?.value ?? null;
   // Secondary: a colour the brand names as such; else the declared colour listed right after the primary
   // (a consumer would otherwise fill the gap with a default that is not a brand colour at all).
   const chromaticDeclared = session.tokens.filter((t) => t.$type === "color" && t.declared && t.status !== "accident" && !/^color\.(text|background|surface|accent|primary)$/.test(t.path) && hasHue(t.value));
@@ -74,47 +86,87 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     background: pick("visuals.colors.background", token("color.background")),
     surface: pick("visuals.colors.surface", token("color.surface")),
     text_primary: pick("visuals.colors.text_primary", text),
-    text_secondary: textSecondary,
+    text_secondary: null as string | null,
   };
   if (afterPrimary) status["visuals.colors.secondary"] = "palette_order";
-  status["visuals.colors.text_secondary"] = textSecondary ? "measured" : "not_found";
+
+  // Secondary text: the next dark neutral that text is set in. A value the owner was asked about and
+  // rejected is not it; neither is a trace below half a percent of the text evidence.
+  const asked = new Set(session.questions.filter((q) => q.token_path === "color.text").flatMap((q) => q.options.map((o) => o.value)));
+  const measuredSecondary = text?.score_breakdown.find((x) => x.value !== text.value && !asked.has(x.value) && x.share >= 0.005)?.value ?? null;
+  colors.text_secondary = measuredSecondary;
+  status["visuals.colors.text_secondary"] = measuredSecondary ? "measured" : "not_found";
+  // What the company's own website says by name. A brand guide's page is left out: its stylesheet styles the guide.
+  const css = websites.map((w) => w.m.css).filter((c): c is CssFacts => !!c);
+  const cssVar = (role: string, kind: "color" | "radius" | "font") => css.flatMap((c) => c.vars).find((v) => v.role === role && v.kind === kind && v.scope === "root" && (kind !== "color" || v.used));
+  const mutedVar = cssVar("text-secondary", "color");
+  if (mutedVar && mutedVar.value !== colors.text_primary && !asked.has(mutedVar.value)) {
+    colors.text_secondary = mutedVar.value;
+    status["visuals.colors.text_secondary"] = "css_variable";
+  }
+
+  // Gaps a fixed rule can close with the brand's own colours. Many brands have no secondary or accent
+  // colour at all; repeating the primary keeps a stock blue or amber out of their documents.
+  if (colors.primary) {
+    if (!colors.secondary) colors.secondary = derive("visuals.colors.secondary", colors.primary, "No secondary colour in the sources: repeats the primary.");
+    if (!colors.accent) colors.accent = derive("visuals.colors.accent", colors.primary, "No accent colour in the sources: repeats the primary.");
+  }
+  if (colors.background && !colors.surface) colors.surface = derive("visuals.colors.surface", colors.background, "No second light neutral in the sources: repeats the background.");
+  if (colors.text_primary && !colors.text_secondary) {
+    const paper = colors.background ?? "#FFFFFF";
+    colors.text_secondary = derive(
+      "visuals.colors.text_secondary",
+      mutedText(colors.text_primary, paper),
+      `No second text colour in the sources: the text colour mixed towards the background${colors.background ? "" : " (white assumed, no background found)"}, kept at 4.5:1 or more against it.`,
+    );
+  }
 
   // ---- typography: families from the tokens; sizes from a declared type scale, else measured
   const heading = token("font.heading");
   const body = token("font.body");
-  const declaredScale = guides.map((g) => readTypeScale(g.m.text.join("\n"), g.m.unit ?? "px")).find((s) => s.rows.length) ?? null;
-  let scale: { h1: string | null; h2: string | null; body: string | null };
-  if (declaredScale) {
-    const row = (re: RegExp) => declaredScale.rows.find((r) => re.test(r.role));
-    const size = (r?: { size: number }) => (r ? `${r.size}${declaredScale.unit}` : null);
-    scale = { h1: size(row(/^heading 1$|^h1$/i)), h2: size(row(/^heading 2$|^h2$/i)), body: size(row(/^body$/i)) };
-    for (const k of ["h1", "h2", "body"] as const) status[`visuals.typography.scale.${k}`] = scale[k] ? "declared" : "not_found";
-  } else {
-    // measured: the largest heading size and the most common body size, in the unit of the source they come from
-    let h1: { size: number; unit: string } | null = null;
-    const bodySizes = new Map<string, number>();
-    for (const { m } of loaded) {
-      const unit = m.unit ?? "pt";
-      const headingMin = m.body_size * 1.15;
-      for (const r of m.runs) {
-        const fam = canonical(r.family, heading?.value, body?.value);
-        if (heading && fam === heading.value && r.size >= headingMin && (!h1 || r.size > h1.size)) h1 = { size: r.size, unit };
-        if (body && fam === body.value && r.size < headingMin) bodySizes.set(`${r.size}${unit}`, (bodySizes.get(`${r.size}${unit}`) ?? 0) + r.chars);
-      }
+  // every family name onboarding knows, declared ones first: "Diatype" in a type scale is "ABC Diatype"
+  const knownFonts = [heading, body]
+    .flatMap((t) => t?.score_breakdown ?? [])
+    .sort((a, b) => Number(b.declared) - Number(a.declared))
+    .map((c) => c.value);
+  const fullName = (font: string) => canonical(font, ...knownFonts);
+  const found = guides.map((g) => readTypeScale(g.m.text.join("\n"), g.m.unit ?? "px")).find((s) => s.rows.length) ?? null;
+  const declaredScale = found ? { unit: found.unit, rows: found.rows.map((r) => ({ ...r, font: fullName(r.font) })) } : null;
+  const levelRow = (k: "h1" | "h2" | "body") => {
+    if (!declaredScale) return undefined;
+    for (const re of LEVEL_NAMES[k]) {
+      const r = declaredScale.rows.find((x) => re.test(x.role));
+      if (r) return r;
     }
-    const bodySize = [...bodySizes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    scale = { h1: h1 ? `${h1.size}${h1.unit}` : null, h2: null, body: bodySize };
-    status["visuals.typography.scale.h1"] = h1 ? "measured" : "not_found";
-    status["visuals.typography.scale.h2"] = "not_found";
-    status["visuals.typography.scale.body"] = bodySize ? "measured" : "not_found";
+    return undefined;
+  };
+  // What the sources state wins; a level they do not state is measured, in the same unit.
+  const measured = measuredScale(loaded, heading?.value, body?.value, declaredScale?.unit);
+  const scale = { h1: null as string | null, h2: null as string | null, body: null as string | null };
+  for (const k of ["h1", "h2", "body"] as const) {
+    const r = levelRow(k);
+    scale[k] = r ? `${r.size}${declaredScale!.unit}` : measured[k];
+    status[`visuals.typography.scale.${k}`] = r ? "declared" : measured[k] ? "measured" : "not_found";
   }
   const typography = {
     heading_font: pick("visuals.typography.heading_font", heading),
     body_font: pick("visuals.typography.body_font", body),
-    mono_font: null as string | null,
+    mono_font: cssVar("mono", "font")?.value ?? null,
     scale,
   };
-  status["visuals.typography.mono_font"] = "not_found";
+  status["visuals.typography.mono_font"] = typography.mono_font ? "css_variable" : "not_found";
+  // heading_font and scale.h1 describe the same thing, the top heading. When the brand's own type scale
+  // sets that level in another face than the heading token (a serif for the main headline only), the
+  // stated face is exported, unless the owner chose the heading face in an A/B answer.
+  const h1Row = levelRow("h1");
+  if (h1Row && heading && heading.status !== "confirmed" && h1Row.font !== heading.value && knownFonts.includes(h1Row.font)) {
+    typography.heading_font = h1Row.font;
+    status["visuals.typography.heading_font"] = "declared";
+  }
+  const level = (k: "h1" | "h2" | "body") => {
+    const r = levelRow(k);
+    return r ? { role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale!.unit}`, line_height: r.size > 0 ? Math.round((r.line / r.size) * 100) / 100 : null } : null;
+  };
 
   // ---- identity: only what a source states word for word
   const statement = (label: RegExp) => {
@@ -131,7 +183,92 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const tagline = declaredTagline ?? headline;
   status["identity.tagline"] = declaredTagline ? "declared" : headline ? "website_headline" : "not_found";
   status["identity.mission"] = mission ? "declared" : "not_found";
-  missing("identity.target_audience", "identity.tone_of_voice", "identity.keywords", "visuals.assets", "visuals.layout_preferences");
+  const voice = session.voice;
+  status["identity.target_audience"] = voice?.target_audience ? "guide_text" : "not_found";
+  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? "guide_text" : "not_found";
+  status["identity.keywords"] = voice?.keywords.length ? "guide_text" : "not_found";
+  // ---- assets: the logo found in the sources, by the background it is for; the website's own icon
+  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3);
+  const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
+  const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
+  // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds
+  const forLight = withLogo.find((f) => f.logo!.tone !== "light");
+  const forDark = withLogo.find((f) => f.logo!.tone === "light");
+  const favicon = session.files.find((f) => f.favicon)?.favicon ?? null;
+  const logoStatus = (f?: SourceFile): FieldStatus => (!f ? "not_found" : f.logo!.confirmed ? "confirmed" : f.logo!.picked_by === "model" ? "picked_by_model" : "measured");
+  status["visuals.assets.logo_light"] = logoStatus(forLight);
+  status["visuals.assets.logo_dark"] = logoStatus(forDark);
+  status["visuals.assets.favicon"] = favicon ? "declared" : "not_found";
+  missing("visuals.assets.hero_images");
+
+  // ---- shape: the corner radius the website names, else the one most of its boxes have
+  const radiusVar = cssVar("radius", "radius");
+  const boxes = new Map<number, number>();
+  for (const c of css) for (const r of c.radii) if (!r.pill) boxes.set(r.radius, (boxes.get(r.radius) ?? 0) + r.count);
+  const boxTotal = [...boxes.values()].reduce((a, b) => a + b, 0);
+  const commonBox = [...boxes.entries()].sort((a, b) => b[1] - a[1])[0];
+  const borderRadius = radiusVar ? radiusVar.value : boxTotal >= 5 && commonBox ? `${commonBox[0]}px` : null;
+  status["visuals.layout_preferences.border_radius"] = radiusVar ? "css_variable" : borderRadius ? "measured" : "not_found";
+  missing("visuals.layout_preferences.style_archetype", "visuals.layout_preferences.density");
+  // the button that carries a brand colour, else the one seen most
+  const filled = css.flatMap((c) => c.buttons).filter((b) => b.fill).sort((a, b) => b.count - a.count);
+  const mainButton = filled.find((b) => !isNeutral(b.fill!)) ?? filled[0] ?? null;
+  const shape = css.length
+    ? {
+        box_radius: borderRadius,
+        box_radii: [...boxes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([radius, count]) => ({ radius: `${radius}px`, boxes: count })),
+        button_radius: cssVar("radius-button", "radius")?.value ?? (mainButton ? (mainButton.pill ? "pill" : `${mainButton.radius}px`) : null),
+        main_button: mainButton ? { fill: mainButton.fill, text: mainButton.text, border: mainButton.border, seen: mainButton.count } : null,
+      }
+    : null;
+
+  // ---- companions: computed from the values above, never copied from anywhere
+  // The colour to set text in on top of a brand colour: the brand's own text or paper colour if it reaches
+  // 4.5:1 (WCAG AA), else black or white. A pair that fails is said so, it is not hidden.
+  const onColor = (fill: string | null) => {
+    if (!fill) return null;
+    const own = [colors.text_primary, colors.background, colors.surface].filter((x): x is string => !!x);
+    const best = (list: string[]) => list.map((value) => ({ value, ratio: contrast(value, fill) })).sort((a, b) => b.ratio - a.ratio)[0];
+    const pick = (own.length && best(own).ratio >= 4.5 ? best(own) : best(["#FFFFFF", "#000000"]))!;
+    return { value: pick.value, ratio: Math.round(pick.ratio * 100) / 100, passes_aa: pick.ratio >= 4.5 };
+  };
+  const pair = (name: string, fg: string | null, bg: string | null) => (fg && bg ? [{ pair: name, ratio: Math.round(contrast(fg, bg) * 100) / 100, passes_aa: contrast(fg, bg) >= 4.5 }] : []);
+  // the colour of rules and frames: named by the website, else the grey most thin lines are drawn in
+  const lines = new Map<string, number>();
+  for (const e of session.evidence) if (e.kind === "color" && e.role === "divider" && isNeutral(e.raw_value)) lines.set(e.raw_value, (lines.get(e.raw_value) ?? 0) + e.salience * e.authority);
+  const borderVar = cssVar("border", "color");
+  const commonLine = [...lines.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const companions = {
+    on_primary: onColor(colors.primary),
+    on_secondary: onColor(colors.secondary),
+    on_accent: onColor(colors.accent),
+    border: borderVar ? { value: borderVar.value, status: "css_variable" } : commonLine ? { value: commonLine, status: "measured" } : null,
+    contrast: [
+      ...pair("text_primary on background", colors.text_primary, colors.background),
+      ...pair("text_secondary on background", colors.text_secondary, colors.background),
+      ...pair("text_primary on surface", colors.text_primary, colors.surface),
+      ...pair("primary on background", colors.primary, colors.background),
+    ],
+  };
+  // what the sources print for a colour besides its hex code, and the ink a print file draws it in
+  const printOf = (hex: string) => {
+    const systems: Record<string, string> = {};
+    for (const { m } of loaded) {
+      for (const d of m.declared) if (d.kind === "color" && d.systems && deltaE00(d.value, hex) < 1) Object.assign(systems, d.systems);
+      const ink = m.fills.find((f) => f.spot && deltaE00(f.color, hex) < 2)?.spot;
+      if (ink && !systems.spot_ink) systems.spot_ink = ink;
+    }
+    return Object.keys(systems).length ? systems : undefined;
+  };
+  // a guide that prints one value and draws another beside it (more than 3 ΔE00 apart): worth a look by a person
+  const sourceNotes = loaded.flatMap(({ file, m }) =>
+    m.declared
+      .filter((d) => d.kind === "color" && d.drawn && d.drawn.delta_e > 3)
+      .map((d) => `${file.name} p.${d.page}: ${d.label || "a colour"} is written as ${d.value} but the swatch beside it is drawn in ${d.drawn!.value} (${d.drawn!.delta_e} ΔE00 apart).`),
+  );
+  // the dark set a website ships, by role; fonts it loads; names it gives its values
+  const darkSet = Object.fromEntries(css.flatMap((c) => c.vars).filter((v) => v.scope === "dark" && v.kind === "color").map((v) => [v.role, v.value]));
+  const webFonts = [...new Map(css.flatMap((c) => c.fonts).map((f) => [f.family, f])).values()].map((f) => ({ family: fullName(f.family), weights: f.weights }));
 
   // ---- what the owner rejected: useful for a critic
   const avoid = { colors: [] as string[], fonts: [] as string[] };
@@ -150,22 +287,22 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       name: c?.name ?? null,
       tagline,
       mission,
-      target_audience: null as string | null,
-      tone_of_voice: [] as string[],
-      keywords: [] as string[],
+      target_audience: voice?.target_audience ?? null,
+      tone_of_voice: voice?.tone_of_voice ?? [],
+      keywords: voice?.keywords ?? [],
     },
     visuals: {
       colors,
       typography,
       assets: {
-        logo_light: null as string | null,
-        logo_dark: null as string | null,
-        favicon: null as string | null,
+        logo_light: logoRef(forLight),
+        logo_dark: logoRef(forDark),
+        favicon,
         hero_images: [] as string[],
         generated_assets: [] as string[],
       },
       layout_preferences: {
-        border_radius: null as string | null,
+        border_radius: borderRadius,
         style_archetype: null as string | null,
         density: null as string | null,
       },
@@ -183,21 +320,43 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     onboarding: {
       note:
         "Extension written by the onboarding app; not part of the master_brand.json contract. " +
-        "null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+        "null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. " +
+        "A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
       summary: c?.summary ?? null,
       vision,
       sector: c ? { sector: c.sector, family: c.family, category: c.category, confidence: c.confidence } : null,
       // every colour onboarding knows, with the name the brand gives it
       palette: session.tokens
         .filter((t) => t.$type === "color" && t.status !== "accident")
-        .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status })),
+        .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status, ...(printOf(t.value) ? { print: printOf(t.value) } : {}) })),
+      // where each logo comes from and how it was found; null when none was found
+      logo: withLogo.length
+        ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
+        : null,
+      // rules a brand guide states in words that the owner has not confirmed yet (confirmed ones are in learned_preferences)
+      rule_candidates: session.rules.filter((r) => r.status === "candidate").map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
+      // where a source contradicts itself
+      source_notes: sourceNotes,
       type_scale: declaredScale ? declaredScale.rows.map((r) => ({ role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale.unit}`, line_height: `${r.line}${declaredScale.unit}` })) : null,
+      // the three contract levels with what the brand's type scale states for each: face, weight, size, line height as a ratio
+      typography_roles: declaredScale ? { h1: level("h1"), h2: level("h2"), body: level("body") } : null,
       document_plan: session.plan.filter((p) => p.selected || p.covered_by.length).map((p) => ({ id: p.id, label: p.label, has_example: p.covered_by.length > 0 })),
       field_status: status,
+      // field → the fixed rule that produced a value marked "derived"
+      derived,
+      // text colours for use on top of the brand colours, the line colour, and the contrast of the main pairs (WCAG 2.2)
+      companions,
+      // corner radius and the main button, as the company's website shows them
+      shape,
+      // typefaces the website ships (@font-face) with their weights, and the dark colour set it defines, by role
+      web_fonts: webFonts.length ? webFonts : null,
+      dark: Object.keys(darkSet).length ? darkSet : null,
       avoid,
       // a number: the generation engine's loader reads it as an integer
       open_questions: session.questions.filter((q) => q.status === "open").length,
       open_question_details: session.questions.filter((q) => q.status === "open").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value) })),
+      // disagreements that were not asked: the leading value is exported, unconfirmed
+      parked_questions: session.questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value), priority: q.priority ?? null })),
       sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256 })),
       rule_set_version: session.rule_set_version,
     },
@@ -210,6 +369,65 @@ const hasHue = (hex: string) => !isNeutral(hex);
 function canonical(family: string, ...names: (string | undefined)[]): string {
   for (const n of names) if (n && n !== family && new RegExp(`(^|[^a-z0-9])${family.toLowerCase().replace(/[^a-z0-9 ]/g, "")}([^a-z0-9]|$)`).test(n.toLowerCase())) return n;
   return family;
+}
+
+/** The text colour mixed towards the background, as far as 4.5:1 against the background allows. */
+function mutedText(text: string, background: string): string {
+  const a = hexToRgb(text);
+  const b = hexToRgb(background);
+  for (const share of [0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05]) {
+    const hex = rgbToHex(a.map((v, i) => v * (1 - share) + b[i] * share) as RGB);
+    if (contrast(hex, background) >= 4.5) return hex;
+  }
+  return text;
+}
+
+/** The names a type scale gives the three contract levels, most exact first. */
+const LEVEL_NAMES: Record<"h1" | "h2" | "body", RegExp[]> = {
+  h1: [/^(heading|headline|title|h) ?1$/i, /^display( ?1| large| l| xl)?$/i, /^(headline|title|hero)$/i],
+  h2: [/^(heading|headline|title|h) ?2$/i, /^(subheading|subheadline|subtitle|section title)$/i],
+  body: [/^body$/i, /^body ?(text|copy|regular|default|medium|m|1)$/i, /^(paragraph|copy|text|running text)$/i],
+};
+
+/** Fewer characters than this at one size is a specimen glyph ("Aa") or one big number, not a heading level. */
+const LEVEL_MIN_CHARS = 10;
+
+/**
+ * Sizes measured in the sources: the largest size headings are really set in, the most used level below it,
+ * and the most common body size. All three in one unit: the given one, else the unit most body text is measured in.
+ */
+function measuredScale(loaded: Loaded[], heading: string | undefined, body: string | undefined, unit?: string): { h1: string | null; h2: string | null; body: string | null } {
+  const headings = new Map<string, Map<number, number>>(); // unit → size → characters
+  const bodies = new Map<string, Map<number, number>>();
+  const bump = (into: Map<string, Map<number, number>>, u: string, size: number, chars: number) => {
+    const m = into.get(u) ?? new Map<number, number>();
+    m.set(size, (m.get(size) ?? 0) + chars);
+    into.set(u, m);
+  };
+  for (const { m } of loaded) {
+    const u = m.unit ?? "pt";
+    const headingMin = m.body_size * 1.15;
+    for (const r of m.runs) {
+      const fam = canonical(r.family, heading, body);
+      if (heading && fam === heading && r.size >= headingMin) bump(headings, u, r.size, r.chars);
+      if (body && fam === body && r.size < headingMin) bump(bodies, u, r.size, r.chars);
+    }
+  }
+  const total = (m?: Map<number, number>) => [...(m?.values() ?? [])].reduce((s, v) => s + v, 0);
+  const busiest = (into: Map<string, Map<number, number>>) => [...into.keys()].sort((a, b) => total(into.get(b)) - total(into.get(a)))[0];
+  const u = unit ?? busiest(bodies) ?? busiest(headings);
+  if (!u) return { h1: null, h2: null, body: null };
+  const bodySize = [...(bodies.get(u)?.entries() ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const levels = [...(headings.get(u)?.entries() ?? [])].filter(([, chars]) => chars >= LEVEL_MIN_CHARS);
+  const h1 = levels.map(([size]) => size).sort((a, b) => b - a)[0] ?? null;
+  // The second level is the heading size used most below the top one (section headings repeat; a size
+  // that shows up once is a specimen or a name). Without tags this is an estimate, and is marked measured.
+  const h2 =
+    h1 === null
+      ? null
+      : (levels.filter(([size]) => size <= h1 * 0.92 && (bodySize === null || size > bodySize)).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null);
+  const fmt = (v: number | null) => (v === null ? null : `${v}${u}`);
+  return { h1: fmt(h1), h2: fmt(h2), body: fmt(bodySize) };
 }
 
 /**

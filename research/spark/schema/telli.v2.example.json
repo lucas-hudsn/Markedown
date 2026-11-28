@@ -1,0 +1,3751 @@
+{
+  "$schema": "./master_brand.v2.schema.json",
+  "schema_version": "2.0",
+  "brand_id": "telli",
+  "source_url": "https://www.telli.com",
+  "updated_at": "2026-11-28T13:42:32.528Z",
+  "identity": {
+    "name": "telli",
+    "tagline": "Every customer call, handled by AI.",
+    "mission": "Bring intelligence and intention to every customer interaction.",
+    "target_audience": null,
+    "tone_of_voice": [],
+    "keywords": []
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#004FE1",
+      "secondary": "#2C72F5",
+      "accent": "#FF480B",
+      "background": "#FCFAF5",
+      "surface": "#FFFFFF",
+      "text_primary": "#252525",
+      "text_secondary": "#65635F",
+      "on_primary": "#FFFFFF",
+      "on_secondary": "#FFFFFF",
+      "on_accent": "#252525",
+      "surface_container": "#F1EFE9",
+      "outline": "#7C7A76",
+      "outline_variant": "#DBD9D4",
+      "success": "#50BE49",
+      "warning": "#E49E22",
+      "error": "#CC2827",
+      "chart": ["#004FE1", "#FF480B", "#304F2E", "#2C72F5", "#37A731", "#A18AB4"]
+    },
+    "typography": {
+      "heading_font": "ABC Diatype",
+      "body_font": "ABC Diatype",
+      "mono_font": "ABC Diatype",
+      "scale": {
+        "h1": "52px",
+        "h2": "36px",
+        "body": "16px"
+      },
+      "display_font": "Tiempos Text",
+      "stacks": {
+        "heading": "'ABC Diatype', Inter, system-ui, sans-serif",
+        "body": "'ABC Diatype', Inter, system-ui, sans-serif",
+        "mono": "'ABC Diatype', Inter, system-ui, sans-serif",
+        "display": "'Tiempos Text', 'Source Serif 4', serif"
+      },
+      "weights": {
+        "h1": 400,
+        "h2": 400,
+        "body": 400
+      },
+      "line_heights": {
+        "h1": 1.058,
+        "h2": 1.111,
+        "body": 1.375
+      },
+      "h1_font": "Tiempos Text",
+      "font_css_url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Source+Serif+4:wght@400&display=swap",
+      "slide_scale": {
+        "title": "69px",
+        "heading": "48px",
+        "body": "24px",
+        "caption": "16px"
+      }
+    },
+    "assets": {
+      "logo_light": null,
+      "logo_dark": null,
+      "favicon": null,
+      "hero_images": [],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": "8px",
+      "style_archetype": "minimal-technical",
+      "density": "balanced"
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Use #252525 for the text colour (Off black); avoid #000000.",
+      "Set body text in ABC Diatype; avoid Arial."
+    ],
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs). v2: null now only appears where no safe derivation exists; see tokens[...].$extensions for how each value got here.",
+    "summary": "telli provides AI-powered voice automation and call center solutions for B2C brands to handle customer interactions.",
+    "vision": "A world where every interaction is worth having.",
+    "sector": {
+      "sector": "Technology, media and communications",
+      "family": "Software and digital products",
+      "category": "AI company",
+      "confidence": 0.98
+    },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": "Hero blue",
+        "value": "#004FE1",
+        "status": "declared"
+      },
+      {
+        "token": "color.medium-blue",
+        "name": "Medium blue",
+        "value": "#2C72F5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-blue",
+        "name": "Light blue",
+        "value": "#CFE1FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.accent",
+        "name": "Orange",
+        "value": "#FF480B",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-orange",
+        "name": "Light orange",
+        "value": "#FF926D",
+        "status": "declared"
+      },
+      {
+        "token": "color.purple",
+        "name": "Purple",
+        "value": "#C78CF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-purple",
+        "name": "Light purple",
+        "value": "#DBADFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.dark-green",
+        "name": "Dark green",
+        "value": "#304F2E",
+        "status": "declared"
+      },
+      {
+        "token": "color.green",
+        "name": "Green",
+        "value": "#50BE49",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft",
+        "name": "Soft",
+        "value": "#FFC1AD",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-2",
+        "name": "Soft",
+        "value": "#EBD2FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-3",
+        "name": "Soft",
+        "value": "#ADEDA9",
+        "status": "declared"
+      },
+      {
+        "token": "color.text",
+        "name": "Off black",
+        "value": "#252525",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.background",
+        "name": "Offwhite",
+        "value": "#FCFAF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.surface",
+        "name": "White",
+        "value": "#FFFFFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.tan",
+        "name": "Tan",
+        "value": "#F1EFE9",
+        "status": "declared"
+      }
+    ],
+    "type_scale": [
+      {
+        "role": "Heading 1",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "52px",
+        "line_height": "55px"
+      },
+      {
+        "role": "Heading serif",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "40px",
+        "line_height": "44px"
+      },
+      {
+        "role": "Heading 2",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "36px",
+        "line_height": "40px"
+      },
+      {
+        "role": "Heading 3",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "32px",
+        "line_height": "35px"
+      },
+      {
+        "role": "Heading 4",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "26px",
+        "line_height": "31px"
+      },
+      {
+        "role": "Heading 5",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "20px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Heading 6",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "18px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Body large",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "18px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Body",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "16px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Eyebrow",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "12px",
+        "line_height": "17px"
+      }
+    ],
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": false
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": false
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "sales-proposal",
+        "label": "Sales proposal",
+        "has_example": false
+      },
+      {
+        "id": "order-form",
+        "label": "Order form / quote",
+        "has_example": false
+      },
+      {
+        "id": "one-pager",
+        "label": "One-pager",
+        "has_example": false
+      },
+      {
+        "id": "pitch-deck",
+        "label": "Pitch / sales deck",
+        "has_example": false
+      },
+      {
+        "id": "saas-agreement",
+        "label": "SaaS agreement / terms",
+        "has_example": true
+      }
+    ],
+    "avoid": {
+      "colors": ["#000000"],
+      "fonts": ["Arial"]
+    },
+    "open_questions": 0,
+    "open_question_details": [],
+    "sources": [
+      {
+        "name": "brand.telli.com/colors",
+        "kind": "web",
+        "url": "https://brand.telli.com/colors",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "d19368d30b505296943f36b7cbdc4ab7cfbe69a5a5439ed3e083241ce2167eec"
+      },
+      {
+        "name": "brand.telli.com/typography",
+        "kind": "web",
+        "url": "https://brand.telli.com/typography",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "79c8bdcba42b117a2d4d184ece8edc0790b060acf9918056c455818c6a6e796c"
+      },
+      {
+        "name": "brand.telli.com/story",
+        "kind": "web",
+        "url": "https://brand.telli.com/story",
+        "pages": 1,
+        "labelled_as": "brand-guideline",
+        "sha256": "891aa27578733370c5cb3a41af678169e4246ce11a28add66032ffd90e51040c"
+      },
+      {
+        "name": "telli.com",
+        "kind": "web",
+        "url": "https://www.telli.com/",
+        "pages": 1,
+        "labelled_as": "website",
+        "sha256": "953b8010720ede6bb19fedfc24b140f941695e1cea3d4b01792461b767ac39da"
+      },
+      {
+        "name": "telli-terms-of-service-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 16,
+        "labelled_as": "saas-agreement",
+        "sha256": "6b64e3a6cd7f66c7c70ad33674e9752a64d7a165bbf123b2bb5bdb1a0da34230"
+      },
+      {
+        "name": "telli-data-processing-agreement-en.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 12,
+        "labelled_as": "saas-agreement",
+        "sha256": "b323fd6bf12d9a4b7157ef691dc0bd4b050860f78692638ec43317d3fb38775d"
+      }
+    ],
+    "rule_set_version": 2,
+    "field_status": {
+      "visuals.colors.primary": "declared",
+      "visuals.colors.secondary": "derived",
+      "visuals.colors.accent": "declared",
+      "visuals.colors.background": "declared",
+      "visuals.colors.surface": "declared",
+      "visuals.colors.text_primary": "confirmed",
+      "visuals.colors.text_secondary": "derived",
+      "visuals.typography.scale.h1": "declared",
+      "visuals.typography.scale.h2": "declared",
+      "visuals.typography.scale.body": "declared",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "confirmed",
+      "visuals.typography.mono_font": "derived",
+      "identity.tagline": "measured",
+      "identity.mission": "declared",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.layout_preferences.border_radius": "defaulted",
+      "visuals.layout_preferences.style_archetype": "defaulted",
+      "visuals.layout_preferences.density": "defaulted",
+      "visuals.assets.logo_light": "not_found",
+      "visuals.assets.logo_dark": "not_found",
+      "visuals.assets.favicon": "not_found"
+    }
+  },
+  "tokens": {
+    "color": {
+      "brand": {
+        "hero-blue": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0, 0.3098, 0.8824],
+            "hex": "#004FE1"
+          },
+          "$description": "Hero blue",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.9998,
+              "evidence": ["ev_016", "ev_034", "ev_086", "ev_092", "ev_102"],
+              "sources": 4,
+              "name": "Hero blue",
+              "v1_path": "color.primary"
+            }
+          }
+        },
+        "medium-blue": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1725, 0.4471, 0.9608],
+            "hex": "#2C72F5"
+          },
+          "$description": "Medium blue",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_017", "ev_035"],
+              "sources": 1,
+              "name": "Medium blue",
+              "v1_path": "color.medium-blue"
+            }
+          }
+        },
+        "light-blue": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8118, 0.8824, 1.0],
+            "hex": "#CFE1FF"
+          },
+          "$description": "Light blue",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_018", "ev_036"],
+              "sources": 1,
+              "name": "Light blue",
+              "v1_path": "color.light-blue"
+            }
+          }
+        },
+        "orange": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 0.2824, 0.0431],
+            "hex": "#FF480B"
+          },
+          "$description": "Orange",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_019", "ev_037"],
+              "sources": 1,
+              "name": "Orange",
+              "v1_path": "color.accent"
+            }
+          }
+        },
+        "light-orange": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 0.5725, 0.4275],
+            "hex": "#FF926D"
+          },
+          "$description": "Light orange",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_020", "ev_038"],
+              "sources": 1,
+              "name": "Light orange",
+              "v1_path": "color.light-orange"
+            }
+          }
+        },
+        "purple": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.7804, 0.549, 0.9608],
+            "hex": "#C78CF5"
+          },
+          "$description": "Purple",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_021", "ev_039"],
+              "sources": 1,
+              "name": "Purple",
+              "v1_path": "color.purple"
+            }
+          }
+        },
+        "light-purple": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8588, 0.6784, 1.0],
+            "hex": "#DBADFF"
+          },
+          "$description": "Light purple",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_022", "ev_040"],
+              "sources": 1,
+              "name": "Light purple",
+              "v1_path": "color.light-purple"
+            }
+          }
+        },
+        "dark-green": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1882, 0.3098, 0.1804],
+            "hex": "#304F2E"
+          },
+          "$description": "Dark green",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_023", "ev_041"],
+              "sources": 1,
+              "name": "Dark green",
+              "v1_path": "color.dark-green"
+            }
+          }
+        },
+        "green": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.3137, 0.7451, 0.2863],
+            "hex": "#50BE49"
+          },
+          "$description": "Green",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_024", "ev_042"],
+              "sources": 1,
+              "name": "Green",
+              "v1_path": "color.green"
+            }
+          }
+        },
+        "soft": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 0.7569, 0.6784],
+            "hex": "#FFC1AD"
+          },
+          "$description": "Soft",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_027", "ev_043"],
+              "sources": 1,
+              "name": "Soft",
+              "v1_path": "color.soft"
+            }
+          }
+        },
+        "soft-2": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9216, 0.8235, 1.0],
+            "hex": "#EBD2FF"
+          },
+          "$description": "Soft",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_028", "ev_044"],
+              "sources": 1,
+              "name": "Soft",
+              "v1_path": "color.soft-2"
+            }
+          }
+        },
+        "soft-3": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.6784, 0.9294, 0.6627],
+            "hex": "#ADEDA9"
+          },
+          "$description": "Soft",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_029", "ev_045"],
+              "sources": 1,
+              "name": "Soft",
+              "v1_path": "color.soft-3"
+            }
+          }
+        },
+        "off-black": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1451, 0.1451, 0.1451],
+            "hex": "#252525"
+          },
+          "$description": "Off black",
+          "$extensions": {
+            "app.markedown": {
+              "status": "confirmed",
+              "confidence": 0.8,
+              "evidence": ["ev_005", "ev_052", "ev_074", "ev_075", "ev_088"],
+              "sources": 4,
+              "name": "Off black",
+              "confirmed_by": "onboarding user",
+              "confirmed_at": "2026-11-28T13:42:32.517Z",
+              "v1_path": "color.text"
+            }
+          }
+        },
+        "offwhite": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9882, 0.9804, 0.9608],
+            "hex": "#FCFAF5"
+          },
+          "$description": "Offwhite",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.861,
+              "evidence": ["ev_013", "ev_062", "ev_087", "ev_099", "ev_100"],
+              "sources": 4,
+              "name": "Offwhite",
+              "v1_path": "color.background"
+            }
+          }
+        },
+        "white": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 1.0, 1.0],
+            "hex": "#FFFFFF"
+          },
+          "$description": "White",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.0921,
+              "evidence": ["ev_012", "ev_101", "ev_030"],
+              "sources": 2,
+              "name": "White",
+              "v1_path": "color.surface"
+            }
+          }
+        },
+        "tan": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9451, 0.9373, 0.9137],
+            "hex": "#F1EFE9"
+          },
+          "$description": "Tan",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_032"],
+              "sources": 0,
+              "name": "Tan",
+              "v1_path": "color.tan"
+            }
+          }
+        }
+      },
+      "ramp": {
+        "blue": {
+          "50": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.949, 0.9686, 1.0],
+              "hex": "#F2F7FF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "100": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.8824, 0.9255, 1.0],
+              "hex": "#E1ECFF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "200": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.7725, 0.8549, 1.0],
+              "hex": "#C5DAFF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "300": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.6471, 0.7725, 1.0],
+              "hex": "#A5C5FF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "400": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.4863, 0.6667, 1.0],
+              "hex": "#7CAAFF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "500": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.3216, 0.5529, 1.0],
+              "hex": "#528DFF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "600": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1373, 0.4235, 1.0],
+              "hex": "#236CFF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "700": {
+            "$type": "color",
+            "$value": "{color.brand.hero-blue}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"],
+                "note": "anchor: the seed itself"
+              }
+            }
+          },
+          "800": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.0, 0.2431, 0.7098],
+              "hex": "#003EB5"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "900": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.0, 0.1725, 0.5333],
+              "hex": "#002C88"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          },
+          "950": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.0, 0.1059, 0.3686],
+              "hex": "#001B5E"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.hero-blue"]
+              }
+            }
+          }
+        },
+        "orange": {
+          "50": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [1.0, 0.9569, 0.9451],
+              "hex": "#FFF4F1"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "100": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [1.0, 0.8941, 0.8667],
+              "hex": "#FFE4DD"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "200": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [1.0, 0.7961, 0.7451],
+              "hex": "#FFCBBE"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "300": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [1.0, 0.6745, 0.5882],
+              "hex": "#FFAC96"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "400": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [1.0, 0.5059, 0.3804],
+              "hex": "#FF8161"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "500": {
+            "$type": "color",
+            "$value": "{color.brand.orange}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"],
+                "note": "anchor: the seed itself"
+              }
+            }
+          },
+          "600": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.8431, 0.2196, 0.0],
+              "hex": "#D73800"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "700": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.6902, 0.1725, 0.0],
+              "hex": "#B02C00"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "800": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.5451, 0.1294, 0.0],
+              "hex": "#8B2100"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "900": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.4078, 0.0863, 0.0],
+              "hex": "#681600"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          },
+          "950": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.2745, 0.0431, 0.0],
+              "hex": "#460B00"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "ramp.oklch.v1",
+                "from": ["color.brand.orange"]
+              }
+            }
+          }
+        },
+        "neutral": {
+          "50": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.9765, 0.9686, 0.949],
+              "hex": "#F9F7F2"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "100": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.9294, 0.9216, 0.902],
+              "hex": "#EDEBE6"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "200": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.8588, 0.851, 0.8314],
+              "hex": "#DBD9D4"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "300": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.7765, 0.7686, 0.749],
+              "hex": "#C6C4BF"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "400": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.6745, 0.6706, 0.651],
+              "hex": "#ACABA6"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "500": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.5804, 0.5725, 0.5529],
+              "hex": "#94928D"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "600": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.4863, 0.4784, 0.4627],
+              "hex": "#7C7A76"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "700": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.3961, 0.3882, 0.3725],
+              "hex": "#65635F"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "800": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.3098, 0.302, 0.2863],
+              "hex": "#4F4D49"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "900": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.2235, 0.2196, 0.2039],
+              "hex": "#393834"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          },
+          "950": {
+            "$type": "color",
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1451, 0.1412, 0.1255],
+              "hex": "#252420"
+            },
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "neutral.tint.v1",
+                "from": ["color.brand.offwhite"]
+              }
+            }
+          }
+        }
+      },
+      "role": {
+        "primary": {
+          "$type": "color",
+          "$value": "{color.brand.hero-blue}",
+          "$description": "Main brand and action colour",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.9998,
+              "evidence": ["ev_016", "ev_034", "ev_086", "ev_092", "ev_102"],
+              "sources": 4,
+              "name": "Hero blue"
+            }
+          }
+        },
+        "on-primary": {
+          "$type": "color",
+          "$value": "{color.brand.white}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.primary"],
+              "contrast": {
+                "against": "color.role.primary",
+                "wcag": 6.55,
+                "apca_lc": -86.4,
+                "passes_4_5": true,
+                "passes_3": true
+              }
+            }
+          }
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "{color.brand.medium-blue}",
+          "$description": "Second brand colour",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.secondary.palette-order.v1",
+              "from": ["color.brand.medium-blue"],
+              "role_assumed": true,
+              "needs_confirmation": true,
+              "note": "The value is declared; its role as secondary is assumed from palette order."
+            }
+          }
+        },
+        "on-secondary": {
+          "$type": "color",
+          "$value": "{color.brand.white}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.secondary"],
+              "needs_confirmation": true,
+              "note": "No allowed colour reaches 4.5:1 on this fill: use it for large text (>= 24 px, or >= 18.66 px bold) and graphics only.",
+              "contrast": {
+                "against": "color.role.secondary",
+                "wcag": 4.35,
+                "apca_lc": -75.0,
+                "passes_4_5": false,
+                "passes_3": true
+              }
+            }
+          }
+        },
+        "accent": {
+          "$type": "color",
+          "$value": "{color.brand.orange}",
+          "$description": "Highlight / call-to-action colour",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 1,
+              "evidence": ["ev_019", "ev_037"],
+              "sources": 1,
+              "name": "Orange"
+            }
+          }
+        },
+        "on-accent": {
+          "$type": "color",
+          "$value": "{color.brand.off-black}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.accent"],
+              "contrast": {
+                "against": "color.role.accent",
+                "wcag": 4.51,
+                "apca_lc": 40.4,
+                "passes_4_5": true,
+                "passes_3": true
+              }
+            }
+          }
+        },
+        "background": {
+          "$type": "color",
+          "$value": "{color.brand.offwhite}",
+          "$description": "Page and slide background",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.861,
+              "evidence": ["ev_013", "ev_062", "ev_087", "ev_099", "ev_100"],
+              "sources": 4,
+              "name": "Offwhite"
+            }
+          }
+        },
+        "surface": {
+          "$type": "color",
+          "$value": "{color.brand.white}",
+          "$description": "Cards and panels",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.0921,
+              "evidence": ["ev_012", "ev_101", "ev_030"],
+              "sources": 2,
+              "name": "White"
+            }
+          }
+        },
+        "surface-container": {
+          "$type": "color",
+          "$value": "{color.brand.tan}",
+          "$description": "Tinted panel, table header",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.container.next-neutral.v1",
+              "from": ["color.brand.tan"],
+              "role_assumed": true,
+              "note": "The value is declared; its role is assumed."
+            }
+          }
+        },
+        "on-surface": {
+          "$type": "color",
+          "$value": "{color.brand.off-black}",
+          "$description": "Body and heading text",
+          "$extensions": {
+            "app.markedown": {
+              "status": "confirmed",
+              "confidence": 0.8,
+              "evidence": ["ev_005", "ev_052", "ev_074", "ev_075", "ev_088"],
+              "sources": 4,
+              "name": "Off black",
+              "confirmed_by": "onboarding user",
+              "confirmed_at": "2026-11-28T13:42:32.517Z"
+            }
+          }
+        },
+        "on-surface-variant": {
+          "$type": "color",
+          "$value": "{color.ramp.neutral.700}",
+          "$description": "Muted / secondary text",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.muted.contrast.v1",
+              "from": ["color.ramp.neutral", "color.role.background", "color.role.surface"],
+              "contrast": {
+                "against": "color.role.background",
+                "wcag": 5.75,
+                "passes_4_5": true
+              }
+            }
+          }
+        },
+        "outline": {
+          "$type": "color",
+          "$value": "{color.ramp.neutral.600}",
+          "$description": "Borders that must be seen (inputs, table rules)",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.outline.contrast.v1",
+              "from": ["color.ramp.neutral"]
+            }
+          }
+        },
+        "outline-variant": {
+          "$type": "color",
+          "$value": "{color.ramp.neutral.200}",
+          "$description": "Decorative hairline",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.outline-variant.v1",
+              "from": ["color.ramp.neutral"]
+            }
+          }
+        },
+        "success": {
+          "$type": "color",
+          "$value": "{color.brand.green}",
+          "$description": "Positive status",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "role.status.hue-match.v1",
+              "from": ["color.brand.green"],
+              "role_assumed": true,
+              "needs_confirmation": true
+            }
+          }
+        },
+        "on-success": {
+          "$type": "color",
+          "$value": "{color.brand.off-black}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.success"],
+              "contrast": {
+                "against": "color.role.success",
+                "wcag": 6.43,
+                "apca_lc": 53.6,
+                "passes_4_5": true,
+                "passes_3": true
+              }
+            }
+          }
+        },
+        "error": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8, 0.1569, 0.1529],
+            "hex": "#CC2827"
+          },
+          "$description": "Negative status. Not a brand colour.",
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "role.status.default.v1",
+              "confidence": 0,
+              "needs_confirmation": true
+            }
+          }
+        },
+        "on-error": {
+          "$type": "color",
+          "$value": "{color.brand.white}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.error"],
+              "contrast": {
+                "against": "color.role.error",
+                "wcag": 5.38,
+                "apca_lc": -80.5,
+                "passes_4_5": true,
+                "passes_3": true
+              }
+            }
+          }
+        },
+        "warning": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8941, 0.6196, 0.1333],
+            "hex": "#E49E22"
+          },
+          "$description": "Warning status. Not a brand colour.",
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "role.status.default.v1",
+              "confidence": 0,
+              "needs_confirmation": true
+            }
+          }
+        },
+        "on-warning": {
+          "$type": "color",
+          "$value": "{color.brand.off-black}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "on-color.contrast.v1",
+              "from": ["color.role.warning"],
+              "contrast": {
+                "against": "color.role.warning",
+                "wcag": 6.72,
+                "apca_lc": 55.5,
+                "passes_4_5": true,
+                "passes_3": true
+              }
+            }
+          }
+        }
+      },
+      "chart": {
+        "1": {
+          "$type": "color",
+          "$value": "{color.brand.hero-blue}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.hero-blue"]
+            }
+          }
+        },
+        "2": {
+          "$type": "color",
+          "$value": "{color.brand.orange}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.orange"]
+            }
+          }
+        },
+        "3": {
+          "$type": "color",
+          "$value": "{color.brand.dark-green}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.dark-green"]
+            }
+          }
+        },
+        "4": {
+          "$type": "color",
+          "$value": "{color.brand.medium-blue}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.medium-blue"]
+            }
+          }
+        },
+        "5": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.2157, 0.6549, 0.1922],
+            "hex": "#37A731"
+          },
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.green"],
+              "note": "Green #50BE49 is 2.39:1 on the chart surface; darkened to OKLCH L 0.64."
+            }
+          }
+        },
+        "6": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.6314, 0.5412, 0.7059],
+            "hex": "#A18AB4"
+          },
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "chart.categorical.v1",
+              "from": ["color.brand.soft-2"],
+              "note": "Soft #EBD2FF is 1.38:1 on the chart surface; darkened to OKLCH L 0.67."
+            }
+          }
+        }
+      }
+    },
+    "font": {
+      "family": {
+        "heading": {
+          "$type": "fontFamily",
+          "$value": ["ABC Diatype", "Inter", "system-ui", "sans-serif"],
+          "$description": "Headings (levels 2-6), interface",
+          "$extensions": {
+            "app.markedown": {
+              "status": "confirmed",
+              "confidence": 0.5659,
+              "evidence": ["ev_054", "ev_063", "ev_067", "ev_081", "ev_097"],
+              "sources": 3,
+              "flexible": true,
+              "confirmed_by": "onboarding user",
+              "confirmed_at": "2026-11-28T13:42:32.522Z",
+              "alternatives": ["Tiempos Text"],
+              "note": "Entries after the first are fallbacks (font.substitute.by-class.v1), not brand facts."
+            }
+          }
+        },
+        "body": {
+          "$type": "fontFamily",
+          "$value": ["ABC Diatype", "Inter", "system-ui", "sans-serif"],
+          "$description": "Running text",
+          "$extensions": {
+            "app.markedown": {
+              "status": "confirmed",
+              "confidence": 0.8,
+              "evidence": ["ev_057", "ev_064", "ev_068", "ev_080", "ev_095"],
+              "sources": 2,
+              "confirmed_by": "onboarding user",
+              "confirmed_at": "2026-11-28T13:42:32.528Z",
+              "note": "Entries after the first are fallbacks, not brand facts."
+            }
+          }
+        },
+        "mono": {
+          "$type": "fontFamily",
+          "$value": "{font.family.body}",
+          "$description": "Numbers, code",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "font.mono.fallback-body.v1",
+              "from": ["font.family.body"]
+            }
+          }
+        },
+        "display": {
+          "$type": "fontFamily",
+          "$value": ["Tiempos Text", "Source Serif 4", "serif"],
+          "$description": "Main headline and pull quotes",
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "evidence": ["ev_065", "ev_066"],
+              "confidence": 0.4281,
+              "sources": 1,
+              "note": "Declared for 'Heading 1' and 'Heading serif'; the owner answered 'both' to the heading-typeface question."
+            }
+          }
+        }
+      },
+      "weight": {
+        "regular": {
+          "$type": "fontWeight",
+          "$value": 400,
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.9,
+              "sources": 1,
+              "source_name": "brand.telli.com/typography"
+            }
+          }
+        },
+        "medium": {
+          "$type": "fontWeight",
+          "$value": 500,
+          "$extensions": {
+            "app.markedown": {
+              "status": "declared",
+              "confidence": 0.9,
+              "sources": 1,
+              "source_name": "brand.telli.com/typography"
+            }
+          }
+        }
+      }
+    },
+    "type": {
+      "h1": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontSize": {"value": 52, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.058,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 1",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "52px",
+              "line_height": "55px",
+              "font": "Tiempos"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "heading-serif": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontSize": {"value": 40, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.1,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading serif",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "40px",
+              "line_height": "44px",
+              "font": "Tiempos"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "h2": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.heading}",
+          "fontSize": {"value": 36, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.111,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 2",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "36px",
+              "line_height": "40px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "h3": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.heading}",
+          "fontSize": {"value": 32, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.094,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 3",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "32px",
+              "line_height": "35px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "h4": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.heading}",
+          "fontSize": {"value": 26, "unit": "px"},
+          "fontWeight": 500,
+          "lineHeight": 1.192,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 4",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "26px",
+              "line_height": "31px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "h5": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.heading}",
+          "fontSize": {"value": 20, "unit": "px"},
+          "fontWeight": 500,
+          "lineHeight": 1.25,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 5",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "20px",
+              "line_height": "25px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "h6": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.heading}",
+          "fontSize": {"value": 18, "unit": "px"},
+          "fontWeight": 500,
+          "lineHeight": 1.222,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Heading 6",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "18px",
+              "line_height": "22px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "body-lg": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.body}",
+          "fontSize": {"value": 18, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.389,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Body large",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "18px",
+              "line_height": "25px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "body": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.body}",
+          "fontSize": {"value": 16, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.375,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Body",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "16px",
+              "line_height": "22px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "eyebrow": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.body}",
+          "fontSize": {"value": 12, "unit": "px"},
+          "fontWeight": 500,
+          "lineHeight": 1.417,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Eyebrow",
+        "$extensions": {
+          "app.markedown": {
+            "status": "declared",
+            "confidence": 0.9,
+            "sources": 1,
+            "source_name": "brand.telli.com/typography",
+            "original": {
+              "size": "12px",
+              "line_height": "17px",
+              "font": "Diatype"
+            },
+            "defaulted_fields": ["letterSpacing"],
+            "note": "letterSpacing: type.letter-spacing.default.v1"
+          }
+        }
+      },
+      "body-sm": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{font.family.body}",
+          "fontSize": {"value": 13.5, "unit": "px"},
+          "fontWeight": 400,
+          "lineHeight": 1.375,
+          "letterSpacing": {"value": 0, "unit": "px"}
+        },
+        "$description": "Small print, footnotes",
+        "$extensions": {
+          "app.markedown": {
+            "status": "derived",
+            "rule": "type.ratio-fit.v1",
+            "from": ["type.body"],
+            "params": {
+              "fitted_step": 1.1834,
+              "snapped_ratio": 1.2,
+              "ladder_px": [16.0, 18.0, 20.0, 26.0, 32.0, 36.0, 40.0, 52.0]
+            }
+          }
+        }
+      }
+    },
+    "space": {
+      "1": {
+        "$type": "dimension",
+        "$value": {"value": 4, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "2": {
+        "$type": "dimension",
+        "$value": {"value": 8, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "3": {
+        "$type": "dimension",
+        "$value": {"value": 12, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "4": {
+        "$type": "dimension",
+        "$value": {"value": 16, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "6": {
+        "$type": "dimension",
+        "$value": {"value": 24, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "8": {
+        "$type": "dimension",
+        "$value": {"value": 32, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "12": {
+        "$type": "dimension",
+        "$value": {"value": 48, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "16": {
+        "$type": "dimension",
+        "$value": {"value": 64, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "space.base4.v1",
+            "confidence": 0
+          }
+        }
+      }
+    },
+    "radius": {
+      "none": {
+        "$type": "dimension",
+        "$value": {"value": 0, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "radius.archetype-default.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "sm": {
+        "$type": "dimension",
+        "$value": {"value": 4, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "radius.archetype-default.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": {"value": 8, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "radius.archetype-default.v1",
+            "confidence": 0,
+            "needs_confirmation": true
+          }
+        }
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": {"value": 16, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "radius.archetype-default.v1",
+            "confidence": 0
+          }
+        }
+      },
+      "full": {
+        "$type": "dimension",
+        "$value": {"value": 999, "unit": "px"},
+        "$extensions": {
+          "app.markedown": {
+            "status": "defaulted",
+            "rule": "radius.archetype-default.v1",
+            "confidence": 0
+          }
+        }
+      }
+    },
+    "component": {
+      "slide": {
+        "canvas-width": {
+          "$type": "dimension",
+          "$value": {"value": 1280, "unit": "px"},
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "slide.scale.v1",
+              "confidence": 0
+            }
+          }
+        },
+        "canvas-height": {
+          "$type": "dimension",
+          "$value": {"value": 720, "unit": "px"},
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "slide.scale.v1",
+              "confidence": 0
+            }
+          }
+        },
+        "padding-x": {
+          "$type": "dimension",
+          "$value": {"value": 64, "unit": "px"},
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "generator.default.v1",
+              "confidence": 0
+            }
+          }
+        },
+        "padding-y": {
+          "$type": "dimension",
+          "$value": {"value": 48, "unit": "px"},
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "generator.default.v1",
+              "confidence": 0
+            }
+          }
+        },
+        "background": {
+          "$type": "color",
+          "$value": "{color.role.background}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.background"]
+            }
+          }
+        },
+        "title": {
+          "type": {
+            "$type": "typography",
+            "$value": {
+              "fontFamily": "{font.family.display}",
+              "fontSize": {"value": 69, "unit": "px"},
+              "fontWeight": 400,
+              "lineHeight": 1.058,
+              "letterSpacing": {"value": 0, "unit": "px"}
+            },
+            "$description": "Cover and section titles",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "slide.scale.v1",
+                "from": ["type.h1"],
+                "params": {
+                  "k": 1.3333
+                },
+                "original": {
+                  "value": 51.75,
+                  "unit": "pt",
+                  "note": "size on a 960 x 540 pt PPTX slide"
+                }
+              }
+            }
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface"]
+              }
+            }
+          }
+        },
+        "heading": {
+          "type": {
+            "$type": "typography",
+            "$value": {
+              "fontFamily": "{font.family.heading}",
+              "fontSize": {"value": 48, "unit": "px"},
+              "fontWeight": 400,
+              "lineHeight": 1.111,
+              "letterSpacing": {"value": 0, "unit": "px"}
+            },
+            "$description": "Slide headline",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "slide.scale.v1",
+                "from": ["type.h2"],
+                "params": {
+                  "k": 1.3333
+                },
+                "original": {
+                  "value": 36.0,
+                  "unit": "pt",
+                  "note": "size on a 960 x 540 pt PPTX slide"
+                }
+              }
+            }
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface"]
+              }
+            }
+          }
+        },
+        "body": {
+          "type": {
+            "$type": "typography",
+            "$value": {
+              "fontFamily": "{font.family.body}",
+              "fontSize": {"value": 24, "unit": "px"},
+              "fontWeight": 400,
+              "lineHeight": 1.389,
+              "letterSpacing": {"value": 0, "unit": "px"}
+            },
+            "$description": "Bullets and paragraphs",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "slide.scale.v1",
+                "from": ["type.body-lg"],
+                "params": {
+                  "k": 1.3333
+                },
+                "original": {
+                  "value": 18.0,
+                  "unit": "pt",
+                  "note": "size on a 960 x 540 pt PPTX slide"
+                }
+              }
+            }
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface"]
+              }
+            }
+          }
+        },
+        "caption": {
+          "type": {
+            "$type": "typography",
+            "$value": {
+              "fontFamily": "{font.family.body}",
+              "fontSize": {"value": 16, "unit": "px"},
+              "fontWeight": 500,
+              "lineHeight": 1.417,
+              "letterSpacing": {"value": 0, "unit": "px"}
+            },
+            "$description": "Kicker, footer, source line",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "slide.scale.v1",
+                "from": ["type.eyebrow"],
+                "params": {
+                  "k": 1.3333
+                },
+                "original": {
+                  "value": 12.0,
+                  "unit": "pt",
+                  "note": "size on a 960 x 540 pt PPTX slide"
+                }
+              }
+            }
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface-variant}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface-variant"]
+              }
+            }
+          }
+        }
+      },
+      "document": {
+        "page-margin": {
+          "$type": "dimension",
+          "$value": {"value": 75.59, "unit": "px"},
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "generator.default.v1",
+              "confidence": 0,
+              "original": {"value": 20, "unit": "mm"}
+            }
+          }
+        },
+        "h1": {
+          "$type": "typography",
+          "$value": "{type.h3}",
+          "$description": "Document title",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "document.heading-shift.v1",
+              "from": ["type.h3"]
+            }
+          }
+        },
+        "h2": {
+          "$type": "typography",
+          "$value": "{type.h4}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "document.heading-shift.v1",
+              "from": ["type.h4"]
+            }
+          }
+        },
+        "h3": {
+          "$type": "typography",
+          "$value": "{type.h5}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "document.heading-shift.v1",
+              "from": ["type.h5"]
+            }
+          }
+        },
+        "body": {
+          "$type": "typography",
+          "$value": "{type.body}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "document.heading-shift.v1",
+              "from": ["type.body"]
+            }
+          }
+        },
+        "caption": {
+          "$type": "typography",
+          "$value": "{type.body-sm}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "document.heading-shift.v1",
+              "from": ["type.body-sm"]
+            }
+          }
+        },
+        "color": {
+          "$type": "color",
+          "$value": "{color.role.on-surface}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.on-surface"]
+            }
+          }
+        }
+      },
+      "table": {
+        "header": {
+          "background": {
+            "$type": "color",
+            "$value": "{color.role.surface-container}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.surface-container"]
+              }
+            }
+          },
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface"]
+              }
+            }
+          },
+          "type": {
+            "$type": "typography",
+            "$value": "{type.eyebrow}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["type.eyebrow"]
+              }
+            }
+          }
+        },
+        "cell": {
+          "color": {
+            "$type": "color",
+            "$value": "{color.role.on-surface}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["color.role.on-surface"]
+              }
+            }
+          },
+          "type": {
+            "$type": "typography",
+            "$value": "{type.body}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "generator.default.v1",
+                "from": ["type.body"]
+              }
+            }
+          }
+        },
+        "border": {
+          "$type": "border",
+          "$value": {
+            "color": "{color.role.outline-variant}",
+            "width": {"value": 1, "unit": "px"},
+            "style": "solid"
+          },
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "generator.default.v1",
+              "confidence": 0
+            }
+          }
+        }
+      },
+      "button": {
+        "background": {
+          "$type": "color",
+          "$value": "{color.role.primary}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.primary"]
+            }
+          }
+        },
+        "color": {
+          "$type": "color",
+          "$value": "{color.role.on-primary}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.on-primary"]
+            }
+          }
+        },
+        "type": {
+          "$type": "typography",
+          "$value": "{type.h6}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["type.h6"]
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": "{radius.md}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["radius.md"]
+            }
+          }
+        },
+        "padding-x": {
+          "$type": "dimension",
+          "$value": "{space.6}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["space.6"]
+            }
+          }
+        },
+        "padding-y": {
+          "$type": "dimension",
+          "$value": "{space.3}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["space.3"]
+            }
+          }
+        }
+      },
+      "card": {
+        "background": {
+          "$type": "color",
+          "$value": "{color.role.surface}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.surface"]
+            }
+          }
+        },
+        "color": {
+          "$type": "color",
+          "$value": "{color.role.on-surface}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.on-surface"]
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": "{radius.md}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["radius.md"]
+            }
+          }
+        },
+        "padding": {
+          "$type": "dimension",
+          "$value": "{space.6}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["space.6"]
+            }
+          }
+        },
+        "border": {
+          "$type": "border",
+          "$value": {
+            "color": "{color.role.outline-variant}",
+            "width": {"value": 1, "unit": "px"},
+            "style": "solid"
+          },
+          "$extensions": {
+            "app.markedown": {
+              "status": "defaulted",
+              "rule": "generator.default.v1",
+              "confidence": 0
+            }
+          }
+        }
+      },
+      "chart": {
+        "series": {
+          "1": {
+            "$type": "color",
+            "$value": "{color.chart.1}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.1"]
+              }
+            }
+          },
+          "2": {
+            "$type": "color",
+            "$value": "{color.chart.2}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.2"]
+              }
+            }
+          },
+          "3": {
+            "$type": "color",
+            "$value": "{color.chart.3}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.3"]
+              }
+            }
+          },
+          "4": {
+            "$type": "color",
+            "$value": "{color.chart.4}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.4"]
+              }
+            }
+          },
+          "5": {
+            "$type": "color",
+            "$value": "{color.chart.5}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.5"]
+              }
+            }
+          },
+          "6": {
+            "$type": "color",
+            "$value": "{color.chart.6}",
+            "$extensions": {
+              "app.markedown": {
+                "status": "derived",
+                "rule": "chart.categorical.v1",
+                "from": ["color.chart.6"]
+              }
+            }
+          }
+        },
+        "axis": {
+          "$type": "color",
+          "$value": "{color.role.outline}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.outline"]
+            }
+          }
+        },
+        "grid": {
+          "$type": "color",
+          "$value": "{color.role.outline-variant}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["color.role.outline-variant"]
+            }
+          }
+        },
+        "label": {
+          "$type": "typography",
+          "$value": "{type.eyebrow}",
+          "$extensions": {
+            "app.markedown": {
+              "status": "derived",
+              "rule": "generator.default.v1",
+              "from": ["type.eyebrow"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "modes": {
+    "theme": {
+      "default": "light",
+      "description": "Slide and page themes. 'light' is the base token tree.",
+      "contexts": {
+        "light": {},
+        "dark": {
+          "color": {
+            "role": {
+              "background": {
+                "$type": "color",
+                "$value": "{color.role.primary}",
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "theme.dark.primary-surface.v1",
+                    "from": ["color.role.primary"]
+                  }
+                }
+              },
+              "surface": {
+                "$type": "color",
+                "$value": "{color.ramp.blue.800}",
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "theme.dark.primary-surface.v1",
+                    "from": ["color.ramp.blue"]
+                  }
+                }
+              },
+              "on-surface": {
+                "$type": "color",
+                "$value": "{color.role.on-primary}",
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "theme.dark.primary-surface.v1",
+                    "from": ["color.role.on-primary"]
+                  }
+                }
+              },
+              "on-surface-variant": {
+                "$type": "color",
+                "$value": "{color.ramp.blue.200}",
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "theme.dark.primary-surface.v1",
+                    "from": ["color.ramp.blue"],
+                    "contrast": {
+                      "against": "color.role.primary",
+                      "wcag": 4.63,
+                      "passes_4_5": true
+                    }
+                  }
+                }
+              },
+              "outline-variant": {
+                "$type": "color",
+                "$value": "{color.ramp.blue.600}",
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "theme.dark.primary-surface.v1",
+                    "from": ["color.ramp.blue"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "medium": {
+      "default": "screen",
+      "description": "Screen (px) and print (pt; CMYK/spot in $extensions.print when a source declares them).",
+      "contexts": {
+        "screen": {},
+        "print": {
+          "component": {
+            "document": {
+              "body": {
+                "$type": "typography",
+                "$value": {
+                  "fontFamily": "{font.family.body}",
+                  "fontSize": {"value": 16, "unit": "px"},
+                  "fontWeight": 400,
+                  "lineHeight": 1.375,
+                  "letterSpacing": {"value": 0, "unit": "px"}
+                },
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "print.px-to-pt.v1",
+                    "from": ["type.body"],
+                    "original": {"value": 12.0, "unit": "pt"},
+                    "needs_confirmation": true,
+                    "alternatives": [
+                      {
+                        "value": {"value": 11.0, "unit": "pt"},
+                        "status": "measured",
+                        "evidence": ["ev_124", "ev_125", "ev_126", "ev_127", "ev_128", "ev_130", "ev_133", "ev_162", "ev_168", "ev_171", "ev_174"],
+                        "note": "Body size measured in the two PDFs. They are set in a typeface the owner rejected, so the declared screen size wins until asked."
+                      }
+                    ]
+                  }
+                }
+              },
+              "h1": {
+                "$type": "typography",
+                "$value": {
+                  "fontFamily": "{font.family.heading}",
+                  "fontSize": {"value": 32, "unit": "px"},
+                  "fontWeight": 400,
+                  "lineHeight": 1.094,
+                  "letterSpacing": {"value": 0, "unit": "px"}
+                },
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "print.px-to-pt.v1",
+                    "from": ["type.h3"],
+                    "original": {"value": 24.0, "unit": "pt"}
+                  }
+                }
+              },
+              "h2": {
+                "$type": "typography",
+                "$value": {
+                  "fontFamily": "{font.family.heading}",
+                  "fontSize": {"value": 26, "unit": "px"},
+                  "fontWeight": 500,
+                  "lineHeight": 1.192,
+                  "letterSpacing": {"value": 0, "unit": "px"}
+                },
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "print.px-to-pt.v1",
+                    "from": ["type.h4"],
+                    "original": {"value": 19.5, "unit": "pt"}
+                  }
+                }
+              },
+              "h3": {
+                "$type": "typography",
+                "$value": {
+                  "fontFamily": "{font.family.heading}",
+                  "fontSize": {"value": 20, "unit": "px"},
+                  "fontWeight": 500,
+                  "lineHeight": 1.25,
+                  "letterSpacing": {"value": 0, "unit": "px"}
+                },
+                "$extensions": {
+                  "app.markedown": {
+                    "status": "derived",
+                    "rule": "print.px-to-pt.v1",
+                    "from": ["type.h5"],
+                    "original": {"value": 15.0, "unit": "pt"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "fonts": [
+    {
+      "family": "ABC Diatype",
+      "roles": ["heading", "body", "mono"],
+      "status": "confirmed",
+      "class": "sans-serif",
+      "class_status": "defaulted",
+      "weights": [400, 500, 700],
+      "source": {
+        "kind": "unknown",
+        "url": null
+      },
+      "licence": "unknown",
+      "substitute": {
+        "family": "Inter",
+        "status": "defaulted",
+        "rule": "font.substitute.by-class.v1",
+        "needs_confirmation": true,
+        "source": {
+          "kind": "google",
+          "family": "Inter",
+          "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap"
+        }
+      },
+      "stack": ["ABC Diatype", "Inter", "system-ui", "sans-serif"],
+      "evidence": ["ev_057", "ev_064", "ev_068", "ev_080", "ev_095"]
+    },
+    {
+      "family": "Tiempos Text",
+      "roles": ["display"],
+      "status": "declared",
+      "class": "serif",
+      "class_status": "defaulted",
+      "weights": [400],
+      "source": {
+        "kind": "unknown",
+        "url": null
+      },
+      "licence": "unknown",
+      "substitute": {
+        "family": "Source Serif 4",
+        "status": "defaulted",
+        "rule": "font.substitute.by-class.v1",
+        "needs_confirmation": true,
+        "source": {
+          "kind": "google",
+          "family": "Source Serif 4",
+          "url": "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400&display=swap"
+        }
+      },
+      "stack": ["Tiempos Text", "Source Serif 4", "serif"],
+      "evidence": ["ev_065", "ev_066"],
+      "note": "The guide says: The headline and pull quotes, regular weight only"
+    }
+  ],
+  "assets": {
+    "logos": [],
+    "favicon": null,
+    "hero_images": [],
+    "generated_assets": [],
+    "imagery": null
+  },
+  "style": {
+    "archetype": {
+      "value": "minimal-technical",
+      "status": "defaulted",
+      "rule": "layout.sector-default.v1",
+      "needs_confirmation": true,
+      "note": "Sector: AI company. Same value the generator would default to; now it says so."
+    },
+    "density": {
+      "value": "balanced",
+      "status": "defaulted",
+      "rule": "layout.sector-default.v1",
+      "needs_confirmation": true
+    }
+  },
+  "voice": {
+    "locale": {
+      "value": "en-GB",
+      "status": "defaulted",
+      "rule": "generator.default.v1",
+      "note": "Hard-coded in onboarding/src/lib/profile.ts; not detected from the documents."
+    },
+    "reference_sentence": {
+      "value": null,
+      "status": "not_found"
+    },
+    "audience": {
+      "value": null,
+      "status": "not_found"
+    },
+    "tone": [],
+    "keywords": [],
+    "boilerplate": {
+      "tagline": {
+        "value": "Every customer call, handled by AI.",
+        "status": "measured",
+        "rule": "tagline.website-headline.v1",
+        "source_name": "telli.com"
+      },
+      "mission": {
+        "value": "Bring intelligence and intention to every customer interaction.",
+        "status": "declared",
+        "quote": "Bring intelligence and intention to every customer interaction.",
+        "source_name": "brand.telli.com/story",
+        "note": "The source file of a statement is not recorded in the outputs; the story page is the one labelled 'vision, mission, and values'."
+      },
+      "vision": {
+        "value": "A world where every interaction is worth having.",
+        "status": "declared",
+        "quote": "A world where every interaction is worth having.",
+        "source_name": "brand.telli.com/story"
+      },
+      "about": {
+        "value": "telli provides AI-powered voice automation and call center solutions for B2C brands to handle customer interactions.",
+        "status": "derived",
+        "rule": "summary.model.v1",
+        "needs_confirmation": true
+      }
+    },
+    "legal_lines": [],
+    "banned_terms": []
+  },
+  "rules": [
+    {
+      "id": "color-text-value",
+      "statement": "Use #252525 for the text colour (Off black); avoid #000000.",
+      "rationale": "The owner chose it in onboarding. Asking because #252525 is declared as \"Off black\" (59 % of the weighted evidence) but #000000 is used in 2 sources, among them telli-terms-of-service-en.pdf (40 %); they are 9.0 ΔE00 apart, and the declared value is not the one your documents use most.",
+      "scope": {
+        "doc_types": ["*"],
+        "medium": ["*"]
+      },
+      "severity": "blocking",
+      "check": {
+        "kind": "exact",
+        "type": "color_equals",
+        "params": {
+          "token": "color.role.on-surface",
+          "expected": "#252525",
+          "banned": ["#000000"],
+          "tolerance_de00": 2
+        },
+        "catalogue": "C1"
+      },
+      "status": "confirmed",
+      "source": "onboarding",
+      "version": 1,
+      "confidence": 0.8,
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T13:42:32.517Z",
+      "exemplars": {
+        "good": [
+          {
+            "content": "#252525: “There’s a certain type of service you never forget.”",
+            "why": "Chosen by the owner in onboarding."
+          }
+        ],
+        "bad": [
+          {
+            "content": "#000000: “1.2. Software and professional services”",
+            "why": "Rejected by the owner in onboarding."
+          }
+        ]
+      }
+    },
+    {
+      "id": "font-body-value",
+      "statement": "Set body text in ABC Diatype; avoid Arial.",
+      "rationale": "The owner chose it in onboarding. Asking because ABC Diatype is declared (24 % of the weighted evidence) but body text in 2 sources, among them telli-terms-of-service-en.pdf are set in Arial (52 %), and the declared value is not the one your documents use most.",
+      "scope": {
+        "doc_types": ["*"],
+        "medium": ["*"]
+      },
+      "severity": "blocking",
+      "check": {
+        "kind": "exact",
+        "type": "font_family",
+        "params": {
+          "token": "font.family.body",
+          "expected": "ABC Diatype",
+          "banned": ["Arial"]
+        },
+        "catalogue": "C6a"
+      },
+      "status": "confirmed",
+      "source": "onboarding",
+      "version": 2,
+      "confidence": 0.8,
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T13:42:32.528Z",
+      "exemplars": {
+        "good": [
+          {
+            "content": "ABC Diatype: “Case study”",
+            "why": "Chosen by the owner in onboarding."
+          }
+        ],
+        "bad": [
+          {
+            "content": "Arial: “1.2. Software and professional services”",
+            "why": "Rejected by the owner in onboarding."
+          }
+        ]
+      }
+    },
+    {
+      "id": "font-display-weight",
+      "statement": "Set Tiempos Text in regular weight only.",
+      "rationale": "The typography page of the brand guide says: The headline and pull quotes, regular weight only.",
+      "scope": {
+        "doc_types": ["*"],
+        "medium": ["*"]
+      },
+      "severity": "warning",
+      "check": {
+        "kind": "exact",
+        "type": "font_weight_in",
+        "params": {
+          "token": "font.family.display",
+          "allowed": [400]
+        },
+        "catalogue": null
+      },
+      "status": "candidate",
+      "source": "extraction",
+      "version": 1,
+      "confidence": 0.9,
+      "confirmed_by": null,
+      "confirmed_at": null,
+      "evidence": ["ev_065"],
+      "exemplars": {
+        "good": [],
+        "bad": []
+      }
+    },
+    {
+      "id": "contrast-primary",
+      "statement": "Use #FFFFFF for text on the primary colour #004FE1 (6.55:1).",
+      "rationale": "Computed with the WCAG 2.x formula, unrounded; 4.5:1 is the minimum for normal text.",
+      "scope": {
+        "doc_types": ["*"],
+        "medium": ["*"]
+      },
+      "severity": "blocking",
+      "check": {
+        "kind": "exact",
+        "type": "contrast_min",
+        "params": {
+          "foreground": "color.role.on-primary",
+          "background": "color.role.primary",
+          "min": 4.5,
+          "measured": 6.551
+        },
+        "catalogue": "C3"
+      },
+      "status": "candidate",
+      "source": "computed",
+      "version": 1,
+      "confidence": 1,
+      "confirmed_by": null,
+      "confirmed_at": null,
+      "exemplars": {
+        "good": [],
+        "bad": []
+      }
+    },
+    {
+      "id": "contrast-accent",
+      "statement": "Use #252525 for text on the accent colour #FF480B (4.51:1).",
+      "rationale": "Computed with the WCAG 2.x formula, unrounded; 4.5:1 is the minimum for normal text.",
+      "scope": {
+        "doc_types": ["*"],
+        "medium": ["*"]
+      },
+      "severity": "blocking",
+      "check": {
+        "kind": "exact",
+        "type": "contrast_min",
+        "params": {
+          "foreground": "color.role.on-accent",
+          "background": "color.role.accent",
+          "min": 4.5,
+          "measured": 4.514
+        },
+        "catalogue": "C3"
+      },
+      "status": "candidate",
+      "source": "computed",
+      "version": 1,
+      "confidence": 1,
+      "confirmed_by": null,
+      "confirmed_at": null,
+      "exemplars": {
+        "good": [],
+        "bad": []
+      }
+    }
+  ],
+  "derivation_rules": {
+    "ramp.oklch.v1": "Tonal ramp: keep the seed's OKLCH hue, walk a fixed lightness ladder, chroma = min(seed chroma, sRGB gamut limit); the step nearest the seed is replaced by the seed itself.",
+    "neutral.tint.v1": "Neutral ramp: same ladder; hue and chroma of the brand's own background neutral (if its chroma >= 0.003), else primary hue at chroma 0.008.",
+    "on-color.contrast.v1": "Text colour on a fill: of the brand's own surface, background and text colours, then #FFFFFF and #000000, minus every value the owner rejected, pick the highest WCAG 2.x contrast. Under 4.5:1 the pair is flagged large-text-only; the fill is never changed.",
+    "role.secondary.palette-order.v1": "Secondary: a colour the brand names as secondary; else the declared chromatic colour listed right after the primary.",
+    "role.muted.contrast.v1": "Muted text: the lightest neutral-ramp step with >= 4.5:1 on background, surface and surface-container.",
+    "role.outline.contrast.v1": "Outline: the lightest neutral-ramp step with >= 3:1 on background and surface (WCAG 1.4.11).",
+    "role.outline-variant.v1": "Hairline: neutral-ramp step 200 (decorative, no contrast requirement).",
+    "role.container.next-neutral.v1": "Tinted panel: the declared light neutral that is neither background nor surface.",
+    "role.status.hue-match.v1": "Status colour: a declared palette colour not bound to primary/secondary/accent whose OKLCH hue lies in the status band (success 130-160 deg).",
+    "role.status.default.v1": "Status colour with no brand evidence: fixed OKLCH (error L 0.55 C 0.20 h 27; warning L 0.75 C 0.15 h 75), gamut-clipped. Not a brand colour.",
+    "chart.categorical.v1": "Chart series: primary, accent, then declared colours (OKLCH chroma >= 0.05) that already reach 3:1 on the chart surface, greedy farthest-first by OKLab distance; remaining slots are filled the same way from colours darkened along their own hue (OKLCH L -0.01 steps) until they reach 3:1. Stops at 6 or when the next colour is closer than 0.08 to one already chosen.",
+    "type.ratio-fit.v1": "Missing type level: fit the geometric step of the known ladder, snap it to the nearest named ratio (1.125 1.2 1.25 1.333 1.414 1.5 1.618), multiply from body and round to 0.5 px.",
+    "type.letter-spacing.default.v1": "Letter spacing not read from the source: 0.",
+    "slide.scale.v1": "Slide type = screen type x k, k = max(1, 24 px / body-large); canvas 1280 x 720 px (= 960 x 540 pt, so pt = px x 0.75).",
+    "document.heading-shift.v1": "A4 document headings reuse the declared scale two levels down (h1 <- Heading 3, h2 <- Heading 4, h3 <- Heading 5).",
+    "print.px-to-pt.v1": "Print mode: pt = px x 0.75 (96 dpi). DTCG dimensions allow px/rem only, so $value stays px and the pt value is kept in $extensions.original.",
+    "font.mono.fallback-body.v1": "No monospace face found: numbers and code use the body family.",
+    "font.substitute.by-class.v1": "Brand font cannot be loaded (source and licence unknown): nearest free face from a static table by class (sans -> Inter, serif -> Source Serif 4). Placeholder until the owner supplies font files.",
+    "space.base4.v1": "Spacing scale on a 4 px base unit (no gaps measured yet).",
+    "radius.archetype-default.v1": "Corner radius by style archetype (minimal-technical 8 px, corporate-modern 4 px, bold-editorial 0 px, warm-human 12 px, playful 16 px, luxury-classic 2 px).",
+    "layout.sector-default.v1": "Archetype and density from the sector default table (ONBOARDING_RULES D10: sector defaults only for roles without any evidence, never colours or fonts).",
+    "generator.default.v1": "Value the generation engine hard-codes today; copied here so it is visible and overridable.",
+    "theme.dark.primary-surface.v1": "Dark theme = the generator's dark slide: primary as background, on-primary as text.",
+    "tagline.website-headline.v1": "Tagline: a stated tagline, else the largest headline on the company website.",
+    "summary.model.v1": "Company summary written by the local model from web research. The only model-written text in the file."
+  },
+  "quality": {
+    "score": 67,
+    "grade": "C",
+    "renderable": true,
+    "formula": "score = 100 x (0.30 coverage + 0.40 trust + 0.15 contrast + 0.15 consistency)",
+    "coverage": 0.617,
+    "trust": 0.532,
+    "contrast": 0.913,
+    "consistency": 0.875,
+    "tokens": {
+      "total": 150,
+      "by_status": {
+        "confirmed": 4,
+        "declared": 32,
+        "defaulted": 22,
+        "derived": 92
+      },
+      "by_tier": {
+        "1_derived_scale": {
+          "derived": 34,
+          "defaulted": 13
+        },
+        "1_primitive": {
+          "declared": 27,
+          "confirmed": 1
+        },
+        "2_semantic": {
+          "declared": 5,
+          "derived": 19,
+          "confirmed": 3,
+          "defaulted": 2
+        },
+        "3_component": {
+          "defaulted": 7,
+          "derived": 39
+        }
+      },
+      "share_brand_fact": 0.24,
+      "share_guess": 0.76
+    },
+    "slots": [
+      {
+        "id": "color.primary",
+        "weight": 3,
+        "status": "declared"
+      },
+      {
+        "id": "color.text",
+        "weight": 3,
+        "status": "confirmed"
+      },
+      {
+        "id": "color.background",
+        "weight": 3,
+        "status": "declared"
+      },
+      {
+        "id": "font.body",
+        "weight": 3,
+        "status": "confirmed"
+      },
+      {
+        "id": "font.heading",
+        "weight": 3,
+        "status": "confirmed"
+      },
+      {
+        "id": "color.secondary",
+        "weight": 2,
+        "status": "derived"
+      },
+      {
+        "id": "color.accent",
+        "weight": 2,
+        "status": "declared"
+      },
+      {
+        "id": "color.surface",
+        "weight": 2,
+        "status": "declared"
+      },
+      {
+        "id": "type.scale",
+        "weight": 2,
+        "status": "declared"
+      },
+      {
+        "id": "assets.logo",
+        "weight": 2,
+        "status": "not_found"
+      },
+      {
+        "id": "voice.tone",
+        "weight": 2,
+        "status": "not_found"
+      },
+      {
+        "id": "voice.audience",
+        "weight": 2,
+        "status": "not_found"
+      },
+      {
+        "id": "fonts.loadable",
+        "weight": 2,
+        "status": "defaulted"
+      },
+      {
+        "id": "color.muted",
+        "weight": 1,
+        "status": "derived"
+      },
+      {
+        "id": "font.mono",
+        "weight": 1,
+        "status": "derived"
+      },
+      {
+        "id": "layout.radius",
+        "weight": 1,
+        "status": "defaulted"
+      },
+      {
+        "id": "layout.archetype",
+        "weight": 1,
+        "status": "defaulted"
+      },
+      {
+        "id": "layout.density",
+        "weight": 1,
+        "status": "defaulted"
+      },
+      {
+        "id": "layout.spacing",
+        "weight": 1,
+        "status": "defaulted"
+      },
+      {
+        "id": "assets.logo_dark",
+        "weight": 1,
+        "status": "not_found"
+      },
+      {
+        "id": "assets.favicon",
+        "weight": 1,
+        "status": "not_found"
+      },
+      {
+        "id": "assets.imagery",
+        "weight": 1,
+        "status": "not_found"
+      },
+      {
+        "id": "voice.keywords",
+        "weight": 1,
+        "status": "not_found"
+      },
+      {
+        "id": "voice.tagline",
+        "weight": 1,
+        "status": "measured"
+      },
+      {
+        "id": "voice.mission",
+        "weight": 1,
+        "status": "declared"
+      },
+      {
+        "id": "color.status",
+        "weight": 1,
+        "status": "defaulted"
+      },
+      {
+        "id": "color.chart",
+        "weight": 1,
+        "status": "derived"
+      },
+      {
+        "id": "print.color",
+        "weight": 1,
+        "status": "not_found"
+      },
+      {
+        "id": "rules.confirmed",
+        "weight": 1,
+        "status": "confirmed"
+      }
+    ],
+    "contrast_pairs": [
+      {
+        "foreground": "color.role.on-surface",
+        "background": "color.role.background",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#FCFAF5",
+        "wcag": 14.69,
+        "apca_lc": 99.3,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#FFFFFF",
+        "wcag": 15.33,
+        "apca_lc": 102.3,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface",
+        "background": "color.role.surface-container",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#F1EFE9",
+        "wcag": 13.33,
+        "apca_lc": 92.8,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface-variant",
+        "background": "color.role.background",
+        "theme": "light",
+        "fg_hex": "#65635F",
+        "bg_hex": "#FCFAF5",
+        "wcag": 5.75,
+        "apca_lc": 77.0,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface-variant",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#65635F",
+        "bg_hex": "#FFFFFF",
+        "wcag": 5.99,
+        "apca_lc": 80.0,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-primary",
+        "background": "color.role.primary",
+        "theme": "light",
+        "fg_hex": "#FFFFFF",
+        "bg_hex": "#004FE1",
+        "wcag": 6.55,
+        "apca_lc": -86.4,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-secondary",
+        "background": "color.role.secondary",
+        "theme": "light",
+        "fg_hex": "#FFFFFF",
+        "bg_hex": "#2C72F5",
+        "wcag": 4.35,
+        "apca_lc": -75.0,
+        "min": 4.5,
+        "pass": false
+      },
+      {
+        "foreground": "color.role.on-accent",
+        "background": "color.role.accent",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#FF480B",
+        "wcag": 4.51,
+        "apca_lc": 40.4,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-success",
+        "background": "color.role.success",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#50BE49",
+        "wcag": 6.43,
+        "apca_lc": 53.6,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-error",
+        "background": "color.role.error",
+        "theme": "light",
+        "fg_hex": "#FFFFFF",
+        "bg_hex": "#CC2827",
+        "wcag": 5.38,
+        "apca_lc": -80.5,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-warning",
+        "background": "color.role.warning",
+        "theme": "light",
+        "fg_hex": "#252525",
+        "bg_hex": "#E49E22",
+        "wcag": 6.72,
+        "apca_lc": 55.5,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.primary",
+        "background": "color.role.background",
+        "theme": "light",
+        "fg_hex": "#004FE1",
+        "bg_hex": "#FCFAF5",
+        "wcag": 6.28,
+        "apca_lc": 78.3,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.accent",
+        "background": "color.role.background",
+        "theme": "light",
+        "fg_hex": "#FF480B",
+        "bg_hex": "#FCFAF5",
+        "wcag": 3.26,
+        "apca_lc": 57.0,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.outline",
+        "background": "color.role.background",
+        "theme": "light",
+        "fg_hex": "#7C7A76",
+        "bg_hex": "#FCFAF5",
+        "wcag": 4.11,
+        "apca_lc": 66.7,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface",
+        "background": "color.role.background",
+        "theme": "dark",
+        "fg_hex": "#FFFFFF",
+        "bg_hex": "#004FE1",
+        "wcag": 6.55,
+        "apca_lc": -86.4,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.on-surface-variant",
+        "background": "color.role.background",
+        "theme": "dark",
+        "fg_hex": "#C5DAFF",
+        "bg_hex": "#004FE1",
+        "wcag": 4.63,
+        "apca_lc": -61.9,
+        "min": 4.5,
+        "pass": true
+      },
+      {
+        "foreground": "color.role.accent",
+        "background": "color.role.background",
+        "theme": "dark",
+        "fg_hex": "#FF480B",
+        "bg_hex": "#004FE1",
+        "wcag": 1.93,
+        "apca_lc": -20.3,
+        "min": 3.0,
+        "pass": false
+      },
+      {
+        "foreground": "color.chart.1",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#004FE1",
+        "bg_hex": "#FFFFFF",
+        "wcag": 6.55,
+        "apca_lc": 81.3,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.chart.2",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#FF480B",
+        "bg_hex": "#FFFFFF",
+        "wcag": 3.4,
+        "apca_lc": 59.9,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.chart.3",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#304F2E",
+        "bg_hex": "#FFFFFF",
+        "wcag": 9.2,
+        "apca_lc": 91.1,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.chart.4",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#2C72F5",
+        "bg_hex": "#FFFFFF",
+        "wcag": 4.35,
+        "apca_lc": 69.5,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.chart.5",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#37A731",
+        "bg_hex": "#FFFFFF",
+        "wcag": 3.12,
+        "apca_lc": 57.7,
+        "min": 3.0,
+        "pass": true
+      },
+      {
+        "foreground": "color.chart.6",
+        "background": "color.role.surface",
+        "theme": "light",
+        "fg_hex": "#A18AB4",
+        "bg_hex": "#FFFFFF",
+        "wcag": 3.08,
+        "apca_lc": 57.7,
+        "min": 3.0,
+        "pass": true
+      }
+    ],
+    "consistency_checks": [
+      {
+        "id": "aliases_resolve",
+        "pass": true
+      },
+      {
+        "id": "no_open_questions",
+        "pass": true
+      },
+      {
+        "id": "legacy_matches_tokens",
+        "pass": true
+      },
+      {
+        "id": "type_scale_monotonic",
+        "pass": true
+      },
+      {
+        "id": "no_near_duplicate_primitives",
+        "pass": true
+      },
+      {
+        "id": "no_rejected_value_in_tokens",
+        "pass": true
+      },
+      {
+        "id": "fonts_loadable_or_substituted",
+        "pass": true
+      },
+      {
+        "id": "flat_h1_font_matches_heading_font",
+        "pass": false,
+        "detail": "scale.h1 (52px) is declared for Tiempos Text, but the flat heading_font is ABC Diatype; a v1 reader sets the main headline in the wrong typeface."
+      }
+    ],
+    "next_actions": [
+      {
+        "slot": "voice.audience",
+        "ask": "Who do you write for? One sentence, or point to the page that says it.",
+        "status": "not_found",
+        "gain_points": 3.0
+      },
+      {
+        "slot": "voice.tone",
+        "ask": "Upload a tone-of-voice or writing guide, or pick between two sample sentences.",
+        "status": "not_found",
+        "gain_points": 3.0
+      },
+      {
+        "slot": "assets.logo",
+        "ask": "Upload the logo (SVG preferred) for light backgrounds.",
+        "status": "not_found",
+        "gain_points": 3.0
+      },
+      {
+        "slot": "fonts.loadable",
+        "ask": "Upload the font files (or name the licence) for ABC Diatype and Tiempos Text.",
+        "status": "defaulted",
+        "gain_points": 2.8
+      },
+      {
+        "slot": "print.color",
+        "ask": "Upload a print guideline (CMYK / Pantone values).",
+        "status": "not_found",
+        "gain_points": 1.5
+      },
+      {
+        "slot": "voice.keywords",
+        "ask": "Name three to five terms you always use.",
+        "status": "not_found",
+        "gain_points": 1.5
+      },
+      {
+        "slot": "assets.imagery",
+        "ask": "Upload two or three typical images.",
+        "status": "not_found",
+        "gain_points": 1.5
+      },
+      {
+        "slot": "assets.favicon",
+        "ask": "Give the website URL of the favicon or upload the icon.",
+        "status": "not_found",
+        "gain_points": 1.5
+      }
+    ]
+  },
+  "evidence_ref": {
+    "file": "brand-file.json",
+    "schema": "markedown.onboarding/v0.1",
+    "id_prefix": "ev_",
+    "rows": 194
+  }
+}

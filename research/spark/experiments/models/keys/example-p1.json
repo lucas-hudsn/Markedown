@@ -1,0 +1,22 @@
+{
+  "_note": "Hand key for the regions lab.extract_regions() finds on page 1 of onboarding/data/examples/example-document.pdf (the brand-basics page of the fictitious specimen). Each region lists the roles a careful reader would accept; ground truth is example-document.html. r15 and r18 are type specimens (a line set in the typeface it names): no role in the list fits, so they are not scored.",
+  "r1": ["label", "caption", "badge"],
+  "r2": ["logo"],
+  "r3": ["logo", "letterhead"],
+  "r4": ["logo", "caption", "letterhead", "label"],
+  "r5": ["display-title", "heading"],
+  "r6": ["body"],
+  "r7": ["heading", "subheading"],
+  "r8": ["swatch"], "r9": ["swatch"], "r10": ["swatch"], "r11": ["swatch"],
+  "r12": ["label", "caption"],
+  "r13": ["caption", "label"],
+  "r14": ["heading", "subheading"],
+  "r16": ["label", "caption"],
+  "r17": ["divider"],
+  "r19": ["label", "caption"],
+  "r20": ["divider"],
+  "r21": ["heading", "subheading"],
+  "r22": ["body"],
+  "r23": ["divider"],
+  "r24": ["legal-footer"]
+}
