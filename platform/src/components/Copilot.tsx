@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import type { Pending } from "@/lib/brand";
 import type { LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
+import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
+import { ImagePreview } from "./ImagePreview";
 
 const GENERAL = ["Which artifact is least on-brand?", "What’s missing from our brand file?", "Check our accent color contrast"];
 const SUGGESTIONS: Partial<Record<Page, string[]>> = {
@@ -86,6 +89,8 @@ function ActivityDropdown({
 }
 
 interface Props {
+  brand: MasterBrand;
+  pending: Pending;
   page: Page;
   messages: Message[];
   thinking: LiveThinking | null;
@@ -104,7 +109,21 @@ interface Props {
   overlay: boolean;
 }
 
+function imageStatusFor(url: string, brand: MasterBrand, pending: Pending): "Draft" | "Published" | undefined {
+  for (const entry of Object.values(pending)) {
+    if (entry.to === url) return "Draft";
+    if (Array.isArray(entry.to) && entry.to.includes(url)) return "Draft";
+  }
+  const a = brand.visuals.assets;
+  if (a.logo_light === url || a.logo_dark === url || a.favicon === url || a.generated_assets.includes(url)) {
+    return "Published";
+  }
+  return undefined;
+}
+
 export function Copilot({
+  brand,
+  pending,
   page,
   messages,
   thinking,
@@ -175,14 +194,31 @@ export function Copilot({
       </div>
 
       <div ref={scroll} className="side-body" style={{ gap: 14 }}>
-        {messages.map((m, i) => (
-          <div className="msg" data-from={m.from} key={i}>
-            <div className="bubble">
-              {m.from === "agent" ? <ChatMarkdown text={m.text} /> : m.text}
+        {messages.map((m, i) => {
+          const attachedUrls = m.images?.length ? new Set(m.images.map((img) => img.url)) : undefined;
+          return (
+            <div className="msg" data-from={m.from} key={i}>
+              <div className="bubble">
+                {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} /> : m.text}
+              </div>
+              {m.images && m.images.length > 0 && (
+                <div className="chat-img-grid">
+                  {m.images.map((img, idx) => (
+                    <ImagePreview
+                      key={`${img.url}-${idx}`}
+                      src={img.url}
+                      alt={img.label}
+                      caption={img.label}
+                      badge={imageStatusFor(img.url, brand, pending)}
+                      darkBg={img.kind === "logo_dark"}
+                    />
+                  ))}
+                </div>
+              )}
+              {m.from === "agent" && <ActivityDropdown tools={m.tools} refs={m.refs} />}
             </div>
-            {m.from === "agent" && <ActivityDropdown tools={m.tools} refs={m.refs} />}
-          </div>
-        ))}
+          );
+        })}
         {voice.partial && (
           <div className="msg" data-from="user">
             <div className="bubble bubble-partial">{voice.partial} …</div>

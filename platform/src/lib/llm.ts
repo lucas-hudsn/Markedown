@@ -26,14 +26,14 @@ export interface GeminiGenerateResult {
   parts: GeminiPart[];
 }
 
-// Cheapest & fastest Gemini 4 tier first, with graceful fallback if a model alias is unavailable on the API key.
+// Latest Gemini 4 & 3.8 models first, with graceful fallback if a model alias is unavailable on the API key.
 export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-4-hydrogen";
 
 const MODEL_FALLBACKS = [
   DEFAULT_GEMINI_MODEL,
-  "gemini-2.5-flash-lite",
+  "gemini-3.8-flash",
   "gemini-4-neon",
-  "gemini-2.5-flash",
+  "gemini-3.6-flash",
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
 export function getGeminiApiKey(): string | null {

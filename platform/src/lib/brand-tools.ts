@@ -14,7 +14,8 @@ import {
   publishPending,
   type Pending,
 } from "./brand";
-import type { ClientAction, PageName } from "./copilot";
+import type { ChatImageAttachment, ClientAction, PageName } from "./copilot";
+import { generateBrandAssetImage, type AssetKind } from "./image-gen";
 import type { GeminiFunctionDeclaration } from "./llm";
 import { loadBrandEvidenceFile, loadDesignSystemFile, saveBrand } from "./load-brand";
 import type { MasterBrand } from "./types";
@@ -28,6 +29,8 @@ export interface ToolContext {
   actions: ClientAction[];
   /** Reference tags to display under the agent reply. */
   refs: Set<string>;
+  /** Images generated during this turn (rendered directly inside the chat bubble). */
+  images: ChatImageAttachment[];
 }
 
 const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Artifacts", "Assets", "Memory"];
@@ -218,6 +221,26 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
       },
       required: ["page"],
+    },
+  },
+  {
+    name: "generate_brand_image",
+    description:
+      "Generate an on-brand logo (logo_light, logo_dark, favicon) or marketing visual using Google's Gemini image models and stage it into the brand's assets.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        kind: {
+          type: "STRING",
+          enum: ["visual", "logo_light", "logo_dark", "favicon"],
+          description: "Type of asset to generate.",
+        },
+        prompt: {
+          type: "STRING",
+          description: "Visual description or optional logo style direction.",
+        },
+      },
+      required: ["kind"],
     },
   },
 ];
@@ -471,6 +494,40 @@ export async function executeBrandTool(
       if (!VALID_PAGES.includes(page)) return { error: `Invalid page "${page}".` };
       ctx.actions.push({ type: "navigate", page });
       return { status: "navigated", page };
+    }
+
+    case "generate_brand_image": {
+      const kind = (String(args.kind || "visual") as AssetKind);
+      const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
+      const labelMap: Record<AssetKind, string> = {
+        logo_light: "Logo (light)",
+        logo_dark: "Logo (dark)",
+        favicon: "Favicon",
+        visual: prompt ? (prompt.length > 36 ? `${prompt.slice(0, 36)}…` : prompt) : "Generated visual",
+      };
+      try {
+        const result = await generateBrandAssetImage({ brand: view, prompt, kind });
+        ctx.refs.add("Nano Banana");
+        if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
+          stageField(ctx, `visuals.assets.${kind}`, result.url);
+        } else {
+          const cur = [...view.visuals.assets.generated_assets];
+          if (!cur.includes(result.url)) cur.unshift(result.url);
+          stageField(ctx, "visuals.assets.generated_assets", cur, "Generated assets");
+        }
+        const image: ChatImageAttachment = {
+          url: result.url,
+          label: labelMap[kind],
+          kind,
+          model: result.model,
+        };
+        ctx.images.push(image);
+        ctx.actions.push({ type: "image_generated", image, prompt: prompt || labelMap[kind] });
+        ctx.actions.push({ type: "navigate", page: "Assets" });
+        return { status: "generated", url: result.url, model: result.model, kind };
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : "Image generation failed" };
+      }
     }
 
     default:

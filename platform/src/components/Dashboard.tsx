@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { applyPending, fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
 import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
 import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
+import type { AssetKind } from "@/lib/image-gen";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import { VoiceEngine, type VoiceState } from "@/lib/voice";
@@ -36,13 +37,15 @@ export interface DashboardContextValue {
   health: Health | null;
   activity: ActivityEntry[];
   generated: GeneratedVisual[];
+  generatingKinds: Record<AssetKind, number>;
   fileRuleCount: number;
   paused: Record<number, boolean>;
   togglePause: (i: number) => void;
   openEditor: OpenEditor;
   openJson: () => void;
   ask: (q: string) => void;
-  generateVisual: (prompt: string) => void;
+  generateVisual: (prompt: string, kind?: AssetKind) => void;
+  assignAsset: (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => void;
   navigate: (p: Page) => void;
 }
 
@@ -110,6 +113,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       health: null,
       activity: [],
       generated: [],
+      generatingKinds: { visual: 0, logo_light: 0, logo_dark: 0, favicon: 0 },
       fileRuleCount: 0,
       paused: {},
       togglePause: () => {},
@@ -117,6 +121,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       openJson: () => {},
       ask: () => {},
       generateVisual: () => {},
+      assignAsset: () => {},
       navigate,
     };
     return (
@@ -171,7 +176,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [chatOpen, setChatOpen] = useState(true);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
-  const [modelLabel, setModelLabel] = useState("gemini-4-neon");
+  const [modelLabel, setModelLabel] = useState("gemini-4-hydrogen");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [scopes, setScopes] = useState<Record<string, boolean>>(() => Object.fromEntries(SCOPES.map((s) => [s, true])));
@@ -180,6 +185,13 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [paused, setPaused] = useState<Record<number, boolean>>({});
   const [generated, setGenerated] = useState<GeneratedVisual[]>([]);
+  const [generatingKinds, setGeneratingKinds] = useState<Record<AssetKind, number>>({
+    visual: 0,
+    logo_light: 0,
+    logo_dark: 0,
+    favicon: 0,
+  });
+  const genSeq = useRef(0);
   const [fileRuleCount] = useState(brand.learned_preferences.presentation_rules.length);
 
   const voiceRef = useRef<VoiceEngine | null>(null);
@@ -356,6 +368,19 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           openEditor(a.path, a.label, a.preset);
         } else if (a.type === "navigate") {
           navigate(a.page);
+        } else if (a.type === "image_generated") {
+          setGenerated((g) => [
+            {
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              title: a.image.label,
+              prompt: a.prompt,
+              bg: "var(--color-neutral-200)",
+              imageUrl: a.image.url,
+              model: a.image.model,
+              status: "Draft",
+            },
+            ...g,
+          ]);
         }
       }
     },
@@ -421,7 +446,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             if (ev.actions?.length) applyClientActions(ev.actions);
             setMessages((m) => [
               ...m,
-              { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools },
+              { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools, images: ev.images },
             ]);
             if (via === "voice" && voiceRef.current && voiceRef.current.state.mode !== "text") {
               void voiceRef.current.speak([ev.text]);
@@ -476,16 +501,101 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     await engine.toggleMic();
   };
 
-  // Simulated until the image agent is connected: a palette-coloured placeholder that turns into a draft.
-  const generateVisual = useCallback(
-    (prompt: string) => {
-      const pal = view.onboarding.palette.slice(0, 12);
-      const bg = pal.length ? pal[Math.floor(Math.random() * pal.length)].value : "var(--color-neutral-300)";
-      const id = Date.now();
-      setGenerated((g) => [{ id, title: prompt.length > 30 ? `${prompt.slice(0, 30)}…` : prompt, prompt, bg, status: "Generating" }, ...g]);
-      setTimeout(() => setGenerated((g) => g.map((x) => (x.id === id ? { ...x, status: "Draft" } : x))), 1800);
+  const assignAsset = useCallback(
+    (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => {
+      const path = `visuals.assets.${slot}`;
+      const orig = get(brand, path) as string | null | undefined;
+      setPending((p) => {
+        const next = { ...p };
+        const current = (path in p ? p[path].to : orig) as string | null | undefined;
+        // Toggle off if this image is already assigned to this slot
+        const targetVal = current === url ? null : url;
+        if ((orig ?? null) === targetVal) {
+          delete next[path];
+        } else {
+          next[path] = { label, from: fmt(orig), to: targetVal };
+        }
+        return next;
+      });
     },
-    [view.onboarding.palette],
+    [brand],
+  );
+
+  const generateVisual = useCallback(
+    async (prompt: string, kind: AssetKind = "visual") => {
+      const id = Date.now() * 1000 + (++genSeq.current % 1000);
+      const title =
+        kind !== "visual"
+          ? `${brand.identity.name} ${kind.replace("_", " ")}`
+          : prompt.length > 34
+            ? `${prompt.slice(0, 34)}…`
+            : prompt;
+
+      setGeneratingKinds((prev) => ({ ...prev, [kind]: prev[kind] + 1 }));
+      setGenerated((g) => [
+        { id, title, prompt: prompt || `Generate ${kind.replace("_", " ")}`, bg: "var(--color-neutral-200)", status: "Generating" },
+        ...g,
+      ]);
+
+      try {
+        const res = await fetch("/api/assets/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ brandId: brand.brand_id, prompt, kind }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          url?: string;
+          model?: string;
+          error?: string;
+        };
+
+        if (!res.ok || !data.url) {
+          setGenerated((g) =>
+            g.map((x) => (x.id === id ? { ...x, status: "Error", error: data.error || res.statusText } : x)),
+          );
+          return;
+        }
+
+        const url = data.url;
+        setGenerated((g) =>
+          g.map((x) => (x.id === id ? { ...x, imageUrl: url, model: data.model, status: "Draft" } : x)),
+        );
+
+        // Stage into master_brand.json drafts so the user can review & publish
+        if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
+          const path = `visuals.assets.${kind}`;
+          const orig = get(brand, path);
+          setPending((p) => ({ ...p, [path]: { label: LABEL[path] ?? kind, from: fmt(orig), to: url } }));
+        } else {
+          const path = "visuals.assets.generated_assets";
+          const origList = (get(brand, path) as string[] | undefined) ?? [];
+          setPending((p) => {
+            const base = Array.isArray(p[path]?.to) ? [...(p[path].to as string[])] : [...origList];
+            if (!base.includes(url)) base.unshift(url);
+            return {
+              ...p,
+              [path]: { label: "Generated assets", from: fmt(origList), to: base },
+            };
+          });
+        }
+
+        setActivity((a) => [
+          { time: fmtTime(new Date().toISOString()), agent: "Nano Banana", text: `generated ${title} (${data.model ?? "Gemini Image"}).`, tone: "sage" },
+          ...a,
+        ]);
+      } catch (err) {
+        setGenerated((g) =>
+          g.map((x) =>
+            x.id === id
+              ? { ...x, status: "Error", error: err instanceof Error ? err.message : "Network error" }
+              : x,
+          ),
+        );
+      } finally {
+        setGeneratingKinds((prev) => ({ ...prev, [kind]: Math.max(0, prev[kind] - 1) }));
+      }
+    },
+    [brand],
   );
 
   const ctxValue: DashboardContextValue = {
@@ -499,6 +609,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     health,
     activity,
     generated,
+    generatingKinds,
     fileRuleCount,
     paused,
     togglePause: (i) => setPaused((p) => ({ ...p, [i]: !p[i] })),
@@ -506,6 +617,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     openJson: () => setJsonOpen(true),
     ask,
     generateVisual,
+    assignAsset,
     navigate,
   };
 
@@ -574,6 +686,8 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
         {panel === "chat" && (
           <Copilot
+            brand={brand}
+            pending={pending}
             page={page}
             messages={messages}
             thinking={thinking}

@@ -3,6 +3,7 @@ import { ARTIFACTS, type ActivityEntry, type Tone } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { HealthBar } from "./HealthBar";
+import { ImagePreview, isImageRef } from "./ImagePreview";
 
 export const TONE: Record<Tone, string> = { sage: "var(--color-accent-2)", accent: "var(--color-accent)", neutral: "var(--color-neutral-500)" };
 
@@ -66,6 +67,21 @@ export function Overview({ brand, health, activity, onOpenBrand, onAsk }: Props)
               <div key={p.token} title={`${p.name} ${p.value}`} style={{ background: p.value }} />
             ))}
           </div>
+          {(isImageRef(brand.visuals.assets.logo_light) ||
+            isImageRef(brand.visuals.assets.logo_dark) ||
+            isImageRef(brand.visuals.assets.favicon)) && (
+            <div className="overview-marks">
+              {isImageRef(brand.visuals.assets.logo_light) && (
+                <ImagePreview src={brand.visuals.assets.logo_light} alt="Logo (light)" caption="Logo (light)" compact />
+              )}
+              {isImageRef(brand.visuals.assets.logo_dark) && (
+                <ImagePreview src={brand.visuals.assets.logo_dark} alt="Logo (dark)" caption="Logo (dark)" compact darkBg />
+              )}
+              {isImageRef(brand.visuals.assets.favicon) && (
+                <ImagePreview src={brand.visuals.assets.favicon} alt="Favicon" caption="Favicon" compact />
+              )}
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
               <span className="muted">Completeness</span>

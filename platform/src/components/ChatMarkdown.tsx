@@ -1,15 +1,16 @@
 import React from "react";
+import { ImagePreview, isImageRef } from "./ImagePreview";
 
 /** Lightweight zero-dependency Markdown renderer for Copilot chat bubbles. */
-export function ChatMarkdown({ text }: { text: string }) {
-  const blocks = parseBlocks(text);
+export function ChatMarkdown({ text, hideImageUrls }: { text: string; hideImageUrls?: Set<string> }) {
+  const blocks = parseBlocks(text, hideImageUrls);
   return <div className="md">{blocks}</div>;
 }
 
-function parseInline(text: string): React.ReactNode[] {
+function parseInline(text: string, hideImageUrls?: Set<string>): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  // Matches: `code`, **bold**, *italic*, [label](url)
-  const re = /(`[^`\n]+`|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  // Matches: ![alt](src), `code`, **bold**, *italic*, [label](url)
+  const re = /(!\[[^\]]*\]\([^)\s]+\)|`[^`\n]+`|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -18,19 +19,55 @@ function parseInline(text: string): React.ReactNode[] {
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const token = match[0];
 
-    if (token.startsWith("`")) {
+    if (token.startsWith("![")) {
+      const m = token.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+      if (m && isImageRef(m[2])) {
+        if (!hideImageUrls?.has(m[2])) {
+          nodes.push(
+            <ImagePreview
+              key={key++}
+              src={m[2]}
+              alt={m[1] || "Image"}
+              caption={m[1] || m[2].split("/").pop()}
+              darkBg={/logo_dark/i.test(m[2])}
+              compact
+            />,
+          );
+        }
+      } else {
+        nodes.push(token);
+      }
+    } else if (token.startsWith("`")) {
       const code = token.slice(1, -1);
       const isHex = /^#[0-9a-f]{6}$/i.test(code);
-      nodes.push(
-        <code key={key++} className="md-code">
-          {isHex && <span className="md-swatch" style={{ background: code }} />}
-          {code}
-        </code>,
-      );
+      if (isImageRef(code)) {
+        if (hideImageUrls?.has(code)) {
+          nodes.push(
+            <code key={key++} className="md-code">{code.split("/").pop()}</code>,
+          );
+        } else {
+          nodes.push(
+            <ImagePreview
+              key={key++}
+              src={code}
+              caption={code.split("/").pop()}
+              darkBg={/logo_dark/i.test(code)}
+              compact
+            />,
+          );
+        }
+      } else {
+        nodes.push(
+          <code key={key++} className="md-code">
+            {isHex && <span className="md-swatch" style={{ background: code }} />}
+            {code}
+          </code>,
+        );
+      }
     } else if (token.startsWith("**")) {
-      nodes.push(<strong key={key++}>{parseInline(token.slice(2, -2))}</strong>);
+      nodes.push(<strong key={key++}>{parseInline(token.slice(2, -2), hideImageUrls)}</strong>);
     } else if (token.startsWith("*")) {
-      nodes.push(<em key={key++}>{parseInline(token.slice(1, -1))}</em>);
+      nodes.push(<em key={key++}>{parseInline(token.slice(1, -1), hideImageUrls)}</em>);
     } else if (token.startsWith("[")) {
       const m = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
       if (m) {
@@ -60,7 +97,7 @@ const splitCells = (line: string) =>
     .split("|")
     .map((c) => c.trim());
 
-function parseBlocks(raw: string): React.ReactNode[] {
+function parseBlocks(raw: string, hideImageUrls?: Set<string>): React.ReactNode[] {
   const lines = raw.replace(/\r\n/g, "\n").split("\n");
   const out: React.ReactNode[] = [];
   let i = 0;
@@ -96,7 +133,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
     const heading = line.match(/^\s*(#{1,4})\s+(.+)$/);
     if (heading) {
       const level = heading[1].length;
-      const content = parseInline(heading[2].trim());
+      const content = parseInline(heading[2].trim(), hideImageUrls);
       if (level <= 2) out.push(<h3 key={key++} className="md-h">{content}</h3>);
       else out.push(<h4 key={key++} className="md-h md-h-sm">{content}</h4>);
       i++;
@@ -125,7 +162,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
             <thead>
               <tr>
                 {headers.map((h, ci) => (
-                  <th key={ci}>{parseInline(h)}</th>
+                  <th key={ci}>{parseInline(h, hideImageUrls)}</th>
                 ))}
               </tr>
             </thead>
@@ -133,7 +170,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
               {rows.map((r, ri) => (
                 <tr key={ri}>
                   {headers.map((_, ci) => (
-                    <td key={ci}>{parseInline(r[ci] ?? "")}</td>
+                    <td key={ci}>{parseInline(r[ci] ?? "", hideImageUrls)}</td>
                   ))}
                 </tr>
               ))}
@@ -154,7 +191,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
       out.push(
         <ul key={key++} className="md-list">
           {items.map((item, idx) => (
-            <li key={idx}>{parseInline(item)}</li>
+            <li key={idx}>{parseInline(item, hideImageUrls)}</li>
           ))}
         </ul>,
       );
@@ -171,7 +208,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
       out.push(
         <ol key={key++} className="md-list">
           {items.map((item, idx) => (
-            <li key={idx}>{parseInline(item)}</li>
+            <li key={idx}>{parseInline(item, hideImageUrls)}</li>
           ))}
         </ol>,
       );
@@ -197,7 +234,7 @@ function parseBlocks(raw: string): React.ReactNode[] {
         {para.map((pLine, idx) => (
           <React.Fragment key={idx}>
             {idx > 0 && <br />}
-            {parseInline(pLine)}
+            {parseInline(pLine, hideImageUrls)}
           </React.Fragment>
         ))}
       </p>,
