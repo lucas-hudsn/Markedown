@@ -1,3 +1,14 @@
+import {
+  Brain,
+  ChevronsUpDown,
+  FileText,
+  Images,
+  LayoutDashboard,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
@@ -6,28 +17,50 @@ import { isImageRef } from "./ImagePreview";
 
 const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Artifacts", "Assets", "Memory"];
 
+const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
+  Overview: LayoutDashboard,
+  "Brand kit": Palette,
+  Artifacts: FileText,
+  Assets: Images,
+  Memory: Brain,
+};
+
 interface Props {
   /** null when no brand file is loaded: every section but Brands is disabled. */
   brand: MasterBrand | null;
   page: Page;
   onPage: (p: Page) => void;
   full: boolean;
+  onToggle: () => void;
   counts: Partial<Record<Page, string>>;
 }
 
-export function Sidebar({ brand, page, full, counts }: Props) {
+export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
   return (
-    <aside className="sidebar" style={{ width: full ? 216 : 64 }}>
+    <aside className="sidebar" data-collapsed={!full} style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
-        <div className="logo-mark">m</div>
-        {full && <div className="logo-word">Markedown</div>}
+        <Link href={PAGE_TO_ROUTE.Brands} className="plain sidebar-brand-link" title="All brands">
+          <div className="logo-mark">m</div>
+          {full && <div className="logo-word">Markedown</div>}
+        </Link>
+        <button
+          type="button"
+          className="plain sidebar-toggle"
+          title={full ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={full ? "Collapse sidebar" : "Expand sidebar"}
+          aria-expanded={full}
+          onClick={onToggle}
+        >
+          {full ? <PanelLeftClose size={16} strokeWidth={1.8} /> : <PanelLeftOpen size={16} strokeWidth={1.8} />}
+        </button>
       </div>
 
       {NAV.map((label) => {
         const live = !!brand;
+        const Icon = NAV_ICON[label];
         const inner = (
           <>
-            <span className="dot" />
+            <Icon className="nav-icon" size={17} strokeWidth={1.9} aria-hidden />
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -84,7 +117,7 @@ export function Sidebar({ brand, page, full, counts }: Props) {
                 {brand ? `Brand file v${brand.onboarding.rule_set_version}` : "Run onboarding first"}
               </div>
             </div>
-            <span aria-hidden style={{ fontSize: 13, color: "var(--color-neutral-500)" }}>⇅</span>
+            <ChevronsUpDown size={14} strokeWidth={1.8} style={{ color: "var(--color-neutral-500)", flex: "none" }} aria-hidden />
           </>
         )}
       </Link>

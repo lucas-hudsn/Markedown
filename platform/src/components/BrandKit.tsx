@@ -173,7 +173,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onOpenJson, onA
         <div className="panel" style={{ gap: 10 }}>
           <div className="panel-head">
             <div className="panel-title">Rules</div>
-            <span className="tag tag-accent-2">Qontext</span>
+            <span className="tag tag-accent-2">Memory</span>
             <button className="btn btn-ghost end" onClick={() => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "")}>
               Add rule
             </button>
