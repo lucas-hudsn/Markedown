@@ -35,20 +35,31 @@ const WEIGHT: Record<number, string> = { 300: "light", 400: "regular", 500: "med
 const ROLE: Record<string, string> = { title: "Title", h1: "Headline", h2: "Sub-headline", lead: "Lead", body: "Body", small: "Small", caption: "Caption" };
 const COLOUR: Record<string, string> = { primary: "Primary", secondary: "Secondary", accent: "Accent", background: "Background", surface: "Surface", text: "Text", "on-primary": "Text on primary", "on-accent": "Text on accent" };
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** "fallback: no surface found, using color.background" → words a brand owner reads. */
+/** Where a value comes from, in words a brand owner reads: never a status word from the file. */
+const STATUS: Record<string, string> = {
+  confirmed: "confirmed by you",
+  declared: "stated in your sources",
+  measured: "measured in your files",
+  open_question: "your sources disagree: waiting for your answer",
+  question: "needs your call",
+  conflict: "your files disagree",
+  flexible: "you said both are fine",
+  accident: "a stray value",
+  css_variable: "named in your website's stylesheet",
+  brand_scan: "read by Firecrawl's brand scan only",
+  palette_order: "the colour listed after your primary",
+  derived: "worked out from your other values",
+  picked_by_model: "picked by a local model, not confirmed",
+};
+/** "fallback: no surface found, using color.background" → "no surface found, using the background colour". */
 const plain = (status: string | undefined) =>
   !status
     ? ""
-    : status === "confirmed"
-      ? "confirmed by you"
-      : status === "declared"
-        ? "stated in your sources"
-        : status === "measured"
-          ? "measured in your files"
-          : status
-              .replace(/^(fallback|computed): /, "")
-              .replace(/color\.([a-z-]+)/g, "the $1 colour")
-              .replace(/\bon the\b/, "on the");
+    : (STATUS[status] ??
+      status
+        .replace(/^(fallback|computed): /, "")
+        .replace(/color\.([a-z-]+)/g, "the $1 colour")
+        .replace(/_/g, " "));
 
 // ------------------------------------------------------------------------------- the picture
 
