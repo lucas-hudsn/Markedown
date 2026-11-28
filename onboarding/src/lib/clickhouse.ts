@@ -330,6 +330,9 @@ export async function chSyncBrandOutputs(opts: {
   profile: Record<string, unknown>;
   designSystems: { index: Record<string, unknown>; documents: Record<string, Record<string, unknown>> } | null;
 }): Promise<void> {
+  // The tests run with the memory store (tests/setup.mjs sets this): they must not write their invented brands
+  // into the shared brand store that platform/ lists.
+  if (process.env.ONBOARDING_MEMORY_FALLBACK === "1") return;
   const { session, masterBrand, profile, designSystems } = opts;
   const brandId = String(masterBrand.brand_id ?? "").trim();
   if (!brandId) return;

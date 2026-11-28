@@ -150,7 +150,7 @@ export function GuidePanel(props: {
 
 function placeholderFor(s: Session): string {
   if (s.step === "company") return "e.g. “We’re Mustermann Präzisionstechnik”";
-  if (s.step === "upload") return "e.g. “example”, a web address, or “finish”";
+  if (s.step === "upload") return "e.g. a web address, or “continue” if you have no files";
   if (s.step === "plan") return "e.g. “Yes, and we also need a safety data sheet”";
   if (s.step === "decide") return "e.g. “A”, or “the one from the brand guide”";
   return "Ask or tell the guide something";

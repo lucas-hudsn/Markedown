@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
+import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
+import type { RuleAction } from "@/lib/rule-decisions";
 
 const STEPS: { id: Step; label: string }[] = [
   { id: "company", label: "Company" },
@@ -61,7 +63,7 @@ export default function Page() {
 
   /** Every state change goes through here: call the server, take the new session, let the guide speak. True if it worked. */
   const run = useCallback(
-    async (label: string | null, request: () => Promise<Response>): Promise<boolean> => {
+    async (label: string | null, request: () => Promise<Response>, onResult?: (result: EngineResult) => void): Promise<boolean> => {
       engine.stopSpeaking();
       if (label) {
         setBusy(label);
@@ -70,9 +72,17 @@ export default function Page() {
       setError(null);
       try {
         const res = await request();
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        // A server that fell over answers with an empty body or an error page, not with JSON: say that,
+        // instead of "Unexpected end of JSON input".
+        const body = await res.text();
+        let data: (Partial<EngineResult> & { error?: string }) | null = null;
+        try {
+          data = body ? JSON.parse(body) : null;
+        } catch {}
+        if (!res.ok) throw new Error(data?.error ?? `The onboarding server failed (HTTP ${res.status}). ${res.status >= 500 ? "Its session store may be down: is ClickHouse running?" : ""}`.trim());
+        if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
+        onResult?.(result);
         setSession(result.session);
         try {
           localStorage.setItem(STORE_KEY, result.session.id);
@@ -197,14 +207,42 @@ export default function Page() {
         );
       }
     },
-    url: (url: string) =>
-      session &&
-      run(
-        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
-        post("/api/upload", { sessionId: session.id, url }),
-      ),
-    urls: (urls: string[]) =>
-      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model ${providerPlace}`, post("/api/upload", { sessionId: session.id, urls })),
+    // "That is all I have" on card 2, also when that is nothing: on to the document plan.
+    continue: () => session && run("Going on with what is there", post("/api/continue", { sessionId: session.id })),
+    // The list of web pages on card 2. One request per address, so each row shows how it went while the others
+    // wait; a closing request compares everything once and lets the guide speak, also when a page failed.
+    readSources: async (sources: SourceToRead[], report: ReadReport) => {
+      if (!session) return;
+      const read: string[] = [];
+      let failed = 0;
+      let have = 0; // pages the session held already: not read in this click, so not reported as read
+      for (const [i, source] of sources.entries()) {
+        report({ input: source.url, state: "reading" });
+        let answered = false;
+        const nth = sources.length > 1 ? ` (${i + 1} of ${sources.length})` : "";
+        // An Instagram profile goes the same way as a page: its address in { urls }. The server reads it through
+        // Apify (or a recording) instead of the headless browser, and says in the row's reason when it cannot.
+        const profile = source.kind === "instagram";
+        const what = source.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 40);
+        await run(
+          profile
+            ? `Reading ${what}${nth} · ${health?.social?.mode === "live" && health.social.key ? "Apify, which can take a minute" : "a recorded answer"}`
+            : `Reading ${what}${nth} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
+          post("/api/upload", { sessionId: session.id, urls: [source.url], more: true }),
+          (result) => {
+            for (const page of result.pages ?? []) {
+              answered = true;
+              report(page);
+              if (page.state === "read" && page.url) read.push(page.url);
+              else if (page.state === "have") have++;
+              else if (page.state === "failed") failed++;
+            }
+          },
+        );
+        if (!answered) (report({ input: source.url, state: "failed", reason: "The request for this page failed on the way to the server or in it." }), failed++);
+      }
+      await run("Comparing what I read", post("/api/upload", { sessionId: session.id, urls: [], earlier: read, failed, have }));
+    },
     example: () =>
       session &&
       run(
@@ -226,7 +264,7 @@ export default function Page() {
           `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} ${providerPlace}`,
           post("/api/upload", { sessionId: session.id, example: id, file: file.path, more: true }),
         );
-        if (!ok) return;
+        if (!ok) break; // the files that did come in are still compared below: stored but never analysed was a dead end
       }
       await run(`Comparing the ${set.name} documents`, post("/api/upload", { sessionId: session.id, example: id, only: "files", summary: true }));
     },
@@ -241,11 +279,23 @@ export default function Page() {
         )
       );
     },
-    rules: (ids: string[] | "all", action: "confirm" | "drop") =>
-      session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
+    rules: (ids: string[] | "all", action: RuleAction) =>
+      session &&
+      run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
     choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
+    chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
+      if (!session) return false;
+      // Every request saves the whole session. A pick sent while another step is still running would overwrite
+      // that step's result, or be overwritten by it.
+      if (busy) {
+        setError("Another step is still running. Pick again when it has finished.");
+        return false;
+      }
+      return run(null, post("/api/design-systems", { sessionId: session.id, ...request }));
+    },
   };
 
   const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
@@ -305,21 +355,26 @@ export default function Page() {
                 example={health?.example}
                 sets={health?.examples ?? []}
                 onUpload={actions.upload}
-                onUrl={actions.url}
-                onUrls={actions.urls}
+                onRead={actions.readSources}
+                onContinue={actions.continue}
                 onExample={actions.example}
                 onSet={actions.exampleSet}
                 onSetPages={actions.examplePages}
+                social={health?.social}
               />
             )}
-            {session.company && session.files.length > 0 && session.step !== "upload" && (
+            {/* the plan follows card 2 also when no file came in: "continue without files" leads here */}
+            {session.company && session.step !== "company" && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
+                With nothing measured the brand file is still shown at the end: it says what is missing. The design
+                systems and the proof slide need at least one measured value and stay away until there is one. */}
+            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
+            {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">
             <GuidePanel
@@ -416,6 +471,13 @@ function StatusChips({
         <i />
         {modelLabel}
       </span>
+      {/* only shown when it is down: without the session store no onboarding can start or be saved */}
+      {health.clickhouse && !health.clickhouse.reachable && (
+        <span className="chip bad" title={`Sessions are kept in ClickHouse, which does not answer at ${health.clickhouse.url}. Start it with: docker compose up -d clickhouse (in the repo root).`}>
+          <i />
+          Session store · ClickHouse down
+        </span>
+      )}
       <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
         {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
@@ -438,6 +500,22 @@ function StatusChips({
         >
           <i />
           {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
+        </span>
+      )}
+      {/* a company's Instagram profile as one more source in card 2, read through Apify */}
+      {health.social && (
+        <span
+          className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
+          title={
+            health.social.mode === "live" && health.social.key
+              ? "Apify key set: an Instagram profile you add in card 2 is read through Apify (about $0.003 per profile, kept for 7 days)"
+              : health.social.key
+                ? "APIFY_MOCK is on: only profiles recorded in fixtures/instagram are read, at no cost"
+                : "No APIFY_API_KEY in .env.local: Instagram profiles cannot be read, except the recorded specimen"
+          }
+        >
+          <i />
+          {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
         </span>
       )}
     </>
@@ -479,6 +557,12 @@ function Welcome(props: {
         </label>
       </div>
       {props.error && <div className="alert">{props.error}</div>}
+      {h?.clickhouse && !h.clickhouse.reachable && (
+        <p className="note warn" role="status">
+          <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
+          <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
+        </p>
+      )}
       {h && (
         <ul className="setup">
           <li className={modelReady ? "ok" : "bad"}>
@@ -521,6 +605,21 @@ function Welcome(props: {
               <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
             )}
           </li>
+          {h.social && (
+            <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
+              <b>Social media</b>
+              {h.social.mode === "live" && h.social.key ? (
+                <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
+              ) : h.social.key ? (
+                <span>APIFY_MOCK is on: only Instagram profiles recorded in fixtures/instagram are read. Set APIFY_MOCK=false in onboarding/.env.local to read real ones.</span>
+              ) : (
+                <span>
+                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add APIFY_API_KEY to
+                  onboarding/.env.local and restart.
+                </span>
+              )}
+            </li>
+          )}
         </ul>
       )}
     </section>

@@ -147,7 +147,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
   return (
     <section className={`card ${toConfirm ? "now" : "past"}`}>
       <header>
-        <span className="num">6</span>
+        <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
           <span className="count">{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>

@@ -51,9 +51,12 @@ export function isHomePage(url: string | undefined): boolean {
  *   guide       a page of it was labelled a brand guideline
  *   guide-site  a web page on the same host as a page labelled a brand guideline
  *   story       a page about the company itself (about, story, values), for the voice only
+ *   social      the bio and captions of a social profile, for the voice only; never for rules
  */
 export function guideReadingReason(file: SourceFile, files: SourceFile[]): Exclude<GuideReading, "cues"> | null {
   if (file.read_by === "firecrawl") return null; // a scan's text is the page our own reader already has
+  // A social profile's bio and captions are the company's own words, like a story page: read for the voice.
+  if (file.kind === "social") return "social";
   const isGuide = (f: SourceFile) => f.labels.some((l) => l.doc_type === "brand-guideline");
   if (isGuide(file)) return "guide";
   const host = hostOf(file);

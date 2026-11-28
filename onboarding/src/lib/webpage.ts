@@ -57,6 +57,7 @@ type Collected = {
   lines: { text: string; bbox: number[] }[];
   headline: string;
   text: string;
+  social?: string[]; // links to instagram.com found on the page, those in the header, footer and navigation first
   css?: {
     vars: { name: string; scope: "root" | "dark"; kind: "color" | "radius" | "font"; value: string }[];
     fonts: { family: string; weights: string[] }[];
@@ -269,6 +270,7 @@ function toMeasurement(c: Collected): Measurement {
     source: "web",
     headline: c.headline || undefined,
     css: cssFacts(c),
+    ...(Array.isArray(c.social) && c.social.length ? { social_links: c.social.filter((l) => typeof l === "string").slice(0, 12) } : {}),
   };
 }
 
@@ -589,6 +591,13 @@ const COLLECT_SCRIPT = `(async () => {
     lines,
     headline: headline.text,
     text: (document.body.innerText || '').slice(0, 30000),
+    social: (() => {
+      // A company links its own profile from the footer or the header; a link in the middle of a page may be
+      // anyone's. So those come first. Only the addresses are taken: code outside decides what is a profile.
+      const pick = (sel) => Array.from(document.querySelectorAll(sel)).map((a) => a.href).filter((h) => typeof h === 'string' && h.length < 200);
+      const edge = pick('footer a[href*="instagram.com/"], header a[href*="instagram.com/"], nav a[href*="instagram.com/"]');
+      return Array.from(new Set(edge.concat(pick('a[href*="instagram.com/"]')))).slice(0, 12);
+    })(),
     css,
   };
 })()`;
