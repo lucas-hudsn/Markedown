@@ -358,11 +358,15 @@ def _build_slide_from_outline_item(
             ]
         elif voice_ai:
             eyebrow = "HOW IT WORKS"
+            badge_palette = brand.get_effective_presentation_layout().surface.pillar_badge_palette
+            b0 = badge_palette[0] if len(badge_palette) > 0 else colors.primary
+            b1 = badge_palette[1] if len(badge_palette) > 1 else colors.secondary
+            b2 = badge_palette[2] if len(badge_palette) > 2 else colors.accent
             cards = [
                 SlideCard(
                     title="Pick up & call out",
                     icon_hint="brand_mark",
-                    badge_color="#004FE1",
+                    badge_color=b0,
                     bullets=[
                         "Inbound and outbound in one unified agent across phone, WhatsApp, and SMS",
                         "Callbacks in seconds with smart dialing retries when contacts actually answer",
@@ -371,7 +375,7 @@ def _build_slide_from_outline_item(
                 SlideCard(
                     title="Act mid-call",
                     icon_hint="brand_mark",
-                    badge_color="#360D5F",
+                    badge_color=b1,
                     bullets=[
                         "Books appointments, qualifies inquiries, and resolves service tickets while speaking",
                         "Connects to 60+ CRM integrations or operates browser tools directly without an API",
@@ -380,7 +384,7 @@ def _build_slide_from_outline_item(
                 SlideCard(
                     title="Learn & improve",
                     icon_hint="brand_mark",
-                    badge_color="#AA0642",
+                    badge_color=b2,
                     bullets=[
                         "Test every prompt change with simulated customers in Charlie before going live",
                         "Real-time outcome dashboards track conversions, sentiment, and resolution rate",
@@ -649,8 +653,8 @@ def _build_slide_from_outline_item(
             cta_label = "telli.com/principles"
             cta_url = brand.source_url
             contact_lines = [
-                "See telli Duo handle a live customer conversation in under 60 seconds.",
-                "Start your first workflow in under three weeks — no IT project needed.",
+                "Live demo: telli Duo on a real call in 60 seconds.",
+                "Launch your first workflow in under three weeks.",
                 "Offices: Berlin HQ · Paris · Marseille",
             ]
             visual_prompt = (

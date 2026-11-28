@@ -43,7 +43,7 @@
       {
         "persona_id": "vp-customer-operations",
         "role_title": "VP of Customer Operations / Head of Customer Service",
-        "company_profile": "European B2C enterprise (200–10,000+ employees) handling tens of thousands of inbound service, scheduling, and billing calls per month (e.g. Sky, Telefónica, Viessmann, Vaillant, OBI)",
+        "company_profile": "European B2C enterprise (200\u201310,000+ employees) handling tens of thousands of inbound service, scheduling, and billing calls per month (e.g. Sky, Telef\u00f3nica, Viessmann, Vaillant, OBI)",
         "pain_points": [
           "Peak-hour hold queues and rigid keypad IVR trees drive caller abandonment and low CSAT",
           "Static chatbots and legacy voice bots collect transcripts but cannot reschedule visits or update CRM records mid-call",
@@ -63,7 +63,7 @@
       {
         "persona_id": "head-of-b2c-sales",
         "role_title": "Head of B2C Inside Sales / Growth Operations",
-        "company_profile": "High-velocity European residential energy, real estate, insurance, and comparison platforms (e.g. Enpal, 1KOMMA5°, Engel & Völkers, Wüstenrot, Verivox)",
+        "company_profile": "High-velocity European residential energy, real estate, insurance, and comparison platforms (e.g. Enpal, 1KOMMA5\u00b0, Engel & V\u00f6lkers, W\u00fcstenrot, Verivox)",
         "pain_points": [
           "Warm web inquiries go cold when human sales reps take hours or days to call back",
           "Outbound BDR teams spend 70% of their day on voicemails, unreachable numbers, and basic qualification",
@@ -72,7 +72,7 @@
         "evaluation_metrics": [
           "Speed-to-lead callback latency (seconds instead of hours)",
           "Qualified appointments booked per week (+30% lift benchmark at Enpal)",
-          "Outbound call throughput multiplier (10× call volume without new hires at Engel & Völkers)"
+          "Outbound call throughput multiplier (10\u00d7 call volume without new hires at Engel & V\u00f6lkers)"
         ],
         "objections": [
           "Can the agent qualify complex workflows (eligibility, house data, urgency) and book straight into AE calendars?",
@@ -111,7 +111,7 @@
       },
       {
         "pillar_id": "mid-call-action-execution",
-        "title": "AI That Doesn’t Just Talk. It Acts.",
+        "title": "AI That Doesn\u2019t Just Talk. It Acts.",
         "value_claim": "Agents qualify leads, reschedule appointments, update 60+ CRMs via API, or operate legacy systems directly via Browser Use while the conversation is still live.",
         "proof_points": [
           ">10,000,000 customer calls placed across 150+ European companies",
@@ -122,11 +122,11 @@
       },
       {
         "pillar_id": "charlie-self-serve-velocity",
-        "title": "In Your Team’s Hands With Charlie",
+        "title": "In Your Team\u2019s Hands With Charlie",
         "value_claim": "Operations teams describe changes in plain language; Charlie edits the agent, stress-tests it across automated simulations, and ships safely in weeks rather than quarters.",
         "proof_points": [
           "Start to live production in < 3 weeks (Sky deployment benchmark)",
-          "10× call volume without adding headcount (Engel & Völkers benchmark)",
+          "10\u00d7 call volume without adding headcount (Engel & V\u00f6lkers benchmark)",
           ">95% customer AI acceptance (OBI retail benchmark)"
         ],
         "example_metric": "< 3 Weeks"
@@ -210,10 +210,10 @@
       ],
       "grammar_and_mechanics": [
         "Always write the brand name in lowercase: `telli` (even at the start of a sentence or slide headline).",
-        "Favor crisp, short declarative sentences paired with a calm editorial serif subtitle (e.g., `No black box.` / `The product is real.` / `AI that doesn’t just talk. It acts.`).",
-        "Use concrete verified figures with symbols (`150+`, `>10,000,000`, `+30%`, `>95%`, `< 3 weeks`, `10×`) instead of vague adjectives.",
+        "Favor crisp, short declarative sentences paired with a calm editorial serif subtitle (e.g., `No black box.` / `The product is real.` / `AI that doesn\u2019t just talk. It acts.`).",
+        "Use concrete verified figures with symbols (`150+`, `>10,000,000`, `+30%`, `>95%`, `< 3 weeks`, `10\u00d7`) instead of vague adjectives.",
         "Never use exclamation marks in headlines or enterprise proof points; let quiet confidence carry authority.",
-        "Use middots (`·`) for metadata strips (`BERLIN · PARIS | NOVEMBER 2026`, `1 HOUR · PREPARED + ROLE PLAY`)."
+        "Use middots (`\u00b7`) for metadata strips (`BERLIN \u00b7 PARIS | NOVEMBER 2026`, `1 HOUR \u00b7 PREPARED + ROLE PLAY`)."
       ],
       "sample_rewrites": [
         {
@@ -225,7 +225,7 @@
         {
           "context": "Product differentiation",
           "off_brand": "Our next-generation conversational AI seamlessly optimizes call center workflows.",
-          "on_brand": "AI that doesn’t just talk. It acts.",
+          "on_brand": "AI that doesn\u2019t just talk. It acts.",
           "rationale": "Sharp contrast, zero corporate fluff, memorable cadence."
         },
         {
@@ -241,7 +241,7 @@
       "region_archetype": "uk_eu_enterprise",
       "document_layout_standard": "iso_a4_commercial",
       "measurement_system": "metric_si_strict",
-      "currency_symbol": "€",
+      "currency_symbol": "\u20ac",
       "salutation_register": "direct_casual",
       "persuasion_style": "roi_multiplier_and_velocity",
       "cultural_dont_phrases": [
@@ -258,10 +258,10 @@
       "headquarters": "Berlin, Germany (with offices in Paris and Marseille, France)",
       "employee_band": "Fast-growing European AI team (ex-McKinsey, N26, PolyAI, Stanford)",
       "industry_codes": {
-        "nace_rev2": "J62.01 — Computer programming & AI software",
+        "nace_rev2": "J62.01 \u2014 Computer programming & AI software",
         "chatgpt_business_hub": "Technology, media and communications > Software and digital products > AI company"
       },
-      "brand_archetype": "The Calm European Craftsman of Human-Scale AI (Warm · Direct · Unstoppable Agency)",
+      "brand_archetype": "The Calm European Craftsman of Human-Scale AI (Warm \u00b7 Direct \u00b7 Unstoppable Agency)",
       "brand_values": [
         "Every second counts (Now over later): We focus and subtract to move fast.",
         "Anti-midwit (Simple over sophisticated): Simple is hard. We build simple solutions.",
@@ -327,17 +327,17 @@
           "reference_unit_price": "Included with enterprise tier"
         }
       ],
-      "boilerplate_short": "telli is the European AI voice agent platform that handles inbound and outbound customer conversations by phone, WhatsApp, and SMS — acting mid-call and logging every outcome directly into enterprise systems.",
-      "boilerplate_long": "Headquartered in Berlin with offices in Paris and Marseille, telli builds AI customer operations for leading European B2C enterprises including Sky, Telefónica, Viessmann, Enpal, Wüstenrot, Vaillant, Hornbach, Verivox, OBI, and Engel & Völkers. Backed by Y Combinator, Cherry Ventures, and redalpine, telli has placed over 10,000,000 calls across 150+ companies using telli Duo real-time voice-and-reasoning agents, Charlie automated simulations, and EU-hosted GDPR & SOC 2 Type II infrastructure."
+      "boilerplate_short": "telli is the European AI voice agent platform that handles inbound and outbound customer conversations by phone, WhatsApp, and SMS \u2014 acting mid-call and logging every outcome directly into enterprise systems.",
+      "boilerplate_long": "Headquartered in Berlin with offices in Paris and Marseille, telli builds AI customer operations for leading European B2C enterprises including Sky, Telef\u00f3nica, Viessmann, Enpal, W\u00fcstenrot, Vaillant, Hornbach, Verivox, OBI, and Engel & V\u00f6lkers. Backed by Y Combinator, Cherry Ventures, and redalpine, telli has placed over 10,000,000 calls across 150+ companies using telli Duo real-time voice-and-reasoning agents, Charlie automated simulations, and EU-hosted GDPR & SOC 2 Type II infrastructure."
     },
     "legal": {
-      "street_address": "Berlin HQ · Paris · Marseille",
+      "street_address": "Berlin HQ \u00b7 Paris \u00b7 Marseille",
       "postal_code": "10115",
       "city": "Berlin",
       "country": "Germany",
       "commercial_register": "telli Technologies GmbH (Berlin)",
       "managing_directors": [
-        "Finn zur Mühlen",
+        "Finn zur M\u00fchlen",
         "Philipp Baumanns",
         "Seb Hapte-Selassie"
       ],
@@ -349,11 +349,11 @@
       "terms_url": "https://trust.telli.com",
       "default_commercial_terms": {
         "hosting_region": "European Union (EU Hosting)",
-        "security_compliance": "GDPR · SOC 2 Type II · EU AI Act · DORA Addendum",
+        "security_compliance": "GDPR \u00b7 SOC 2 Type II \u00b7 EU AI Act \u00b7 DORA Addendum",
         "typical_go_live": "< 3 weeks"
       },
       "trademark_notice": "telli is a trademark of telli Technologies GmbH.",
-      "copyright_template": "© {year} telli Technologies GmbH · Berlin · Paris · Marseille",
+      "copyright_template": "\u00a9 {year} telli Technologies GmbH \u00b7 Berlin \u00b7 Paris \u00b7 Marseille",
       "social_links": {
         "website": "https://www.telli.com",
         "brand_hub": "https://brand.telli.com",
@@ -383,6 +383,7 @@
           "oklch": "oklch(0.495 0.227 262.1)",
           "cmyk": "100 / 65 / 0 / 12",
           "pantone": "Pantone 2728 C",
+          "ral": null,
           "role": "primary",
           "usage_ratio_target": "6%",
           "allowed_contexts": [
@@ -405,6 +406,8 @@
           "rgb": "rgb(44, 114, 245)",
           "oklch": "oklch(0.578 0.205 260.4)",
           "cmyk": "82 / 53 / 0 / 4",
+          "pantone": null,
+          "ral": null,
           "role": "secondary",
           "usage_ratio_target": "3%",
           "allowed_contexts": [
@@ -421,10 +424,13 @@
           "hex": "#CFE1FF",
           "rgb": "rgb(207, 225, 255)",
           "oklch": "oklch(0.902 0.044 256.8)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "tint_primary",
           "usage_ratio_target": "3%",
           "allowed_contexts": [
-            "Soft UI icon hubs, index accents on Brand Black dark slides (#82B1FF–#CFE1FF), and soft surface highlights"
+            "Soft UI icon hubs, index accents on Brand Black dark slides (#82B1FF\u2013#CFE1FF), and soft surface highlights"
           ],
           "forbidden_contexts": [
             "Foreground text on light surfaces"
@@ -439,6 +445,7 @@
           "oklch": "oklch(0.648 0.228 36.2)",
           "cmyk": "0 / 72 / 96 / 0",
           "pantone": "Pantone Bright Orange C",
+          "ral": null,
           "role": "accent",
           "usage_ratio_target": "2%",
           "allowed_contexts": [
@@ -459,6 +466,8 @@
           "rgb": "rgb(37, 37, 37)",
           "oklch": "oklch(0.264 0.000 0.0)",
           "cmyk": "0 / 0 / 0 / 85",
+          "pantone": null,
+          "ral": null,
           "role": "text_primary",
           "usage_ratio_target": "16%",
           "allowed_contexts": [
@@ -477,6 +486,9 @@
           "hex": "#FCFAF5",
           "rgb": "rgb(252, 250, 245)",
           "oklch": "oklch(0.985 0.008 91.5)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "background",
           "usage_ratio_target": "25%",
           "allowed_contexts": [
@@ -493,6 +505,9 @@
           "hex": "#F1EFE9",
           "rgb": "rgb(241, 239, 233)",
           "oklch": "oklch(0.952 0.009 92.4)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "canvas",
           "usage_ratio_target": "42%",
           "allowed_contexts": [
@@ -507,10 +522,13 @@
           "hex": "#FFFFFF",
           "rgb": "rgb(255, 255, 255)",
           "oklch": "oklch(1.000 0.000 0.0)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "surface",
           "usage_ratio_target": "25%",
           "allowed_contexts": [
-            "Elevated floating rounded cards (18px–22px radius) on Tan #F1EFE9 slide canvas",
+            "Elevated floating rounded cards (18px\u201322px radius) on Tan #F1EFE9 slide canvas",
             "Customer logo grid tiles and KPI cards",
             "Inverted typography and telli logo lockup on Brand Black #252525 and sunset artwork"
           ],
@@ -523,6 +541,9 @@
           "hex": "#C78CF5",
           "rgb": "rgb(199, 140, 245)",
           "oklch": "oklch(0.734 0.148 308.4)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "extended_accent",
           "usage_ratio_target": "1%",
           "allowed_contexts": [
@@ -537,6 +558,9 @@
           "hex": "#304F2E",
           "rgb": "rgb(48, 79, 46)",
           "oklch": "oklch(0.399 0.072 141.6)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "extended_status",
           "usage_ratio_target": "1%",
           "allowed_contexts": [
@@ -551,6 +575,9 @@
           "hex": "#50BE49",
           "rgb": "rgb(80, 190, 73)",
           "oklch": "oklch(0.715 0.175 142.2)",
+          "cmyk": "",
+          "pantone": null,
+          "ral": null,
           "role": "extended_status",
           "usage_ratio_target": "1%",
           "allowed_contexts": [
@@ -690,8 +717,8 @@
       ],
       "color_rationing_rules": [
         "Warm Tan (#F1EFE9) and Offwhite (#FCFAF5) form the serene editorial canvas (~65% area), allowing pure White (#FFFFFF) floating cards to stand out through tonal contrast alone.",
-        "Brand Black (#252525) is the primary dark ink and dark-slide surface — NEVER emit pure #000000 anywhere.",
-        "Hero Blue (#004FE1) is used with precision for two-tone headline emphasis, step numerals, serif principle mottos, and icon badges (~5–8% area).",
+        "Brand Black (#252525) is the primary dark ink and dark-slide surface \u2014 NEVER emit pure #000000 anywhere.",
+        "Hero Blue (#004FE1) is used with precision for two-tone headline emphasis, step numerals, serif principle mottos, and icon badges (~5\u20138% area).",
         "Use ONE contrasting Brand Black (#252525) anchor card on key light slides (e.g. Step 4 of timelines, right-hand KPI spec card, bottom-right bento tile) to create unmistakable visual rhythm.",
         "Ration Orange (#FF480B) to telli Duo accents and warm painterly horizon artwork; never saturate body text or full slides in orange."
       ]
@@ -754,73 +781,73 @@
       "type_styles": {
         "cover_display": {
           "font_family": "ABC Diatype",
-          "font_size": "52px",
+          "font_size": "57px",
           "font_weight": 500,
-          "line_height": 1.07,
-          "letter_spacing": "-0.028em",
+          "line_height": 1.05,
+          "letter_spacing": "-0.025em",
           "text_transform": "none",
           "font_variant_numeric": "normal",
-          "usage": "Slide 1 cover display title on Offwhite right column"
+          "usage": "Slide 1 cover display title"
         },
         "slide_headline_sans": {
           "font_family": "ABC Diatype",
-          "font_size": "46px",
+          "font_size": "54px",
           "font_weight": 500,
           "line_height": 1.09,
-          "letter_spacing": "-0.026em",
+          "letter_spacing": "-0.025em",
           "text_transform": "none",
           "font_variant_numeric": "normal",
-          "usage": "Primary slide headlines in Brand Black #252525 (optionally paired with Hero Blue second clause)"
+          "usage": "Primary slide headlines on light canvas"
         },
         "slide_headline_serif": {
           "font_family": "Tiempos Text",
-          "font_size": "46px",
+          "font_size": "48px",
           "font_weight": 400,
           "line_height": 1.12,
           "letter_spacing": "-0.015em",
           "text_transform": "none",
           "font_variant_numeric": "normal",
-          "usage": "Editorial process-timeline and closing-card display headlines"
+          "usage": "Editorial process-timeline and serif display headlines"
         },
         "editorial_lead": {
           "font_family": "Tiempos Text",
-          "font_size": "25px",
+          "font_size": "27px",
           "font_weight": 400,
-          "line_height": 1.34,
+          "line_height": 1.3,
           "letter_spacing": "-0.01em",
           "text_transform": "none",
           "font_variant_numeric": "normal",
-          "usage": "Warm literary serif subtitles beneath crisp sans display headlines"
+          "usage": "Literary serif lead subtitles beneath sans display headlines"
         },
         "eyebrow": {
           "font_family": "ABC Diatype",
-          "font_size": "13px",
+          "font_size": "19.5px",
           "font_weight": 600,
-          "line_height": 1.3,
-          "letter_spacing": "0.09em",
+          "line_height": 1.25,
+          "letter_spacing": "0.08em",
           "text_transform": "uppercase",
           "font_variant_numeric": "tabular-nums",
-          "usage": "Section eyebrows (`WHY TELLI`, `HOW IT WORKS`, `PROVEN IMPACT`, `HOW WE WORK`)"
+          "usage": "Section eyebrows anchored consistently below top-left logo"
         },
         "kpi_hero": {
           "font_family": "ABC Diatype",
-          "font_size": "68px",
+          "font_size": "90px",
           "font_weight": 500,
           "line_height": 1.05,
           "letter_spacing": "-0.03em",
           "text_transform": "none",
           "font_variant_numeric": "tabular-nums",
-          "usage": "Hero proof metrics (`+30%`, `>95%`, `150+`, `>10,000,000`)"
+          "usage": "Primary KPI hero figures"
         },
         "body_slide": {
           "font_family": "ABC Diatype",
-          "font_size": "17px",
+          "font_size": "20px",
           "font_weight": 400,
-          "line_height": 1.5,
+          "line_height": 1.46,
           "letter_spacing": "0em",
           "text_transform": "none",
           "font_variant_numeric": "normal",
-          "usage": "Card bullets, editorial table cells, and narrative body paragraphs"
+          "usage": "Card bullets, editorial table cells, and narrative body copy"
         }
       },
       "typographic_rules": [
@@ -948,15 +975,17 @@
         "hero_card": "22px"
       },
       "borders": {
-        "card_whisper": "1px solid rgba(37, 37, 37, 0.045)",
+        "card_whisper": "1px solid rgba(37, 37, 37, 0.04)",
         "recessed_card": "1px solid rgba(37, 37, 37, 0.14)",
-        "table_header_rule": "1.5px solid rgba(37, 37, 37, 0.24)",
-        "table_row_rule": "1px solid rgba(37, 37, 37, 0.13)",
+        "table_header_rule": "1px solid rgba(37, 37, 37, 0.18)",
+        "table_row_rule": "1px solid rgba(37, 37, 37, 0.11)",
         "dark_hairline": "1px solid rgba(252, 250, 245, 0.16)"
       },
       "elevation": {
         "flat_tonal": "none (pure #FFFFFF cards floating on #F1EFE9 Tan canvas)",
-        "frosted_glass": "background: rgba(252, 250, 245, 0.78); backdrop-filter: blur(18px)"
+        "frosted_glass": "background: rgba(252, 250, 245, 0.78); backdrop-filter: blur(18px)",
+        "card_soft": "0 8px 26px rgba(37, 37, 37, 0.055)",
+        "logo_tile_soft": "0 6px 20px rgba(37, 37, 37, 0.05)"
       },
       "grid_web": {
         "columns": 12,
@@ -966,13 +995,241 @@
       },
       "grid_slide_16x9": {
         "viewport": "1440x810",
-        "padding": "52px 72px 54px",
+        "padding": "60px 72px 70px 72px",
         "content_max_width": "1296px",
-        "gutter": "20px",
+        "gutter": "22px",
         "max_bullets_per_slide": 4,
         "max_words_per_headline": 12,
         "max_words_per_bullet": 22
       },
+      "presentation_layout": {
+        "source_reference": "telli-candidate-guide.pdf",
+        "measured_pages": 13,
+        "provenance": "measured",
+        "canvas": {
+          "width_px": 1440,
+          "height_px": 810,
+          "padding_top": "60px",
+          "padding_right": "72px",
+          "padding_bottom": "70px",
+          "padding_left": "72px",
+          "canvas_color": "#F1EFE9",
+          "cover_background": "#FCFAF5",
+          "dark_background": "#252525"
+        },
+        "chrome": {
+          "logo_height": "38px",
+          "cover_logo_height": "52px",
+          "closing_logo_height": "55px",
+          "topbar_margin_bottom": "51px",
+          "eyebrow_margin_bottom": "18px",
+          "header_margin_bottom": "46px",
+          "subheadline_margin_top": "14px",
+          "headline_max_width": "1296px",
+          "subheadline_max_width": "860px",
+          "show_topbar_divider": false,
+          "show_footer_bar": false,
+          "watermark_opacity": 0.065,
+          "watermark_size": "420px"
+        },
+        "surface": {
+          "card_radius": "18px",
+          "logo_tile_radius": "16px",
+          "frosted_card_radius": "22px",
+          "badge_radius": "11px",
+          "avatar_radius": "12px",
+          "card_shadow": "0 8px 26px rgba(37, 37, 37, 0.055)",
+          "logo_tile_shadow": "0 6px 20px rgba(37, 37, 37, 0.05)",
+          "card_border": "1px solid rgba(37, 37, 37, 0.04)",
+          "recessed_card_border": "1px solid rgba(37, 37, 37, 0.14)",
+          "recessed_card_background": "rgba(37, 37, 37, 0.015)",
+          "dark_hairline": "1px solid rgba(252, 250, 245, 0.16)",
+          "table_header_border": "1px solid rgba(37, 37, 37, 0.18)",
+          "table_row_border": "1px solid rgba(37, 37, 37, 0.11)",
+          "frosted_background": "rgba(252, 250, 245, 0.78)",
+          "frosted_blur": "18px",
+          "frosted_border": "1px solid rgba(255, 255, 255, 0.45)",
+          "body_ink": "#3D3D3D",
+          "eyebrow_ink": "#6E6E6E",
+          "dark_accent_ink": "#A9C6FF",
+          "bullet_size": "7px",
+          "pillar_badge_palette": [
+            "#004FE1",
+            "#360D5F",
+            "#AA0642"
+          ]
+        },
+        "typography": {
+          "eyebrow_size": "19.5px",
+          "eyebrow_weight": 600,
+          "eyebrow_tracking": "0.08em",
+          "headline_size": "54px",
+          "headline_weight": 500,
+          "headline_line_height": "1.09",
+          "headline_tracking": "-0.025em",
+          "headline_serif_size": "48px",
+          "headline_serif_weight": 400,
+          "headline_serif_line_height": "1.12",
+          "headline_dark_size": "60px",
+          "headline_proof_size": "48px",
+          "headline_proof_line_height": "1.14",
+          "headline_split_size": "66px",
+          "subheadline_size": "27px",
+          "subheadline_line_height": "1.30",
+          "split_subheadline_size": "30px",
+          "cover_eyebrow_size": "18px",
+          "cover_headline_size": "57px",
+          "cover_headline_weight": 500,
+          "cover_headline_line_height": "1.05",
+          "cover_subheadline_size": "27px",
+          "cover_subheadline_line_height": "1.28",
+          "cover_meta_size": "18px",
+          "card_eyebrow_size": "18px",
+          "card_title_size": "28px",
+          "card_title_weight": 500,
+          "card_motto_size": "21px",
+          "card_body_size": "20px",
+          "card_body_line_height": "1.46",
+          "card_meta_size": "16px",
+          "pillar_num_size": "21px",
+          "pillar_title_size": "30px",
+          "pillar_body_size": "19.5px",
+          "trust_label_size": "16px",
+          "trust_wordmark_size": "22px",
+          "stat_hero_size": "66px",
+          "stat_weight": 500,
+          "stat_label_size": "19px",
+          "kpi_hero_size": "90px",
+          "kpi_secondary_size": "46px",
+          "kpi_sub_size": "17px",
+          "kv_key_size": "20px",
+          "kv_val_size": "16.5px",
+          "step_num_size": "46px",
+          "step_title_size": "26px",
+          "step_body_size": "18.5px",
+          "timeline_footnote_size": "19px",
+          "table_header_size": "18px",
+          "table_dimension_size": "23px",
+          "table_cell_size": "18.5px",
+          "bento_title_size": "26px",
+          "bento_motto_size": "20px",
+          "bento_body_size": "17.5px",
+          "footnote_title_size": "22px",
+          "footnote_body_size": "18px",
+          "closing_headline_size": "39px",
+          "closing_body_size": "19.5px",
+          "closing_link_size": "18px"
+        },
+        "archetypes": {
+          "cover": {
+            "right_column_width": "442px",
+            "padding_top": "187px",
+            "padding_right": "55px",
+            "padding_bottom": "66px",
+            "padding_left": "0px",
+            "sub_max_width": "360px",
+            "bottom_gap": "24px"
+          },
+          "split_feature": {
+            "columns_ratio": "0.96fr 1.04fr",
+            "column_gap": "64px",
+            "card_padding": "46px 48px",
+            "card_min_height": "536px"
+          },
+          "dark_pillars": {
+            "header_margin_bottom": "42px",
+            "grid_gap": "34px",
+            "pillar_padding_top": "20px",
+            "num_margin_bottom": "14px",
+            "title_margin_bottom": "14px",
+            "trust_bar_gap": "76px",
+            "trust_items_gap": "28px",
+            "trust_padding_top": "24px"
+          },
+          "social_proof_metrics": {
+            "logo_grid_columns": 4,
+            "logo_grid_gap": "24px",
+            "logo_tile_height": "110px",
+            "logo_grid_margin_top": "72px",
+            "stats_row_gap": "72px",
+            "stats_padding_top": "44px"
+          },
+          "three_column_grid": {
+            "show_subheadline": false,
+            "header_margin_bottom": "66px",
+            "grid_gap": "28px",
+            "card_padding": "36px 34px",
+            "card_height": "308px",
+            "head_margin_bottom": "24px",
+            "badge_size": "42px",
+            "bullet_gap": "16px",
+            "footnote_margin_top": "24px",
+            "footnote_padding_top": "8px",
+            "footnote_border_top": "none"
+          },
+          "contrast_split": {
+            "show_subheadline": false,
+            "header_margin_bottom": "64px",
+            "grid_gap": "24px",
+            "card_padding": "36px 40px",
+            "card_height": "384px",
+            "eyebrow_margin_bottom": "20px",
+            "bullet_gap": "18px"
+          },
+          "kpi_feature_split": {
+            "header_margin_bottom": "74px",
+            "columns_ratio": "1.28fr 1fr",
+            "grid_gap": "36px",
+            "left_stack_gap": "22px",
+            "total_height": "388px",
+            "kpi_card_padding": "26px 36px",
+            "dark_card_padding": "34px 36px",
+            "kv_row_padding_y": "13px"
+          },
+          "process_timeline": {
+            "header_margin_bottom": "34px",
+            "grid_gap": "20px",
+            "card_padding": "30px 28px",
+            "card_height": "348px",
+            "step_num_margin_bottom": "16px",
+            "body_margin_top": "28px",
+            "footnote_margin_top": "24px"
+          },
+          "comparison_table": {
+            "header_margin_bottom": "38px",
+            "column_widths": [
+              "22%",
+              "36%",
+              "42%"
+            ],
+            "header_padding_bottom": "14px",
+            "cell_padding_y": "16px",
+            "cell_padding_right": "24px"
+          },
+          "bento_grid": {
+            "header_margin_bottom": "52px",
+            "columns": 3,
+            "rows": 2,
+            "grid_gap": "22px",
+            "tile_height": "200px",
+            "card_padding": "24px 28px"
+          },
+          "closing_cta": {
+            "overlay_padding_top": "197px",
+            "overlay_padding_x": "72px",
+            "overlay_padding_bottom": "66px",
+            "frosted_card_max_width": "584px",
+            "frosted_card_padding": "38px 44px",
+            "rule_margin": "22px 0 20px",
+            "line_margin_bottom": "10px",
+            "links_gap": "26px",
+            "links_margin_top": "20px",
+            "link_underline": false
+          }
+        }
+      },
+      "print_din_5008": null,
+      "breakpoints": {},
       "omitted_styles": [
         {
           "style": "CSS linear-gradient / radial-gradient slide backgrounds",
@@ -980,7 +1237,7 @@
         },
         {
           "style": "border-radius: 999px pill clutter",
-          "reason": "Keep tags subtle with 6px–11px architectural radii and uppercase tracked eyebrows."
+          "reason": "Keep tags subtle with 6px\u201311px architectural radii and uppercase tracked eyebrows."
         },
         {
           "style": "Heavy slide topbars & repetitive bottom footer bars",
@@ -1068,7 +1325,7 @@
       "slide_canvas_light": {
         "background": "{color.tan}",
         "text": "{color.text}",
-        "padding": "52px 72px 54px"
+        "padding": "60px 72px 70px 72px"
       },
       "slide_canvas_dark": {
         "background": "{color.text}",
@@ -1077,20 +1334,21 @@
       },
       "card_floating_white": {
         "background": "{color.surface}",
-        "border": "1px solid rgba(37, 37, 37, 0.045)",
+        "border": "1px solid rgba(37, 37, 37, 0.04)",
+        "box_shadow": "0 8px 26px rgba(37, 37, 37, 0.055)",
         "border_radius": "18px",
-        "padding": "32px 30px"
+        "padding": "36px 34px"
       },
       "card_recessed_contrast": {
-        "background": "transparent",
+        "background": "rgba(37, 37, 37, 0.015)",
         "border": "1px solid rgba(37, 37, 37, 0.14)",
         "border_radius": "18px",
-        "padding": "38px 42px"
+        "padding": "36px 40px"
       },
       "card_dark_anchor": {
         "background": "{color.text}",
         "text": "{color.surface}",
-        "accent_text": "#82B1FF",
+        "accent_text": "#A9C6FF",
         "border_radius": "18px",
         "padding": "34px 36px"
       },
@@ -1098,14 +1356,14 @@
         "background": "rgba(252, 250, 245, 0.78)",
         "backdrop_filter": "blur(18px)",
         "border_radius": "22px",
-        "padding": "46px 50px"
+        "padding": "38px 44px"
       }
     },
     "channel_guidelines": {
       "presentations": {
-        "canvas": "16:9 (1440×810) Warm Tan (#F1EFE9) light slides, Offwhite (#FCFAF5) feathered cover, Brand Black (#252525) dark showcase slides",
+        "canvas": "16:9 (1440\u00d7810) Warm Tan (#F1EFE9) light slides, Offwhite (#FCFAF5) feathered cover, Brand Black (#252525) dark showcase slides",
         "logo_placement": "Floating top-left on content slides (32px height, zero topbar border); bottom-right on cover; bottom-left white on closing art",
-        "archetype_mix": "Alternate warm-paper floating cards, Brand Black dark pillar slides, two-tone social proof, stacked KPI + dark anchor split, 4-step timeline with dark step 4, minimal hairline table, 3×2 principles bento with photo tile, and frosted-glass horizon closing"
+        "archetype_mix": "Alternate warm-paper floating cards, Brand Black dark pillar slides, two-tone social proof, stacked KPI + dark anchor split, 4-step timeline with dark step 4, minimal hairline table, 3\u00d72 principles bento with photo tile, and frosted-glass horizon closing"
       },
       "booklets_and_one_pagers": {
         "canvas": "Offwhite (#FCFAF5) editorial pages paired with painterly gouache horizon bleeds and crisp white product UI frames"
@@ -1137,7 +1395,7 @@
     ],
     "copywriting_rules": [
       "Always write `telli` in lowercase.",
-      "Keep headlines crisp (≤10 words), direct, and free of corporate superlatives.",
+      "Keep headlines crisp (\u226410 words), direct, and free of corporate superlatives.",
       "Anchor every operational claim in verified metrics (`150+ companies`, `>10,000,000 calls`, `+30% appointments`, `>95% AI acceptance`, `< 3 weeks go-live`)."
     ]
   },
@@ -1152,46 +1410,226 @@
       "confidence": 0.98
     },
     "palette": [
-      { "token": "color.primary", "name": "Hero blue", "value": "#004FE1", "status": "declared" },
-      { "token": "color.medium-blue", "name": "Medium blue", "value": "#2C72F5", "status": "declared" },
-      { "token": "color.light-blue", "name": "Light blue", "value": "#CFE1FF", "status": "declared" },
-      { "token": "color.accent", "name": "Orange", "value": "#FF480B", "status": "declared" },
-      { "token": "color.light-orange", "name": "Light orange", "value": "#FF926D", "status": "declared" },
-      { "token": "color.purple", "name": "Purple", "value": "#C78CF5", "status": "declared" },
-      { "token": "color.light-purple", "name": "Light purple", "value": "#DBADFF", "status": "declared" },
-      { "token": "color.dark-green", "name": "Dark green", "value": "#304F2E", "status": "declared" },
-      { "token": "color.green", "name": "Green", "value": "#50BE49", "status": "declared" },
-      { "token": "color.soft", "name": "Soft", "value": "#FFC1AD", "status": "declared" },
-      { "token": "color.soft-2", "name": "Soft", "value": "#EBD2FF", "status": "declared" },
-      { "token": "color.soft-3", "name": "Soft", "value": "#ADEDA9", "status": "declared" },
-      { "token": "color.text", "name": "Brand black", "value": "#252525", "status": "confirmed" },
-      { "token": "color.background", "name": "Offwhite", "value": "#FCFAF5", "status": "declared" },
-      { "token": "color.surface", "name": "White", "value": "#FFFFFF", "status": "declared" },
-      { "token": "color.tan", "name": "Tan", "value": "#F1EFE9", "status": "declared" }
+      {
+        "token": "color.primary",
+        "name": "Hero blue",
+        "value": "#004FE1",
+        "status": "declared"
+      },
+      {
+        "token": "color.medium-blue",
+        "name": "Medium blue",
+        "value": "#2C72F5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-blue",
+        "name": "Light blue",
+        "value": "#CFE1FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.accent",
+        "name": "Orange",
+        "value": "#FF480B",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-orange",
+        "name": "Light orange",
+        "value": "#FF926D",
+        "status": "declared"
+      },
+      {
+        "token": "color.purple",
+        "name": "Purple",
+        "value": "#C78CF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.light-purple",
+        "name": "Light purple",
+        "value": "#DBADFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.dark-green",
+        "name": "Dark green",
+        "value": "#304F2E",
+        "status": "declared"
+      },
+      {
+        "token": "color.green",
+        "name": "Green",
+        "value": "#50BE49",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft",
+        "name": "Soft",
+        "value": "#FFC1AD",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-2",
+        "name": "Soft",
+        "value": "#EBD2FF",
+        "status": "declared"
+      },
+      {
+        "token": "color.soft-3",
+        "name": "Soft",
+        "value": "#ADEDA9",
+        "status": "declared"
+      },
+      {
+        "token": "color.text",
+        "name": "Brand black",
+        "value": "#252525",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.background",
+        "name": "Offwhite",
+        "value": "#FCFAF5",
+        "status": "declared"
+      },
+      {
+        "token": "color.surface",
+        "name": "White",
+        "value": "#FFFFFF",
+        "status": "declared"
+      },
+      {
+        "token": "color.tan",
+        "name": "Tan",
+        "value": "#F1EFE9",
+        "status": "declared"
+      }
     ],
     "type_scale": [
-      { "role": "Heading 1", "font": "Tiempos", "weight": 400, "size": "52px", "line_height": "55px" },
-      { "role": "Heading serif", "font": "Tiempos", "weight": 400, "size": "40px", "line_height": "44px" },
-      { "role": "Heading 2", "font": "Diatype", "weight": 400, "size": "36px", "line_height": "40px" },
-      { "role": "Heading 3", "font": "Diatype", "weight": 400, "size": "32px", "line_height": "35px" },
-      { "role": "Heading 4", "font": "Diatype", "weight": 500, "size": "26px", "line_height": "31px" },
-      { "role": "Heading 5", "font": "Diatype", "weight": 500, "size": "20px", "line_height": "25px" },
-      { "role": "Heading 6", "font": "Diatype", "weight": 500, "size": "18px", "line_height": "22px" },
-      { "role": "Body large", "font": "Diatype", "weight": 400, "size": "18px", "line_height": "25px" },
-      { "role": "Body", "font": "Diatype", "weight": 400, "size": "16px", "line_height": "22px" },
-      { "role": "Eyebrow", "font": "Diatype", "weight": 500, "size": "12px", "line_height": "17px" }
+      {
+        "role": "Heading 1",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "52px",
+        "line_height": "55px"
+      },
+      {
+        "role": "Heading serif",
+        "font": "Tiempos",
+        "weight": 400,
+        "size": "40px",
+        "line_height": "44px"
+      },
+      {
+        "role": "Heading 2",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "36px",
+        "line_height": "40px"
+      },
+      {
+        "role": "Heading 3",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "32px",
+        "line_height": "35px"
+      },
+      {
+        "role": "Heading 4",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "26px",
+        "line_height": "31px"
+      },
+      {
+        "role": "Heading 5",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "20px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Heading 6",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "18px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Body large",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "18px",
+        "line_height": "25px"
+      },
+      {
+        "role": "Body",
+        "font": "Diatype",
+        "weight": 400,
+        "size": "16px",
+        "line_height": "22px"
+      },
+      {
+        "role": "Eyebrow",
+        "font": "Diatype",
+        "weight": 500,
+        "size": "12px",
+        "line_height": "17px"
+      }
     ],
     "document_plan": [
-      { "id": "offer", "label": "Offer / quote", "has_example": false },
-      { "id": "invoice", "label": "Invoice", "has_example": false },
-      { "id": "business-letter", "label": "Business letter", "has_example": false },
-      { "id": "presentation", "label": "Presentation deck", "has_example": true },
-      { "id": "email-signature", "label": "Email signature", "has_example": false },
-      { "id": "sales-proposal", "label": "Sales proposal", "has_example": false },
-      { "id": "order-form", "label": "Order form / quote", "has_example": false },
-      { "id": "one-pager", "label": "One-pager", "has_example": false },
-      { "id": "pitch-deck", "label": "Pitch / sales deck", "has_example": true },
-      { "id": "saas-agreement", "label": "SaaS agreement / terms", "has_example": true }
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": false
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": true
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "sales-proposal",
+        "label": "Sales proposal",
+        "has_example": false
+      },
+      {
+        "id": "order-form",
+        "label": "Order form / quote",
+        "has_example": false
+      },
+      {
+        "id": "one-pager",
+        "label": "One-pager",
+        "has_example": false
+      },
+      {
+        "id": "pitch-deck",
+        "label": "Pitch / sales deck",
+        "has_example": true
+      },
+      {
+        "id": "saas-agreement",
+        "label": "SaaS agreement / terms",
+        "has_example": true
+      }
     ],
     "field_status": {
       "visuals.colors.primary": "declared",
@@ -1239,75 +1677,75 @@
     "sources": [
       {
         "name": "telli.com",
+        "pages": 1,
+        "sha256": "953b8010720ede6bb19fedfc24b140f941695e1cea3d4b01792461b767ac39da",
         "kind": "web",
         "url": "https://www.telli.com/",
-        "pages": 1,
-        "labelled_as": "website",
-        "sha256": "953b8010720ede6bb19fedfc24b140f941695e1cea3d4b01792461b767ac39da"
+        "labelled_as": "website"
       },
       {
         "name": "telli.com/brand-kit",
+        "pages": 1,
+        "sha256": "43d1c1164ba52f672890f72d927b83695cd0691e07c9bd283745ce1c0a76f03c",
         "kind": "web",
         "url": "https://www.telli.com/brand-kit",
-        "pages": 1,
-        "labelled_as": "brand-guideline",
-        "sha256": "43d1c1164ba52f672890f72d927b83695cd0691e07c9bd283745ce1c0a76f03c"
+        "labelled_as": "brand-guideline"
       },
       {
         "name": "brand.telli.com/colors",
+        "pages": 1,
+        "sha256": "d19368d30b505296943f36b7cbdc4ab7cfbe69a5a5439ed3e083241ce2167eec",
         "kind": "web",
         "url": "https://brand.telli.com/colors",
-        "pages": 1,
-        "labelled_as": "brand-guideline",
-        "sha256": "d19368d30b505296943f36b7cbdc4ab7cfbe69a5a5439ed3e083241ce2167eec"
+        "labelled_as": "brand-guideline"
       },
       {
         "name": "brand.telli.com/typography",
+        "pages": 1,
+        "sha256": "79c8bdcba42b117a2d4d184ece8edc0790b060acf9918056c455818c6a6e796c",
         "kind": "web",
         "url": "https://brand.telli.com/typography",
-        "pages": 1,
-        "labelled_as": "brand-guideline",
-        "sha256": "79c8bdcba42b117a2d4d184ece8edc0790b060acf9918056c455818c6a6e796c"
+        "labelled_as": "brand-guideline"
       },
       {
         "name": "brand.telli.com/story",
+        "pages": 1,
+        "sha256": "891aa27578733370c5cb3a41af678169e4246ce11a28add66032ffd90e51040c",
         "kind": "web",
         "url": "https://brand.telli.com/story",
-        "pages": 1,
-        "labelled_as": "brand-guideline",
-        "sha256": "891aa27578733370c5cb3a41af678169e4246ce11a28add66032ffd90e51040c"
+        "labelled_as": "brand-guideline"
       },
       {
         "name": "telli-candidate-guide.pdf",
+        "pages": 13,
+        "sha256": "f73c8b31cbc6f08c4159ed999f10ff0983e4c54369e4031853c8f85170b46501",
         "kind": "pdf",
         "url": null,
-        "pages": 13,
-        "labelled_as": "presentation",
-        "sha256": "f73c8b31cbc6f08c4159ed999f10ff0983e4c54369e4031853c8f85170b46501"
+        "labelled_as": "presentation"
       },
       {
         "name": "telli-booklet-en.pdf",
+        "pages": 16,
+        "sha256": "booklet-en-2026",
         "kind": "pdf",
         "url": "https://www.telli.com/booklet",
-        "pages": 16,
-        "labelled_as": "brand-booklet",
-        "sha256": "booklet-en-2026"
+        "labelled_as": "brand-booklet"
       },
       {
         "name": "telli-terms-of-service-en.pdf",
+        "pages": 16,
+        "sha256": "6b64e3a6cd7f66c7c70ad33674e9752a64d7a165bbf123b2bb5bdb1a0da34230",
         "kind": "pdf",
         "url": "https://trust.telli.com",
-        "pages": 16,
-        "labelled_as": "saas-agreement",
-        "sha256": "6b64e3a6cd7f66c7c70ad33674e9752a64d7a165bbf123b2bb5bdb1a0da34230"
+        "labelled_as": "saas-agreement"
       },
       {
         "name": "telli-data-processing-agreement-en.pdf",
+        "pages": 12,
+        "sha256": "b323fd6bf12d9a4b7157ef691dc0bd4b050860f78692638ec43317d3fb38775d",
         "kind": "pdf",
         "url": "https://trust.telli.com",
-        "pages": 12,
-        "labelled_as": "saas-agreement",
-        "sha256": "b323fd6bf12d9a4b7157ef691dc0bd4b050860f78692638ec43317d3fb38775d"
+        "labelled_as": "saas-agreement"
       }
     ],
     "rule_set_version": 3,

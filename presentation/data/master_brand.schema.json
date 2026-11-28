@@ -1663,6 +1663,18 @@
           "default": null,
           "title": "Summary"
         },
+        "vision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vision"
+        },
         "sector": {
           "anyOf": [
             {
@@ -1673,6 +1685,20 @@
             }
           ],
           "default": null
+        },
+        "palette": {
+          "items": {
+            "$ref": "#/$defs/OnboardingPaletteSwatch"
+          },
+          "title": "Palette",
+          "type": "array"
+        },
+        "type_scale": {
+          "items": {
+            "$ref": "#/$defs/OnboardingTypeScaleRow"
+          },
+          "title": "Type Scale",
+          "type": "array"
         },
         "document_plan": {
           "items": {
@@ -1722,6 +1748,43 @@
         }
       },
       "title": "OnboardingExtension",
+      "type": "object"
+    },
+    "OnboardingPaletteSwatch": {
+      "additionalProperties": true,
+      "description": "Named color swatch extracted during Sebastian's onboarding.",
+      "properties": {
+        "token": {
+          "default": "",
+          "title": "Token",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "status": {
+          "default": "declared",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "OnboardingPaletteSwatch",
       "type": "object"
     },
     "OnboardingSector": {
@@ -1779,6 +1842,39 @@
         "name"
       ],
       "title": "OnboardingSourceFile",
+      "type": "object"
+    },
+    "OnboardingTypeScaleRow": {
+      "additionalProperties": true,
+      "description": "Declared or measured typography scale row extracted during Sebastian's onboarding.",
+      "properties": {
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "font": {
+          "default": "",
+          "title": "Font",
+          "type": "string"
+        },
+        "weight": {
+          "default": 400,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "size": {
+          "default": "",
+          "title": "Size",
+          "type": "string"
+        },
+        "line_height": {
+          "default": "",
+          "title": "Line Height",
+          "type": "string"
+        }
+      },
+      "title": "OnboardingTypeScaleRow",
       "type": "object"
     },
     "PhotographyGrammar": {
@@ -1907,6 +2003,60 @@
       "title": "PillarScore",
       "type": "object"
     },
+    "PresentationLayoutSpec": {
+      "additionalProperties": true,
+      "description": "Complete JSON-persisted 16:9 slide spacing, chrome, surface, typography, and archetype geometry.\n\nEnsures that when a brand uploads reference slides (e.g. `telli-candidate-guide.pdf`), every\nmargin, padding, gap, card height, font size, radius, and shadow is stored in `master_brand.json`\nand compiled deterministically into `--slide-*` CSS custom properties.",
+      "properties": {
+        "source_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Filename or URL of the reference slide deck these geometry tokens were measured from",
+          "title": "Source Reference"
+        },
+        "measured_pages": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Measured Pages",
+          "type": "integer"
+        },
+        "provenance": {
+          "default": "defaulted",
+          "enum": [
+            "measured",
+            "declared",
+            "confirmed",
+            "derived",
+            "defaulted"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        },
+        "canvas": {
+          "$ref": "#/$defs/SlideCanvasSpec"
+        },
+        "chrome": {
+          "$ref": "#/$defs/SlideChromeSpec"
+        },
+        "surface": {
+          "$ref": "#/$defs/SlideSurfaceSpec"
+        },
+        "typography": {
+          "$ref": "#/$defs/SlideTypographySpec"
+        },
+        "archetypes": {
+          "$ref": "#/$defs/SlideArchetypeLayoutsSpec"
+        }
+      },
+      "title": "PresentationLayoutSpec",
+      "type": "object"
+    },
     "SemanticStatusColors": {
       "additionalProperties": true,
       "description": "Functional UI, QA inspection, and document status tokens.",
@@ -1975,6 +2125,1107 @@
       "title": "SemanticStatusColors",
       "type": "object"
     },
+    "SlideArchetypeLayoutsSpec": {
+      "additionalProperties": true,
+      "description": "Per-archetype spacing, card height, gap, and column geometry measured from reference slides.",
+      "properties": {
+        "cover": {
+          "$ref": "#/$defs/SlideCoverLayoutSpec"
+        },
+        "split_feature": {
+          "$ref": "#/$defs/SlideSplitLayoutSpec"
+        },
+        "dark_pillars": {
+          "$ref": "#/$defs/SlideDarkPillarsLayoutSpec"
+        },
+        "social_proof_metrics": {
+          "$ref": "#/$defs/SlideSocialProofLayoutSpec"
+        },
+        "three_column_grid": {
+          "$ref": "#/$defs/SlideThreeColumnLayoutSpec"
+        },
+        "contrast_split": {
+          "$ref": "#/$defs/SlideContrastLayoutSpec"
+        },
+        "kpi_feature_split": {
+          "$ref": "#/$defs/SlideKpiSplitLayoutSpec"
+        },
+        "process_timeline": {
+          "$ref": "#/$defs/SlideProcessTimelineLayoutSpec"
+        },
+        "comparison_table": {
+          "$ref": "#/$defs/SlideComparisonTableLayoutSpec"
+        },
+        "bento_grid": {
+          "$ref": "#/$defs/SlideBentoGridLayoutSpec"
+        },
+        "closing_cta": {
+          "$ref": "#/$defs/SlideClosingCtaLayoutSpec"
+        }
+      },
+      "title": "SlideArchetypeLayoutsSpec",
+      "type": "object"
+    },
+    "SlideBentoGridLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "header_margin_bottom": {
+          "default": "52px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "columns": {
+          "default": 3,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "rows": {
+          "default": 2,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "grid_gap": {
+          "default": "22px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "tile_height": {
+          "default": "200px",
+          "title": "Tile Height",
+          "type": "string"
+        },
+        "card_padding": {
+          "default": "24px 28px",
+          "title": "Card Padding",
+          "type": "string"
+        }
+      },
+      "title": "SlideBentoGridLayoutSpec",
+      "type": "object"
+    },
+    "SlideCanvasSpec": {
+      "additionalProperties": true,
+      "description": "Canonical 16:9 slide canvas dimensions, safe-area padding, and surface colors.",
+      "properties": {
+        "width_px": {
+          "default": 1440,
+          "maximum": 3840,
+          "minimum": 640,
+          "title": "Width Px",
+          "type": "integer"
+        },
+        "height_px": {
+          "default": 810,
+          "maximum": 2160,
+          "minimum": 360,
+          "title": "Height Px",
+          "type": "integer"
+        },
+        "padding_top": {
+          "default": "60px",
+          "description": "Top safe-area margin (logo top y)",
+          "title": "Padding Top",
+          "type": "string"
+        },
+        "padding_right": {
+          "default": "72px",
+          "description": "Right safe-area margin",
+          "title": "Padding Right",
+          "type": "string"
+        },
+        "padding_bottom": {
+          "default": "66px",
+          "description": "Bottom safe-area margin",
+          "title": "Padding Bottom",
+          "type": "string"
+        },
+        "padding_left": {
+          "default": "72px",
+          "description": "Left safe-area margin",
+          "title": "Padding Left",
+          "type": "string"
+        },
+        "canvas_color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default light slide canvas hex (falls back to --brand-canvas)",
+          "title": "Canvas Color"
+        },
+        "cover_background": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cover slide background hex (falls back to --brand-background)",
+          "title": "Cover Background"
+        },
+        "dark_background": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dark slide background hex (falls back to --brand-ink-dark)",
+          "title": "Dark Background"
+        }
+      },
+      "title": "SlideCanvasSpec",
+      "type": "object"
+    },
+    "SlideChromeSpec": {
+      "additionalProperties": true,
+      "description": "Brand mark sizing, vertical header rhythm, and chrome visibility rules.",
+      "properties": {
+        "logo_height": {
+          "default": "38px",
+          "description": "Top-left logo height on content slides",
+          "title": "Logo Height",
+          "type": "string"
+        },
+        "cover_logo_height": {
+          "default": "52px",
+          "description": "Logo height on cover slide",
+          "title": "Cover Logo Height",
+          "type": "string"
+        },
+        "closing_logo_height": {
+          "default": "55px",
+          "description": "Logo height on closing slide",
+          "title": "Closing Logo Height",
+          "type": "string"
+        },
+        "topbar_margin_bottom": {
+          "default": "52px",
+          "description": "Vertical spacing between logo bottom and eyebrow top",
+          "title": "Topbar Margin Bottom",
+          "type": "string"
+        },
+        "eyebrow_margin_bottom": {
+          "default": "17px",
+          "description": "Vertical spacing between eyebrow and headline",
+          "title": "Eyebrow Margin Bottom",
+          "type": "string"
+        },
+        "header_margin_bottom": {
+          "default": "46px",
+          "description": "Default spacing between header block and body content",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "subheadline_margin_top": {
+          "default": "14px",
+          "description": "Vertical spacing between headline and editorial lead",
+          "title": "Subheadline Margin Top",
+          "type": "string"
+        },
+        "headline_max_width": {
+          "default": "1296px",
+          "title": "Headline Max Width",
+          "type": "string"
+        },
+        "subheadline_max_width": {
+          "default": "860px",
+          "title": "Subheadline Max Width",
+          "type": "string"
+        },
+        "show_topbar_divider": {
+          "default": false,
+          "title": "Show Topbar Divider",
+          "type": "boolean"
+        },
+        "show_footer_bar": {
+          "default": false,
+          "title": "Show Footer Bar",
+          "type": "boolean"
+        },
+        "watermark_opacity": {
+          "default": 0.065,
+          "maximum": 0.4,
+          "minimum": 0.0,
+          "title": "Watermark Opacity",
+          "type": "number"
+        },
+        "watermark_size": {
+          "default": "420px",
+          "title": "Watermark Size",
+          "type": "string"
+        }
+      },
+      "title": "SlideChromeSpec",
+      "type": "object"
+    },
+    "SlideClosingCtaLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "overlay_padding_top": {
+          "default": "197px",
+          "title": "Overlay Padding Top",
+          "type": "string"
+        },
+        "overlay_padding_x": {
+          "default": "72px",
+          "title": "Overlay Padding X",
+          "type": "string"
+        },
+        "overlay_padding_bottom": {
+          "default": "66px",
+          "title": "Overlay Padding Bottom",
+          "type": "string"
+        },
+        "frosted_card_max_width": {
+          "default": "584px",
+          "title": "Frosted Card Max Width",
+          "type": "string"
+        },
+        "frosted_card_padding": {
+          "default": "38px 44px",
+          "title": "Frosted Card Padding",
+          "type": "string"
+        },
+        "rule_margin": {
+          "default": "22px 0 20px",
+          "title": "Rule Margin",
+          "type": "string"
+        },
+        "line_margin_bottom": {
+          "default": "10px",
+          "title": "Line Margin Bottom",
+          "type": "string"
+        },
+        "links_gap": {
+          "default": "26px",
+          "title": "Links Gap",
+          "type": "string"
+        },
+        "links_margin_top": {
+          "default": "20px",
+          "title": "Links Margin Top",
+          "type": "string"
+        },
+        "link_underline": {
+          "default": false,
+          "title": "Link Underline",
+          "type": "boolean"
+        }
+      },
+      "title": "SlideClosingCtaLayoutSpec",
+      "type": "object"
+    },
+    "SlideComparisonTableLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "header_margin_bottom": {
+          "default": "38px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "column_widths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Column Widths",
+          "type": "array"
+        },
+        "header_padding_bottom": {
+          "default": "14px",
+          "title": "Header Padding Bottom",
+          "type": "string"
+        },
+        "cell_padding_y": {
+          "default": "16px",
+          "title": "Cell Padding Y",
+          "type": "string"
+        },
+        "cell_padding_right": {
+          "default": "24px",
+          "title": "Cell Padding Right",
+          "type": "string"
+        }
+      },
+      "title": "SlideComparisonTableLayoutSpec",
+      "type": "object"
+    },
+    "SlideContrastLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "show_subheadline": {
+          "default": false,
+          "title": "Show Subheadline",
+          "type": "boolean"
+        },
+        "header_margin_bottom": {
+          "default": "64px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "grid_gap": {
+          "default": "28px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "card_padding": {
+          "default": "36px 40px",
+          "title": "Card Padding",
+          "type": "string"
+        },
+        "card_height": {
+          "default": "384px",
+          "title": "Card Height",
+          "type": "string"
+        },
+        "eyebrow_margin_bottom": {
+          "default": "20px",
+          "title": "Eyebrow Margin Bottom",
+          "type": "string"
+        },
+        "bullet_gap": {
+          "default": "18px",
+          "title": "Bullet Gap",
+          "type": "string"
+        }
+      },
+      "title": "SlideContrastLayoutSpec",
+      "type": "object"
+    },
+    "SlideCoverLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "right_column_width": {
+          "default": "443px",
+          "title": "Right Column Width",
+          "type": "string"
+        },
+        "padding_top": {
+          "default": "187px",
+          "title": "Padding Top",
+          "type": "string"
+        },
+        "padding_right": {
+          "default": "55px",
+          "title": "Padding Right",
+          "type": "string"
+        },
+        "padding_bottom": {
+          "default": "66px",
+          "title": "Padding Bottom",
+          "type": "string"
+        },
+        "padding_left": {
+          "default": "0px",
+          "title": "Padding Left",
+          "type": "string"
+        },
+        "sub_max_width": {
+          "default": "360px",
+          "title": "Sub Max Width",
+          "type": "string"
+        },
+        "bottom_gap": {
+          "default": "24px",
+          "title": "Bottom Gap",
+          "type": "string"
+        }
+      },
+      "title": "SlideCoverLayoutSpec",
+      "type": "object"
+    },
+    "SlideDarkPillarsLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "header_margin_bottom": {
+          "default": "42px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "grid_gap": {
+          "default": "34px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "pillar_padding_top": {
+          "default": "20px",
+          "title": "Pillar Padding Top",
+          "type": "string"
+        },
+        "num_margin_bottom": {
+          "default": "14px",
+          "title": "Num Margin Bottom",
+          "type": "string"
+        },
+        "title_margin_bottom": {
+          "default": "14px",
+          "title": "Title Margin Bottom",
+          "type": "string"
+        },
+        "trust_bar_gap": {
+          "default": "76px",
+          "title": "Trust Bar Gap",
+          "type": "string"
+        },
+        "trust_items_gap": {
+          "default": "28px",
+          "title": "Trust Items Gap",
+          "type": "string"
+        },
+        "trust_padding_top": {
+          "default": "24px",
+          "title": "Trust Padding Top",
+          "type": "string"
+        }
+      },
+      "title": "SlideDarkPillarsLayoutSpec",
+      "type": "object"
+    },
+    "SlideKpiSplitLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "header_margin_bottom": {
+          "default": "58px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "columns_ratio": {
+          "default": "1.28fr 1fr",
+          "title": "Columns Ratio",
+          "type": "string"
+        },
+        "grid_gap": {
+          "default": "36px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "left_stack_gap": {
+          "default": "22px",
+          "title": "Left Stack Gap",
+          "type": "string"
+        },
+        "total_height": {
+          "default": "390px",
+          "title": "Total Height",
+          "type": "string"
+        },
+        "kpi_card_padding": {
+          "default": "26px 36px",
+          "title": "Kpi Card Padding",
+          "type": "string"
+        },
+        "dark_card_padding": {
+          "default": "34px 36px",
+          "title": "Dark Card Padding",
+          "type": "string"
+        },
+        "kv_row_padding_y": {
+          "default": "13px",
+          "title": "Kv Row Padding Y",
+          "type": "string"
+        }
+      },
+      "title": "SlideKpiSplitLayoutSpec",
+      "type": "object"
+    },
+    "SlideProcessTimelineLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "header_margin_bottom": {
+          "default": "42px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "grid_gap": {
+          "default": "20px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "card_padding": {
+          "default": "30px 28px",
+          "title": "Card Padding",
+          "type": "string"
+        },
+        "card_height": {
+          "default": "346px",
+          "title": "Card Height",
+          "type": "string"
+        },
+        "step_num_margin_bottom": {
+          "default": "16px",
+          "title": "Step Num Margin Bottom",
+          "type": "string"
+        },
+        "body_margin_top": {
+          "default": "28px",
+          "title": "Body Margin Top",
+          "type": "string"
+        },
+        "footnote_margin_top": {
+          "default": "24px",
+          "title": "Footnote Margin Top",
+          "type": "string"
+        }
+      },
+      "title": "SlideProcessTimelineLayoutSpec",
+      "type": "object"
+    },
+    "SlideSocialProofLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "logo_grid_columns": {
+          "default": 4,
+          "title": "Logo Grid Columns",
+          "type": "integer"
+        },
+        "logo_grid_gap": {
+          "default": "22px",
+          "title": "Logo Grid Gap",
+          "type": "string"
+        },
+        "logo_tile_height": {
+          "default": "112px",
+          "title": "Logo Tile Height",
+          "type": "string"
+        },
+        "logo_grid_margin_top": {
+          "default": "42px",
+          "title": "Logo Grid Margin Top",
+          "type": "string"
+        },
+        "stats_row_gap": {
+          "default": "72px",
+          "title": "Stats Row Gap",
+          "type": "string"
+        },
+        "stats_padding_top": {
+          "default": "44px",
+          "title": "Stats Padding Top",
+          "type": "string"
+        }
+      },
+      "title": "SlideSocialProofLayoutSpec",
+      "type": "object"
+    },
+    "SlideSplitLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "columns_ratio": {
+          "default": "0.96fr 1.04fr",
+          "title": "Columns Ratio",
+          "type": "string"
+        },
+        "column_gap": {
+          "default": "64px",
+          "title": "Column Gap",
+          "type": "string"
+        },
+        "card_padding": {
+          "default": "46px 48px",
+          "title": "Card Padding",
+          "type": "string"
+        },
+        "card_min_height": {
+          "default": "520px",
+          "title": "Card Min Height",
+          "type": "string"
+        }
+      },
+      "title": "SlideSplitLayoutSpec",
+      "type": "object"
+    },
+    "SlideSurfaceSpec": {
+      "additionalProperties": true,
+      "description": "Card radii, shadows, hairline borders, frosted glass, and ink tokens.",
+      "properties": {
+        "card_radius": {
+          "default": "18px",
+          "title": "Card Radius",
+          "type": "string"
+        },
+        "logo_tile_radius": {
+          "default": "16px",
+          "title": "Logo Tile Radius",
+          "type": "string"
+        },
+        "frosted_card_radius": {
+          "default": "22px",
+          "title": "Frosted Card Radius",
+          "type": "string"
+        },
+        "badge_radius": {
+          "default": "11px",
+          "title": "Badge Radius",
+          "type": "string"
+        },
+        "avatar_radius": {
+          "default": "12px",
+          "title": "Avatar Radius",
+          "type": "string"
+        },
+        "card_shadow": {
+          "default": "0 8px 26px rgba(37, 37, 37, 0.055)",
+          "title": "Card Shadow",
+          "type": "string"
+        },
+        "logo_tile_shadow": {
+          "default": "0 6px 20px rgba(37, 37, 37, 0.05)",
+          "title": "Logo Tile Shadow",
+          "type": "string"
+        },
+        "card_border": {
+          "default": "1px solid rgba(37, 37, 37, 0.04)",
+          "title": "Card Border",
+          "type": "string"
+        },
+        "recessed_card_border": {
+          "default": "1px solid rgba(37, 37, 37, 0.14)",
+          "title": "Recessed Card Border",
+          "type": "string"
+        },
+        "recessed_card_background": {
+          "default": "rgba(37, 37, 37, 0.015)",
+          "title": "Recessed Card Background",
+          "type": "string"
+        },
+        "dark_hairline": {
+          "default": "1px solid rgba(252, 250, 245, 0.16)",
+          "title": "Dark Hairline",
+          "type": "string"
+        },
+        "table_header_border": {
+          "default": "1px solid rgba(37, 37, 37, 0.18)",
+          "title": "Table Header Border",
+          "type": "string"
+        },
+        "table_row_border": {
+          "default": "1px solid rgba(37, 37, 37, 0.11)",
+          "title": "Table Row Border",
+          "type": "string"
+        },
+        "frosted_background": {
+          "default": "rgba(252, 250, 245, 0.78)",
+          "title": "Frosted Background",
+          "type": "string"
+        },
+        "frosted_blur": {
+          "default": "18px",
+          "title": "Frosted Blur",
+          "type": "string"
+        },
+        "frosted_border": {
+          "default": "1px solid rgba(255, 255, 255, 0.45)",
+          "title": "Frosted Border",
+          "type": "string"
+        },
+        "body_ink": {
+          "default": "#3D3D3D",
+          "title": "Body Ink",
+          "type": "string"
+        },
+        "eyebrow_ink": {
+          "default": "#6E6E6E",
+          "title": "Eyebrow Ink",
+          "type": "string"
+        },
+        "dark_accent_ink": {
+          "default": "#A9C6FF",
+          "title": "Dark Accent Ink",
+          "type": "string"
+        },
+        "bullet_size": {
+          "default": "7px",
+          "title": "Bullet Size",
+          "type": "string"
+        },
+        "pillar_badge_palette": {
+          "description": "Ordered icon-badge background hexes for three-column pillar cards",
+          "items": {
+            "type": "string"
+          },
+          "title": "Pillar Badge Palette",
+          "type": "array"
+        }
+      },
+      "title": "SlideSurfaceSpec",
+      "type": "object"
+    },
+    "SlideThreeColumnLayoutSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "show_subheadline": {
+          "default": false,
+          "title": "Show Subheadline",
+          "type": "boolean"
+        },
+        "header_margin_bottom": {
+          "default": "56px",
+          "title": "Header Margin Bottom",
+          "type": "string"
+        },
+        "grid_gap": {
+          "default": "26px",
+          "title": "Grid Gap",
+          "type": "string"
+        },
+        "card_padding": {
+          "default": "36px 34px",
+          "title": "Card Padding",
+          "type": "string"
+        },
+        "card_height": {
+          "default": "312px",
+          "title": "Card Height",
+          "type": "string"
+        },
+        "head_margin_bottom": {
+          "default": "24px",
+          "title": "Head Margin Bottom",
+          "type": "string"
+        },
+        "badge_size": {
+          "default": "42px",
+          "title": "Badge Size",
+          "type": "string"
+        },
+        "bullet_gap": {
+          "default": "16px",
+          "title": "Bullet Gap",
+          "type": "string"
+        },
+        "footnote_margin_top": {
+          "default": "24px",
+          "title": "Footnote Margin Top",
+          "type": "string"
+        },
+        "footnote_padding_top": {
+          "default": "8px",
+          "title": "Footnote Padding Top",
+          "type": "string"
+        },
+        "footnote_border_top": {
+          "default": "none",
+          "title": "Footnote Border Top",
+          "type": "string"
+        }
+      },
+      "title": "SlideThreeColumnLayoutSpec",
+      "type": "object"
+    },
+    "SlideTypographySpec": {
+      "additionalProperties": true,
+      "description": "Exact slide-level typographic sizes, weights, line-heights, and tracking at canvas reference width.",
+      "properties": {
+        "eyebrow_size": {
+          "default": "19px",
+          "title": "Eyebrow Size",
+          "type": "string"
+        },
+        "eyebrow_weight": {
+          "default": 600,
+          "title": "Eyebrow Weight",
+          "type": "integer"
+        },
+        "eyebrow_tracking": {
+          "default": "0.08em",
+          "title": "Eyebrow Tracking",
+          "type": "string"
+        },
+        "headline_size": {
+          "default": "54px",
+          "title": "Headline Size",
+          "type": "string"
+        },
+        "headline_weight": {
+          "default": 500,
+          "title": "Headline Weight",
+          "type": "integer"
+        },
+        "headline_line_height": {
+          "default": "1.09",
+          "title": "Headline Line Height",
+          "type": "string"
+        },
+        "headline_tracking": {
+          "default": "-0.025em",
+          "title": "Headline Tracking",
+          "type": "string"
+        },
+        "headline_serif_size": {
+          "default": "48px",
+          "title": "Headline Serif Size",
+          "type": "string"
+        },
+        "headline_serif_weight": {
+          "default": 400,
+          "title": "Headline Serif Weight",
+          "type": "integer"
+        },
+        "headline_serif_line_height": {
+          "default": "1.12",
+          "title": "Headline Serif Line Height",
+          "type": "string"
+        },
+        "headline_dark_size": {
+          "default": "60px",
+          "title": "Headline Dark Size",
+          "type": "string"
+        },
+        "headline_proof_size": {
+          "default": "48px",
+          "title": "Headline Proof Size",
+          "type": "string"
+        },
+        "headline_proof_line_height": {
+          "default": "1.14",
+          "title": "Headline Proof Line Height",
+          "type": "string"
+        },
+        "headline_split_size": {
+          "default": "66px",
+          "title": "Headline Split Size",
+          "type": "string"
+        },
+        "subheadline_size": {
+          "default": "27px",
+          "title": "Subheadline Size",
+          "type": "string"
+        },
+        "subheadline_line_height": {
+          "default": "1.30",
+          "title": "Subheadline Line Height",
+          "type": "string"
+        },
+        "split_subheadline_size": {
+          "default": "30px",
+          "title": "Split Subheadline Size",
+          "type": "string"
+        },
+        "cover_eyebrow_size": {
+          "default": "18px",
+          "title": "Cover Eyebrow Size",
+          "type": "string"
+        },
+        "cover_headline_size": {
+          "default": "57px",
+          "title": "Cover Headline Size",
+          "type": "string"
+        },
+        "cover_headline_weight": {
+          "default": 500,
+          "title": "Cover Headline Weight",
+          "type": "integer"
+        },
+        "cover_headline_line_height": {
+          "default": "1.05",
+          "title": "Cover Headline Line Height",
+          "type": "string"
+        },
+        "cover_subheadline_size": {
+          "default": "27px",
+          "title": "Cover Subheadline Size",
+          "type": "string"
+        },
+        "cover_subheadline_line_height": {
+          "default": "1.28",
+          "title": "Cover Subheadline Line Height",
+          "type": "string"
+        },
+        "cover_meta_size": {
+          "default": "18px",
+          "title": "Cover Meta Size",
+          "type": "string"
+        },
+        "card_eyebrow_size": {
+          "default": "18px",
+          "title": "Card Eyebrow Size",
+          "type": "string"
+        },
+        "card_title_size": {
+          "default": "28px",
+          "title": "Card Title Size",
+          "type": "string"
+        },
+        "card_title_weight": {
+          "default": 500,
+          "title": "Card Title Weight",
+          "type": "integer"
+        },
+        "card_motto_size": {
+          "default": "21px",
+          "title": "Card Motto Size",
+          "type": "string"
+        },
+        "card_body_size": {
+          "default": "20px",
+          "title": "Card Body Size",
+          "type": "string"
+        },
+        "card_body_line_height": {
+          "default": "1.46",
+          "title": "Card Body Line Height",
+          "type": "string"
+        },
+        "card_meta_size": {
+          "default": "16px",
+          "title": "Card Meta Size",
+          "type": "string"
+        },
+        "pillar_num_size": {
+          "default": "21px",
+          "title": "Pillar Num Size",
+          "type": "string"
+        },
+        "pillar_title_size": {
+          "default": "30px",
+          "title": "Pillar Title Size",
+          "type": "string"
+        },
+        "pillar_body_size": {
+          "default": "19.5px",
+          "title": "Pillar Body Size",
+          "type": "string"
+        },
+        "trust_label_size": {
+          "default": "16px",
+          "title": "Trust Label Size",
+          "type": "string"
+        },
+        "trust_wordmark_size": {
+          "default": "22px",
+          "title": "Trust Wordmark Size",
+          "type": "string"
+        },
+        "stat_hero_size": {
+          "default": "66px",
+          "title": "Stat Hero Size",
+          "type": "string"
+        },
+        "stat_weight": {
+          "default": 500,
+          "title": "Stat Weight",
+          "type": "integer"
+        },
+        "stat_label_size": {
+          "default": "19px",
+          "title": "Stat Label Size",
+          "type": "string"
+        },
+        "kpi_hero_size": {
+          "default": "84px",
+          "title": "Kpi Hero Size",
+          "type": "string"
+        },
+        "kpi_secondary_size": {
+          "default": "46px",
+          "title": "Kpi Secondary Size",
+          "type": "string"
+        },
+        "kpi_sub_size": {
+          "default": "17px",
+          "title": "Kpi Sub Size",
+          "type": "string"
+        },
+        "kv_key_size": {
+          "default": "20px",
+          "title": "Kv Key Size",
+          "type": "string"
+        },
+        "kv_val_size": {
+          "default": "16.5px",
+          "title": "Kv Val Size",
+          "type": "string"
+        },
+        "step_num_size": {
+          "default": "46px",
+          "title": "Step Num Size",
+          "type": "string"
+        },
+        "step_title_size": {
+          "default": "26px",
+          "title": "Step Title Size",
+          "type": "string"
+        },
+        "step_body_size": {
+          "default": "18.5px",
+          "title": "Step Body Size",
+          "type": "string"
+        },
+        "timeline_footnote_size": {
+          "default": "19px",
+          "title": "Timeline Footnote Size",
+          "type": "string"
+        },
+        "table_header_size": {
+          "default": "18px",
+          "title": "Table Header Size",
+          "type": "string"
+        },
+        "table_dimension_size": {
+          "default": "23px",
+          "title": "Table Dimension Size",
+          "type": "string"
+        },
+        "table_cell_size": {
+          "default": "18.5px",
+          "title": "Table Cell Size",
+          "type": "string"
+        },
+        "bento_title_size": {
+          "default": "26px",
+          "title": "Bento Title Size",
+          "type": "string"
+        },
+        "bento_motto_size": {
+          "default": "20px",
+          "title": "Bento Motto Size",
+          "type": "string"
+        },
+        "bento_body_size": {
+          "default": "17.5px",
+          "title": "Bento Body Size",
+          "type": "string"
+        },
+        "footnote_title_size": {
+          "default": "22px",
+          "title": "Footnote Title Size",
+          "type": "string"
+        },
+        "footnote_body_size": {
+          "default": "18px",
+          "title": "Footnote Body Size",
+          "type": "string"
+        },
+        "closing_headline_size": {
+          "default": "39px",
+          "title": "Closing Headline Size",
+          "type": "string"
+        },
+        "closing_body_size": {
+          "default": "19.5px",
+          "title": "Closing Body Size",
+          "type": "string"
+        },
+        "closing_link_size": {
+          "default": "18px",
+          "title": "Closing Link Size",
+          "type": "string"
+        }
+      },
+      "title": "SlideTypographySpec",
+      "type": "object"
+    },
     "SonicDNA": {
       "additionalProperties": true,
       "description": "Brand voice synthesis, acoustic prosody, and sonic mnemonic specification.",
@@ -2036,7 +3287,7 @@
     },
     "SpatialAndSurfaceTokens": {
       "additionalProperties": true,
-      "description": "Spacing scale, border radii, stroke weights, elevation, grids, breakpoints, and omitted styles.",
+      "description": "Spacing scale, border radii, stroke weights, elevation, grids, presentation layout, breakpoints, and omitted styles.",
       "properties": {
         "base_unit_px": {
           "default": 8,
@@ -2080,6 +3331,18 @@
           "additionalProperties": true,
           "title": "Grid Slide 16X9",
           "type": "object"
+        },
+        "presentation_layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PresentationLayoutSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Structured 16:9 slide spacing, chrome, surface, typography, and per-archetype geometry persisted in JSON"
         },
         "print_din_5008": {
           "anyOf": [
@@ -2186,6 +3449,19 @@
           "description": "Font family for body copy",
           "title": "Body Font",
           "type": "string"
+        },
+        "editorial_font": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional editorial serif/display companion font (e.g. 'Tiempos Text' paired with 'ABC Diatype')",
+          "title": "Editorial Font"
         },
         "mono_font": {
           "default": "JetBrains Mono",

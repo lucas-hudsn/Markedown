@@ -472,8 +472,541 @@ class DIN5008PrintGrid(BaseModel):
     punch_mark_from_top_mm: float = 148.5
 
 
+class SlideCanvasSpec(BaseModel):
+    """Canonical 16:9 slide canvas dimensions, safe-area padding, and surface colors."""
+
+    model_config = ConfigDict(extra="allow")
+
+    width_px: int = Field(default=1440, ge=640, le=3840)
+    height_px: int = Field(default=810, ge=360, le=2160)
+    padding_top: str = Field(default="60px", description="Top safe-area margin (logo top y)")
+    padding_right: str = Field(default="72px", description="Right safe-area margin")
+    padding_bottom: str = Field(default="66px", description="Bottom safe-area margin")
+    padding_left: str = Field(default="72px", description="Left safe-area margin")
+    canvas_color: str | None = Field(
+        default=None, description="Default light slide canvas hex (falls back to --brand-canvas)"
+    )
+    cover_background: str | None = Field(
+        default=None, description="Cover slide background hex (falls back to --brand-background)"
+    )
+    dark_background: str | None = Field(
+        default=None, description="Dark slide background hex (falls back to --brand-ink-dark)"
+    )
+
+
+class SlideChromeSpec(BaseModel):
+    """Brand mark sizing, vertical header rhythm, and chrome visibility rules."""
+
+    model_config = ConfigDict(extra="allow")
+
+    logo_height: str = Field(default="38px", description="Top-left logo height on content slides")
+    cover_logo_height: str = Field(default="52px", description="Logo height on cover slide")
+    closing_logo_height: str = Field(default="55px", description="Logo height on closing slide")
+    topbar_margin_bottom: str = Field(
+        default="52px", description="Vertical spacing between logo bottom and eyebrow top"
+    )
+    eyebrow_margin_bottom: str = Field(
+        default="17px", description="Vertical spacing between eyebrow and headline"
+    )
+    header_margin_bottom: str = Field(
+        default="46px", description="Default spacing between header block and body content"
+    )
+    subheadline_margin_top: str = Field(
+        default="14px", description="Vertical spacing between headline and editorial lead"
+    )
+    headline_max_width: str = Field(default="1296px")
+    subheadline_max_width: str = Field(default="860px")
+    show_topbar_divider: bool = Field(default=False)
+    show_footer_bar: bool = Field(default=False)
+    watermark_opacity: float = Field(default=0.065, ge=0.0, le=0.4)
+    watermark_size: str = Field(default="420px")
+
+
+class SlideSurfaceSpec(BaseModel):
+    """Card radii, shadows, hairline borders, frosted glass, and ink tokens."""
+
+    model_config = ConfigDict(extra="allow")
+
+    card_radius: str = Field(default="18px")
+    logo_tile_radius: str = Field(default="16px")
+    frosted_card_radius: str = Field(default="22px")
+    badge_radius: str = Field(default="11px")
+    avatar_radius: str = Field(default="12px")
+    card_shadow: str = Field(default="0 8px 26px rgba(37, 37, 37, 0.055)")
+    logo_tile_shadow: str = Field(default="0 6px 20px rgba(37, 37, 37, 0.05)")
+    card_border: str = Field(default="1px solid rgba(37, 37, 37, 0.04)")
+    recessed_card_border: str = Field(default="1px solid rgba(37, 37, 37, 0.14)")
+    recessed_card_background: str = Field(default="rgba(37, 37, 37, 0.015)")
+    dark_hairline: str = Field(default="1px solid rgba(252, 250, 245, 0.16)")
+    table_header_border: str = Field(default="1px solid rgba(37, 37, 37, 0.18)")
+    table_row_border: str = Field(default="1px solid rgba(37, 37, 37, 0.11)")
+    frosted_background: str = Field(default="rgba(252, 250, 245, 0.78)")
+    frosted_blur: str = Field(default="18px")
+    frosted_border: str = Field(default="1px solid rgba(255, 255, 255, 0.45)")
+    body_ink: str = Field(default="#3D3D3D")
+    eyebrow_ink: str = Field(default="#6E6E6E")
+    dark_accent_ink: str = Field(default="#A9C6FF")
+    bullet_size: str = Field(default="7px")
+    pillar_badge_palette: list[str] = Field(
+        default_factory=lambda: ["#004FE1", "#360D5F", "#AA0642"],
+        description="Ordered icon-badge background hexes for three-column pillar cards",
+    )
+
+
+class SlideTypographySpec(BaseModel):
+    """Exact slide-level typographic sizes, weights, line-heights, and tracking at canvas reference width."""
+
+    model_config = ConfigDict(extra="allow")
+
+    eyebrow_size: str = "19px"
+    eyebrow_weight: int = 600
+    eyebrow_tracking: str = "0.08em"
+    headline_size: str = "54px"
+    headline_weight: int = 500
+    headline_line_height: str = "1.09"
+    headline_tracking: str = "-0.025em"
+    headline_serif_size: str = "48px"
+    headline_serif_weight: int = 400
+    headline_serif_line_height: str = "1.12"
+    headline_dark_size: str = "60px"
+    headline_proof_size: str = "48px"
+    headline_proof_line_height: str = "1.14"
+    headline_split_size: str = "66px"
+    subheadline_size: str = "27px"
+    subheadline_line_height: str = "1.30"
+    split_subheadline_size: str = "30px"
+    cover_eyebrow_size: str = "18px"
+    cover_headline_size: str = "57px"
+    cover_headline_weight: int = 500
+    cover_headline_line_height: str = "1.05"
+    cover_subheadline_size: str = "27px"
+    cover_subheadline_line_height: str = "1.28"
+    cover_meta_size: str = "18px"
+    card_eyebrow_size: str = "18px"
+    card_title_size: str = "28px"
+    card_title_weight: int = 500
+    card_motto_size: str = "21px"
+    card_body_size: str = "20px"
+    card_body_line_height: str = "1.46"
+    card_meta_size: str = "16px"
+    pillar_num_size: str = "21px"
+    pillar_title_size: str = "30px"
+    pillar_body_size: str = "19.5px"
+    trust_label_size: str = "16px"
+    trust_wordmark_size: str = "22px"
+    stat_hero_size: str = "66px"
+    stat_weight: int = 500
+    stat_label_size: str = "19px"
+    kpi_hero_size: str = "84px"
+    kpi_secondary_size: str = "46px"
+    kpi_sub_size: str = "17px"
+    kv_key_size: str = "20px"
+    kv_val_size: str = "16.5px"
+    step_num_size: str = "46px"
+    step_title_size: str = "26px"
+    step_body_size: str = "18.5px"
+    timeline_footnote_size: str = "19px"
+    table_header_size: str = "18px"
+    table_dimension_size: str = "23px"
+    table_cell_size: str = "18.5px"
+    bento_title_size: str = "26px"
+    bento_motto_size: str = "20px"
+    bento_body_size: str = "17.5px"
+    footnote_title_size: str = "22px"
+    footnote_body_size: str = "18px"
+    closing_headline_size: str = "39px"
+    closing_body_size: str = "19.5px"
+    closing_link_size: str = "18px"
+
+
+class SlideCoverLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    right_column_width: str = "443px"
+    padding_top: str = "187px"
+    padding_right: str = "55px"
+    padding_bottom: str = "66px"
+    padding_left: str = "0px"
+    sub_max_width: str = "360px"
+    bottom_gap: str = "24px"
+
+
+class SlideSplitLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    columns_ratio: str = "0.96fr 1.04fr"
+    column_gap: str = "64px"
+    card_padding: str = "46px 48px"
+    card_min_height: str = "520px"
+
+
+class SlideDarkPillarsLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    header_margin_bottom: str = "42px"
+    grid_gap: str = "34px"
+    pillar_padding_top: str = "20px"
+    num_margin_bottom: str = "14px"
+    title_margin_bottom: str = "14px"
+    trust_bar_gap: str = "76px"
+    trust_items_gap: str = "28px"
+    trust_padding_top: str = "24px"
+
+
+class SlideSocialProofLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    logo_grid_columns: int = 4
+    logo_grid_gap: str = "22px"
+    logo_tile_height: str = "112px"
+    logo_grid_margin_top: str = "42px"
+    stats_row_gap: str = "72px"
+    stats_padding_top: str = "44px"
+
+
+class SlideThreeColumnLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    show_subheadline: bool = False
+    header_margin_bottom: str = "56px"
+    grid_gap: str = "26px"
+    card_padding: str = "36px 34px"
+    card_height: str = "312px"
+    head_margin_bottom: str = "24px"
+    badge_size: str = "42px"
+    bullet_gap: str = "16px"
+    footnote_margin_top: str = "24px"
+    footnote_padding_top: str = "8px"
+    footnote_border_top: str = "none"
+
+
+class SlideContrastLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    show_subheadline: bool = False
+    header_margin_bottom: str = "64px"
+    grid_gap: str = "28px"
+    card_padding: str = "36px 40px"
+    card_height: str = "384px"
+    eyebrow_margin_bottom: str = "20px"
+    bullet_gap: str = "18px"
+
+
+class SlideKpiSplitLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    header_margin_bottom: str = "58px"
+    columns_ratio: str = "1.28fr 1fr"
+    grid_gap: str = "36px"
+    left_stack_gap: str = "22px"
+    total_height: str = "390px"
+    kpi_card_padding: str = "26px 36px"
+    dark_card_padding: str = "34px 36px"
+    kv_row_padding_y: str = "13px"
+
+
+class SlideProcessTimelineLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    header_margin_bottom: str = "42px"
+    grid_gap: str = "20px"
+    card_padding: str = "30px 28px"
+    card_height: str = "346px"
+    step_num_margin_bottom: str = "16px"
+    body_margin_top: str = "28px"
+    footnote_margin_top: str = "24px"
+
+
+class SlideComparisonTableLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    header_margin_bottom: str = "38px"
+    column_widths: list[str] = Field(default_factory=lambda: ["22%", "36%", "42%"])
+    header_padding_bottom: str = "14px"
+    cell_padding_y: str = "16px"
+    cell_padding_right: str = "24px"
+
+
+class SlideBentoGridLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    header_margin_bottom: str = "52px"
+    columns: int = 3
+    rows: int = 2
+    grid_gap: str = "22px"
+    tile_height: str = "200px"
+    card_padding: str = "24px 28px"
+
+
+class SlideClosingCtaLayoutSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    overlay_padding_top: str = "197px"
+    overlay_padding_x: str = "72px"
+    overlay_padding_bottom: str = "66px"
+    frosted_card_max_width: str = "584px"
+    frosted_card_padding: str = "38px 44px"
+    rule_margin: str = "22px 0 20px"
+    line_margin_bottom: str = "10px"
+    links_gap: str = "26px"
+    links_margin_top: str = "20px"
+    link_underline: bool = False
+
+
+class SlideArchetypeLayoutsSpec(BaseModel):
+    """Per-archetype spacing, card height, gap, and column geometry measured from reference slides."""
+
+    model_config = ConfigDict(extra="allow")
+
+    cover: SlideCoverLayoutSpec = Field(default_factory=SlideCoverLayoutSpec)
+    split_feature: SlideSplitLayoutSpec = Field(default_factory=SlideSplitLayoutSpec)
+    dark_pillars: SlideDarkPillarsLayoutSpec = Field(default_factory=SlideDarkPillarsLayoutSpec)
+    social_proof_metrics: SlideSocialProofLayoutSpec = Field(
+        default_factory=SlideSocialProofLayoutSpec
+    )
+    three_column_grid: SlideThreeColumnLayoutSpec = Field(
+        default_factory=SlideThreeColumnLayoutSpec
+    )
+    contrast_split: SlideContrastLayoutSpec = Field(default_factory=SlideContrastLayoutSpec)
+    kpi_feature_split: SlideKpiSplitLayoutSpec = Field(default_factory=SlideKpiSplitLayoutSpec)
+    process_timeline: SlideProcessTimelineLayoutSpec = Field(
+        default_factory=SlideProcessTimelineLayoutSpec
+    )
+    comparison_table: SlideComparisonTableLayoutSpec = Field(
+        default_factory=SlideComparisonTableLayoutSpec
+    )
+    bento_grid: SlideBentoGridLayoutSpec = Field(default_factory=SlideBentoGridLayoutSpec)
+    closing_cta: SlideClosingCtaLayoutSpec = Field(default_factory=SlideClosingCtaLayoutSpec)
+
+
+class PresentationLayoutSpec(BaseModel):
+    """Complete JSON-persisted 16:9 slide spacing, chrome, surface, typography, and archetype geometry.
+
+    Ensures that when a brand uploads reference slides (e.g. `telli-candidate-guide.pdf`), every
+    margin, padding, gap, card height, font size, radius, and shadow is stored in `master_brand.json`
+    and compiled deterministically into `--slide-*` CSS custom properties.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    source_reference: str | None = Field(
+        default=None,
+        description="Filename or URL of the reference slide deck these geometry tokens were measured from",
+    )
+    measured_pages: int = Field(default=0, ge=0)
+    provenance: Literal["measured", "declared", "confirmed", "derived", "defaulted"] = "defaulted"
+    canvas: SlideCanvasSpec = Field(default_factory=SlideCanvasSpec)
+    chrome: SlideChromeSpec = Field(default_factory=SlideChromeSpec)
+    surface: SlideSurfaceSpec = Field(default_factory=SlideSurfaceSpec)
+    typography: SlideTypographySpec = Field(default_factory=SlideTypographySpec)
+    archetypes: SlideArchetypeLayoutsSpec = Field(default_factory=SlideArchetypeLayoutsSpec)
+
+    def to_css_variables(self) -> dict[str, str]:
+        """Compile all presentation layout & spacing tokens into `--slide-*` CSS custom properties."""
+        cv = self.canvas
+        ch = self.chrome
+        sf = self.surface
+        ty = self.typography
+        ar = self.archetypes
+
+        tbl_cols = list(ar.comparison_table.column_widths)
+        while len(tbl_cols) < 3:
+            tbl_cols.append(["22%", "36%", "42%"][len(tbl_cols)])
+
+        css: dict[str, str] = {
+            # Canvas & Safe-Area Padding
+            "--slide-width": f"{cv.width_px}px",
+            "--slide-height": f"{cv.height_px}px",
+            "--slide-pad-top": cv.padding_top,
+            "--slide-pad-right": cv.padding_right,
+            "--slide-pad-bottom": cv.padding_bottom,
+            "--slide-pad-left": cv.padding_left,
+            "--slide-padding": f"{cv.padding_top} {cv.padding_right} {cv.padding_bottom} {cv.padding_left}",
+            # Chrome & Header Rhythm
+            "--slide-logo-height": ch.logo_height,
+            "--slide-cover-logo-height": ch.cover_logo_height,
+            "--slide-closing-logo-height": ch.closing_logo_height,
+            "--slide-topbar-mb": ch.topbar_margin_bottom,
+            "--slide-eyebrow-mb": ch.eyebrow_margin_bottom,
+            "--slide-header-mb": ch.header_margin_bottom,
+            "--slide-subheadline-mt": ch.subheadline_margin_top,
+            "--slide-headline-max-w": ch.headline_max_width,
+            "--slide-subheadline-max-w": ch.subheadline_max_width,
+            "--slide-watermark-opacity": str(ch.watermark_opacity),
+            # Surface, Radii, Shadows, Borders & Inks
+            "--slide-card-radius": sf.card_radius,
+            "--slide-logo-tile-radius": sf.logo_tile_radius,
+            "--slide-frosted-radius": sf.frosted_card_radius,
+            "--slide-badge-radius": sf.badge_radius,
+            "--slide-avatar-radius": sf.avatar_radius,
+            "--slide-card-shadow": sf.card_shadow,
+            "--slide-logo-tile-shadow": sf.logo_tile_shadow,
+            "--slide-card-border": sf.card_border,
+            "--slide-recessed-border": sf.recessed_card_border,
+            "--slide-recessed-bg": sf.recessed_card_background,
+            "--slide-dark-hairline": sf.dark_hairline,
+            "--slide-table-header-border": sf.table_header_border,
+            "--slide-table-row-border": sf.table_row_border,
+            "--slide-frosted-bg": sf.frosted_background,
+            "--slide-frosted-blur": sf.frosted_blur,
+            "--slide-frosted-border": sf.frosted_border,
+            "--slide-body-ink": sf.body_ink,
+            "--slide-eyebrow-ink": sf.eyebrow_ink,
+            "--slide-dark-accent-ink": sf.dark_accent_ink,
+            "--slide-bullet-size": sf.bullet_size,
+            # Typography Scale
+            "--slide-eyebrow-size": ty.eyebrow_size,
+            "--slide-eyebrow-weight": str(ty.eyebrow_weight),
+            "--slide-eyebrow-tracking": ty.eyebrow_tracking,
+            "--slide-headline-size": ty.headline_size,
+            "--slide-headline-weight": str(ty.headline_weight),
+            "--slide-headline-lh": ty.headline_line_height,
+            "--slide-headline-tracking": ty.headline_tracking,
+            "--slide-headline-serif-size": ty.headline_serif_size,
+            "--slide-headline-serif-weight": str(ty.headline_serif_weight),
+            "--slide-headline-serif-lh": ty.headline_serif_line_height,
+            "--slide-headline-dark-size": ty.headline_dark_size,
+            "--slide-headline-proof-size": ty.headline_proof_size,
+            "--slide-headline-proof-lh": ty.headline_proof_line_height,
+            "--slide-headline-split-size": ty.headline_split_size,
+            "--slide-subheadline-size": ty.subheadline_size,
+            "--slide-subheadline-lh": ty.subheadline_line_height,
+            "--slide-split-subheadline-size": ty.split_subheadline_size,
+            "--slide-cover-eyebrow-size": ty.cover_eyebrow_size,
+            "--slide-cover-headline-size": ty.cover_headline_size,
+            "--slide-cover-headline-weight": str(ty.cover_headline_weight),
+            "--slide-cover-headline-lh": ty.cover_headline_line_height,
+            "--slide-cover-sub-size": ty.cover_subheadline_size,
+            "--slide-cover-sub-lh": ty.cover_subheadline_line_height,
+            "--slide-cover-meta-size": ty.cover_meta_size,
+            "--slide-card-eyebrow-size": ty.card_eyebrow_size,
+            "--slide-card-title-size": ty.card_title_size,
+            "--slide-card-title-weight": str(ty.card_title_weight),
+            "--slide-card-motto-size": ty.card_motto_size,
+            "--slide-card-body-size": ty.card_body_size,
+            "--slide-card-body-lh": ty.card_body_line_height,
+            "--slide-card-meta-size": ty.card_meta_size,
+            "--slide-pillar-num-size": ty.pillar_num_size,
+            "--slide-pillar-title-size": ty.pillar_title_size,
+            "--slide-pillar-body-size": ty.pillar_body_size,
+            "--slide-trust-label-size": ty.trust_label_size,
+            "--slide-trust-wordmark-size": ty.trust_wordmark_size,
+            "--slide-stat-hero-size": ty.stat_hero_size,
+            "--slide-stat-weight": str(ty.stat_weight),
+            "--slide-stat-label-size": ty.stat_label_size,
+            "--slide-kpi-hero-size": ty.kpi_hero_size,
+            "--slide-kpi-secondary-size": ty.kpi_secondary_size,
+            "--slide-kpi-sub-size": ty.kpi_sub_size,
+            "--slide-kv-key-size": ty.kv_key_size,
+            "--slide-kv-val-size": ty.kv_val_size,
+            "--slide-step-num-size": ty.step_num_size,
+            "--slide-step-title-size": ty.step_title_size,
+            "--slide-step-body-size": ty.step_body_size,
+            "--slide-timeline-foot-size": ty.timeline_footnote_size,
+            "--slide-table-header-size": ty.table_header_size,
+            "--slide-table-dim-size": ty.table_dimension_size,
+            "--slide-table-cell-size": ty.table_cell_size,
+            "--slide-bento-title-size": ty.bento_title_size,
+            "--slide-bento-motto-size": ty.bento_motto_size,
+            "--slide-bento-body-size": ty.bento_body_size,
+            "--slide-foot-title-size": ty.footnote_title_size,
+            "--slide-foot-body-size": ty.footnote_body_size,
+            "--slide-closing-headline-size": ty.closing_headline_size,
+            "--slide-closing-body-size": ty.closing_body_size,
+            "--slide-closing-link-size": ty.closing_link_size,
+            # Archetype: Cover
+            "--slide-cover-col-w": ar.cover.right_column_width,
+            "--slide-cover-padding": f"{ar.cover.padding_top} {ar.cover.padding_right} {ar.cover.padding_bottom} {ar.cover.padding_left}",
+            "--slide-cover-sub-max-w": ar.cover.sub_max_width,
+            "--slide-cover-bottom-gap": ar.cover.bottom_gap,
+            # Archetype: Split Feature
+            "--slide-split-cols": ar.split_feature.columns_ratio,
+            "--slide-split-gap": ar.split_feature.column_gap,
+            "--slide-split-card-padding": ar.split_feature.card_padding,
+            "--slide-split-card-min-h": ar.split_feature.card_min_height,
+            # Archetype: Dark Pillars
+            "--slide-dark-header-mb": ar.dark_pillars.header_margin_bottom,
+            "--slide-dark-grid-gap": ar.dark_pillars.grid_gap,
+            "--slide-dark-pillar-pt": ar.dark_pillars.pillar_padding_top,
+            "--slide-dark-num-mb": ar.dark_pillars.num_margin_bottom,
+            "--slide-dark-title-mb": ar.dark_pillars.title_margin_bottom,
+            "--slide-trust-bar-gap": ar.dark_pillars.trust_bar_gap,
+            "--slide-trust-items-gap": ar.dark_pillars.trust_items_gap,
+            "--slide-trust-bar-pt": ar.dark_pillars.trust_padding_top,
+            # Archetype: Social Proof
+            "--slide-proof-cols": str(ar.social_proof_metrics.logo_grid_columns),
+            "--slide-proof-grid-gap": ar.social_proof_metrics.logo_grid_gap,
+            "--slide-proof-tile-h": ar.social_proof_metrics.logo_tile_height,
+            "--slide-proof-grid-mt": ar.social_proof_metrics.logo_grid_margin_top,
+            "--slide-proof-stats-gap": ar.social_proof_metrics.stats_row_gap,
+            "--slide-proof-stats-pt": ar.social_proof_metrics.stats_padding_top,
+            # Archetype: Three-Column Pillar Grid
+            "--slide-3col-header-mb": ar.three_column_grid.header_margin_bottom,
+            "--slide-3col-gap": ar.three_column_grid.grid_gap,
+            "--slide-3col-card-padding": ar.three_column_grid.card_padding,
+            "--slide-3col-card-h": ar.three_column_grid.card_height,
+            "--slide-3col-head-mb": ar.three_column_grid.head_margin_bottom,
+            "--slide-3col-badge-size": ar.three_column_grid.badge_size,
+            "--slide-3col-bullet-gap": ar.three_column_grid.bullet_gap,
+            "--slide-3col-foot-mt": ar.three_column_grid.footnote_margin_top,
+            "--slide-3col-foot-pt": ar.three_column_grid.footnote_padding_top,
+            "--slide-3col-foot-border": ar.three_column_grid.footnote_border_top,
+            # Archetype: Two-Column Contrast
+            "--slide-contrast-header-mb": ar.contrast_split.header_margin_bottom,
+            "--slide-contrast-gap": ar.contrast_split.grid_gap,
+            "--slide-contrast-card-padding": ar.contrast_split.card_padding,
+            "--slide-contrast-card-h": ar.contrast_split.card_height,
+            "--slide-contrast-eyebrow-mb": ar.contrast_split.eyebrow_margin_bottom,
+            "--slide-contrast-bullet-gap": ar.contrast_split.bullet_gap,
+            # Archetype: KPI Feature Split
+            "--slide-kpi-header-mb": ar.kpi_feature_split.header_margin_bottom,
+            "--slide-kpi-cols": ar.kpi_feature_split.columns_ratio,
+            "--slide-kpi-gap": ar.kpi_feature_split.grid_gap,
+            "--slide-kpi-stack-gap": ar.kpi_feature_split.left_stack_gap,
+            "--slide-kpi-total-h": ar.kpi_feature_split.total_height,
+            "--slide-kpi-card-padding": ar.kpi_feature_split.kpi_card_padding,
+            "--slide-kpi-dark-padding": ar.kpi_feature_split.dark_card_padding,
+            "--slide-kpi-kv-py": ar.kpi_feature_split.kv_row_padding_y,
+            # Archetype: Process Timeline
+            "--slide-timeline-header-mb": ar.process_timeline.header_margin_bottom,
+            "--slide-timeline-gap": ar.process_timeline.grid_gap,
+            "--slide-timeline-card-padding": ar.process_timeline.card_padding,
+            "--slide-timeline-card-h": ar.process_timeline.card_height,
+            "--slide-timeline-num-mb": ar.process_timeline.step_num_margin_bottom,
+            "--slide-timeline-body-mt": ar.process_timeline.body_margin_top,
+            "--slide-timeline-foot-mt": ar.process_timeline.footnote_margin_top,
+            # Archetype: Comparison Table
+            "--slide-table-header-mb": ar.comparison_table.header_margin_bottom,
+            "--slide-table-col1-w": tbl_cols[0],
+            "--slide-table-col2-w": tbl_cols[1],
+            "--slide-table-col3-w": tbl_cols[2],
+            "--slide-table-th-pb": ar.comparison_table.header_padding_bottom,
+            "--slide-table-td-py": ar.comparison_table.cell_padding_y,
+            "--slide-table-td-pr": ar.comparison_table.cell_padding_right,
+            # Archetype: Bento Grid
+            "--slide-bento-header-mb": ar.bento_grid.header_margin_bottom,
+            "--slide-bento-cols": str(ar.bento_grid.columns),
+            "--slide-bento-rows": str(ar.bento_grid.rows),
+            "--slide-bento-gap": ar.bento_grid.grid_gap,
+            "--slide-bento-tile-h": ar.bento_grid.tile_height,
+            "--slide-bento-card-padding": ar.bento_grid.card_padding,
+            # Archetype: Closing CTA
+            "--slide-closing-padding": f"{ar.closing_cta.overlay_padding_top} {ar.closing_cta.overlay_padding_x} {ar.closing_cta.overlay_padding_bottom}",
+            "--slide-closing-card-max-w": ar.closing_cta.frosted_card_max_width,
+            "--slide-closing-card-padding": ar.closing_cta.frosted_card_padding,
+            "--slide-closing-rule-margin": ar.closing_cta.rule_margin,
+            "--slide-closing-line-mb": ar.closing_cta.line_margin_bottom,
+            "--slide-closing-links-gap": ar.closing_cta.links_gap,
+            "--slide-closing-links-mt": ar.closing_cta.links_margin_top,
+            "--slide-closing-link-border": (
+                "1px solid rgba(37, 37, 37, 0.35)" if ar.closing_cta.link_underline else "none"
+            ),
+        }
+        return css
+
+
 class SpatialAndSurfaceTokens(BaseModel):
-    """Spacing scale, border radii, stroke weights, elevation, grids, breakpoints, and omitted styles."""
+    """Spacing scale, border radii, stroke weights, elevation, grids, presentation layout, breakpoints, and omitted styles."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -484,6 +1017,10 @@ class SpatialAndSurfaceTokens(BaseModel):
     elevation: dict[str, str] = Field(default_factory=dict)
     grid_web: dict[str, Any] = Field(default_factory=dict)
     grid_slide_16x9: dict[str, Any] = Field(default_factory=dict)
+    presentation_layout: PresentationLayoutSpec | None = Field(
+        default=None,
+        description="Structured 16:9 slide spacing, chrome, surface, typography, and per-archetype geometry persisted in JSON",
+    )
     print_din_5008: DIN5008PrintGrid | None = None
     breakpoints: dict[str, str] = Field(default_factory=dict)
     omitted_styles: list[dict[str, str]] = Field(
@@ -1317,8 +1854,201 @@ class BrandMaster(BaseModel):
                 self.visuals.typography.scale.h2 = "18pt"
         return self
 
+    def get_effective_presentation_layout(self) -> PresentationLayoutSpec:
+        """Resolve the effective 16:9 `PresentationLayoutSpec` from JSON tokens with backwards-compatible fallbacks.
+
+        Resolution priority (highest wins):
+        1. Explicit `visuals.spatial_and_surface.presentation_layout`
+        2. Existing `visuals.spatial_and_surface` (`grid_slide_16x9`, `radii`, `borders`, `elevation`),
+           `visuals.component_tokens`, `visuals.typography.type_styles`, and `visuals.layout_preferences`
+        3. Sebastian v2 DTCG `tokens.component.slide` / `tokens.component.card` / `tokens.radius` if present
+        4. Studio editorial defaults
+        """
+        sp = self.visuals.spatial_and_surface
+        if sp and sp.presentation_layout is not None:
+            layout = sp.presentation_layout.model_copy(deep=True)
+            if not layout.canvas.canvas_color:
+                layout.canvas.canvas_color = self._resolve_canvas_hex()
+            if not layout.canvas.cover_background:
+                layout.canvas.cover_background = self.visuals.colors.background
+            if not layout.canvas.dark_background:
+                layout.canvas.dark_background = self.visuals.colors.text_primary
+            return layout
+
+        layout = PresentationLayoutSpec(
+            provenance="derived",
+            canvas=SlideCanvasSpec(
+                canvas_color=self._resolve_canvas_hex(),
+                cover_background=self.visuals.colors.background,
+                dark_background=self.visuals.colors.text_primary,
+            ),
+        )
+
+        # Backfill from visuals.layout_preferences
+        br = self.visuals.layout_preferences.border_radius
+        if br:
+            layout.surface.card_radius = br
+        if self.visuals.colors.text_secondary:
+            layout.surface.eyebrow_ink = self.visuals.colors.text_secondary
+
+        # Backfill from Sebastian v2 `tokens.component.slide` / `tokens.component.card` if present
+        extra = self.model_extra or {}
+        v2_tokens = extra.get("tokens")
+        if isinstance(v2_tokens, dict):
+            comp = v2_tokens.get("component")
+            if isinstance(comp, dict):
+                v2_slide = comp.get("slide")
+                if isinstance(v2_slide, dict):
+                    px_val = (v2_slide.get("padding-x") or {}).get("$value")
+                    py_val = (v2_slide.get("padding-y") or {}).get("$value")
+                    if isinstance(px_val, dict) and "value" in px_val:
+                        px_str = f"{px_val['value']}{px_val.get('unit', 'px')}"
+                        layout.canvas.padding_left = px_str
+                        layout.canvas.padding_right = px_str
+                    if isinstance(py_val, dict) and "value" in py_val:
+                        py_str = f"{py_val['value']}{py_val.get('unit', 'px')}"
+                        layout.canvas.padding_top = py_str
+                        layout.canvas.padding_bottom = py_str
+                v2_card = comp.get("card")
+                if isinstance(v2_card, dict):
+                    pad_val = (v2_card.get("padding") or {}).get("$value")
+                    if isinstance(pad_val, dict) and "value" in pad_val:
+                        p_str = f"{pad_val['value']}{pad_val.get('unit', 'px')}"
+                        layout.archetypes.three_column_grid.card_padding = p_str
+                        layout.archetypes.bento_grid.card_padding = p_str
+
+        # Backfill from visuals.spatial_and_surface legacy fields
+        if sp:
+            g16 = sp.grid_slide_16x9 or {}
+            vp = str(g16.get("viewport", ""))
+            if "x" in vp.lower():
+                parts = vp.lower().split("x", 1)
+                try:
+                    layout.canvas.width_px = int(parts[0].strip())
+                    layout.canvas.height_px = int(parts[1].strip())
+                except ValueError:
+                    pass
+            pad = str(g16.get("padding", "")).strip()
+            if pad:
+                toks = pad.split()
+                if len(toks) == 2:
+                    layout.canvas.padding_top = toks[0]
+                    layout.canvas.padding_bottom = toks[0]
+                    layout.canvas.padding_left = toks[1]
+                    layout.canvas.padding_right = toks[1]
+                elif len(toks) == 3:
+                    layout.canvas.padding_top = toks[0]
+                    layout.canvas.padding_left = toks[1]
+                    layout.canvas.padding_right = toks[1]
+                    layout.canvas.padding_bottom = toks[2]
+                elif len(toks) == 4:
+                    layout.canvas.padding_top = toks[0]
+                    layout.canvas.padding_right = toks[1]
+                    layout.canvas.padding_bottom = toks[2]
+                    layout.canvas.padding_left = toks[3]
+            gutter = str(g16.get("gutter", "")).strip()
+            if gutter:
+                layout.archetypes.bento_grid.grid_gap = gutter
+                layout.archetypes.process_timeline.grid_gap = gutter
+            if sp.radii:
+                if sp.radii.get("card"):
+                    layout.surface.card_radius = sp.radii["card"]
+                if sp.radii.get("tile"):
+                    layout.surface.logo_tile_radius = sp.radii["tile"]
+                if sp.radii.get("hero_card"):
+                    layout.surface.frosted_card_radius = sp.radii["hero_card"]
+                if sp.radii.get("badge"):
+                    layout.surface.badge_radius = sp.radii["badge"]
+            if sp.borders:
+                if sp.borders.get("card_whisper"):
+                    layout.surface.card_border = sp.borders["card_whisper"]
+                if sp.borders.get("recessed_card"):
+                    layout.surface.recessed_card_border = sp.borders["recessed_card"]
+                if sp.borders.get("table_header_rule"):
+                    layout.surface.table_header_border = sp.borders["table_header_rule"]
+                if sp.borders.get("table_row_rule"):
+                    layout.surface.table_row_border = sp.borders["table_row_rule"]
+                if sp.borders.get("dark_hairline"):
+                    layout.surface.dark_hairline = sp.borders["dark_hairline"]
+
+        # Backfill from visuals.typography.type_styles
+        ts = self.visuals.typography.type_styles or {}
+        if "cover_display" in ts:
+            layout.typography.cover_headline_size = ts["cover_display"].font_size
+            layout.typography.cover_headline_weight = ts["cover_display"].font_weight
+            layout.typography.cover_headline_line_height = str(ts["cover_display"].line_height)
+        if "slide_headline_sans" in ts:
+            layout.typography.headline_size = ts["slide_headline_sans"].font_size
+            layout.typography.headline_weight = ts["slide_headline_sans"].font_weight
+            layout.typography.headline_line_height = str(ts["slide_headline_sans"].line_height)
+            layout.typography.headline_tracking = ts["slide_headline_sans"].letter_spacing
+        if "slide_headline_serif" in ts:
+            layout.typography.headline_serif_size = ts["slide_headline_serif"].font_size
+            layout.typography.headline_serif_weight = ts["slide_headline_serif"].font_weight
+            layout.typography.headline_serif_line_height = str(
+                ts["slide_headline_serif"].line_height
+            )
+        if "editorial_lead" in ts:
+            layout.typography.subheadline_size = ts["editorial_lead"].font_size
+            layout.typography.subheadline_line_height = str(ts["editorial_lead"].line_height)
+        if "eyebrow" in ts:
+            layout.typography.eyebrow_size = ts["eyebrow"].font_size
+            layout.typography.eyebrow_weight = ts["eyebrow"].font_weight
+            layout.typography.eyebrow_tracking = ts["eyebrow"].letter_spacing
+        if "kpi_hero" in ts:
+            layout.typography.kpi_hero_size = ts["kpi_hero"].font_size
+        if "body_slide" in ts:
+            layout.typography.card_body_size = ts["body_slide"].font_size
+            layout.typography.card_body_line_height = str(ts["body_slide"].line_height)
+
+        # Backfill from visuals.component_tokens
+        ct = self.visuals.component_tokens or {}
+        if isinstance(ct.get("card_floating_white"), dict):
+            if ct["card_floating_white"].get("padding"):
+                layout.archetypes.three_column_grid.card_padding = str(
+                    ct["card_floating_white"]["padding"]
+                )
+            if ct["card_floating_white"].get("border_radius"):
+                layout.surface.card_radius = str(ct["card_floating_white"]["border_radius"])
+        if isinstance(ct.get("card_recessed_contrast"), dict) and ct["card_recessed_contrast"].get(
+            "padding"
+        ):
+            layout.archetypes.contrast_split.card_padding = str(
+                ct["card_recessed_contrast"]["padding"]
+            )
+        if isinstance(ct.get("card_dark_anchor"), dict):
+            if ct["card_dark_anchor"].get("padding"):
+                layout.archetypes.kpi_feature_split.dark_card_padding = str(
+                    ct["card_dark_anchor"]["padding"]
+                )
+            if ct["card_dark_anchor"].get("accent_text"):
+                layout.surface.dark_accent_ink = str(ct["card_dark_anchor"]["accent_text"])
+        if isinstance(ct.get("card_frosted_closing"), dict):
+            fc = ct["card_frosted_closing"]
+            if fc.get("padding"):
+                layout.archetypes.closing_cta.frosted_card_padding = str(fc["padding"])
+            if fc.get("background"):
+                layout.surface.frosted_background = str(fc["background"])
+            if fc.get("border_radius"):
+                layout.surface.frosted_card_radius = str(fc["border_radius"])
+
+        return layout
+
+    def _resolve_canvas_hex(self) -> str:
+        canvas_hex = self.visuals.colors.background
+        if self.onboarding and self.onboarding.palette:
+            for sw in self.onboarding.palette:
+                if sw.token == "color.tan" or (sw.name or "").lower() == "tan":
+                    return sw.value.upper() if sw.value.startswith("#") else sw.value
+        extra = self.model_extra or {}
+        if isinstance(extra.get("visuals"), dict):
+            sc = (extra["visuals"].get("colors") or {}).get("surface_container")
+            if isinstance(sc, str) and sc.startswith("#"):
+                return sc.upper()
+        return canvas_hex
+
     def to_css_variables(self) -> dict[str, str]:
-        """Compile all visual tokens into a flat CSS custom property dictionary."""
+        """Compile all visual & slide-layout tokens into a flat CSS custom property dictionary."""
         from src.design_tools.color_math import derive_oklch_companion_tokens
 
         avoid_list = list(self.onboarding.avoid.colors) if self.onboarding else []
@@ -1337,7 +2067,7 @@ class BrandMaster(BaseModel):
         css_vars["--brand-border"] = companions["border"]
 
         # Expose extended onboarding palette swatches (Tan canvas, Light blue tint, Brand black, etc.)
-        canvas_hex = self.visuals.colors.background
+        canvas_hex = self._resolve_canvas_hex()
         primary_tint = "#CFE1FF"
         if self.onboarding and self.onboarding.palette:
             for sw in self.onboarding.palette:
@@ -1345,13 +2075,23 @@ class BrandMaster(BaseModel):
                 val = sw.value.upper() if sw.value.startswith("#") else sw.value
                 if slug and val not in avoid_list:
                     css_vars[f"--brand-palette-{slug}"] = val
-                if sw.token == "color.tan" or (sw.name or "").lower() == "tan":
-                    canvas_hex = val
                 if sw.token == "color.light-blue" or (sw.name or "").lower() == "light blue":
                     primary_tint = val
-        css_vars["--brand-canvas"] = canvas_hex
-        css_vars["--brand-ink-dark"] = self.visuals.colors.text_primary
+
+        # Resolve and export ALL 16:9 presentation layout, spacing, surface & typography tokens
+        pres_layout = self.get_effective_presentation_layout()
+        css_vars["--brand-canvas"] = pres_layout.canvas.canvas_color or canvas_hex
+        css_vars["--brand-ink-dark"] = (
+            pres_layout.canvas.dark_background or self.visuals.colors.text_primary
+        )
         css_vars["--brand-primary-tint"] = primary_tint
+        slide_css = pres_layout.to_css_variables()
+        # Enforce avoid color guard across any hex token in slide CSS vars
+        avoid_upper = {c.upper() for c in avoid_list}
+        for k, v in slide_css.items():
+            if isinstance(v, str) and v.upper() in avoid_upper:
+                v = self.visuals.colors.text_primary
+            css_vars[k] = v
         return css_vars
 
 

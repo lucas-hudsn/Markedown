@@ -413,9 +413,34 @@ def _render_editorial_ui_card(slide: Slide, brand: BrandMaster) -> str:
     """.strip()
 
 
+def _wrap_editorial_section(
+    slide: Slide,
+    extra_classes: str,
+    theme: str,
+    stage_inner: str,
+) -> str:
+    """Wrap canonical 1440x810 editorial slide stage inside a responsive 16:9 viewport section."""
+    cls = f"slide-section ed-slide {extra_classes} theme-{_esc(theme)} archetype-{_esc(slide.layout_type)}".replace("  ", " ")
+    return f"""
+    <section
+        id="{_esc(slide.slide_id)}"
+        class="{cls}"
+        data-slide-id="{_esc(slide.slide_id)}"
+        data-layout="{_esc(slide.layout_type)}"
+        data-theme="{_esc(theme)}"
+    >
+        <div class="ed-stage">
+            {stage_inner}
+        </div>
+        <aside class="notes">{_esc(slide.speaker_notes)}</aside>
+    </section>
+    """.strip()
+
+
 def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int, total: int) -> str:
     """Render a single 16:9 slide in the studio-grade `editorial-modern` design grammar."""
     layout = slide.layout_type
+    pres_layout = brand.get_effective_presentation_layout()
     eyebrow = _esc(slide.eyebrow)
     eyebrow_html = f'<div class="ed-eyebrow">{eyebrow}</div>' if eyebrow else ""
     headline_cls = "ed-headline ed-headline-serif" if slide.headline_serif else "ed-headline"
@@ -444,14 +469,11 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             if slide.metadata_line
             else ""
         )
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide ed-cover-slide theme-{_esc(slide.theme_variant)} archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="{_esc(slide.theme_variant)}"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "ed-cover-slide",
+            slide.theme_variant,
+            f"""
             {bg_layer}
             <div class="ed-cover-right">
                 <div class="ed-cover-top">
@@ -464,9 +486,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     <div class="ed-cover-logo">{logo_light}</div>
                 </div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 2. Dark 4-Column Pillars Slide — Brand Black #252525 + Giant Subtle Watermark + Trust Strip (Slide 3)
     if layout == "dark_pillars":
@@ -496,15 +517,13 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                 )
             trust_html = f'<div class="ed-trust-bar">{"".join(groups)}</div>'
 
-        watermark = _render_brand_mark_icon(brand, "#FFFFFF", 420)
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide ed-dark-slide theme-dark archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="dark"
-        >
+        wm_px = int("".join(ch for ch in pres_layout.chrome.watermark_size if ch.isdigit()) or "420")
+        watermark = _render_brand_mark_icon(brand, "#FFFFFF", wm_px)
+        return _wrap_editorial_section(
+            slide,
+            "ed-dark-slide",
+            "dark",
+            f"""
             <div class="ed-dark-watermark" aria-hidden="true">{watermark}</div>
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_dark}</div>
@@ -518,9 +537,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                 </div>
                 {trust_html}
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 3. Social Proof + Giant Metrics Slide — Two-Tone Headline + 4x2 White Logo Tiles + Huge KPIs (Slide 4)
     if layout == "social_proof_metrics":
@@ -534,14 +552,11 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             """.strip()
             for m in slide.big_metrics[:3]
         )
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
                 <div class="ed-header-block ed-proof-header">
@@ -551,9 +566,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                 <div class="ed-logo-grid">{tiles_html}</div>
                 <div class="ed-big-stats-row">{metrics_html}</div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 4. Asymmetric Editorial Split — Left Statement + Right Floating White Card / Product UI (Slide 2)
     if layout == "split_feature":
@@ -564,14 +578,11 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             right_panel = f'<div class="ed-white-card ed-media-card"><img src="{img_src}" alt="{_esc(slide.headline)}" class="ed-card-photo" /></div>'
         else:
             right_panel = f'<div class="ed-white-card ed-media-card">{svg_raw}</div>'
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-{_esc(slide.theme_variant)} archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="{_esc(slide.theme_variant)}"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            slide.theme_variant,
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
                 <div class="ed-split-grid">
@@ -585,16 +596,15 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     </div>
                 </div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 5. Three-Column Pillar Cards with Branded Square Icon Badges + Hairline Footnote Strip (Slides 5 & 9)
     if layout == "three_column_grid":
-        badge_cycle = [
+        badge_cycle = list(pres_layout.surface.pillar_badge_palette) or [
             brand.visuals.colors.primary,
-            "#360D5F",
-            "#AA0642",
+            brand.visuals.colors.secondary,
+            brand.visuals.colors.accent,
         ]
         cards_markup: list[str] = []
         for idx, card in enumerate(slide.cards[:3]):
@@ -639,27 +649,24 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             )
             footnotes_html = f'<div class="ed-foot-strip">{fcols}</div>'
 
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        sub_3col_html = sub_html if pres_layout.archetypes.three_column_grid.show_subheadline else ""
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-3col">
                     {eyebrow_html}
                     {headline_html}
-                    {sub_html}
+                    {sub_3col_html}
                 </div>
                 <div class="ed-3col-grid">{''.join(cards_markup)}</div>
                 {footnotes_html}
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 6. Two-Column Contrast (Elevated White vs Recessed Outlined) or 3-Card Diagnostic (Slide 6)
     if layout == "problem_statement":
@@ -691,26 +698,27 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             )
             body_area = f'<div class="ed-3col-grid">{cards_html}</div>'
 
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        sub_contrast_html = (
+            sub_html
+            if (pres_layout.archetypes.contrast_split.show_subheadline or not slide.contrast_left_bullets)
+            else ""
+        )
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-contrast">
                     {eyebrow_html}
                     {headline_html}
-                    {sub_html}
+                    {sub_contrast_html}
                 </div>
                 {body_area}
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 7. KPI Feature Split — Stacked White Big-Number Cards + Brand Black Spec Anchor Card (Slide 7)
     if layout == "kpi_feature_split":
@@ -735,17 +743,14 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             """.strip()
             for r in slide.dark_panel_rows[:6]
         )
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-kpi">
                     {eyebrow_html}
                     {headline_html}
                 </div>
@@ -757,9 +762,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     </div>
                 </div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 8. Process Timeline — 4 Progressive Cards (Steps 1-3 White + Step 4 Brand Black Dark Card) (Slide 8)
     if layout == "process_timeline":
@@ -782,30 +786,26 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                 """.strip()
             )
         foot_note = (
-            f'<div class="ed-timeline-foot"><span class="ed-sq-bullet">▪</span><span>{_esc(slide.footer_note)}</span></div>'
+            f'<div class="ed-timeline-foot"><span class="ed-sq-bullet" aria-hidden="true"></span><span>{_esc(slide.footer_note)}</span></div>'
             if slide.footer_note
             else ""
         )
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-timeline">
                     {eyebrow_html}
                     {headline_html}
                 </div>
                 <div class="ed-4col-grid">{''.join(step_cards)}</div>
                 {foot_note}
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 9. Minimal Hairline Editorial Evaluation / Comparison Table (Slide 10)
     if layout == "comparison_table":
@@ -825,17 +825,14 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             for row in slide.comparison_rows[:5]
         )
         sub_table_html = "" if len(slide.comparison_rows) >= 5 else sub_html
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-table">
                     {eyebrow_html}
                     {headline_html}
                     {sub_table_html}
@@ -843,17 +840,16 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                 <table class="ed-table">
                     <thead>
                         <tr>
-                            <th style="width:24%;">{_esc(headers[0])}</th>
-                            <th style="width:36%;">{_esc(headers[1])}</th>
-                            <th style="width:40%;">{_esc(headers[2])}</th>
+                            <th class="ed-th-col1">{_esc(headers[0])}</th>
+                            <th class="ed-th-col2">{_esc(headers[1])}</th>
+                            <th class="ed-th-col3">{_esc(headers[2])}</th>
                         </tr>
                     </thead>
                     <tbody>{rows_markup}</tbody>
                 </table>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 10. Bento Grid — 3x2 Principles & Editorial Photo Tile + Dark Anchor Tile (Slide 11)
     if layout == "bento_grid":
@@ -883,39 +879,32 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     </div>
                     """.strip()
                 )
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
-                <div class="ed-header-block">
+                <div class="ed-header-block ed-header-bento">
                     {eyebrow_html}
                     {headline_html}
                 </div>
                 <div class="ed-bento-grid">{''.join(tiles)}</div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 11. Editorial Quote Spotlight
     if layout == "quote_spotlight":
         clean_quote = _esc(slide.headline.strip().strip("“”\"'"))
         author = _esc(slide.quote_author or brand.identity.name)
         role = _esc(slide.quote_role or brand.identity.target_audience)
-        return f"""
-        <section
-            id="{_esc(slide.slide_id)}"
-            class="slide-section ed-slide theme-light archetype-{_esc(layout)}"
-            data-slide-id="{_esc(slide.slide_id)}"
-            data-layout="{_esc(layout)}"
-            data-theme="light"
-        >
+        return _wrap_editorial_section(
+            slide,
+            "",
+            "light",
+            f"""
             <div class="ed-inner">
                 <div class="ed-topbar-minimal">{logo_light}</div>
                 <div class="ed-quote-stage">
@@ -928,9 +917,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     </div>
                 </div>
             </div>
-            <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-        </section>
-        """.strip()
+            """.strip(),
+        )
 
     # 12. Closing CTA — Full-Bleed Horizon Artwork + Frosted Glass Editorial Card + Bottom-Left White Logo (Slide 13)
     img_src, svg_raw = _resolve_image_src(slide.image_url)
@@ -951,14 +939,11 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
         if display_url
         else ""
     )
-    return f"""
-    <section
-        id="{_esc(slide.slide_id)}"
-        class="slide-section ed-slide ed-closing-slide theme-dark archetype-{_esc(layout)}"
-        data-slide-id="{_esc(slide.slide_id)}"
-        data-layout="{_esc(layout)}"
-        data-theme="dark"
-    >
+    return _wrap_editorial_section(
+        slide,
+        "ed-closing-slide",
+        "dark",
+        f"""
         {bg_layer}
         <div class="ed-closing-overlay">
             <div class="ed-frosted-card">
@@ -971,9 +956,8 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             </div>
             <div class="ed-closing-logo">{logo_dark}</div>
         </div>
-        <aside class="notes">{_esc(slide.speaker_notes)}</aside>
-    </section>
-    """.strip()
+        """.strip(),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1201,6 +1185,9 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
     css_vars_block = "\n        ".join(f"{k}: {v};" for k, v in css_vars.items())
     google_fonts_block = _build_google_fonts_link(brand)
     editorial_mode = _is_editorial_modern(brand)
+    pres_layout = brand.get_effective_presentation_layout()
+    page_w = pres_layout.canvas.width_px
+    page_h = pres_layout.canvas.height_px
 
     subtitle = (
         brand.identity.tagline
@@ -1319,7 +1306,8 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             margin: 0 auto;
         }}
         body.presentation-mode {{
-            background: var(--brand-ink-dark, #252525);
+            background: #141414;
+            overflow: hidden;
         }}
         body.presentation-mode .slides-container {{
             padding: 0;
@@ -1342,12 +1330,28 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         body.presentation-mode .slide-section.active-slide {{
             display: flex;
         }}
+        body.presentation-mode .ed-slide {{
+            width: min(100vw, calc(100vh * 16 / 9));
+            height: min(100vh, calc(100vw * 9 / 16));
+            aspect-ratio: 16 / 9;
+        }}
+        body.presentation-mode .ed-slide.active-slide {{
+            display: block;
+        }}
 
         /* =====================================================================
-           STUDIO EDITORIAL-MODERN 16:9 SLIDE SYSTEM (1440x810 REFERENCE GRID)
+           STUDIO EDITORIAL-MODERN 16:9 SLIDE SYSTEM (100% JSON TOKEN DRIVEN)
+           All canvas, padding, chrome, surface, typography & archetype geometry
+           tokens are bound to `--slide-*` emitted from `master_brand.json`.
+           `.ed-stage` preserves canonical 1440x810 geometry and scales smoothly
+           to any viewport size via `--slide-scale` so zero clipping occurs.
            ===================================================================== */
+        .editorial-deck-body .slides-container {{
+            max-width: calc(var(--slide-width, 1440px) + 48px);
+        }}
         .ed-slide {{
             width: 100%;
+            max-width: var(--slide-width, 1440px);
             aspect-ratio: 16 / 9;
             background: var(--brand-canvas, var(--brand-background));
             color: var(--brand-text-primary);
@@ -1355,21 +1359,36 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             box-shadow: 0 18px 48px rgba(37, 37, 37, 0.10);
             position: relative;
             overflow: hidden;
+            margin: 0 auto;
+        }}
+        .ed-stage {{
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: var(--slide-width, 1440px);
+            height: var(--slide-height, 810px);
+            transform-origin: top left;
+            transform: scale(var(--slide-scale, 1));
             display: flex;
             flex-direction: column;
+            background: inherit;
+            overflow: hidden;
+        }}
+        .ed-cover-slide .ed-stage {{
+            flex-direction: row;
         }}
         .ed-inner {{
             position: relative;
             z-index: 2;
             width: 100%;
             height: 100%;
-            padding: 52px 72px 54px;
+            padding: var(--slide-padding, 60px 72px 70px 72px);
             display: flex;
             flex-direction: column;
         }}
         .ed-topbar-minimal {{
             flex: none;
-            margin-bottom: 36px;
+            margin-bottom: var(--slide-topbar-mb, 51px);
         }}
         .ed-logo, .editorial-logo {{
             display: inline-flex;
@@ -1377,63 +1396,88 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             gap: 10px;
         }}
         .editorial-logo svg {{
-            height: 32px;
+            height: var(--slide-logo-height, 38px);
             width: auto;
             display: block;
         }}
         .editorial-mark-box {{
-            width: 24px;
-            height: 24px;
+            width: 26px;
+            height: 26px;
             border-radius: 6px;
             display: inline-block;
         }}
         .editorial-wordmark {{
             font-family: var(--brand-font-heading);
-            font-size: 26px;
+            font-size: 28px;
             font-weight: 600;
             letter-spacing: -0.025em;
             line-height: 1;
         }}
         .editorial-wordmark.serif-wordmark {{
             font-family: var(--brand-font-editorial);
-            font-size: 30px;
+            font-size: 32px;
             font-weight: 500;
         }}
         .ed-header-block {{
-            margin-bottom: 30px;
+            margin-bottom: var(--slide-header-mb, 46px);
+        }}
+        .ed-header-3col {{
+            margin-bottom: var(--slide-3col-header-mb, 66px);
+        }}
+        .ed-header-3col:has(.ed-serif-lead) {{
+            margin-bottom: 24px;
+        }}
+        .ed-header-contrast {{
+            margin-bottom: var(--slide-contrast-header-mb, 64px);
+        }}
+        .ed-header-contrast:has(.ed-serif-lead) {{
+            margin-bottom: 32px;
+        }}
+        .ed-header-kpi {{
+            margin-bottom: var(--slide-kpi-header-mb, 74px);
+        }}
+        .ed-header-timeline {{
+            margin-bottom: var(--slide-timeline-header-mb, 34px);
+        }}
+        .ed-header-table {{
+            margin-bottom: var(--slide-table-header-mb, 44px);
+        }}
+        .ed-header-bento {{
+            margin-bottom: var(--slide-bento-header-mb, 52px);
         }}
         .ed-eyebrow {{
             font-family: var(--brand-font-heading);
-            font-size: 13px;
-            font-weight: 600;
-            letter-spacing: 0.09em;
+            font-size: var(--slide-eyebrow-size, 19.5px);
+            font-weight: var(--slide-eyebrow-weight, 600);
+            letter-spacing: var(--slide-eyebrow-tracking, 0.08em);
+            line-height: 1.22;
             text-transform: uppercase;
-            color: var(--brand-text-secondary);
-            margin-bottom: 14px;
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
+            margin-bottom: var(--slide-eyebrow-mb, 18px);
         }}
         .ed-eyebrow-blue {{
             color: var(--brand-primary);
         }}
         .ed-eyebrow-muted {{
-            color: var(--brand-text-secondary);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
         }}
         .ed-eyebrow-on-dark {{
-            color: rgba(252, 250, 245, 0.56);
+            color: rgba(252, 250, 245, 0.62);
         }}
         .ed-headline {{
             font-family: var(--brand-font-heading);
-            font-size: 46px;
-            font-weight: 500;
-            line-height: 1.09;
-            letter-spacing: -0.026em;
+            font-size: var(--slide-headline-size, 54px);
+            font-weight: var(--slide-headline-weight, 500);
+            line-height: var(--slide-headline-lh, 1.09);
+            letter-spacing: var(--slide-headline-tracking, -0.025em);
             color: var(--brand-text-primary);
-            max-width: 1120px;
+            max-width: var(--slide-headline-max-w, 1200px);
         }}
         .ed-headline-serif {{
             font-family: var(--brand-font-editorial);
-            font-weight: 400;
-            font-size: 46px;
-            line-height: 1.12;
+            font-weight: var(--slide-headline-serif-weight, 400);
+            font-size: var(--slide-headline-serif-size, 48px);
+            line-height: var(--slide-headline-serif-lh, 1.12);
             letter-spacing: -0.015em;
         }}
         .ed-headline-accent {{
@@ -1441,26 +1485,27 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-headline-on-dark {{
             color: #FFFFFF;
-            font-size: 48px;
+            font-size: var(--slide-headline-dark-size, 60px);
         }}
         .ed-serif-lead {{
             font-family: var(--brand-font-editorial);
-            font-size: 25px;
+            font-size: var(--slide-subheadline-size, 27px);
             font-weight: 400;
-            line-height: 1.34;
-            color: var(--brand-text-primary);
-            margin-top: 14px;
-            max-width: 820px;
+            line-height: var(--slide-subheadline-lh, 1.30);
+            color: var(--slide-body-ink, var(--brand-text-primary));
+            margin-top: var(--slide-subheadline-mt, 14px);
+            max-width: var(--slide-subheadline-max-w, 860px);
         }}
         .ed-lead-on-dark {{
-            color: rgba(252, 250, 245, 0.78);
-            font-size: 24px;
-            max-width: 780px;
+            color: rgba(252, 250, 245, 0.84);
+            font-size: var(--slide-subheadline-size, 27px);
+            max-width: var(--slide-subheadline-max-w, 860px);
         }}
         .ed-white-card {{
             background: var(--brand-surface, #FFFFFF);
-            border-radius: var(--brand-border-radius, 18px);
-            border: 1px solid rgba(37, 37, 37, 0.045);
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
+            border: var(--slide-card-border, 1px solid rgba(37, 37, 37, 0.04));
+            box-shadow: var(--slide-card-shadow, 0 10px 30px rgba(37, 37, 37, 0.055));
         }}
 
         /* --- Slide 1: Cover Bleed-Fade --- */
@@ -1493,67 +1538,74 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             position: relative;
             z-index: 2;
             margin-left: auto;
-            width: 40%;
+            width: var(--slide-cover-col-w, 442px);
             height: 100%;
-            padding: 162px 72px 74px 24px;
+            padding: var(--slide-cover-padding, 187px 55px 66px 0px);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
         }}
+        .ed-cover-top .ed-eyebrow {{
+            font-size: var(--slide-cover-eyebrow-size, 18px);
+            margin-bottom: 14px;
+        }}
         .ed-cover-headline {{
             font-family: var(--brand-font-heading);
-            font-size: 52px;
-            font-weight: 500;
-            line-height: 1.07;
-            letter-spacing: -0.028em;
+            font-size: var(--slide-cover-headline-size, 57px);
+            font-weight: var(--slide-cover-headline-weight, 500);
+            line-height: var(--slide-cover-headline-lh, 1.05);
+            letter-spacing: -0.035em;
             color: var(--brand-text-primary);
         }}
         .ed-cover-sub {{
             font-family: var(--brand-font-editorial);
-            font-size: 24px;
-            line-height: 1.36;
+            font-size: var(--slide-cover-sub-size, 27px);
+            line-height: var(--slide-cover-sub-lh, 1.28);
             color: var(--brand-text-primary);
-            max-width: 360px;
+            max-width: var(--slide-cover-sub-max-w, 360px);
         }}
         .ed-cover-bottom {{
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: var(--slide-cover-bottom-gap, 24px);
         }}
         .ed-cover-meta {{
             font-family: var(--brand-font-heading);
-            font-size: 13px;
+            font-size: var(--slide-cover-meta-size, 18px);
             font-weight: 600;
-            letter-spacing: 0.09em;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
-            color: var(--brand-text-secondary);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
         }}
         .ed-cover-logo .editorial-logo svg {{
-            height: 44px;
+            height: var(--slide-cover-logo-height, 52px);
         }}
 
         /* --- Slide 2: Asymmetric Editorial Split --- */
         .ed-split-grid {{
             flex: 1;
             display: grid;
-            grid-template-columns: 0.92fr 1.08fr;
-            gap: 64px;
+            grid-template-columns: var(--slide-split-cols, 0.96fr 1.04fr);
+            gap: var(--slide-split-gap, 64px);
             align-items: center;
         }}
         .ed-split-headline {{
-            font-size: 58px;
+            font-size: var(--slide-headline-split-size, 66px);
             margin-bottom: 18px;
         }}
+        .ed-split-left .ed-serif-lead {{
+            font-size: var(--slide-split-subheadline-size, 30px);
+        }}
         .ed-letter-card {{
-            padding: 46px 50px;
+            padding: var(--slide-split-card-padding, 46px 48px);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 455px;
+            min-height: var(--slide-split-card-min-h, 536px);
         }}
         .ed-letter-title {{
             font-family: var(--brand-font-editorial);
-            font-size: 28px;
+            font-size: 27px;
             font-weight: 400;
             line-height: 1.24;
             color: var(--brand-text-primary);
@@ -1561,9 +1613,9 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-letter-p {{
             font-family: var(--brand-font-body);
-            font-size: 18px;
-            line-height: 1.56;
-            color: #3D3B37;
+            font-size: var(--slide-card-body-size, 20px);
+            line-height: 1.52;
+            color: var(--slide-body-ink, #3D3D3D);
             margin-bottom: 18px;
         }}
         .ed-letter-footer {{
@@ -1577,13 +1629,13 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         .ed-avatar-img {{
             width: 64px;
             height: 64px;
-            border-radius: 12px;
+            border-radius: var(--slide-avatar-radius, 12px);
             object-fit: cover;
         }}
         .ed-avatar-mono {{
             width: 60px;
             height: 60px;
-            border-radius: 12px;
+            border-radius: var(--slide-avatar-radius, 12px);
             background: var(--brand-ink-dark, #252525);
             color: #FFFFFF;
             display: flex;
@@ -1596,13 +1648,13 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-author-name {{
             font-family: var(--brand-font-heading);
-            font-size: 18px;
+            font-size: 22px;
             font-weight: 600;
             color: var(--brand-text-primary);
         }}
         .ed-author-role {{
-            font-size: 15px;
-            color: var(--brand-text-secondary);
+            font-size: 18px;
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
             margin-top: 2px;
         }}
         .ed-media-card {{
@@ -1613,16 +1665,17 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             width: 100%;
             height: 440px;
             object-fit: cover;
-            border-radius: 12px;
+            border-radius: var(--slide-avatar-radius, 12px);
             display: block;
         }}
 
         /* --- Bespoke Product UI Cards (telli Booklet Aesthetic) --- */
         .ed-product-card {{
-            background: #FFFFFF;
-            border-radius: 22px;
-            padding: 32px;
-            border: 1px solid rgba(37, 37, 37, 0.06);
+            background: var(--brand-surface, #FFFFFF);
+            border-radius: var(--slide-frosted-radius, 22px);
+            padding: 34px;
+            border: var(--slide-card-border, 1px solid rgba(37, 37, 37, 0.04));
+            box-shadow: var(--slide-card-shadow, 0 10px 30px rgba(37, 37, 37, 0.055));
             display: flex;
             flex-direction: column;
             gap: 20px;
@@ -1636,7 +1689,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             flex: 1;
             background: var(--brand-background, #FCFAF5);
             border: 1px solid rgba(37, 37, 37, 0.08);
-            border-radius: 16px;
+            border-radius: var(--slide-logo-tile-radius, 16px);
             padding: 18px 20px;
         }}
         .ed-ui-kicker-row {{
@@ -1684,7 +1737,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-ui-quote-bubble {{
             background: var(--brand-canvas, #F1EFE9);
-            border-radius: 16px;
+            border-radius: var(--slide-logo-tile-radius, 16px);
             padding: 20px 24px;
         }}
         .ed-ui-micro {{
@@ -1697,7 +1750,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-ui-quote-bubble p {{
             font-family: var(--brand-font-editorial);
-            font-size: 19px;
+            font-size: 20px;
             line-height: 1.38;
             color: var(--brand-text-primary);
         }}
@@ -1738,9 +1791,10 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             gap: 18px;
         }}
         .ed-duo-card {{
-            background: #FFFFFF;
-            border-radius: 20px;
-            border: 1px solid rgba(37, 37, 37, 0.06);
+            background: var(--brand-surface, #FFFFFF);
+            border-radius: var(--slide-card-radius, 18px);
+            border: var(--slide-card-border, 1px solid rgba(37, 37, 37, 0.04));
+            box-shadow: var(--slide-card-shadow, 0 10px 30px rgba(37, 37, 37, 0.055));
             overflow: hidden;
             display: grid;
             grid-template-columns: 168px 1fr;
@@ -1774,14 +1828,14 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             justify-content: center;
         }}
         .ed-duo-body-col p {{
-            font-size: 14.5px;
+            font-size: 15px;
             line-height: 1.48;
-            color: #3D3B37;
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-micro-tag {{
             display: inline-block;
             align-self: flex-start;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 600;
             color: var(--brand-text-primary);
             background: var(--brand-canvas, #F1EFE9);
@@ -1861,133 +1915,138 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             position: absolute;
             top: -90px;
             right: -60px;
-            opacity: 0.065;
+            opacity: var(--slide-watermark-opacity, 0.065);
             pointer-events: none;
             z-index: 1;
         }}
         .ed-dark-header {{
-            margin-bottom: 42px;
+            margin-bottom: var(--slide-dark-header-mb, 42px);
         }}
         .ed-dark-grid {{
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 36px;
+            gap: var(--slide-dark-grid-gap, 34px);
             margin-bottom: auto;
         }}
         .ed-dark-grid.cols-3 {{
             grid-template-columns: repeat(3, 1fr);
         }}
         .ed-dark-pillar {{
-            border-top: 1px solid rgba(252, 250, 245, 0.18);
-            padding-top: 20px;
+            border-top: var(--slide-dark-hairline, 1px solid rgba(252, 250, 245, 0.16));
+            padding-top: var(--slide-dark-pillar-pt, 20px);
         }}
         .ed-dark-num {{
             font-family: var(--brand-font-heading);
-            font-size: 15px;
+            font-size: var(--slide-pillar-num-size, 21px);
             font-weight: 600;
-            color: #82B1FF;
-            margin-bottom: 16px;
+            color: var(--slide-dark-accent-ink, #A9C6FF);
+            margin-bottom: var(--slide-dark-num-mb, 14px);
             font-variant-numeric: tabular-nums;
         }}
         .ed-dark-pillar-title {{
             font-family: var(--brand-font-heading);
-            font-size: 24px;
-            font-weight: 500;
-            line-height: 1.2;
+            font-size: var(--slide-pillar-title-size, 30px);
+            font-weight: var(--slide-card-title-weight, 500);
+            line-height: 1.15;
             letter-spacing: -0.015em;
             color: #FFFFFF;
-            margin-bottom: 14px;
+            margin-bottom: var(--slide-dark-title-mb, 14px);
         }}
         .ed-dark-pillar-body {{
-            font-size: 15.5px;
-            line-height: 1.54;
-            color: rgba(252, 250, 245, 0.72);
+            font-size: var(--slide-pillar-body-size, 19.5px);
+            line-height: 1.44;
+            color: rgba(252, 250, 245, 0.78);
         }}
         .ed-trust-bar {{
             display: flex;
-            gap: 72px;
-            padding-top: 28px;
+            gap: var(--slide-trust-bar-gap, 76px);
+            padding-top: var(--slide-trust-bar-pt, 24px);
             align-items: flex-end;
         }}
         .ed-trust-label {{
-            font-size: 12px;
+            font-size: var(--slide-trust-label-size, 16px);
             font-weight: 600;
-            letter-spacing: 0.09em;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            color: rgba(252, 250, 245, 0.45);
+            color: rgba(252, 250, 245, 0.50);
             margin-bottom: 12px;
         }}
         .ed-trust-items {{
             display: flex;
-            gap: 28px;
+            gap: var(--slide-trust-items-gap, 28px);
             align-items: center;
             flex-wrap: wrap;
         }}
         .ed-trust-wordmark {{
             font-family: var(--brand-font-editorial);
-            font-size: 20px;
+            font-size: var(--slide-trust-wordmark-size, 22px);
             font-weight: 500;
-            color: rgba(252, 250, 245, 0.85);
+            color: rgba(252, 250, 245, 0.88);
             letter-spacing: -0.01em;
         }}
 
         /* --- Slide 4: Social Proof + Big Metrics --- */
+        .ed-proof-header {{
+            margin-bottom: 0;
+        }}
         .ed-proof-header .ed-headline {{
-            font-size: 40px;
-            line-height: 1.18;
-            max-width: 1020px;
+            font-size: var(--slide-headline-proof-size, 48px);
+            line-height: var(--slide-headline-proof-lh, 1.14);
+            max-width: 1120px;
         }}
         .ed-logo-grid {{
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 18px;
-            margin: 18px 0 auto;
+            grid-template-columns: repeat(var(--slide-proof-cols, 4), 1fr);
+            gap: var(--slide-proof-grid-gap, 24px);
+            margin-top: var(--slide-proof-grid-mt, 72px);
+            margin-bottom: auto;
         }}
         .ed-logo-tile {{
-            background: #FFFFFF;
-            border-radius: 16px;
-            height: 118px;
+            background: var(--brand-surface, #FFFFFF);
+            border-radius: var(--slide-logo-tile-radius, 16px);
+            height: var(--slide-proof-tile-h, 110px);
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid rgba(37, 37, 37, 0.055);
+            border: var(--slide-card-border, 1px solid rgba(37, 37, 37, 0.04));
+            box-shadow: var(--slide-logo-tile-shadow, 0 8px 24px rgba(37, 37, 37, 0.05));
             padding: 16px;
         }}
         .ed-big-stats-row {{
             display: flex;
-            gap: 64px;
+            gap: var(--slide-proof-stats-gap, 72px);
             align-items: baseline;
-            padding-top: 34px;
+            padding-top: var(--slide-proof-stats-pt, 44px);
         }}
         .ed-big-stat {{
             display: flex;
             align-items: baseline;
-            gap: 14px;
+            gap: 16px;
         }}
         .ed-big-stat-val {{
             font-family: var(--brand-font-heading);
-            font-size: 56px;
-            font-weight: 500;
+            font-size: var(--slide-stat-hero-size, 66px);
+            font-weight: var(--slide-stat-weight, 500);
             letter-spacing: -0.03em;
             color: var(--brand-text-primary);
             font-variant-numeric: tabular-nums;
             line-height: 1;
         }}
         .ed-big-stat-label {{
-            font-size: 16.5px;
-            color: var(--brand-text-secondary);
+            font-size: var(--slide-stat-label-size, 19px);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
         }}
 
         /* --- Slide 5 & 9: 3-Column Floating Pillar Cards --- */
         .ed-3col-grid {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 24px;
-            flex: 1;
+            gap: var(--slide-3col-gap, 28px);
+            height: var(--slide-3col-card-h, 308px);
             align-items: stretch;
         }}
         .ed-pillar-card {{
-            padding: 32px 30px;
+            padding: var(--slide-3col-card-padding, 36px 34px);
             display: flex;
             flex-direction: column;
         }}
@@ -1995,12 +2054,12 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             display: flex;
             align-items: center;
             gap: 14px;
-            margin-bottom: 22px;
+            margin-bottom: var(--slide-3col-head-mb, 24px);
         }}
         .ed-icon-badge {{
-            width: 42px;
-            height: 42px;
-            border-radius: 11px;
+            width: var(--slide-3col-badge-size, 42px);
+            height: var(--slide-3col-badge-size, 42px);
+            border-radius: var(--slide-badge-radius, 11px);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -2008,109 +2067,114 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-pillar-title {{
             font-family: var(--brand-font-heading);
-            font-size: 25px;
-            font-weight: 500;
+            font-size: var(--slide-card-title-size, 28px);
+            font-weight: var(--slide-card-title-weight, 500);
             letter-spacing: -0.02em;
             color: var(--brand-text-primary);
         }}
         .ed-card-meta {{
-            font-size: 12px;
+            font-size: var(--slide-card-meta-size, 16px);
             font-weight: 600;
             letter-spacing: 0.08em;
             text-transform: uppercase;
-            color: var(--brand-text-secondary);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
             margin: -8px 0 18px;
         }}
         .ed-sq-list {{
             list-style: none;
             display: flex;
             flex-direction: column;
-            gap: 15px;
+            gap: var(--slide-3col-bullet-gap, 16px);
         }}
         .ed-sq-list li {{
             position: relative;
-            padding-left: 20px;
-            font-size: 17px;
-            line-height: 1.48;
-            color: #343330;
+            padding-left: 22px;
+            font-size: var(--slide-card-body-size, 20px);
+            line-height: var(--slide-card-body-lh, 1.46);
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-sq-list li::before {{
-            content: "▪";
+            content: "";
             position: absolute;
             left: 0;
-            top: 0;
-            color: var(--brand-text-primary);
-            font-size: 13px;
+            top: 0.54em;
+            width: var(--slide-bullet-size, 7px);
+            height: var(--slide-bullet-size, 7px);
+            background: var(--brand-text-primary);
+            border-radius: 1px;
+        }}
+        .ed-sq-lg {{
+            gap: var(--slide-contrast-bullet-gap, 18px);
         }}
         .ed-sq-lg li {{
-            font-size: 18px;
-            line-height: 1.5;
-            gap: 18px;
+            font-size: var(--slide-card-body-size, 20px);
+            line-height: 1.42;
+            color: var(--brand-text-primary);
         }}
         .ed-sq-muted li {{
-            color: var(--brand-text-secondary);
+            color: var(--slide-body-ink, var(--brand-text-secondary));
         }}
         .ed-sq-muted li::before {{
-            color: #A09C94;
+            background: #A09C94;
         }}
         .ed-card-prose {{
-            font-size: 17px;
-            line-height: 1.54;
-            color: #343330;
+            font-size: var(--slide-card-body-size, 20px);
+            line-height: var(--slide-card-body-lh, 1.46);
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-card-serif-foot {{
             margin-top: auto;
-            padding-top: 24px;
+            padding-top: 20px;
             font-family: var(--brand-font-editorial);
-            font-size: 19px;
-            line-height: 1.38;
+            font-size: 21px;
+            line-height: 1.36;
             color: var(--brand-text-primary);
         }}
         .ed-foot-strip {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 24px;
-            margin-top: 24px;
+            gap: var(--slide-3col-gap, 28px);
+            margin-top: var(--slide-3col-foot-mt, 22px);
         }}
         .ed-foot-col {{
-            border-top: 1px solid rgba(37, 37, 37, 0.14);
-            padding-top: 14px;
+            border-top: var(--slide-3col-foot-border, none);
+            padding-top: var(--slide-3col-foot-pt, 8px);
         }}
         .ed-foot-col h4 {{
             font-family: var(--brand-font-heading);
-            font-size: 17px;
-            font-weight: 600;
+            font-size: var(--slide-foot-title-size, 22px);
+            font-weight: var(--slide-card-title-weight, 500);
             color: var(--brand-text-primary);
             margin-bottom: 6px;
         }}
         .ed-foot-col p {{
-            font-size: 14.5px;
-            line-height: 1.46;
-            color: var(--brand-text-secondary);
+            font-size: var(--slide-foot-body-size, 18px);
+            line-height: 1.42;
+            color: var(--slide-body-ink, var(--brand-text-secondary));
         }}
 
         /* --- Slide 6: Elevated vs Recessed Two-Column Contrast --- */
         .ed-contrast-grid {{
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 26px;
-            flex: 1;
+            gap: var(--slide-contrast-gap, 24px);
+            height: var(--slide-contrast-card-h, 384px);
             align-items: stretch;
         }}
         .ed-contrast-left, .ed-contrast-right {{
-            padding: 38px 42px;
+            padding: var(--slide-contrast-card-padding, 36px 40px);
         }}
         .ed-recessed-card {{
-            border-radius: var(--brand-border-radius, 18px);
-            border: 1px solid rgba(37, 37, 37, 0.14);
-            background: rgba(37, 37, 37, 0.015);
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
+            border: var(--slide-recessed-border, 1px solid rgba(37, 37, 37, 0.14));
+            background: var(--slide-recessed-bg, rgba(37, 37, 37, 0.015));
         }}
         .ed-contrast-eyebrow {{
-            font-size: 13px;
+            font-size: var(--slide-card-eyebrow-size, 18px);
             font-weight: 700;
-            letter-spacing: 0.09em;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            margin-bottom: 24px;
+            margin-bottom: var(--slide-contrast-eyebrow-mb, 20px);
         }}
         .ed-metric-card {{
             padding: 32px;
@@ -2121,7 +2185,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         .ed-card-big-num {{
             font-family: var(--brand-font-heading);
             font-size: 40px;
-            font-weight: 500;
+            font-weight: 600;
             letter-spacing: -0.025em;
             color: var(--brand-primary);
             font-variant-numeric: tabular-nums;
@@ -2130,56 +2194,67 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         /* --- Slide 7: Stacked KPI Cards + Dark Anchor Card --- */
         .ed-kpi-split-grid {{
             display: grid;
-            grid-template-columns: 1.15fr 0.85fr;
-            gap: 28px;
-            flex: 1;
+            grid-template-columns: var(--slide-kpi-cols, 1.39fr 1fr);
+            gap: var(--slide-kpi-gap, 36px);
+            height: var(--slide-kpi-total-h, 388px);
             align-items: stretch;
         }}
         .ed-kpi-left-col {{
             display: flex;
             flex-direction: column;
-            gap: 22px;
+            gap: var(--slide-kpi-stack-gap, 22px);
         }}
         .ed-kpi-card {{
             flex: 1;
-            padding: 32px 38px;
+            padding: var(--slide-kpi-card-padding, 26px 36px);
             display: flex;
             flex-direction: column;
             justify-content: center;
         }}
+        .ed-kpi-card .ed-eyebrow {{
+            font-size: var(--slide-card-eyebrow-size, 18px);
+            margin-bottom: 8px;
+        }}
         .ed-kpi-hero {{
             font-family: var(--brand-font-heading);
-            font-size: 68px;
-            font-weight: 500;
+            font-size: var(--slide-kpi-hero-size, 90px);
+            font-weight: var(--slide-stat-weight, 500);
             letter-spacing: -0.03em;
-            line-height: 1.05;
+            line-height: 1.0;
             color: var(--brand-text-primary);
             font-variant-numeric: tabular-nums;
         }}
+        .ed-kpi-card:has(.ed-kpi-sub) .ed-kpi-hero {{
+            font-size: calc(var(--slide-kpi-hero-size, 90px) * 0.84);
+        }}
         .ed-kpi-secondary {{
             font-family: var(--brand-font-heading);
-            font-size: 46px;
-            font-weight: 500;
+            font-size: var(--slide-kpi-secondary-size, 46px);
+            font-weight: var(--slide-stat-weight, 500);
             letter-spacing: -0.025em;
-            line-height: 1.1;
+            line-height: 1.08;
             color: var(--brand-text-primary);
             font-variant-numeric: tabular-nums;
         }}
         .ed-kpi-sub {{
-            font-size: 16px;
-            color: var(--brand-text-secondary);
-            margin-top: 10px;
+            font-size: var(--slide-kpi-sub-size, 17px);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
+            margin-top: 8px;
         }}
         .ed-dark-anchor-card {{
             background: var(--brand-ink-dark, #252525);
             color: #FFFFFF;
-            border-radius: var(--brand-border-radius, 18px);
-            padding: 34px 36px;
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
+            padding: var(--slide-kpi-dark-padding, 34px 36px);
             display: flex;
             flex-direction: column;
         }}
+        .ed-dark-anchor-card .ed-eyebrow {{
+            font-size: var(--slide-card-eyebrow-size, 18px);
+            margin-bottom: 10px;
+        }}
         .ed-dark-kv-list {{
-            margin-top: 12px;
+            margin-top: 6px;
             display: flex;
             flex-direction: column;
             flex: 1;
@@ -2190,30 +2265,31 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             justify-content: space-between;
             align-items: baseline;
             gap: 16px;
-            padding: 16px 0;
-            border-top: 1px solid rgba(252, 250, 245, 0.14);
+            padding: var(--slide-kpi-kv-py, 13px) 0;
+            border-top: var(--slide-dark-hairline, 1px solid rgba(252, 250, 245, 0.16));
         }}
         .ed-dark-kv-key {{
-            font-size: 18px;
+            font-size: var(--slide-kv-key-size, 22px);
             font-weight: 500;
             color: #FFFFFF;
         }}
         .ed-dark-kv-val {{
-            font-size: 15px;
-            color: rgba(252, 250, 245, 0.62);
+            font-size: var(--slide-kv-val-size, 16.5px);
+            color: rgba(252, 250, 245, 0.66);
             text-align: right;
+            white-space: nowrap;
         }}
 
         /* --- Slide 8: 4-Step Process Timeline --- */
         .ed-4col-grid {{
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            flex: 1;
+            gap: var(--slide-timeline-gap, 20px);
+            height: var(--slide-timeline-card-h, 348px);
             align-items: stretch;
         }}
         .ed-step-card {{
-            padding: 30px 26px;
+            padding: var(--slide-timeline-card-padding, 30px 28px);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -2221,109 +2297,124 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         .ed-step-dark {{
             background: var(--brand-ink-dark, #252525);
             color: #FFFFFF;
-            border-radius: var(--brand-border-radius, 18px);
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
         }}
         .ed-step-num {{
             font-family: var(--brand-font-heading);
-            font-size: 38px;
-            font-weight: 500;
+            font-size: var(--slide-step-num-size, 46px);
+            font-weight: var(--slide-stat-weight, 500);
             line-height: 1;
             color: var(--brand-primary);
-            margin-bottom: 18px;
+            margin-bottom: var(--slide-timeline-num-mb, 16px);
             font-variant-numeric: tabular-nums;
         }}
         .ed-step-dark .ed-step-num {{
-            color: #82B1FF;
+            color: var(--slide-dark-accent-ink, #A9C6FF);
         }}
         .ed-step-title {{
             font-family: var(--brand-font-heading);
-            font-size: 22px;
-            font-weight: 500;
-            line-height: 1.22;
+            font-size: var(--slide-step-title-size, 26px);
+            font-weight: var(--slide-card-title-weight, 500);
+            line-height: 1.18;
             letter-spacing: -0.015em;
             margin-bottom: 10px;
         }}
         .ed-step-meta {{
-            font-size: 11.5px;
+            font-size: var(--slide-card-meta-size, 16px);
             font-weight: 600;
-            letter-spacing: 0.08em;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
-            color: var(--brand-text-secondary);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
         }}
         .ed-step-dark .ed-step-meta {{
-            color: rgba(252, 250, 245, 0.56);
+            color: rgba(252, 250, 245, 0.58);
         }}
         .ed-step-body {{
-            font-size: 15.5px;
-            line-height: 1.5;
-            color: #3D3B37;
-            margin-top: 24px;
+            font-size: var(--slide-step-body-size, 19.5px);
+            line-height: 1.44;
+            color: var(--slide-body-ink, #3D3D3D);
+            margin-top: var(--slide-timeline-body-mt, 28px);
         }}
         .ed-step-dark .ed-step-body {{
-            color: rgba(252, 250, 245, 0.78);
+            color: rgba(252, 250, 245, 0.82);
         }}
         .ed-timeline-foot {{
-            margin-top: 22px;
+            margin-top: var(--slide-timeline-foot-mt, 24px);
             display: flex;
             gap: 12px;
-            align-items: baseline;
-            font-size: 15.5px;
-            color: #3D3B37;
+            align-items: center;
+            font-size: var(--slide-timeline-foot-size, 19px);
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-sq-bullet {{
-            color: var(--brand-text-primary);
-            font-size: 12px;
+            display: inline-block;
+            width: var(--slide-bullet-size, 7px);
+            height: var(--slide-bullet-size, 7px);
+            background: var(--brand-text-primary);
+            border-radius: 1px;
+            flex: none;
         }}
 
         /* --- Slide 10: Minimal Hairline Editorial Table --- */
         .ed-table {{
             width: 100%;
             border-collapse: collapse;
-            margin-top: 12px;
+            margin-top: 0;
+        }}
+        .ed-th-col1 {{
+            width: var(--slide-table-col1-w, 22%);
+        }}
+        .ed-th-col2 {{
+            width: var(--slide-table-col2-w, 36%);
+        }}
+        .ed-th-col3 {{
+            width: var(--slide-table-col3-w, 42%);
         }}
         .ed-table th {{
             text-align: left;
             font-family: var(--brand-font-heading);
-            font-size: 12.5px;
+            font-size: var(--slide-table-header-size, 18px);
             font-weight: 600;
-            letter-spacing: 0.09em;
+            letter-spacing: 0.07em;
             text-transform: uppercase;
-            color: var(--brand-text-secondary);
-            padding: 0 18px 14px 0;
-            border-bottom: 1.5px solid rgba(37, 37, 37, 0.24);
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
+            padding: 0 var(--slide-table-td-pr, 24px) var(--slide-table-th-pb, 16px) 0;
+            border-bottom: var(--slide-table-header-border, 1px solid rgba(37, 37, 37, 0.18));
         }}
         .ed-table td {{
-            padding: 18px 22px 18px 0;
-            border-bottom: 1px solid rgba(37, 37, 37, 0.13);
+            padding: var(--slide-table-td-py, 20px) var(--slide-table-td-pr, 24px) var(--slide-table-td-py, 20px) 0;
+            border-bottom: var(--slide-table-row-border, 1px solid rgba(37, 37, 37, 0.11));
             vertical-align: top;
-            line-height: 1.44;
+            line-height: 1.40;
+        }}
+        .ed-table tbody tr:last-child td {{
+            border-bottom: none;
         }}
         .ed-tbl-dim {{
             font-family: var(--brand-font-heading);
-            font-size: 20px;
-            font-weight: 500;
+            font-size: var(--slide-table-dim-size, 23px);
+            font-weight: var(--slide-card-title-weight, 500);
             color: var(--brand-text-primary);
             letter-spacing: -0.015em;
         }}
         .ed-tbl-mid {{
-            font-size: 16.5px;
-            color: #343330;
+            font-size: var(--slide-table-cell-size, 19.5px);
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-tbl-right {{
-            font-size: 16.5px;
-            color: #343330;
+            font-size: var(--slide-table-cell-size, 19.5px);
+            color: var(--slide-body-ink, #3D3D3D);
         }}
 
         /* --- Slide 11: 3x2 Principles Bento Grid --- */
         .ed-bento-grid {{
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: repeat(2, 1fr);
-            gap: 20px;
-            flex: 1;
+            grid-template-columns: repeat(var(--slide-bento-cols, 3), 1fr);
+            grid-template-rows: repeat(var(--slide-bento-rows, 2), var(--slide-bento-tile-h, 200px));
+            gap: var(--slide-bento-gap, 22px);
         }}
         .ed-bento-card {{
-            padding: 30px 32px;
+            padding: var(--slide-bento-card-padding, 28px 30px);
             display: flex;
             flex-direction: column;
             justify-content: flex-start;
@@ -2331,35 +2422,35 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         .ed-bento-dark {{
             background: var(--brand-ink-dark, #252525);
             color: #FFFFFF;
-            border-radius: var(--brand-border-radius, 18px);
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
         }}
         .ed-bento-title {{
             font-family: var(--brand-font-heading);
-            font-size: 23px;
-            font-weight: 500;
+            font-size: var(--slide-bento-title-size, 26px);
+            font-weight: var(--slide-card-title-weight, 500);
             letter-spacing: -0.015em;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }}
         .ed-bento-motto {{
             font-family: var(--brand-font-editorial);
-            font-size: 19px;
-            line-height: 1.3;
+            font-size: var(--slide-bento-motto-size, 20px);
+            line-height: 1.24;
             color: var(--brand-primary);
-            margin-bottom: 14px;
+            margin-bottom: 8px;
         }}
         .ed-bento-dark .ed-bento-motto {{
-            color: #93B8FF;
+            color: var(--slide-dark-accent-ink, #A9C6FF);
         }}
         .ed-bento-body {{
-            font-size: 15.5px;
-            line-height: 1.48;
-            color: #3D3B37;
+            font-size: var(--slide-bento-body-size, 17.5px);
+            line-height: 1.38;
+            color: var(--slide-body-ink, #3D3D3D);
         }}
         .ed-bento-dark .ed-bento-body {{
-            color: rgba(252, 250, 245, 0.78);
+            color: rgba(252, 250, 245, 0.82);
         }}
         .ed-bento-media-tile {{
-            border-radius: var(--brand-border-radius, 18px);
+            border-radius: var(--slide-card-radius, var(--brand-border-radius, 18px));
             overflow: hidden;
             position: relative;
             background: var(--brand-ink-dark, #252525);
@@ -2383,19 +2474,19 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         .ed-quote-display {{
             font-family: var(--brand-font-editorial);
-            font-size: 46px;
+            font-size: var(--slide-headline-serif-size, 48px);
             line-height: 1.24;
             color: var(--brand-text-primary);
             margin-bottom: 24px;
         }}
         .ed-quote-attr strong {{
             display: block;
-            font-size: 19px;
+            font-size: 20px;
             font-weight: 600;
         }}
         .ed-quote-attr span {{
-            font-size: 15.5px;
-            color: var(--brand-text-secondary);
+            font-size: 17px;
+            color: var(--slide-eyebrow-ink, var(--brand-text-secondary));
         }}
 
         /* --- Slide 13: Closing Full-Bleed Art + Frosted Glass Card --- */
@@ -2427,54 +2518,54 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             z-index: 2;
             width: 100%;
             height: 100%;
-            padding: 120px 72px 62px;
+            padding: var(--slide-closing-padding, 197px 72px 66px);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
         }}
         .ed-frosted-card {{
-            max-width: 590px;
-            background: rgba(252, 250, 245, 0.78);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border-radius: 22px;
-            padding: 46px 50px;
-            border: 1px solid rgba(255, 255, 255, 0.45);
+            max-width: var(--slide-closing-card-max-w, 584px);
+            background: var(--slide-frosted-bg, rgba(252, 250, 245, 0.78));
+            backdrop-filter: blur(var(--slide-frosted-blur, 18px));
+            -webkit-backdrop-filter: blur(var(--slide-frosted-blur, 18px));
+            border-radius: var(--slide-frosted-radius, 22px);
+            padding: var(--slide-closing-card-padding, 42px 46px);
+            border: var(--slide-frosted-border, 1px solid rgba(255, 255, 255, 0.45));
         }}
         .ed-closing-headline {{
             font-family: var(--brand-font-editorial);
-            font-size: 44px;
+            font-size: var(--slide-closing-headline-size, 39px);
             font-weight: 400;
-            line-height: 1.12;
+            line-height: 1.14;
             letter-spacing: -0.015em;
             color: var(--brand-text-primary);
         }}
         .ed-closing-rule {{
             height: 1px;
-            background: rgba(37, 37, 37, 0.18);
-            margin: 28px 0 24px;
+            background: rgba(37, 37, 37, 0.16);
+            margin: var(--slide-closing-rule-margin, 24px 0 22px);
         }}
         .ed-closing-line {{
-            font-size: 16.5px;
-            line-height: 1.55;
+            font-size: var(--slide-closing-body-size, 19.5px);
+            line-height: 1.48;
             color: var(--brand-text-primary);
-            margin-bottom: 10px;
+            margin-bottom: var(--slide-closing-line-mb, 12px);
         }}
         .ed-closing-links {{
             display: flex;
-            gap: 24px;
-            margin-top: 18px;
-            font-size: 16px;
+            gap: var(--slide-closing-links-gap, 26px);
+            margin-top: var(--slide-closing-links-mt, 20px);
+            font-size: var(--slide-closing-link-size, 18px);
             font-weight: 500;
             color: var(--brand-text-primary);
         }}
         .ed-closing-links a {{
             color: var(--brand-text-primary);
             text-decoration: none;
-            border-bottom: 1px solid rgba(37, 37, 37, 0.35);
+            border-bottom: var(--slide-closing-link-border, none);
         }}
         .ed-closing-logo .editorial-logo svg {{
-            height: 44px;
+            height: var(--slide-closing-logo-height, 55px);
             filter: drop-shadow(0 2px 12px rgba(37, 37, 37, 0.36));
         }}
 
@@ -2804,7 +2895,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             display: none;
         }}
         @page {{
-            size: 1440px 810px;
+            size: {page_w}px {page_h}px;
             margin: 0;
         }}
         @media print {{
@@ -2824,21 +2915,23 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
                 break-after: page;
                 border-radius: 0 !important;
                 box-shadow: none !important;
-                width: 1440px;
-                height: 810px;
+                width: var(--slide-width, {page_w}px) !important;
+                height: var(--slide-height, {page_h}px) !important;
+                max-width: none !important;
+            }}
+            .ed-stage {{
+                transform: none !important;
+            }}
+            .ed-white-card, .ed-logo-tile, .ed-product-card, .ed-duo-card {{
+                box-shadow: 0 2px 0 rgba(37, 37, 37, 0.03) !important;
+                border: 1px solid rgba(37, 37, 37, 0.055) !important;
             }}
         }}
-        @media (max-width: 960px) {{
-            .layout-hero-split, .layout-split-feature, .card-grid,
-            .ed-split-grid, .ed-3col-grid, .ed-4col-grid, .ed-dark-grid,
-            .ed-contrast-grid, .ed-kpi-split-grid, .ed-bento-grid {{
+        @media screen and (max-width: 960px) {{
+            .swiss-deck-body .layout-hero-split,
+            .swiss-deck-body .layout-split-feature,
+            .swiss-deck-body .card-grid {{
                 grid-template-columns: 1fr;
-            }}
-            .ed-slide {{
-                aspect-ratio: auto;
-            }}
-            .ed-inner {{
-                padding: 32px;
             }}
         }}
     </style>
@@ -2854,9 +2947,19 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
 {slides_joined}
     </div>
     <script>
+        const STAGE_WIDTH = {page_w};
         let currentSlide = 0;
         const slides = Array.from(document.querySelectorAll('.slide-section'));
         const counterLabel = document.getElementById('slideCounterLabel');
+
+        function scaleEditorialSlides() {{
+            document.querySelectorAll('.ed-slide').forEach((slide) => {{
+                const w = slide.clientWidth;
+                if (w > 0) {{
+                    slide.style.setProperty('--slide-scale', String(w / STAGE_WIDTH));
+                }}
+            }});
+        }}
 
         function updateActiveSlide() {{
             slides.forEach((s, idx) => {{
@@ -2868,6 +2971,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             if (!document.body.classList.contains('presentation-mode') && slides[currentSlide]) {{
                 slides[currentSlide].scrollIntoView({{ behavior: 'smooth', block: 'center' }});
             }}
+            scaleEditorialSlides();
         }}
 
         function nextSlide() {{
@@ -2883,6 +2987,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         function togglePresentationMode() {{
             document.body.classList.toggle('presentation-mode');
             updateActiveSlide();
+            requestAnimationFrame(scaleEditorialSlides);
         }}
 
         document.addEventListener('keydown', (e) => {{
@@ -2899,6 +3004,12 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
 
         if (slides.length > 0) {{
             slides[0].classList.add('active-slide');
+        }}
+        scaleEditorialSlides();
+        window.addEventListener('resize', scaleEditorialSlides);
+        if (typeof ResizeObserver !== 'undefined') {{
+            const ro = new ResizeObserver(scaleEditorialSlides);
+            document.querySelectorAll('.ed-slide').forEach((s) => ro.observe(s));
         }}
     </script>
 </body>
