@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
-import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
+import { greeting, type ChatImageAttachment, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
 import { seedActivity, type ActivityEntry, type Artifact, type GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
@@ -48,7 +48,7 @@ export interface DashboardContextValue {
   openEditor: OpenEditor;
   stageEdit: (path: string, label: string, value: string | string[]) => void;
   openJson: () => void;
-  ask: (q: string) => void;
+  ask: (q: string, images?: ChatImageAttachment[]) => void;
   generateVisual: (prompt: string, kind?: AssetKind) => void;
   assignAsset: (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => void;
   navigate: (p: Page) => void;
@@ -464,16 +464,18 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   );
 
   const ask = useCallback(
-    async (q: string, via: "text" | "voice" = "text") => {
+    async (q: string, images?: ChatImageAttachment[], via: "text" | "voice" = "text") => {
       const trimmed = q.trim();
-      if (!trimmed || latest.current.thinking) return;
+      const cleanImages = images?.length ? images : undefined;
+      if ((!trimmed && !cleanImages) || latest.current.thinking) return;
       voiceRef.current?.stopSpeaking();
       setChatOpen(true);
       setEditing(null);
       setDraft("");
       setThinking({ status: "Connecting…", tools: [], refs: [] });
 
-      const userMsg: Message = { from: "user", text: trimmed };
+      const userMsg: Message = { from: "user", text: trimmed, ...(cleanImages ? { images: cleanImages } : {}) };
+      const userMsgIdx = latest.current.messages.length;
       const nextMessages = [...latest.current.messages, userMsg];
       setMessages(nextMessages);
 
@@ -503,6 +505,10 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         const handleEvent = (ev: ChatStreamEvent) => {
           if (ev.type === "status") {
             setThinking((t) => (t ? { ...t, status: ev.text } : { status: ev.text, tools: [], refs: [] }));
+          } else if (ev.type === "user_images") {
+            setMessages((m) =>
+              m.map((msg, idx) => (idx === userMsgIdx && msg.from === "user" ? { ...msg, images: ev.images } : msg)),
+            );
           } else if (ev.type === "tool_start") {
             setThinking((t) =>
               t ? { ...t, tools: [...t.tools, { name: ev.name, ok: true, status: "running" }] } : null,
@@ -560,7 +566,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   useEffect(() => {
     if (!voiceRef.current) return;
     voiceRef.current.onUtterance = (text) => {
-      void ask(text, "voice");
+      void ask(text, undefined, "voice");
     };
   }, [ask]);
 
@@ -729,7 +735,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               onOpenEditor={openEditor}
               onOpenArtifact={setSearchArtifact}
               onOpenSource={setSearchSourceIdx}
-              onAsk={(q) => void ask(q, "text")}
+              onAsk={(q) => void ask(q)}
             />
             {panel === "rail" && (
               <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
@@ -767,7 +773,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
             draft={draft}
             onDraft={setDraft}
-            onAsk={(q) => void ask(q, "text")}
+            onAsk={(q, images) => void ask(q, images)}
             onClear={clearChat}
             voice={voice}
             voiceOn={voiceOn}
@@ -791,7 +797,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             artifact={searchArtifact}
             brand={view}
             onClose={() => setSearchArtifact(null)}
-            onFixWithCopilot={(q) => void ask(q, "text")}
+            onFixWithCopilot={(q) => void ask(q)}
           />
         )}
         {searchSourceIdx !== null && view.onboarding.sources[searchSourceIdx] && (
@@ -801,7 +807,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             index={searchSourceIdx}
             onIndexChange={setSearchSourceIdx}
             onClose={() => setSearchSourceIdx(null)}
-            onAsk={(q) => void ask(q, "text")}
+            onAsk={(q) => void ask(q)}
           />
         )}
       </div>

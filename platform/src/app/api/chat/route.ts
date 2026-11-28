@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fileHealth } from "@/lib/brand";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
-import type { ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
+import type { ChatImageAttachment, ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
 import {
   dbAppendChatMessages,
   dbClearChatMessages,
@@ -10,12 +10,20 @@ import {
   dbLogEvent,
 } from "@/lib/db";
 import type { Artifact } from "@/lib/demo";
-import { generateWithTools, type GeminiContent } from "@/lib/llm";
+import {
+  loadStoredBrandImage,
+  MAX_REFERENCE_IMAGES,
+  parseImageDataUrl,
+  saveChatReferenceImage,
+  type ReferenceImage,
+} from "@/lib/image-gen";
+import { generateWithTools, type GeminiContent, type GeminiPart } from "@/lib/llm";
 import { findBrandRecord } from "@/lib/load-brand";
 
 export const dynamic = "force-dynamic";
 
 const MAX_TOOL_STEPS = 10;
+const MAX_INLINE_HISTORY_IMAGES = 6;
 
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
@@ -86,6 +94,7 @@ function buildSystemInstruction(
     "- When asked to edit, fill, complete, or fix brand fields (colors, fonts, tagline, mission, vision, target_audience, tone_of_voice, keywords, layout_preferences, rules, avoid list), immediately call `update_brand_field` or `manage_brand_rule` to save them to ClickHouse. Batch multiple field updates in the same turn when filling several fields.",
     "- Use canonical tokens for layout preferences when possible: `border_radius` in (`0px`, `6px`, `8px`, `12px`, `16px`), `style_archetype` in (`minimal-technical`, `bold-editorial`, `corporate-modern`, `warm-human`), and `density` in (`compact`, `balanced`, `spacious`).",
     "- When asked to fill or generate missing visual assets (`logo_light`, `logo_dark`, `favicon`, `hero_image`, or marketing `visual`), call `generate_brand_image` directly without asking first. When filling missing `hero_images`, generate 1 hero image (`kind: \"hero_image\"`) unless the user asks for more.",
+    "- When the user attaches/drops reference image(s) in chat and asks to generate a logo or visual from them, inspect the attached image(s), write a concise prompt describing how to adapt their visual motifs and structure to the brand, and call `generate_brand_image` with `reference_image_urls` (or `use_reference_images: true`). If they ask for a logo without specifying light or dark, generate `logo_light` (or both `logo_light` and `logo_dark` if requested).",
     "- Whenever the user asks about a specific artifact or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
     "- Whenever you create or update a complete HTML document, presentation, or artifact for the user, also call `save_artifact` so it is persisted in ClickHouse and viewable on the Artifacts page.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
@@ -102,17 +111,64 @@ function buildSystemInstruction(
   ].join("\n");
 }
 
-function toGeminiContents(messages: Message[]): GeminiContent[] {
+async function toGeminiContents(
+  messages: Message[],
+  resolveImage: (url: string) => Promise<ReferenceImage | null>,
+): Promise<GeminiContent[]> {
   const trimmed = messages.slice(-16);
   const firstUserIdx = trimmed.findIndex((m) => m.from === "user");
   const slice = firstUserIdx >= 0 ? trimmed.slice(firstUserIdx) : trimmed;
 
-  return slice
-    .filter((m) => m.text.trim().length > 0)
-    .map((m) => ({
-      role: m.from === "user" ? "user" : "model",
-      parts: [{ text: m.text }],
-    }));
+  // Budget inline vision images from newest to oldest so the latest user turn always gets full pixels.
+  const inlineIndices = new Set<number>();
+  let remaining = MAX_INLINE_HISTORY_IMAGES;
+  for (let i = slice.length - 1; i >= 0 && remaining > 0; i--) {
+    const m = slice[i];
+    if (m.from === "user" && m.images?.length) {
+      inlineIndices.add(i);
+      remaining -= Math.min(m.images.length, MAX_REFERENCE_IMAGES);
+    }
+  }
+
+  const out: GeminiContent[] = [];
+  for (let i = 0; i < slice.length; i++) {
+    const m = slice[i];
+    const parts: GeminiPart[] = [];
+
+    if (m.from === "user") {
+      const imgs = (m.images ?? []).slice(0, MAX_REFERENCE_IMAGES);
+      if (imgs.length > 0 && inlineIndices.has(i)) {
+        for (const img of imgs) {
+          const loaded = await resolveImage(img.url);
+          if (loaded) {
+            parts.push({ inlineData: { mimeType: loaded.mimeType, data: loaded.data.toString("base64") } });
+          }
+        }
+      }
+      if (imgs.length > 0) {
+        const list = imgs.map((img) => `"${img.label}" (${img.url})`).join(", ");
+        parts.push({ text: `[Attached reference images: ${list}]` });
+      }
+      if (m.text.trim()) {
+        parts.push({ text: m.text });
+      } else if (imgs.length > 0) {
+        parts.push({ text: "Please inspect the attached reference image(s)." });
+      }
+    } else {
+      if (m.text.trim()) {
+        parts.push({ text: m.text });
+      }
+      if (m.images?.length) {
+        const list = m.images.map((img) => `"${img.label}" (${img.url})`).join(", ");
+        parts.push({ text: `[Generated images: ${list}]` });
+      }
+    }
+
+    if (parts.length > 0) {
+      out.push({ role: m.from === "user" ? "user" : "model", parts });
+    }
+  }
+  return out;
 }
 
 export async function POST(req: Request) {
@@ -126,18 +182,107 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: `Brand "${body.brandId ?? ""}" not found` }), { status: 404 });
   }
 
-  const contents = toGeminiContents(body.messages);
+  const brandId = record.brand.brand_id;
+  const imageCache = new Map<string, ReferenceImage>();
+  let persistedLatestUserImages: ChatImageAttachment[] | null = null;
+
+  // Persist any uploaded data:image/* attachments to ClickHouse files so history & follow-ups stay lightweight.
+  const normalizedMessages: Message[] = [];
+  const latestUserIdx = body.messages.findLastIndex((m) => m.from === "user");
+
+  for (let i = 0; i < body.messages.length; i++) {
+    const m = body.messages[i];
+    if (m.from !== "user" || !Array.isArray(m.images) || m.images.length === 0) {
+      normalizedMessages.push(m);
+      continue;
+    }
+    if (i === latestUserIdx && m.images.length > MAX_REFERENCE_IMAGES) {
+      return new Response(
+        JSON.stringify({ error: `Up to ${MAX_REFERENCE_IMAGES} reference images can be attached per message.` }),
+        { status: 400 },
+      );
+    }
+
+    const savedList: ChatImageAttachment[] = [];
+    let replacedAny = false;
+    for (const rawImg of m.images.slice(0, MAX_REFERENCE_IMAGES)) {
+      const url = typeof rawImg?.url === "string" ? rawImg.url.trim() : "";
+      const label = (typeof rawImg?.label === "string" ? rawImg.label.trim() : "") || "Reference image";
+      if (!url) continue;
+
+      if (url.startsWith("data:")) {
+        const parsed = parseImageDataUrl(url);
+        if (!parsed) {
+          return new Response(
+            JSON.stringify({ error: `Invalid or oversized image "${label}" (max 8 MB; PNG, JPEG, WebP, or GIF).` }),
+            { status: 400 },
+          );
+        }
+        const storedUrl = await saveChatReferenceImage(brandId, parsed).catch(() => url);
+        const ref: ReferenceImage = { ...parsed, label, url: storedUrl };
+        imageCache.set(url, ref);
+        imageCache.set(storedUrl, ref);
+        if (storedUrl !== url) replacedAny = true;
+        savedList.push({ url: storedUrl, label, kind: "reference" });
+      } else {
+        savedList.push({ ...rawImg, url, label, kind: rawImg.kind ?? "reference" });
+      }
+    }
+
+    if (i === latestUserIdx && replacedAny) {
+      persistedLatestUserImages = savedList;
+    }
+    normalizedMessages.push({ ...m, images: savedList });
+  }
+
+  const resolveImage = async (url: string): Promise<ReferenceImage | null> => {
+    const key = url.trim();
+    if (!key) return null;
+    if (imageCache.has(key)) return imageCache.get(key) ?? null;
+    const loaded = await loadStoredBrandImage(brandId, key);
+    if (loaded) imageCache.set(key, loaded);
+    return loaded;
+  };
+
+  const contents = await toGeminiContents(normalizedMessages, resolveImage);
   if (contents.length === 0) {
     return new Response(JSON.stringify({ error: "No user message found" }), { status: 400 });
   }
 
-  const brandId = record.brand.brand_id;
   const artifacts = await dbListArtifacts(brandId).catch(() => []);
-  const latestUserText = [...body.messages].reverse().find((m) => m.from === "user")?.text ?? "";
+  const latestUserMsg = latestUserIdx >= 0 ? normalizedMessages[latestUserIdx] : undefined;
   const via = body.via === "voice" ? "voice" : "text";
 
-  if (latestUserText.trim()) {
-    await dbAppendChatMessages(brandId, [{ role: "user", text: latestUserText, via }]).catch(() => {});
+  const turnReferenceImages: ReferenceImage[] = [];
+  if (latestUserMsg?.images?.length) {
+    for (const img of latestUserMsg.images) {
+      const loaded = await resolveImage(img.url);
+      if (loaded) turnReferenceImages.push({ ...loaded, label: img.label });
+    }
+  }
+
+  let recentReferenceImages = turnReferenceImages;
+  if (recentReferenceImages.length === 0) {
+    const lastWithImages = [...normalizedMessages].reverse().find((m) => m.from === "user" && m.images?.length);
+    if (lastWithImages?.images?.length) {
+      const resolved: ReferenceImage[] = [];
+      for (const img of lastWithImages.images.slice(0, MAX_REFERENCE_IMAGES)) {
+        const loaded = await resolveImage(img.url);
+        if (loaded) resolved.push({ ...loaded, label: img.label });
+      }
+      recentReferenceImages = resolved;
+    }
+  }
+
+  if (latestUserMsg && (latestUserMsg.text.trim() || latestUserMsg.images?.length)) {
+    await dbAppendChatMessages(brandId, [
+      {
+        role: "user",
+        text: latestUserMsg.text,
+        via,
+        images: latestUserMsg.images,
+      },
+    ]).catch(() => {});
   }
 
   const encoder = new TextEncoder();
@@ -153,6 +298,9 @@ export async function POST(req: Request) {
         actions: [],
         refs: new Set<string>(),
         images: [],
+        turnReferenceImages,
+        recentReferenceImages,
+        resolveImage,
       };
 
       const toolCalls: ToolCallSummary[] = [];
@@ -162,6 +310,9 @@ export async function POST(req: Request) {
       const isVoice = via === "voice";
 
       try {
+        if (persistedLatestUserImages) {
+          emit({ type: "user_images", images: persistedLatestUserImages });
+        }
         emit({ type: "status", text: "Reading brand context…" });
 
         for (let step = 0; step < MAX_TOOL_STEPS; step++) {

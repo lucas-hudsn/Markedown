@@ -1,11 +1,84 @@
+import { ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
-import type { LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
+import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
 import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
 import { ImagePreview } from "./ImagePreview";
+
+const MAX_CHAT_IMAGES = 4;
+const MAX_RAW_FILE_BYTES = 15 * 1024 * 1024;
+const RESIZE_THRESHOLD_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_DIM = 1600;
+const SUPPORTED_IMAGE_RE = /\.(png|jpe?g|webp|gif|svg)$/i;
+const SUPPORTED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"]);
+
+function isSupportedImageFile(file: File): boolean {
+  return SUPPORTED_MIMES.has(file.type) || (!file.type && SUPPORTED_IMAGE_RE.test(file.name));
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read image")));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name || "image"}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+function rasterizeOrScale(dataUrl: string, mimeType: string, isSvg: boolean): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const natW = img.naturalWidth || (isSvg ? 1024 : 0);
+      const natH = img.naturalHeight || (isSvg ? 1024 : 0);
+      if (!natW || !natH) {
+        reject(new Error("Could not decode image dimensions."));
+        return;
+      }
+      const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(natW, natH));
+      const w = Math.max(1, Math.round(natW * scale));
+      const h = Math.max(1, Math.round(natH * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas unavailable."));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = mimeType === "image/jpeg" ? "image/jpeg" : "image/png";
+      resolve(canvas.toDataURL(outMime, outMime === "image/jpeg" ? 0.88 : undefined));
+    };
+    img.onerror = () => reject(new Error("Could not decode image."));
+    img.src = dataUrl;
+  });
+}
+
+async function fileToChatImage(file: File): Promise<ChatImageAttachment> {
+  if (!isSupportedImageFile(file)) {
+    throw new Error("Only image files (PNG, JPG, WebP, GIF, SVG) can be attached.");
+  }
+  if (file.size > MAX_RAW_FILE_BYTES) {
+    throw new Error(`"${file.name || "Image"}" is too large (max 15 MB).`);
+  }
+  const rawUrl = await readFileAsDataUrl(file);
+  const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+  const url = isSvg || file.size > RESIZE_THRESHOLD_BYTES ? await rasterizeOrScale(rawUrl, file.type, isSvg) : rawUrl;
+  return {
+    url,
+    label: file.name || "reference.png",
+    kind: "reference",
+  };
+}
+
+function hasFileTransfer(dt: DataTransfer | null): boolean {
+  if (!dt) return false;
+  return Array.from(dt.types).includes("Files");
+}
 
 const GENERAL = ["Which artifact is least on-brand?", "What’s missing from our brand file?", "Check our accent color contrast"];
 const SUGGESTIONS: Partial<Record<Page, string[]>> = {
@@ -99,7 +172,7 @@ interface Props {
   onToggleScope: (k: string) => void;
   draft: string;
   onDraft: (v: string) => void;
-  onAsk: (q: string) => void;
+  onAsk: (q: string, images?: ChatImageAttachment[]) => void;
   onClear: () => void;
   voice: VoiceState;
   voiceOn: boolean;
@@ -144,13 +217,64 @@ export function Copilot({
   overlay,
 }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const [attachments, setAttachments] = useState<ChatImageAttachment[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+
   const busy = thinking !== null;
   const hasVoice = voice.mode !== "text";
   const viewBrand = applyPending(brand, pending);
+  const canSend = !busy && (draft.trim().length > 0 || attachments.length > 0);
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [messages, thinking, voice.partial]);
+
+  const addFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+    setAttachError(null);
+
+    const remaining = MAX_CHAT_IMAGES - attachments.length;
+    if (remaining <= 0) {
+      setAttachError(`Up to ${MAX_CHAT_IMAGES} reference images per message.`);
+      return;
+    }
+
+    const errors: string[] = [];
+    const added: ChatImageAttachment[] = [];
+    for (const file of files.slice(0, remaining)) {
+      try {
+        added.push(await fileToChatImage(file));
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : "Could not attach image.");
+      }
+    }
+    if (files.length > remaining) {
+      errors.push(`Only the first ${MAX_CHAT_IMAGES} reference images were kept.`);
+    }
+    if (added.length > 0) {
+      setAttachments((prev) => [...prev, ...added].slice(0, MAX_CHAT_IMAGES));
+    }
+    if (errors.length > 0) {
+      setAttachError(errors[0]);
+    }
+  };
+
+  const removeAttachment = (idx: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
+    setAttachError(null);
+  };
+
+  const submitMessage = () => {
+    if (!canSend) return;
+    const toSend = attachments.length > 0 ? attachments : undefined;
+    setAttachments([]);
+    setAttachError(null);
+    onAsk(draft, toSend);
+  };
 
   const keys = Object.keys(scopes);
   const on = keys.filter((k) => scopes[k]).length;
@@ -164,7 +288,44 @@ export function Copilot({
         : null;
 
   return (
-    <aside className="side" data-overlay={overlay} data-screen-label="Copilot">
+    <aside
+      className="side"
+      data-overlay={overlay}
+      data-dragging={dragging}
+      data-screen-label="Copilot"
+      onDragEnter={(ev) => {
+        if (!hasFileTransfer(ev.dataTransfer)) return;
+        ev.preventDefault();
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(ev) => {
+        if (!hasFileTransfer(ev.dataTransfer)) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(ev) => {
+        if (!hasFileTransfer(ev.dataTransfer)) return;
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragging(false);
+      }}
+      onDrop={(ev) => {
+        if (!hasFileTransfer(ev.dataTransfer)) return;
+        ev.preventDefault();
+        dragDepth.current = 0;
+        setDragging(false);
+        void addFiles(ev.dataTransfer.files);
+      }}
+    >
+      {dragging && (
+        <div className="side-drop-overlay" aria-hidden="true">
+          <div className="side-drop-card">
+            <ImagePlus size={24} strokeWidth={1.75} />
+            <div className="side-drop-title">Drop image as reference</div>
+            <div className="side-drop-hint">PNG, JPG, WebP, GIF, or SVG · up to {MAX_CHAT_IMAGES} images</div>
+          </div>
+        </div>
+      )}
       <div className="side-head" style={{ alignItems: "center", padding: "14px 16px" }}>
         <div className="logo-mark logo-mark-dark">m</div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -201,9 +362,11 @@ export function Copilot({
           const attachedUrls = m.images?.length ? new Set(m.images.map((img) => img.url)) : undefined;
           return (
             <div className="msg" data-from={m.from} key={i}>
-              <div className="bubble">
-                {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
-              </div>
+              {m.text.trim().length > 0 && (
+                <div className="bubble">
+                  {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
+                </div>
+              )}
               {m.images && m.images.length > 0 && (
                 <div className="chat-img-grid">
                   {m.images.map((img, idx) => (
@@ -212,7 +375,7 @@ export function Copilot({
                       src={img.url}
                       alt={img.label}
                       caption={img.label}
-                      badge={imageStatusFor(img.url, brand)}
+                      badge={img.kind === "reference" ? "Reference" : imageStatusFor(img.url, brand)}
                       darkBg={img.kind === "logo_dark"}
                     />
                   ))}
@@ -252,11 +415,46 @@ export function Copilot({
         style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}
         onSubmit={(ev) => {
           ev.preventDefault();
-          onAsk(draft);
+          submitMessage();
         }}
       >
+        {attachError && <div className="voice-msg voice-msg-err" role="alert">{attachError}</div>}
         {voice.error && <div className="voice-msg voice-msg-err">{voice.error}</div>}
         {voiceStatus && !voice.error && <div className="voice-msg">{voiceStatus}</div>}
+        {attachments.length > 0 && (
+          <div className="attach-strip" aria-label="Attached reference images">
+            {attachments.map((img, idx) => (
+              <div className="attach-card" key={`${img.label}-${idx}`}>
+                <ImagePreview
+                  src={img.url}
+                  alt={img.label}
+                  caption={img.label}
+                  compact
+                />
+                <button
+                  type="button"
+                  className="plain attach-remove"
+                  aria-label={`Remove ${img.label}`}
+                  title="Remove image"
+                  onClick={() => removeAttachment(idx)}
+                >
+                  <X size={13} strokeWidth={2.25} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+          multiple
+          hidden
+          onChange={(ev) => {
+            if (ev.target.files) void addFiles(ev.target.files);
+            ev.target.value = "";
+          }}
+        />
         <div className="composer">
           {hasVoice && (
             <button
@@ -274,15 +472,38 @@ export function Copilot({
               <MicIcon off={!voice.micOn && !voice.speaking} />
             </button>
           )}
+          <button
+            type="button"
+            className="plain attach-btn"
+            disabled={busy || attachments.length >= MAX_CHAT_IMAGES}
+            aria-label="Attach reference image"
+            title="Attach reference image (or drag & drop)"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <ImagePlus size={16} strokeWidth={2} />
+          </button>
           <input
             className="input"
             value={draft}
             disabled={busy}
             onChange={(ev) => onDraft(ev.target.value)}
-            placeholder={voice.listening ? "Listening… or type here" : "Ask about your brand, files, or request edits…"}
+            onPaste={(ev) => {
+              const imgFiles = Array.from(ev.clipboardData.files).filter(isSupportedImageFile);
+              if (imgFiles.length > 0) {
+                ev.preventDefault();
+                void addFiles(imgFiles);
+              }
+            }}
+            placeholder={
+              attachments.length > 0
+                ? "Describe how to use this image (e.g. generate light logo)…"
+                : voice.listening
+                  ? "Listening… or type here"
+                  : "Ask about your brand, drop an image, or request edits…"
+            }
             aria-label="Message Copilot"
           />
-          <button type="submit" className="btn btn-dark" disabled={busy || !draft.trim()}>Send</button>
+          <button type="submit" className="btn btn-dark" disabled={!canSend}>Send</button>
         </div>
       </form>
     </aside>

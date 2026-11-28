@@ -13,6 +13,7 @@ export interface GeminiFunctionDeclaration {
 
 export type GeminiPart =
   | { text: string }
+  | { inlineData: { mimeType: string; data: string } }
   | { functionCall: { name: string; args?: Record<string, unknown> } }
   | { functionResponse: { name: string; response: Record<string, unknown> } };
 

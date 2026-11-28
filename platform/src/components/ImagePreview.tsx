@@ -50,7 +50,9 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }} className="ellipsis">{label}</div>
-                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>{src}</div>
+                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>
+                  {src.startsWith("data:") ? "Attached reference image" : src}
+                </div>
               </div>
               {badge && <span className="tag tag-neutral">{badge}</span>}
               <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setOpen(false)}>×</button>

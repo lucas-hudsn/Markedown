@@ -16,7 +16,7 @@ import {
 import type { ChatImageAttachment, ClientAction, PageName } from "./copilot";
 import { dbGetArtifact, dbListArtifacts, dbUpsertArtifact } from "./db";
 import type { ArtifactStatus } from "./demo";
-import { generateBrandAssetImage, type AssetKind } from "./image-gen";
+import { generateBrandAssetImage, MAX_REFERENCE_IMAGES, type AssetKind, type ReferenceImage } from "./image-gen";
 import type { GeminiFunctionDeclaration } from "./llm";
 import { loadBrandEvidenceFile, loadDesignSystemFile, saveBrand } from "./load-brand";
 import type { MasterBrand } from "./types";
@@ -30,6 +30,12 @@ export interface ToolContext {
   refs: Set<string>;
   /** Images generated during this turn (rendered directly inside the chat bubble). */
   images: ChatImageAttachment[];
+  /** Reference images attached to the latest user message in this turn. */
+  turnReferenceImages?: ReferenceImage[];
+  /** Most recent user-attached reference images from earlier in the chat. */
+  recentReferenceImages?: ReferenceImage[];
+  /** Brand-scoped resolver for stored or in-flight chat image URLs. */
+  resolveImage?: (url: string) => Promise<ReferenceImage | null>;
 }
 
 const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
@@ -238,7 +244,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "generate_brand_image",
     description:
-      "Generate an on-brand logo (logo_light, logo_dark, favicon), hero banner (hero_image -> saved to visuals.assets.hero_images), or marketing visual (visual -> saved to visuals.assets.generated_assets) using Google's Gemini image models and immediately save it to the brand's assets.",
+      "Generate an on-brand logo (logo_light, logo_dark, favicon), hero banner (hero_image -> saved to visuals.assets.hero_images), or marketing visual (visual -> saved to visuals.assets.generated_assets) using Google's Gemini image models and immediately save it to the brand's assets. Supports optional reference images attached in chat or existing brand asset URLs to guide logo/visual style and geometry.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -249,7 +255,18 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
         prompt: {
           type: "STRING",
-          description: "Visual description or optional logo style direction.",
+          description: "Visual description or logo style direction (including how to adapt any reference image).",
+        },
+        reference_image_urls: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description:
+            "Optional list of reference image URLs from the chat (e.g. '/generated/...') or brand assets to pass directly to the image model as visual references.",
+        },
+        use_reference_images: {
+          type: "BOOLEAN",
+          description:
+            "Whether to pass attached chat reference image(s) to the image model. Defaults to true when the user attached image(s) in this turn; set true on follow-up turns to reuse the most recent reference image.",
         },
       },
       required: ["kind"],
@@ -574,8 +591,33 @@ export async function executeBrandTool(
         visual: prompt ? (prompt.length > 36 ? `${prompt.slice(0, 36)}…` : prompt) : "Generated visual",
       };
       try {
-        const result = await generateBrandAssetImage({ brand: ctx.brand, prompt, kind });
+        const referenceImages: ReferenceImage[] = [];
+        const requestedUrls = Array.isArray(args.reference_image_urls)
+          ? [...new Set(args.reference_image_urls.map((u) => String(u).trim()).filter(Boolean))].slice(0, MAX_REFERENCE_IMAGES)
+          : [];
+
+        if (requestedUrls.length > 0 && ctx.resolveImage) {
+          for (const url of requestedUrls) {
+            const img = await ctx.resolveImage(url);
+            if (img) referenceImages.push(img);
+          }
+        }
+        if (referenceImages.length === 0 && args.use_reference_images !== false) {
+          if (ctx.turnReferenceImages?.length) {
+            referenceImages.push(...ctx.turnReferenceImages.slice(0, MAX_REFERENCE_IMAGES));
+          } else if (args.use_reference_images === true && ctx.recentReferenceImages?.length) {
+            referenceImages.push(...ctx.recentReferenceImages.slice(0, MAX_REFERENCE_IMAGES));
+          }
+        }
+
+        const result = await generateBrandAssetImage({
+          brand: ctx.brand,
+          prompt,
+          kind,
+          referenceImages,
+        });
         ctx.refs.add("Nano Banana");
+        if (referenceImages.length > 0) ctx.refs.add("Reference image");
         if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
           await commitField(ctx, `visuals.assets.${kind}`, result.url);
         } else if (kind === "hero_image") {
@@ -614,7 +656,13 @@ export async function executeBrandTool(
         if (visualArtifact) ctx.actions.push({ type: "artifact_saved", artifact: visualArtifact });
         ctx.images.push(image);
         ctx.actions.push({ type: "image_generated", image, prompt: prompt || labelMap[kind] });
-        return { status: "generated_and_saved", url: result.url, model: result.model, kind };
+        return {
+          status: "generated_and_saved",
+          url: result.url,
+          model: result.model,
+          kind,
+          reference_images_used: referenceImages.length,
+        };
       } catch (err) {
         return { error: err instanceof Error ? err.message : "Image generation failed" };
       }

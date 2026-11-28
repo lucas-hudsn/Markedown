@@ -9,7 +9,7 @@ export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | 
 export interface ChatImageAttachment {
   url: string;
   label: string;
-  kind?: "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
+  kind?: "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon" | "reference";
   model?: string;
 }
 
@@ -42,6 +42,7 @@ export interface Message {
 
 export type ChatStreamEvent =
   | { type: "status"; text: string }
+  | { type: "user_images"; images: ChatImageAttachment[] }
   | { type: "tool_start"; name: string }
   | { type: "tool_end"; name: string; ok: boolean; refs: string[] }
   | { type: "done"; text: string; model: string; refs: string[]; tools: ToolCallSummary[]; actions: ClientAction[]; images?: ChatImageAttachment[] }
