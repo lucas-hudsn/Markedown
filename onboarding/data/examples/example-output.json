@@ -1,6 +1,6 @@
 {
   "schema": "markedown.onboarding/v0.1",
-  "generated_at": "2026-11-28T12:32:37.375Z",
+  "generated_at": "2026-11-28T12:46:34.269Z",
   "brand": {
     "slug": "mustermann-prazisionstechnik",
     "name": "Mustermann Präzisionstechnik",
@@ -30,7 +30,7 @@
       "why": "Almost every company sends priced offers.",
       "status": "example uploaded",
       "covered_by": [
-        "f_3106ff5b1cb576cf"
+        "f_7a9156c657b700c7"
       ]
     },
     {
@@ -116,11 +116,11 @@
   ],
   "sources": [
     {
-      "id": "f_3106ff5b1cb576cf",
+      "id": "f_7a9156c657b700c7",
       "name": "example-document.pdf",
       "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694",
       "pages": 2,
-      "uploaded_at": "2026-11-28T12:32:37.351Z",
+      "uploaded_at": "2026-11-28T12:46:34.242Z",
       "labels": [
         {
           "page": 1,
@@ -205,7 +205,7 @@
         "ev_029"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:32:37.366Z"
+      "confirmed_at": "2026-11-28T12:46:34.257Z"
     },
     {
       "path": "color.accent",
@@ -375,7 +375,7 @@
         "ev_033"
       ],
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:32:37.371Z"
+      "confirmed_at": "2026-11-28T12:46:34.262Z"
     },
     {
       "path": "font.body",
@@ -475,7 +475,7 @@
       "source": "onboarding",
       "version": 1,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:32:37.366Z"
+      "confirmed_at": "2026-11-28T12:46:34.257Z"
     },
     {
       "id": "font-heading-value",
@@ -505,7 +505,7 @@
       "source": "onboarding",
       "version": 2,
       "confirmed_by": "onboarding user",
-      "confirmed_at": "2026-11-28T12:32:37.371Z"
+      "confirmed_at": "2026-11-28T12:46:34.262Z"
     }
   ],
   "exemplars": [
@@ -586,7 +586,7 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T12:32:37.366Z"
+        "at": "2026-11-28T12:46:34.257Z"
       }
     },
     {
@@ -612,14 +612,14 @@
       "answer": {
         "choice": "A",
         "via": "click",
-        "at": "2026-11-28T12:32:37.371Z"
+        "at": "2026-11-28T12:46:34.262Z"
       }
     }
   ],
   "evidence": [
     {
       "id": "ev_001",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -637,7 +637,7 @@
     },
     {
       "id": "ev_002",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -655,7 +655,7 @@
     },
     {
       "id": "ev_003",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -673,7 +673,7 @@
     },
     {
       "id": "ev_004",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -691,7 +691,7 @@
     },
     {
       "id": "ev_005",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -709,7 +709,7 @@
     },
     {
       "id": "ev_006",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -727,7 +727,7 @@
     },
     {
       "id": "ev_007",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -745,7 +745,7 @@
     },
     {
       "id": "ev_008",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -763,7 +763,7 @@
     },
     {
       "id": "ev_009",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -781,7 +781,7 @@
     },
     {
       "id": "ev_010",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -799,7 +799,7 @@
     },
     {
       "id": "ev_011",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -817,7 +817,7 @@
     },
     {
       "id": "ev_012",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -835,7 +835,7 @@
     },
     {
       "id": "ev_013",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -853,7 +853,7 @@
     },
     {
       "id": "ev_014",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -871,7 +871,7 @@
     },
     {
       "id": "ev_015",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -889,7 +889,7 @@
     },
     {
       "id": "ev_016",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -907,7 +907,7 @@
     },
     {
       "id": "ev_017",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -925,7 +925,7 @@
     },
     {
       "id": "ev_018",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -943,7 +943,7 @@
     },
     {
       "id": "ev_019",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -961,7 +961,7 @@
     },
     {
       "id": "ev_020",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -978,7 +978,7 @@
     },
     {
       "id": "ev_021",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -995,7 +995,7 @@
     },
     {
       "id": "ev_022",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1012,7 +1012,7 @@
     },
     {
       "id": "ev_023",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1029,7 +1029,7 @@
     },
     {
       "id": "ev_024",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1046,7 +1046,7 @@
     },
     {
       "id": "ev_025",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -1063,7 +1063,7 @@
     },
     {
       "id": "ev_026",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -1080,7 +1080,7 @@
     },
     {
       "id": "ev_027",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -1097,7 +1097,7 @@
     },
     {
       "id": "ev_028",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.2",
       "page": 2,
@@ -1114,7 +1114,7 @@
     },
     {
       "id": "ev_029",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1131,7 +1131,7 @@
     },
     {
       "id": "ev_030",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1148,7 +1148,7 @@
     },
     {
       "id": "ev_031",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1165,7 +1165,7 @@
     },
     {
       "id": "ev_032",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1182,7 +1182,7 @@
     },
     {
       "id": "ev_033",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1199,7 +1199,7 @@
     },
     {
       "id": "ev_034",
-      "source_ref": "f_3106ff5b1cb576cf",
+      "source_ref": "f_7a9156c657b700c7",
       "source_name": "example-document.pdf",
       "location": "p.1",
       "page": 1,
@@ -1244,31 +1244,31 @@
         "model": "qwen3.8:27b",
         "purpose": "classify sector",
         "calls": 1,
-        "ms": 3006
+        "ms": 3626
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "classify category",
         "calls": 1,
-        "ms": 1156
+        "ms": 1228
       },
       {
         "model": "qwen3.8:27b",
         "purpose": "suggest extra documents",
         "calls": 1,
-        "ms": 4002
+        "ms": 4164
       },
       {
         "model": "qwen3.5:9b",
         "purpose": "understand answer: document plan",
         "calls": 2,
-        "ms": 2964
+        "ms": 2990
       },
       {
         "model": "qwen3-vl:8b",
         "purpose": "label page",
         "calls": 2,
-        "ms": 7074
+        "ms": 11993
       }
     ]
   }

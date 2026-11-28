@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
 import { config } from "./config";
+import { writeMasterBrandFile } from "./master-brand";
 import { measurePdf } from "./measure";
 import { sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
@@ -27,6 +28,12 @@ function finish(session: Session, say: string[]): EngineResult {
   return { session, say: lines };
 }
 
+/** Save the session and, if MASTER_BRAND_PATH is set, the team's master_brand.json. */
+async function persist(session: Session) {
+  await saveSession(session);
+  await writeMasterBrandFile(session).catch((err) => console.error("[engine] could not write master_brand.json:", err));
+}
+
 function heard(session: Session, text: string, via: Via) {
   session.transcript.push({ who: "user", text, at: now(), via });
 }
@@ -39,7 +46,7 @@ export async function start(): Promise<EngineResult> {
     "Hi, I'm your Markedown guide. I'll get your brand in with a few questions and a few of your files.",
     "First: what is your company called?",
   ]);
-  await saveSession(session);
+  await persist(session);
   return result;
 }
 
@@ -78,7 +85,7 @@ export async function setCompany(
     );
     console.error("[engine] setCompany failed:", err);
   }
-  await saveSession(session);
+  await persist(session);
   return finish(session, say);
 }
 
@@ -118,7 +125,7 @@ export async function updatePlan(
       say.push(uploadPitch(session));
     }
   }
-  await saveSession(session);
+  await persist(session);
   return finish(session, say);
 }
 
@@ -223,7 +230,7 @@ export async function ingest(session: Session, input: { name: string; data: Uint
     session.step = "upload";
     say.push(`Everything I measured agrees, so there is nothing to ask. Add another file, or say "finish".`);
   }
-  await saveSession(session);
+  await persist(session);
   return finish(session, say);
 }
 
@@ -351,7 +358,7 @@ export async function answer(
   const next = session.questions.find((x) => x.status === "open");
   if (next) say.push(next.spoken);
   else say.push(wrapUp(session));
-  await saveSession(session);
+  await persist(session);
   return finish(session, say);
 }
 
@@ -385,7 +392,7 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
     return await hearUpload(session, said);
   } catch (err) {
     console.error("[engine] hear failed:", err);
-    await saveSession(session);
+    await persist(session);
     return finish(session, ["Sorry, I couldn't reach the local model that understands answers. You can use the buttons on the page instead."]);
   }
 }
@@ -462,7 +469,7 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
   const say: string[] = [];
   if (r.intent === "unclear" && !added.length && !removed.length) {
     say.push(`Sorry, I didn't catch that. Tell me which documents to add or drop, or say "that's all".`);
-    await saveSession(session);
+    await persist(session);
     return finish(session, say);
   }
   const ack = [added.length ? `Added ${list(added)}.` : "", removed.length ? `Removed ${list(removed)}.` : ""].filter(Boolean).join(" ");
@@ -472,13 +479,13 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
     // One more round: the next two candidates, then we move on.
     more.forEach((p) => (p.asked = true));
     say.push(`${ack || "OK."} What about ${more.map((p) => article(p.label)).join(" or ")}? Or is that everything?`);
-    await saveSession(session);
+    await persist(session);
     return finish(session, say);
   }
   session.plan_confirmed = true;
   session.step = "upload";
   say.push([ack, uploadPitch(session)].filter(Boolean).join(" "));
-  await saveSession(session);
+  await persist(session);
   return finish(session, say);
 }
 
@@ -504,7 +511,7 @@ async function hearDecision(session: Session, said: string, via: Via): Promise<E
     choice = picked === "A" || picked === "B" || picked === "both" || picked === "neither" ? picked : null;
   }
   if (!choice) {
-    await saveSession(session);
+    await persist(session);
     return finish(session, [`I didn't catch which one. Say "A", "B", "both" or "neither".`]);
   }
   return answer(session, q.id, choice, via, said);
@@ -530,10 +537,10 @@ async function hearUpload(session: Session, said: string): Promise<EngineResult>
       return finish(session, ["I need at least one file to measure. If you have nothing at hand, say “example”."]);
     }
     const say = [wrapUp(session)];
-    await saveSession(session);
+    await persist(session);
     return finish(session, say);
   }
-  await saveSession(session);
+  await persist(session);
   return finish(session, [
     session.step === "done"
       ? "Your brand file is ready on the page. You can still drop in more files and I'll check them against what we settled."

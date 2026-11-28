@@ -357,16 +357,20 @@ const STATUS_TEXT: Record<Token["status"], string> = {
   accident: "stray, kept as evidence",
 };
 
-export function ResultCard({ session }: { session: Session }) {
+const EXPORTS = {
+  master: { route: "/api/master-brand", label: "master_brand.json" },
+  full: { route: "/api/profile", label: "full brand file" },
+} as const;
+
+export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
   const [json, setJson] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
-  const show = async () => {
-    if (!open) {
-      const res = await fetch(`/api/profile?sessionId=${session.id}`);
-      setJson(await res.text());
-    }
-    setOpen(!open);
+  const show = async (which: keyof typeof EXPORTS) => {
+    if (open === which) return setOpen(null);
+    const res = await fetch(`${EXPORTS[which].route}?sessionId=${session.id}`);
+    setJson(await res.text());
+    setOpen(which);
   };
   return (
     <Card
@@ -416,16 +420,41 @@ export function ResultCard({ session }: { session: Session }) {
         </p>
       )}
 
-      <div className="row">
-        <a className="button primary" href={`/api/profile?sessionId=${session.id}&download=1`}>
-          Download brand file (JSON)
-        </a>
-        <button onClick={show}>{open ? "Hide JSON" : "Show JSON"}</button>
-        <span className="hint inline">
-          {session.evidence.length} evidence rows · {session.tokens.length} tokens · {session.rules.length} rules
-        </span>
+      <div className="exports">
+        <div className="export">
+          <h3>
+            master_brand.json <em>team contract</em>
+          </h3>
+          <p>What the generation engine and the dashboard read: name, colours, typefaces and the rules you confirmed. Values onboarding has not found stay empty.</p>
+          <div className="row">
+            <a className="button primary" href={`/api/master-brand?sessionId=${session.id}&download=1`}>
+              Download
+            </a>
+            <button onClick={() => show("master")}>{open === "master" ? "Hide" : "Show"}</button>
+          </div>
+          {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
+        </div>
+        <div className="export">
+          <h3>
+            Full brand file <em>evidence and rules</em>
+          </h3>
+          <p>
+            Everything behind it: {session.evidence.length} evidence rows, {session.tokens.length} tokens with their scores, {session.rules.length} rules, every
+            question and answer.
+          </p>
+          <div className="row">
+            <a className="button" href={`/api/profile?sessionId=${session.id}&download=1`}>
+              Download
+            </a>
+            <button onClick={() => show("full")}>{open === "full" ? "Hide" : "Show"}</button>
+          </div>
+        </div>
       </div>
-      {open && json && <pre className="json">{json}</pre>}
+      {open && json && (
+        <pre className="json" aria-label={EXPORTS[open].label}>
+          {json}
+        </pre>
+      )}
     </Card>
   );
 }

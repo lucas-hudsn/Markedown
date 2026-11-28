@@ -201,7 +201,7 @@ export default function Page() {
               <UploadCard session={session} busy={!!busy} onUpload={actions.upload} onExample={actions.example} />
             )}
             {session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
-            {session.tokens.length > 0 && <ResultCard session={session} />}
+            {session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">
             <GuidePanel

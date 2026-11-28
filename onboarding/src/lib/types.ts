@@ -202,4 +202,5 @@ export type Health = {
   spark: { url: string; reachable: boolean; version?: string; models: Record<string, { name: string; present: boolean }>; error?: string };
   gradium: { configured: boolean; voice_id: string; language: string };
   tavily: { mode: "key" | "keyless" };
+  master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
 };

@@ -13,6 +13,7 @@ export async function GET() {
     spark: { url: config.spark.baseUrl.replace(/^https?:\/\//, ""), reachable: spark.reachable, version: spark.version, models, error: spark.error },
     gradium: { configured: !!config.gradium.apiKey, voice_id: config.gradium.voiceId, language: config.gradium.language },
     tavily: { mode: config.tavily.apiKey ? "key" : "keyless" },
+    master_brand_path: config.masterBrandPath || null,
   };
   return json(health);
 }

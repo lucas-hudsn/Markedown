@@ -50,3 +50,9 @@ const profile = await (await fetch(`${base}/api/profile?sessionId=${sessionId}`)
 const out = path.join(root, "data", "examples", "example-output.json");
 await fs.writeFile(out, JSON.stringify(profile, null, 2) + "\n");
 console.log(`\nwrote ${path.relative(root, out)}: ${profile.tokens.length} tokens, ${profile.rules.length} rules, ${profile.evidence.length} evidence rows`);
+
+// The same result in the team's contract format (see the repo README).
+const master = await (await fetch(`${base}/api/master-brand?sessionId=${sessionId}`)).text();
+const masterOut = path.join(root, "data", "examples", "example-master_brand.json");
+await fs.writeFile(masterOut, master);
+console.log(`wrote ${path.relative(root, masterOut)}`);
