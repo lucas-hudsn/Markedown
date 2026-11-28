@@ -1,13 +1,17 @@
-import { useState } from "react";
-import { syncedLabel, type Health } from "@/lib/brand";
+import { Check, CheckCircle2, Compass, ShieldAlert, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { computeSixPillarReadiness, isHex, ROLES, syncedLabel, type Health } from "@/lib/brand";
 import type { ActivityEntry, Artifact, Tone } from "@/lib/demo";
-import type { MasterBrand } from "@/lib/types";
+import type { BrandV2Patch, MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
+import { PILLAR_META, type BrandKitTabId } from "./brand-builder/ReadinessPillarsBar";
 import { HealthBar } from "./HealthBar";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 export const TONE: Record<Tone, string> = { sage: "var(--color-accent-2)", accent: "var(--color-accent)", neutral: "var(--color-neutral-500)" };
+
+type SaveV2Patch = (v2Patch: BrandV2Patch, summary?: string, actor?: string) => Promise<MasterBrand | null>;
 
 interface Props {
   brand: MasterBrand;
@@ -15,12 +19,56 @@ interface Props {
   artifacts: Artifact[];
   activity: ActivityEntry[];
   onOpenBrand: () => void;
+  onOpenBrandTab?: (tab: BrandKitTabId) => void;
+  onSaveV2Patch?: SaveV2Patch;
   onAsk: (q: string) => void;
 }
 
-export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAsk }: Props) {
+export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOpenBrandTab, onSaveV2Patch, onAsk }: Props) {
   const [selected, setSelected] = useState<Artifact | null>(null);
+  const [upgrading, setUpgrading] = useState(false);
+  const [upgraded, setUpgraded] = useState(false);
+  const readiness = useMemo(() => computeSixPillarReadiness(brand), [brand]);
+  const weakest = useMemo(
+    () => [...readiness.pillars].sort((a, b) => a.score - b.score)[0] ?? null,
+    [readiness.pillars],
+  );
+  const weakestMeta = weakest ? PILLAR_META[weakest.pillar_id] : undefined;
+
   const ob = brand.onboarding;
+  const paletteChips = useMemo(() => {
+    if (ob.palette.length > 0) {
+      return ob.palette.slice(0, 12).map((p) => ({ key: p.token, title: `${p.name} ${p.value}`, value: p.value }));
+    }
+    if ((brand.visuals.color_system?.swatches?.length ?? 0) > 0) {
+      return (brand.visuals.color_system?.swatches ?? [])
+        .slice(0, 12)
+        .map((s) => ({ key: s.token_path, title: `${s.name} ${s.hex}`, value: s.hex }));
+    }
+    return ROLES.filter(([k]) => isHex(brand.visuals.colors[k])).map(([k, label]) => ({
+      key: k,
+      title: `${label} ${brand.visuals.colors[k]}`,
+      value: brand.visuals.colors[k] as string,
+    }));
+  }, [ob.palette, brand.visuals.color_system?.swatches, brand.visuals.colors]);
+
+  const needsV2Meta = brand.meta?.schema_version !== "markedown.brand/v2.0";
+  const handleInitV2Meta = async () => {
+    if (!onSaveV2Patch || upgrading) return;
+    setUpgrading(true);
+    const saved = await onSaveV2Patch(
+      {
+        meta: {
+          schema_version: "markedown.brand/v2.0",
+          status: "active",
+          accessibility_standard: "WCAG_2.2_AA",
+        },
+      },
+      "upgraded brand metadata to markedown.brand/v2.0.",
+    );
+    setUpgrading(false);
+    if (saved) setUpgraded(true);
+  };
   const missing = health.missing.length;
   const web = ob.sources.filter((s) => s.kind === "web").length;
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
@@ -31,6 +79,11 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
     { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--color-accent-2-700)" },
     { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--color-neutral-700)" },
   ];
+
+  const jumpToTab = (tab: BrandKitTabId) => {
+    if (onOpenBrandTab) onOpenBrandTab(tab);
+    else onOpenBrand();
+  };
 
   return (
     <div className="page page-overview" data-screen-label="Overview">
@@ -59,6 +112,96 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
         ))}
       </section>
 
+      {/* Compact 6-Pillar Readiness + Brand Advisor Strip */}
+      <section className="panel bb-overview-strip" aria-label="6-Pillar Readiness and Brand Advisor">
+        <div className="bb-overview-strip-top">
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+            <span className="panel-title">6-Pillar Brand Readiness</span>
+            <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", lineHeight: 1 }}>
+              {readiness.overall_score}%
+            </span>
+            {readiness.market_ready ? (
+              <span className="tag tag-accent-2" style={{ gap: 4 }}>
+                <CheckCircle2 size={11} /> Market-ready
+              </span>
+            ) : (
+              <span className="tag tag-accent" style={{ gap: 4 }}>
+                <ShieldAlert size={11} /> Enrichment recommended
+              </span>
+            )}
+          </div>
+
+          <div className="bb-actions" style={{ marginLeft: "auto" }}>
+            {needsV2Meta && onSaveV2Patch && !upgraded && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={upgrading}
+                onClick={() => void handleInitV2Meta()}
+              >
+                {upgrading ? "Upgrading…" : "Enable v2.0 schema"}
+              </button>
+            )}
+            {upgraded && (
+              <span className="bb-toast">
+                <Check size={12} /> v2.0 enabled
+              </span>
+            )}
+            {weakest && weakest.score < 90 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  onAsk(
+                    `Strengthen our weakest brand pillar "${weakestMeta?.shortLabel ?? weakest.label}" (${weakest.score}%) for ${brand.identity.name}. Gaps: ${weakest.missing_signals.slice(0, 3).join("; ")}. Propose and save concrete updates to master_brand.json.`,
+                  )
+                }
+              >
+                <Sparkles size={13} /> Strengthen {weakestMeta?.shortLabel ?? weakest.label}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-dark btn-sm"
+              onClick={() => jumpToTab("advisor")}
+            >
+              <Compass size={13} /> Brand Advisor
+            </button>
+          </div>
+        </div>
+
+        <div className="bb-mini-pillars">
+          {readiness.pillars.map((p) => {
+            const meta = PILLAR_META[p.pillar_id] ?? { shortLabel: p.label, targetTab: "core" as BrandKitTabId };
+            const barColor =
+              p.status === "strong"
+                ? "var(--color-accent-2-600)"
+                : p.status === "needs_refinement"
+                  ? "var(--color-accent)"
+                  : "var(--color-accent-700)";
+            return (
+              <button
+                key={p.pillar_id}
+                type="button"
+                className="plain bb-mini-pillar"
+                title={p.missing_signals[0] ?? `${meta.shortLabel} (${p.score}%)`}
+                onClick={() => jumpToTab(meta.targetTab)}
+              >
+                <div className="bb-pillar-top">
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>{meta.shortLabel}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: barColor, fontVariantNumeric: "tabular-nums" }}>
+                    {p.score}%
+                  </span>
+                </div>
+                <div className="bb-meter">
+                  <span style={{ width: `${p.score}%`, background: barColor }} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <section className="grid-2">
         <div className="panel" style={{ gap: 16 }}>
           <div className="panel-head">
@@ -67,8 +210,8 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
             <button className="btn btn-ghost end" onClick={onOpenBrand}>Edit</button>
           </div>
           <div className="palette-strip">
-            {ob.palette.slice(0, 12).map((p) => (
-              <div key={p.token} title={`${p.name} ${p.value}`} style={{ background: p.value }} />
+            {paletteChips.map((p) => (
+              <div key={p.key} title={p.title} style={{ background: p.value }} />
             ))}
           </div>
           {(isImageRef(brand.visuals.assets.logo_light) ||

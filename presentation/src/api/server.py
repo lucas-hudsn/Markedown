@@ -38,6 +38,7 @@ from src.agents.graph import build_presentation_graph
 from src.agents.nodes.slide_designer import regenerate_single_slide
 from src.agents.nodes.visual_editor import edit_visual_asset
 from src.agents.state import PresentationState
+from src.api.advisor_router import router as advisor_router
 from src.api.phase2_router import router as phase2_router
 from src.api.workflows_router import router as workflows_router
 from src.assets.base_catalog import BUILTIN_BASE_TEMPLATES_DIR
@@ -148,6 +149,7 @@ app.mount(
 UI_DIR = Path(__file__).resolve().parents[1] / "ui"
 UI_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/app", StaticFiles(directory=str(UI_DIR)), name="unified_ui")
+app.include_router(advisor_router)
 app.include_router(phase2_router)
 app.include_router(workflows_router)
 if holistic_router is not None:

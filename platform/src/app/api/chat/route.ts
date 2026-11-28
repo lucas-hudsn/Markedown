@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
-import { fileHealth } from "@/lib/brand";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
-import type { ChatImageAttachment, ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
+import {
+  buildCopilotSystemPrompt,
+  type ChatImageAttachment,
+  type ChatStreamEvent,
+  type Message,
+  type PageName,
+  type ToolCallSummary,
+} from "@/lib/copilot";
 import {
   dbAppendChatMessages,
   dbClearChatMessages,
@@ -27,6 +33,16 @@ const MAX_INLINE_HISTORY_IMAGES = 6;
 
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
+  enrich_brand_pillar: "Enriching brand pillar…",
+  upsert_persona: "Saving buyer persona…",
+  upsert_messaging_pillar: "Saving messaging pillar…",
+  upsert_competitor: "Saving competitive positioning…",
+  update_voice_profile: "Updating voice & locale profile…",
+  update_company_legal: "Updating company & legal imprint…",
+  update_visual_grammar: "Updating visual grammar & guidelines…",
+  add_scoped_rule: "Saving scoped brand rule…",
+  get_brand_advice: "Running 6-lens BrandAdvisor audit…",
+  run_generation_pipeline: "Running Agentic Engine pipeline…",
   get_artifact_details: "Inspecting artifact & critic findings…",
   save_artifact: "Saving artifact to ClickHouse…",
   get_design_system: "Reading document design system…",
@@ -76,39 +92,13 @@ function buildSystemInstruction(
   scopes: Record<string, boolean>,
   isVoice: boolean,
 ): string {
-  const view = ctx.brand;
-  const health = fileHealth(view, {});
-  const enabledScopes = Object.entries(scopes)
-    .filter(([, on]) => on)
-    .map(([k]) => k);
-
-  return [
-    `You are Markedown Copilot, an AI Brand Advisor embedded in the Markedown dashboard for "${view.identity.name}" (brand_id: "${view.brand_id}").`,
-    `Active dashboard page: ${page}. Enabled context scopes: ${enabledScopes.join(", ") || "all"}.`,
-    "",
-    "Rules:",
-    isVoice
-      ? "- The user spoke via voice: reply in 1-2 short, natural spoken sentences (no markdown tables or long lists) so your answer is fast and easy to listen to."
-      : "- Be concise, grounded in the actual JSON data, and direct.",
-    "- Execute direct instructions immediately using tools without asking for confirmation first, then briefly summarize what you saved or generated.",
-    "- When asked to edit, fill, complete, or fix brand fields (colors, fonts, tagline, mission, vision, target_audience, tone_of_voice, keywords, layout_preferences, rules, avoid list), immediately call `update_brand_field` or `manage_brand_rule` to save them to ClickHouse. Batch multiple field updates in the same turn when filling several fields.",
-    "- Use canonical tokens for layout preferences when possible: `border_radius` in (`0px`, `6px`, `8px`, `12px`, `16px`), `style_archetype` in (`minimal-technical`, `bold-editorial`, `corporate-modern`, `warm-human`), and `density` in (`compact`, `balanced`, `spacious`).",
-    "- When asked to fill or generate missing visual assets (`logo_light`, `logo_dark`, `favicon`, `hero_image`, or marketing `visual`), call `generate_brand_image` directly without asking first. When filling missing `hero_images`, generate 1 hero image (`kind: \"hero_image\"`) unless the user asks for more.",
-    "- When the user attaches/drops reference image(s) in chat and asks to generate a logo or visual from them, inspect the attached image(s), write a concise prompt describing how to adapt their visual motifs and structure to the brand, and call `generate_brand_image` with `reference_image_urls` (or `use_reference_images: true`). If they ask for a logo without specifying light or dark, generate `logo_light` (or both `logo_light` and `logo_dark` if requested).",
-    "- Whenever the user asks about a specific artifact or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
-    "- Whenever you create or update a complete HTML document, presentation, or artifact for the user, also call `save_artifact` so it is persisted in ClickHouse and viewable on the Artifacts page.",
-    "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
-    "- When generating HTML documents (offers, invoices, quotes, decks, email signatures), ALWAYS embed the exact real asset URLs from `visuals.assets.logo_light`, `visuals.assets.logo_dark`, or `visuals.assets.favicon` when non-null (never invent fake placeholder `src` filenames); if an asset is null, omit `<img>` and render a styled typographic wordmark instead.",
-    "- When checking color accessibility, always call `check_color_contrast` instead of guessing ratios.",
-    "",
-    "Current master_brand.json:",
-    JSON.stringify(view),
-    "",
-    scopes.Artifacts !== false
-      ? `Tracked artifacts (call get_artifact_details for full findings & design system): ${artifacts.map((a) => `${a.name} (${a.type}, score ${a.score}, ${a.status})`).join(" | ") || "none yet"}`
-      : "Artifacts scope is toggled off.",
-    `File health: ${health.pct}% (${health.found}/${health.total} fields). Missing fields: ${health.missing.map((m) => `${m.label} (${m.target})`).join(", ") || "none"}.`,
-  ].join("\n");
+  return buildCopilotSystemPrompt({
+    brand: ctx.brand,
+    artifacts,
+    page,
+    scopes,
+    isVoice,
+  });
 }
 
 async function toGeminiContents(

@@ -87,6 +87,12 @@
           <span>Agentic Engine</span>
           <span class="mono service-port">:8000</span>
         </div>
+        <div class="service-row service-row-ch" id="strip-row-clickhouse" title="ClickHouse DB (:8123)">
+          <span class="svc-dot" id="strip-dot-clickhouse"></span>
+          <span>ClickHouse DB</span>
+          <span class="mono service-port" id="strip-port-clickhouse">:8123</span>
+          <span class="svc-mode-pill fallback" id="strip-badge-clickhouse">Local Fallback</span>
+        </div>
       </div>
 
       <!-- Active Brand Chip -->
@@ -163,6 +169,38 @@
               <div class="kpi-value" id="kpi-models">Ready</div>
               <div class="kpi-delta" id="kpi-models-sub">Checking services…</div>
             </div>
+          </section>
+
+          <!-- 6-Pillar Brand Readiness Ribbon -->
+          <section class="panel readiness-ribbon" id="hub-readiness-ribbon">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">6-Pillar Brand Readiness</div>
+                <div class="muted small-copy" id="hub-readiness-sub">Evaluating active brand signals across identity, ICP, visual WCAG, typography, voice, and guardrails.</div>
+              </div>
+              <span class="tag tag-neutral end" id="hub-readiness-badge">—</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-nav="platform" data-platform-route="/brand-kit">Platform Brand Builder →</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-nav="governance" data-focus-advisor="true">Brand Advisor →</button>
+            </div>
+            <div class="readiness-grid" id="hub-readiness-pillars"></div>
+          </section>
+
+          <!-- Brand Advisor Alignment Strip -->
+          <section class="panel advisor-strip" id="hub-advisor-strip">
+            <div class="panel-head">
+              <div class="advisor-strip-title-row">
+                <span class="step-badge">6-Lens Advisor</span>
+                <div class="panel-title">Brand Advisor Alignment</div>
+                <span class="tag tag-neutral" id="hub-advisor-score-tag">Analyzing…</span>
+                <span class="tag tag-neutral mono" id="hub-advisor-model-tag">Fast Pass</span>
+              </div>
+              <div class="end card-footer-row" style="margin-top:0">
+                <button type="button" class="btn btn-primary btn-sm" id="hub-advisor-deep-btn">Deep Gemini Critique</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="governance" data-focus-advisor="true">Full Workbench →</button>
+              </div>
+            </div>
+            <div class="muted small-copy" id="hub-advisor-summary">Running deterministic 6-lens brand alignment diagnostics…</div>
+            <div class="advisor-insight-grid" id="hub-advisor-insights"></div>
           </section>
 
           <!-- Connected 3-Track Pipeline Cards -->
@@ -675,7 +713,14 @@
                   <div class="panel-title" id="studio-preview-title">Live Output Preview</div>
                   <div class="muted small-copy" id="studio-preview-meta">Generate an artifact on the left or pick one from the Gallery.</div>
                 </div>
-                <div class="end studio-preview-actions">
+                <div class="end studio-preview-actions" id="studio-preview-actions">
+                  <div class="seg seg-sm viewport-switcher" role="radiogroup" aria-label="Preview viewport framing" id="studio-viewport-switcher">
+                    <button type="button" class="plain seg-opt" data-viewport="fit" aria-checked="true">Fit</button>
+                    <button type="button" class="plain seg-opt" data-viewport="a4" aria-checked="false">A4</button>
+                    <button type="button" class="plain seg-opt" data-viewport="desktop" aria-checked="false">Desktop</button>
+                    <button type="button" class="plain seg-opt" data-viewport="mobile" aria-checked="false">Mobile</button>
+                    <button type="button" class="plain seg-opt" data-viewport="square" aria-checked="false">1:1</button>
+                  </div>
                   <span class="tag tag-accent-2 hidden" id="studio-preview-score"></span>
                   <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-appeal">Market Appeal Critic</button>
                   <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-fullscreen">Expand</button>
@@ -686,7 +731,7 @@
               <!-- Validation & Gemini Decision Scorecard -->
               <div class="decision-scorecard hidden" id="studio-decision-card"></div>
 
-              <div class="preview-frame-shell" id="studio-frame-shell">
+              <div class="preview-frame-shell" id="studio-frame-shell" data-viewport="fit">
                 <div class="preview-empty" id="studio-preview-empty">
                   <div class="eyebrow">Ready to generate</div>
                   <h3>Your live rendered artifact appears here</h3>
@@ -712,6 +757,44 @@
               <div class="critic-strip hidden" id="studio-appeal-box"></div>
             </div>
           </div>
+
+          <!-- Collapsible Durable Workflow Run History -->
+          <details class="panel panel-flush run-history-panel" id="studio-run-history" open>
+            <summary class="run-history-summary">
+              <div class="run-history-summary-left">
+                <span class="step-badge">Durable Store</span>
+                <span class="panel-title">Durable Workflow Run History</span>
+                <span class="tag tag-neutral" id="studio-runs-count">0 runs</span>
+              </div>
+              <div class="run-history-summary-actions">
+                <label class="toggle-line small-toggle" id="studio-runs-active-label">
+                  <input type="checkbox" id="studio-runs-active-only" checked />
+                  <span>Active brand only</span>
+                </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-runs">Refresh Runs</button>
+              </div>
+            </summary>
+            <div class="run-history-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Pipeline &amp; Artifact</th>
+                      <th>Status</th>
+                      <th>Review Mode</th>
+                      <th>Composite</th>
+                      <th>Revisions</th>
+                      <th>Updated</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody id="studio-runs-tbody">
+                    <tr><td colspan="7" class="muted">Loading durable workflow runs…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -770,11 +853,73 @@
         <div class="page">
           <section class="page-head">
             <div>
-              <div class="sync-line">Deterministic 5-Pillar Audit · DESIGN.md Spec · 4-Gate Firewall · Qontext Shared Memory</div>
+              <div class="sync-line">Brand Advice Agent (6-Lens) · Deterministic 5-Pillar Audit · DESIGN.md Spec · 4-Gate Firewall · Qontext Shared Memory</div>
               <h1>Governance &amp; Memory</h1>
             </div>
             <button type="button" class="btn btn-secondary" id="gov-open-workbench">Open Brand Workbench</button>
             <button type="button" class="btn btn-primary" id="gov-run-audit">Run 5-Pillar Audit</button>
+          </section>
+
+          <!-- Brand Advice Agent (6-Lens Creative Director Workbench) -->
+          <section class="panel advisor-workbench" id="gov-advisor-panel">
+            <div class="panel-head">
+              <div class="advisor-strip-title-row">
+                <span class="step-badge">Creative Director</span>
+                <div class="panel-title">Brand Advice Agent (6-Lens Creative Director)</div>
+                <span class="tag tag-neutral" id="advisor-overall-badge">—</span>
+                <span class="tag tag-neutral" id="advisor-dmd-badge">DESIGN.md —</span>
+                <span class="tag tag-neutral mono" id="advisor-model-badge">Fast Pass</span>
+              </div>
+              <div class="end card-footer-row" style="margin-top:0">
+                <button type="button" class="btn btn-secondary btn-sm" id="gov-advisor-refresh">Fast Pass</button>
+                <button type="button" class="btn btn-primary btn-sm" id="gov-advisor-deep">Deep Gemini Critique</button>
+              </div>
+            </div>
+
+            <div class="advisor-exec-banner muted small-copy" id="advisor-exec-summary">Running 6-lens Creative Director analysis for the active brand…</div>
+
+            <!-- 6 Lens Score Cards -->
+            <div class="advisor-lens-grid" id="advisor-lens-grid"></div>
+
+            <!-- Workbench Body: Recommendations + Interactive Strategy Chat -->
+            <div class="advisor-body-grid">
+              <div class="advisor-recs-col">
+                <div class="advisor-subhead">
+                  <div class="eyebrow">Evidence-Backed Recommendations</div>
+                  <div class="seg seg-sm" role="radiogroup" aria-label="Filter recommendations by severity" id="advisor-rec-filters">
+                    <button type="button" class="plain seg-opt" data-advisor-filter="all" aria-checked="true">All</button>
+                    <button type="button" class="plain seg-opt" data-advisor-filter="critical" aria-checked="false">Critical</button>
+                    <button type="button" class="plain seg-opt" data-advisor-filter="opportunity" aria-checked="false">Opportunity</button>
+                    <button type="button" class="plain seg-opt" data-advisor-filter="strength" aria-checked="false">Strength</button>
+                  </div>
+                </div>
+                <div class="advisor-rec-list" id="advisor-rec-list">
+                  <div class="muted small-copy">Analyzing brand alignment…</div>
+                </div>
+              </div>
+
+              <div class="advisor-chat-col" id="advisor-chat-box">
+                <div class="advisor-subhead">
+                  <div class="eyebrow">Ask Brand Advisor</div>
+                  <span class="muted small-copy">Strategy &amp; WCAG Q&amp;A</span>
+                </div>
+                <div class="advisor-chat-quick" id="advisor-chat-quick">
+                  <button type="button" class="btn btn-secondary btn-sm" data-advisor-prompt="What are our highest-impact WCAG color contrast and palette drift fixes?">Color &amp; WCAG?</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-advisor-prompt="How well does our voice, tone, and proof points fit our target audience?">Audience &amp; Voice?</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-advisor-prompt="Where do we have cross-source drift or missing strategic signals?">Drift &amp; Gaps?</button>
+                </div>
+                <div class="advisor-chat-messages" id="advisor-chat-messages" aria-live="polite">
+                  <div class="chat-bubble advisor">
+                    <div class="chat-meta"><b>Brand Advisor</b></div>
+                    <div class="chat-body">Ask about audience fit, WCAG contrast, typography hierarchy, voice differentiation, or cross-source drift — I’ll cite exact findings and propose 1-click patches.</div>
+                  </div>
+                </div>
+                <form class="advisor-chat-form" id="form-advisor-chat">
+                  <input class="input input-compact grow" id="advisor-chat-input" placeholder="Ask about audience fit, WCAG contrast, typography, voice…" autocomplete="off" required />
+                  <button type="submit" class="btn btn-dark btn-sm" id="btn-advisor-chat">Ask</button>
+                </form>
+              </div>
+            </div>
           </section>
 
           <!-- Top 2-Col: 5-Pillar Audit + DESIGN.md Viewer -->

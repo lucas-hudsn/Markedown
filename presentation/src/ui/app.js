@@ -139,6 +139,32 @@
     "escalated_to_human",
   ]);
 
+  const READINESS_PILLARS = [
+    ["core_identity", "Core Identity"],
+    ["target_market_icp", "Target Market & ICP"],
+    ["visual_accessibility", "Visual & WCAG"],
+    ["typography_hierarchy", "Typography & Scale"],
+    ["voice_messaging_proofs", "Voice & Proofs"],
+    ["guardrails_constraints", "Guardrails & Avoids"],
+  ];
+
+  const ADVISOR_LENS_META = [
+    ["audience_fit", "Audience Fit"],
+    ["color_consistency", "Color & WCAG"],
+    ["typography_hierarchy", "Typography"],
+    ["voice_differentiation", "Voice & Proof"],
+    ["cross_source_drift", "Cross-Source Drift"],
+    ["strategic_completeness", "Strategic Depth"],
+  ];
+
+  const ADVISOR_LENS_SHORT = Object.fromEntries(ADVISOR_LENS_META);
+
+  const REVIEW_MODE_LABELS = {
+    autonomous: "Autonomous",
+    final_approval: "Final Approval",
+    staged_checkpoints: "Staged",
+  };
+
   const state = {
     view: "hub",
     brands: [],
@@ -147,10 +173,13 @@
     artifacts: [],
     pendingRuns: [],
     pendingCount: 0,
+    workflowRuns: [],
+    runsActiveOnly: true,
     galleryCategory: "All",
     galleryActiveOnly: true,
     galleryDedupe: true,
     studioTab: "presentation",
+    studioViewport: "fit",
     reviewMode: "autonomous",
     platformRoute: "/overview",
     onboardingLoaded: false,
@@ -171,6 +200,17 @@
     modalRun: null,
     modalBeforeAfter: "after",
     designMdText: "",
+    advisorReport: null,
+    advisorLoading: false,
+    advisorFilter: "all",
+    advisorRecMap: new Map(),
+    appliedAdvisorIds: new Set(),
+    advisorChatHistory: [],
+    advisorChatMessages: [],
+    advisorOverrideBrand: null,
+    advisorPersistedPath: null,
+    hasAdvisorOverride: false,
+    embedRefreshInFlight: false,
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -734,13 +774,17 @@
     });
     $("#crumb-page").textContent = PAGE_TITLES[viewName];
 
-    if (viewName === "onboarding") {
+    if (viewName === "hub") {
+      if (!state.advisorReport && state.activeBrand && !state.advisorLoading) {
+        void loadAdvisorReport(false);
+      }
+    } else if (viewName === "onboarding") {
       ensureOnboardingFrame();
     } else if (viewName === "platform") {
       if (extra.platformRoute) state.platformRoute = extra.platformRoute;
       ensurePlatformFrame(Boolean(extra.platformRoute));
     } else if (viewName === "studio") {
-      void loadPendingRuns();
+      void Promise.all([loadPendingRuns(), loadWorkflowRuns()]);
       if (!state.baseTemplates.length) void loadBaseTemplates();
     } else if (viewName === "artifacts") {
       if (extra.category) {
@@ -752,6 +796,86 @@
       void Promise.all([loadPendingRuns(), loadArtifacts()]);
     } else if (viewName === "governance") {
       void loadGovernanceData();
+      if (extra.focusAdvisor) {
+        window.requestAnimationFrame(() => {
+          $("#gov-advisor-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+    }
+  }
+
+  function getAllowedEmbedOrigins() {
+    const origins = new Set([
+      "http://localhost:3100",
+      "http://127.0.0.1:3100",
+      "http://localhost:3200",
+      "http://127.0.0.1:3200",
+    ]);
+    for (const raw of [state.status?.services?.onboarding?.url, state.status?.services?.platform?.url]) {
+      if (!raw) continue;
+      try {
+        origins.add(new URL(raw).origin);
+      } catch {
+        // Ignore invalid URL
+      }
+    }
+    return origins;
+  }
+
+  function getPlatformOrigin() {
+    const rawUrl = state.status?.services?.platform?.url || "http://localhost:3200";
+    try {
+      return new URL(rawUrl).origin;
+    } catch {
+      return "http://localhost:3200";
+    }
+  }
+
+  function buildOnboardingEmbedUrl(baseUrl) {
+    const clean = String(baseUrl || "http://localhost:3100").replace(/\/+$/, "");
+    const sep = clean.includes("?") ? "&" : "?";
+    return `${clean}${sep}embed=1`;
+  }
+
+  function buildPlatformEmbedUrl(baseUrl, route, brandId) {
+    const cleanBase = String(baseUrl || "http://localhost:3200").replace(/\/+$/, "");
+    const cleanRoute = route || "/overview";
+    const [pathPart, existingQuery] = cleanRoute.split("?", 2);
+    const qs = new URLSearchParams(existingQuery || "");
+    qs.set("embed", "1");
+    if (brandId) {
+      qs.set("brand", brandId);
+    }
+    return `${cleanBase}${pathPart}?${qs.toString()}`;
+  }
+
+  function buildPlatformStandaloneUrl(baseUrl, route, brandId) {
+    const cleanBase = String(baseUrl || "http://localhost:3200").replace(/\/+$/, "");
+    const cleanRoute = route || "/overview";
+    if (!brandId) return `${cleanBase}${cleanRoute}`;
+    const [pathPart, existingQuery] = cleanRoute.split("?", 2);
+    const qs = new URLSearchParams(existingQuery || "");
+    qs.set("brand", brandId);
+    return `${cleanBase}${pathPart}?${qs.toString()}`;
+  }
+
+  function notifyPlatformBrandChange(brandId) {
+    if (!brandId) return;
+    const baseUrl = state.status?.services?.platform?.url || "http://localhost:3200";
+    const openLink = $("#link-open-platform");
+    if (openLink) {
+      openLink.href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
+    }
+    const frame = $("#frame-platform");
+    if (frame && state.platformLoaded && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage(
+          { type: "markedown:select-brand", brandId },
+          getPlatformOrigin(),
+        );
+      } catch {
+        // Ignore cross-origin postMessage failure if iframe is not ready yet
+      }
     }
   }
 
@@ -769,7 +893,7 @@
     }
     cover.classList.add("hidden");
     if (!state.onboardingLoaded || forceReload) {
-      frame.src = baseUrl;
+      frame.src = buildOnboardingEmbedUrl(baseUrl);
       state.onboardingLoaded = true;
     }
   }
@@ -780,8 +904,8 @@
     const online = Boolean(svc?.online);
     const frame = $("#frame-platform");
     const cover = $("#offline-platform");
-    const dest = `${baseUrl}${state.platformRoute}`;
-    $("#link-open-platform").href = dest;
+    const brandId = state.activeBrand?.brand_id || "";
+    $("#link-open-platform").href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
 
     $$("#platform-route-tabs .seg-opt").forEach((btn) => {
       btn.setAttribute("aria-checked", String(btn.dataset.platformPath === state.platformRoute));
@@ -793,7 +917,7 @@
     }
     cover.classList.add("hidden");
     if (!state.platformLoaded || forceNavigate) {
-      frame.src = dest;
+      frame.src = buildPlatformEmbedUrl(baseUrl, state.platformRoute, brandId);
       state.platformLoaded = true;
     }
   }
@@ -831,6 +955,39 @@
       const el = $(id);
       el.classList.toggle("online", plOn);
       el.classList.toggle("offline", !plOn);
+    }
+
+    const ch = s.clickhouse || s.services?.clickhouse || null;
+    const chOnline = Boolean(ch && (ch.reachable === true || ch.mode === "online"));
+    const chDot = $("#strip-dot-clickhouse");
+    if (chDot) {
+      chDot.classList.toggle("online", chOnline);
+      chDot.classList.toggle("fallback", !chOnline);
+      chDot.classList.remove("offline");
+    }
+    const chBadge = $("#strip-badge-clickhouse");
+    if (chBadge) {
+      chBadge.textContent = chOnline ? "Online" : "Local Fallback";
+      chBadge.className = `svc-mode-pill ${chOnline ? "online" : "fallback"}`;
+    }
+    const chPort = $("#strip-port-clickhouse");
+    if (chPort) {
+      let portLabel = ":8123";
+      if (ch?.url) {
+        try {
+          const parsedCh = new URL(ch.url);
+          if (parsedCh.port) portLabel = `:${parsedCh.port}`;
+        } catch {
+          portLabel = ":8123";
+        }
+      }
+      chPort.textContent = portLabel;
+    }
+    const chRow = $("#strip-row-clickhouse");
+    if (chRow) {
+      chRow.title = chOnline
+        ? `ClickHouse DB Online (${ch?.url || "http://localhost:8123"} · ${ch?.database || "markedown"})`
+        : "ClickHouse unreachable — running in Local Fallback mode";
     }
 
     const obTag = $("#hub-tag-onboarding");
@@ -879,9 +1036,27 @@
         body: JSON.stringify({ brand_path: brandPath, compile_kit: true, sync_qontext: true }),
       });
       state.merchBaseOverrides = {};
-      await Promise.all([loadBrands(), loadArtifacts(), loadStatus(), loadPendingRuns()]);
+      state.advisorReport = null;
+      state.advisorOverrideBrand = null;
+      state.advisorPersistedPath = null;
+      state.hasAdvisorOverride = false;
+      state.appliedAdvisorIds = new Set();
+      state.advisorRecMap = new Map();
+      state.advisorChatHistory = [];
+      state.advisorChatMessages = [];
+      resetAdvisorChatUi();
+
+      await Promise.all([
+        loadBrands(),
+        loadArtifacts(),
+        loadStatus(),
+        loadPendingRuns(),
+        loadWorkflowRuns(),
+      ]);
+      notifyPlatformBrandChange(state.activeBrand?.brand_id);
       await loadBaseTemplates();
-      if (state.view === "governance") await loadGovernanceData();
+      void loadAdvisorReport(false);
+      if (state.view === "governance") await loadGovernanceData({ skipAdvisor: true });
       toast(`Active brand: ${state.activeBrand?.name || "Updated"}`);
     } catch (err) {
       toast(`Could not switch brand: ${err.message}`, "err");
@@ -987,6 +1162,652 @@
           </button>`;
       })
       .join("");
+
+    renderHubReadinessRibbon(b);
+  }
+
+  /* ---------- 6-Pillar Brand Readiness Ribbon & Brand Advice Agent ---------- */
+
+  function renderHubReadinessRibbon(brand) {
+    const grid = $("#hub-readiness-pillars");
+    const badge = $("#hub-readiness-badge");
+    const sub = $("#hub-readiness-sub");
+    if (!grid || !brand) return;
+
+    const comp = brand.completeness;
+    const pillarsList = Array.isArray(comp?.pillars) ? comp.pillars : [];
+
+    if (!pillarsList.length) {
+      const pct = Math.min(100, Math.max(0, Number(brand.completeness_pct) || 0));
+      if (badge) {
+        badge.textContent = `${pct}% overall`;
+        badge.className = `tag end ${pct >= 80 ? "tag-accent-2" : "tag-warn"}`;
+      }
+      if (sub) {
+        sub.textContent =
+          "6-pillar v2 breakdown is not populated on this brand file yet — run Brand Advisor or refine signals in Platform Brand Builder.";
+      }
+      grid.innerHTML = `
+        <div class="readiness-fallback" style="grid-column: 1 / -1;">
+          <div style="flex:1;min-width:220px">
+            <div class="readiness-card-head">
+              <span>Overall Brand Completeness</span>
+              <span class="readiness-score">${esc(pct)}%</span>
+            </div>
+            <div class="readiness-bar" style="margin-top:6px"><div style="width:${pct}%;background:${scoreColor(pct)}"></div></div>
+          </div>
+          <span class="muted small-copy">${esc(brand.sources_count || 0)} sources · ${esc(brand.rules_count || 0)} rules · ${esc(brand.avoid_count || 0)} avoids</span>
+        </div>`;
+      return;
+    }
+
+    const byId = new Map(pillarsList.map((p) => [p.pillar_id, p]));
+    const overall = Number(comp.overall_score ?? brand.completeness_pct ?? 0);
+    const marketReady = Boolean(comp.market_ready);
+
+    if (badge) {
+      badge.textContent = marketReady ? `Market Ready · ${overall}%` : `Needs Signals · ${overall}%`;
+      badge.className = `tag end ${marketReady ? "tag-accent-2" : overall >= 65 ? "tag-warn" : "tag-danger"}`;
+    }
+    if (sub) {
+      const gaps = Array.isArray(comp.blocking_gaps) ? comp.blocking_gaps.filter(Boolean) : [];
+      sub.textContent = gaps.length
+        ? `Blocking gaps: ${gaps.slice(0, 2).join(" · ")}`
+        : "All 6 readiness pillars are active for brand-locked generation across Studio and Platform.";
+    }
+
+    grid.innerHTML = READINESS_PILLARS.map(([pillarId, fallbackLabel]) => {
+      const p = byId.get(pillarId);
+      const score = Math.min(100, Math.max(0, Number(p?.score ?? 0)));
+      const label = p?.label || fallbackLabel;
+      const status = p?.status || (score >= 80 ? "strong" : score >= 60 ? "needs_refinement" : "critical_gap");
+      const barCol =
+        status === "strong"
+          ? "var(--color-accent-2)"
+          : status === "needs_refinement"
+            ? "#d98a2b"
+            : "var(--color-accent)";
+      const missing = Array.isArray(p?.missing_signals) ? p.missing_signals.filter(Boolean) : [];
+      const metaText = missing.length
+        ? `Missing: ${missing.slice(0, 2).join(", ")}`
+        : status === "strong"
+          ? "Verified & ready"
+          : "Refinement suggested";
+      return `
+        <div class="readiness-card" data-pillar-id="${esc(pillarId)}">
+          <div class="readiness-card-head">
+            <span class="ellipsis" title="${esc(label)}">${esc(fallbackLabel)}</span>
+            <span class="readiness-score">${esc(score)}%</span>
+          </div>
+          <div class="readiness-bar"><div style="width:${score}%;background:${barCol}"></div></div>
+          <div class="readiness-meta ellipsis" title="${esc(metaText)}">${esc(metaText)}</div>
+        </div>`;
+    }).join("");
+  }
+
+  function severityTagClass(severity) {
+    if (severity === "critical") return "tag-danger";
+    if (severity === "opportunity") return "tag-warn";
+    if (severity === "strength") return "tag-accent-2";
+    return "tag-neutral";
+  }
+
+  function lensStatusTagClass(status) {
+    if (status === "strong") return "tag-accent-2";
+    if (status === "needs_attention") return "tag-warn";
+    if (status === "critical") return "tag-danger";
+    return "tag-neutral";
+  }
+
+  function advisorBrandPayload() {
+    const b = state.activeBrand;
+    if (!b) return {};
+    if (state.advisorOverrideBrand && state.advisorOverrideBrand.brand_id === b.brand_id) {
+      return { brand: state.advisorOverrideBrand };
+    }
+    if (b.brand_path && !String(b.brand_path).startsWith("clickhouse:")) {
+      return { brand_path: b.brand_path };
+    }
+    return { brand_id: b.brand_id };
+  }
+
+  function advisorApplyTargetPayload() {
+    const b = state.activeBrand;
+    if (!b) return { persist: true };
+    if (state.hasAdvisorOverride && b.brand_id) {
+      return { brand_id: b.brand_id, persist: true };
+    }
+    if (b.brand_path && !String(b.brand_path).startsWith("clickhouse:")) {
+      return { brand_path: b.brand_path, persist: true };
+    }
+    return { brand_id: b.brand_id, persist: true };
+  }
+
+  async function loadAdvisorReport(useLlm = false) {
+    if (!state.activeBrand) return;
+    state.advisorLoading = true;
+
+    const deepBtns = [$("#hub-advisor-deep-btn"), $("#gov-advisor-deep")].filter(Boolean);
+    const refreshBtn = $("#gov-advisor-refresh");
+    deepBtns.forEach((btn) => {
+      btn.disabled = true;
+      if (useLlm) btn.textContent = "Running Gemini Critique…";
+    });
+    if (refreshBtn) refreshBtn.disabled = true;
+
+    const hubSummary = $("#hub-advisor-summary");
+    const govSummary = $("#advisor-exec-summary");
+    const waitMsg = useLlm
+      ? "Running Gemini 4 strategic Brand Advice synthesis across all 6 lenses…"
+      : "Running fast deterministic 6-lens brand alignment diagnostics…";
+    if (hubSummary && !state.advisorReport) hubSummary.textContent = waitMsg;
+    if (govSummary && !state.advisorReport) govSummary.textContent = waitMsg;
+
+    try {
+      const report = await apiJson("/api/advisor/advise", {
+        method: "POST",
+        body: JSON.stringify({
+          ...advisorBrandPayload(),
+          context_stage: "platform",
+          use_llm: Boolean(useLlm),
+        }),
+      });
+      state.advisorReport = report;
+      for (const rec of report.recommendations || []) {
+        if (rec?.id) state.advisorRecMap.set(rec.id, rec);
+      }
+      renderHubAdvisorStrip();
+      renderGovAdvisorWorkbench();
+      if (useLlm) {
+        toast(
+          `Deep Gemini Critique complete: ${report.overall_alignment_score}/100 (${report.model_used})`,
+        );
+      }
+    } catch (err) {
+      if (hubSummary) hubSummary.textContent = `Brand Advisor unavailable: ${err.message}`;
+      if (govSummary) govSummary.textContent = `Brand Advisor unavailable: ${err.message}`;
+      if (useLlm) toast(`Brand Advisor critique failed: ${err.message}`, "err");
+    } finally {
+      state.advisorLoading = false;
+      deepBtns.forEach((btn) => {
+        btn.disabled = false;
+        btn.textContent = "Deep Gemini Critique";
+      });
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  function renderHubAdvisorStrip() {
+    const scoreTag = $("#hub-advisor-score-tag");
+    const modelTag = $("#hub-advisor-model-tag");
+    const summaryEl = $("#hub-advisor-summary");
+    const insightsEl = $("#hub-advisor-insights");
+    const report = state.advisorReport;
+    if (!insightsEl) return;
+
+    if (!report) {
+      if (scoreTag) {
+        scoreTag.textContent = "Analyzing…";
+        scoreTag.className = "tag tag-neutral";
+      }
+      insightsEl.innerHTML = "";
+      return;
+    }
+
+    const score = Number(report.overall_alignment_score ?? 0);
+    if (scoreTag) {
+      scoreTag.textContent = `Alignment ${score}/100`;
+      scoreTag.className = `tag ${score >= 85 ? "tag-accent-2" : score >= 70 ? "tag-warn" : "tag-danger"}`;
+    }
+    if (modelTag) {
+      modelTag.textContent = report.model_used || "deterministic-fast";
+    }
+    if (summaryEl) {
+      summaryEl.textContent = report.executive_summary || "";
+    }
+
+    const allRecs = Array.isArray(report.recommendations) ? report.recommendations : [];
+    const prioritized = [
+      ...allRecs.filter((r) => r.severity === "critical"),
+      ...allRecs.filter((r) => r.severity === "opportunity"),
+      ...allRecs.filter((r) => r.severity === "strength"),
+    ].slice(0, 3);
+
+    if (!prioritized.length) {
+      insightsEl.innerHTML = `<div class="muted small-copy">No brand advisor insights returned for this brand yet.</div>`;
+      return;
+    }
+
+    insightsEl.innerHTML = prioritized
+      .map((rec) => {
+        const applied = state.appliedAdvisorIds.has(rec.id);
+        const lensName = ADVISOR_LENS_SHORT[rec.lens] || rec.lens;
+        const hasPatch = Boolean(rec.proposed_patch);
+        return `
+          <article class="advisor-insight-card sev-${esc(rec.severity)}">
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <div class="advisor-card-tags">
+                <span class="tag ${severityTagClass(rec.severity)}">${esc(rec.severity)}</span>
+                <span class="tag tag-neutral">${esc(lensName)}</span>
+              </div>
+              <div class="advisor-card-title">${esc(rec.title)}</div>
+              <div class="advisor-card-copy">${esc(rec.diagnosis)}</div>
+            </div>
+            <div class="advisor-card-footer">
+              <span class="muted small-copy ellipsis" style="flex:1;min-width:120px" title="${esc(rec.proposed_patch?.preview_summary || rec.audience_impact || "")}">
+                ${esc(rec.proposed_patch?.preview_summary || rec.audience_impact || "")}
+              </span>
+              ${
+                hasPatch
+                  ? `<button type="button" class="btn ${applied ? "btn-secondary" : "btn-dark"} btn-sm" data-advisor-apply-id="${esc(rec.id)}"${applied ? " disabled" : ""}>${applied ? "✓ Applied" : "Apply Fix"}</button>`
+                  : `<span class="tag tag-neutral">Insight</span>`
+              }
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
+  function renderGovAdvisorWorkbench() {
+    const report = state.advisorReport;
+    const lensGrid = $("#advisor-lens-grid");
+    const recList = $("#advisor-rec-list");
+    if (!lensGrid || !recList) return;
+
+    if (!report) {
+      lensGrid.innerHTML = "";
+      recList.innerHTML = `<div class="muted small-copy">Running 6-lens Creative Director diagnostics…</div>`;
+      return;
+    }
+
+    const score = Number(report.overall_alignment_score ?? 0);
+    const overallBadge = $("#advisor-overall-badge");
+    if (overallBadge) {
+      overallBadge.textContent = `Alignment ${score}/100`;
+      overallBadge.className = `tag ${score >= 85 ? "tag-accent-2" : score >= 70 ? "tag-warn" : "tag-danger"}`;
+    }
+    const dmdBadge = $("#advisor-dmd-badge");
+    if (dmdBadge) {
+      dmdBadge.textContent = `DESIGN.md ${report.design_md_score ?? "—"}/100`;
+      dmdBadge.className = `tag ${(report.design_md_score ?? 0) >= 85 ? "tag-accent-2" : "tag-warn"}`;
+    }
+    const modelBadge = $("#advisor-model-badge");
+    if (modelBadge) {
+      modelBadge.textContent = report.model_used || "deterministic-fast";
+    }
+    const execEl = $("#advisor-exec-summary");
+    if (execEl) {
+      execEl.textContent = report.executive_summary || "";
+    }
+
+    const lensById = new Map((report.lens_scores || []).map((ls) => [ls.lens, ls]));
+    lensGrid.innerHTML = ADVISOR_LENS_META.map(([lensKey, shortLabel]) => {
+      const ls = lensById.get(lensKey);
+      const lScore = Math.min(100, Math.max(0, Number(ls?.score ?? 0)));
+      const status = ls?.status || "needs_attention";
+      const statusLabel = status.replace(/_/g, " ");
+      return `
+        <div class="advisor-lens-card" data-lens="${esc(lensKey)}">
+          <div class="advisor-lens-head">
+            <span class="advisor-lens-name">${esc(shortLabel)}</span>
+            <span class="readiness-score">${esc(lScore)}/100</span>
+          </div>
+          <div class="readiness-bar"><div style="width:${lScore}%;background:${scoreColor(lScore)}"></div></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <span class="tag ${lensStatusTagClass(status)}" style="font-size:10px;padding:1px 7px">${esc(statusLabel)}</span>
+          </div>
+          <div class="advisor-lens-summary" title="${esc(ls?.summary || "")}">${esc(ls?.summary || "No diagnostics available.")}</div>
+        </div>`;
+    }).join("");
+
+    const allRecs = Array.isArray(report.recommendations) ? report.recommendations : [];
+    const counts = {
+      all: allRecs.length,
+      critical: allRecs.filter((r) => r.severity === "critical").length,
+      opportunity: allRecs.filter((r) => r.severity === "opportunity").length,
+      strength: allRecs.filter((r) => r.severity === "strength").length,
+    };
+    const filterLabels = {
+      all: `All (${counts.all})`,
+      critical: `Critical (${counts.critical})`,
+      opportunity: `Opportunity (${counts.opportunity})`,
+      strength: `Strength (${counts.strength})`,
+    };
+    $$("#advisor-rec-filters .seg-opt").forEach((btn) => {
+      const key = btn.dataset.advisorFilter || "all";
+      if (filterLabels[key]) btn.textContent = filterLabels[key];
+      btn.setAttribute("aria-checked", String(key === state.advisorFilter));
+    });
+
+    const filtered =
+      state.advisorFilter === "all"
+        ? allRecs
+        : allRecs.filter((r) => r.severity === state.advisorFilter);
+
+    if (!filtered.length) {
+      recList.innerHTML = `<div class="muted small-copy">No ${esc(state.advisorFilter)} recommendations for this brand.</div>`;
+      return;
+    }
+
+    recList.innerHTML = filtered
+      .map((rec) => {
+        const applied = state.appliedAdvisorIds.has(rec.id);
+        const lensLabel = ADVISOR_LENS_SHORT[rec.lens] || rec.lens;
+        const patch = rec.proposed_patch;
+        return `
+          <article class="advisor-rec-card sev-${esc(rec.severity)}">
+            <div class="advisor-card-tags">
+              <span class="tag ${severityTagClass(rec.severity)}">${esc(rec.severity)}</span>
+              <span class="tag tag-neutral">${esc(lensLabel)}</span>
+              <span class="tag tag-neutral mono" style="font-size:10px">${esc(rec.source || "deterministic")}</span>
+            </div>
+            <div class="advisor-card-title">${esc(rec.title)}</div>
+            <div class="advisor-card-copy">${esc(rec.diagnosis)}</div>
+            ${rec.audience_impact ? `<div class="advisor-impact-line"><b>Audience impact:</b> ${esc(rec.audience_impact)}</div>` : ""}
+            ${
+              patch
+                ? `<div class="advisor-patch-box">
+                    <div class="advisor-patch-text">
+                      <div><b>Proposed patch:</b> ${esc(patch.preview_summary)}</div>
+                      ${patch.rule_to_add ? `<div class="muted" style="margin-top:2px">Rule (${esc(patch.rule_scope || "presentation_rules")}): ${esc(patch.rule_to_add)}</div>` : ""}
+                    </div>
+                    <button type="button" class="btn ${applied ? "btn-secondary" : "btn-dark"} btn-sm" data-advisor-apply-id="${esc(rec.id)}"${applied ? " disabled" : ""}>${applied ? "✓ Applied" : "Apply Fix"}</button>
+                  </div>`
+                : ""
+            }
+          </article>`;
+      })
+      .join("");
+  }
+
+  async function applyAdvisorFix(recId, triggerBtn) {
+    const rec = state.advisorRecMap.get(recId);
+    if (!rec?.proposed_patch) return;
+
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "Applying…";
+    }
+
+    try {
+      const res = await apiJson("/api/advisor/apply", {
+        method: "POST",
+        body: JSON.stringify({
+          ...advisorApplyTargetPayload(),
+          recommendation_id: rec.id,
+          proposed_patch: rec.proposed_patch,
+        }),
+      });
+
+      state.appliedAdvisorIds.add(rec.id);
+      if (res.updated_brand && typeof res.updated_brand === "object") {
+        state.advisorOverrideBrand = res.updated_brand;
+      }
+      if (res.persisted_path) {
+        state.advisorPersistedPath = res.persisted_path;
+        state.hasAdvisorOverride = true;
+      }
+
+      const deltaText =
+        res.design_md_score_before !== undefined && res.design_md_score_after !== undefined
+          ? `DESIGN.md ${res.design_md_score_before} → ${res.design_md_score_after}/100`
+          : "DESIGN.md updated";
+      const diffNote = res.design_md_diff_summary ? ` · ${res.design_md_diff_summary}` : "";
+      toast(`Applied "${rec.title}" (${deltaText}${diffNote})`);
+
+      await Promise.all([loadBrands(), refreshDesignMd(), loadAdvisorReport(false)]);
+      if (state.view === "governance") {
+        await loadGovernanceData({ skipAdvisor: true });
+      }
+      renderAdvisorChatMessages();
+    } catch (err) {
+      toast(`Could not apply advisor fix: ${err.message}`, "err");
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = "Apply Fix";
+      }
+    }
+  }
+
+  function resetAdvisorChatUi() {
+    const box = $("#advisor-chat-messages");
+    if (!box) return;
+    box.innerHTML = `
+      <div class="chat-bubble advisor">
+        <div class="chat-meta"><b>Brand Advisor</b></div>
+        <div class="chat-body">Ask about audience fit, WCAG contrast, typography hierarchy, voice differentiation, or cross-source drift — I’ll cite exact findings and propose 1-click patches.</div>
+      </div>`;
+  }
+
+  function renderAdvisorChatMessages() {
+    const box = $("#advisor-chat-messages");
+    if (!box) return;
+    if (!state.advisorChatMessages.length) {
+      resetAdvisorChatUi();
+      return;
+    }
+
+    box.innerHTML = state.advisorChatMessages
+      .map((msg) => {
+        if (msg.role === "user") {
+          return `
+            <div class="chat-bubble user">
+              <div class="chat-body">${esc(msg.content)}</div>
+            </div>`;
+        }
+        const citations = Array.isArray(msg.cited_findings) ? msg.cited_findings.slice(0, 3) : [];
+        const suggested = Array.isArray(msg.suggested_recommendations)
+          ? msg.suggested_recommendations.slice(0, 3)
+          : [];
+        const patchable = suggested.filter((r) => r?.id && r?.proposed_patch);
+        return `
+          <div class="chat-bubble advisor">
+            <div class="chat-meta">
+              <b>Brand Advisor</b>
+              ${msg.model_used ? `<span class="tag tag-neutral mono" style="font-size:10px;padding:1px 6px">${esc(msg.model_used)}</span>` : ""}
+            </div>
+            <div class="chat-body">${esc(msg.content)}</div>
+            ${
+              citations.length
+                ? `<div class="chat-citations"><b>Cited findings:</b>${citations
+                    .map((c) => `<div>• ${esc(c)}</div>`)
+                    .join("")}</div>`
+                : ""
+            }
+            ${
+              patchable.length
+                ? `<div class="chat-fix-row">${patchable
+                    .map((r) => {
+                      const applied = state.appliedAdvisorIds.has(r.id);
+                      return `<button type="button" class="btn ${applied ? "btn-secondary" : "btn-dark"} btn-sm" data-advisor-apply-id="${esc(r.id)}"${applied ? " disabled" : ""}>${applied ? "✓ Applied" : `Apply: ${esc(String(r.title || "").slice(0, 34))}`}</button>`;
+                    })
+                    .join("")}</div>`
+                : ""
+            }
+          </div>`;
+      })
+      .join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendAdvisorChat(messageText) {
+    const clean = String(messageText || "").trim();
+    if (!clean || !state.activeBrand) return;
+
+    const input = $("#advisor-chat-input");
+    const submitBtn = $("#btn-advisor-chat");
+    state.advisorChatMessages.push({ role: "user", content: clean });
+    renderAdvisorChatMessages();
+
+    if (input) {
+      input.value = "";
+      input.disabled = true;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Thinking…";
+    }
+
+    try {
+      const res = await apiJson("/api/advisor/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          ...advisorBrandPayload(),
+          message: clean,
+          history: state.advisorChatHistory.slice(-8),
+          use_llm: true,
+        }),
+      });
+
+      const suggested = Array.isArray(res.suggested_recommendations)
+        ? res.suggested_recommendations
+        : [];
+      for (const rec of suggested) {
+        if (rec?.id) state.advisorRecMap.set(rec.id, rec);
+      }
+
+      const replyText = res.reply || "No advisor response returned.";
+      state.advisorChatHistory.push(
+        { role: "user", content: clean },
+        { role: "assistant", content: replyText },
+      );
+      state.advisorChatMessages.push({
+        role: "assistant",
+        content: replyText,
+        cited_findings: res.cited_findings || [],
+        suggested_recommendations: suggested,
+        model_used: res.model_used || "",
+      });
+      renderAdvisorChatMessages();
+    } catch (err) {
+      state.advisorChatMessages.push({
+        role: "assistant",
+        content: `Brand Advisor chat error: ${err.message}`,
+      });
+      renderAdvisorChatMessages();
+      toast(`Advisor chat failed: ${err.message}`, "err");
+    } finally {
+      if (input) {
+        input.disabled = false;
+        input.focus();
+      }
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Ask";
+      }
+    }
+  }
+
+  /* ---------- Studio Preview Viewport & Durable Workflow Run History ---------- */
+
+  function setStudioViewport(mode) {
+    const allowed = new Set(["fit", "a4", "desktop", "mobile", "square"]);
+    const next = allowed.has(mode) ? mode : "fit";
+    state.studioViewport = next;
+    const shell = $("#studio-frame-shell");
+    if (shell) shell.dataset.viewport = next;
+    $$("#studio-viewport-switcher .seg-opt").forEach((btn) => {
+      btn.setAttribute("aria-checked", String(btn.dataset.viewport === next));
+    });
+  }
+
+  async function loadWorkflowRuns() {
+    try {
+      const qs = new URLSearchParams();
+      qs.set("limit", "30");
+      if (state.runsActiveOnly && state.activeBrand?.brand_id) {
+        qs.set("brand_id", state.activeBrand.brand_id);
+      }
+      const data = await apiJson(`/api/workflows/runs?${qs.toString()}`);
+      state.workflowRuns = Array.isArray(data.runs) ? data.runs : [];
+    } catch {
+      state.workflowRuns = [];
+    }
+    renderWorkflowRunsTable();
+  }
+
+  function renderWorkflowRunsTable() {
+    const tbody = $("#studio-runs-tbody");
+    const countBadge = $("#studio-runs-count");
+    if (!tbody) return;
+
+    const runs = state.workflowRuns || [];
+    if (countBadge) {
+      countBadge.textContent = `${runs.length} run${runs.length === 1 ? "" : "s"}`;
+    }
+
+    if (!runs.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="muted">No durable workflow runs recorded${state.runsActiveOnly && state.activeBrand ? ` for ${esc(state.activeBrand.name)}` : ""} yet — launch any of the 8 pipelines above.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = runs
+      .map((run) => {
+        const meta = PIPELINE_META[run.pipeline_type] || { label: run.pipeline_type };
+        const title = extractRunTitle(run);
+        const score = run.decision?.composite_score ?? run.validation?.deterministic_score ?? null;
+        const isPending = PENDING_STATUSES.has(run.status);
+        const isCurrent = state.activeRun?.run_id === run.run_id;
+        const revCount = `${run.revision_count ?? 0}/${run.max_revisions ?? 2}`;
+        const reviewLabel = REVIEW_MODE_LABELS[run.review_mode] || run.review_mode || "Autonomous";
+        return `
+          <tr class="${isCurrent ? "run-row-active" : ""}">
+            <td style="max-width:300px">
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="tag tag-neutral">${esc(meta.label)}</span>
+                <span class="ellipsis" style="font-weight:600" title="${esc(title)}">${esc(title)}</span>
+              </div>
+              <div class="muted mono" style="font-size:10.5px;margin-top:2px">${esc(run.run_id)} · ${esc(run.brand_id)}</div>
+            </td>
+            <td><span class="tag ${statusTagClass(run.status)}">${esc(humanRunStatusLabel(run.status))}</span></td>
+            <td class="muted">${esc(reviewLabel)}</td>
+            <td>
+              ${
+                score !== null && score !== undefined
+                  ? `<div class="score"><div class="bar"><div style="width:${Math.min(100, Math.max(0, Number(score) || 0))}%;background:${scoreColor(score)}"></div></div>${esc(score)}</div>`
+                  : `<span class="muted">—</span>`
+              }
+            </td>
+            <td class="mono muted" style="font-size:12px">${esc(revCount)}</td>
+            <td class="muted">${esc(fmtDate(run.updated_at || run.created_at))}</td>
+            <td style="text-align:right;white-space:nowrap">
+              <button type="button" class="btn ${isPending ? "btn-primary" : "btn-secondary"} btn-sm" data-open-run-id="${esc(run.run_id)}">${isPending ? "Resume HITL" : "Open"}</button>
+            </td>
+          </tr>`;
+      })
+      .join("");
+  }
+
+  async function handleEmbedBrandEvent(msgType) {
+    if (state.embedRefreshInFlight) return;
+    state.embedRefreshInFlight = true;
+    try {
+      state.advisorOverrideBrand = null;
+      state.advisorPersistedPath = null;
+      state.hasAdvisorOverride = false;
+      state.appliedAdvisorIds = new Set();
+      await Promise.all([
+        loadBrands(),
+        loadStatus(),
+        loadArtifacts(),
+        loadPendingRuns(),
+        loadWorkflowRuns(),
+      ]);
+      await loadBaseTemplates();
+      void loadAdvisorReport(false);
+      if (state.view === "governance") {
+        await loadGovernanceData({ skipAdvisor: true });
+      }
+      toast(
+        msgType === "markedown:onboarding-updated"
+          ? "Onboarding updated — refreshed brands & active brand DNA."
+          : "Brand Platform updated — refreshed active brand DNA.",
+      );
+    } catch {
+      // Non-blocking background refresh
+    } finally {
+      state.embedRefreshInFlight = false;
+    }
   }
 
   /* ---------- Curated Base Templates & Custom Uploader ---------- */
@@ -1926,7 +2747,7 @@
           `${meta.label || updatedRun.pipeline_type}: ${humanRunStatusLabel(updatedRun.status)}${persistRule ? " · Rule saved to DESIGN.md & Qontext" : ""}`,
         );
       }
-      await Promise.all([loadPendingRuns(), loadArtifacts(), loadStatus()]);
+      await Promise.all([loadPendingRuns(), loadWorkflowRuns(), loadArtifacts(), loadStatus()]);
     } catch (err) {
       toast(`Human response failed: ${err.message}`, "err");
       buttons.forEach((b) => {
@@ -1945,6 +2766,7 @@
     renderStepperFromRun(run);
     renderDecisionScorecard(run, $("#studio-decision-card"));
     renderHitlDrawer(run, $("#studio-hitl-drawer"), "studio");
+    renderWorkflowRunsTable();
 
     const previewUrl = extractRunPreviewUrl(run);
     const meta = PIPELINE_META[run.pipeline_type] || { label: run.pipeline_type, category: "Visuals" };
@@ -2344,7 +3166,7 @@
         }
       }
 
-      await Promise.all([loadPendingRuns(), loadArtifacts(), loadStatus()]);
+      await Promise.all([loadPendingRuns(), loadWorkflowRuns(), loadArtifacts(), loadStatus()]);
     } catch (err) {
       renderWorkflowStepper({
         pipelineType,
@@ -2426,18 +3248,30 @@
 
   /* ---------- Governance, Audit, Firewall & Qontext ---------- */
 
-  async function loadGovernanceData() {
-    const bp = state.activeBrand?.brand_path;
+  async function refreshDesignMd() {
+    const bp = state.advisorPersistedPath || state.activeBrand?.brand_path;
+    const usePath = Boolean(bp && !String(bp).startsWith("clickhouse:"));
+    try {
+      const dmd = await apiJson(
+        `/api/brand/design-md${usePath ? `?brand_path=${encodeURIComponent(bp)}` : ""}`,
+      );
+      state.designMdText = dmd.design_md || "";
+      const contentEl = $("#design-md-content");
+      if (contentEl) contentEl.textContent = state.designMdText;
+      const scoreEl = $("#design-md-score");
+      if (scoreEl) {
+        scoreEl.textContent = `Lint ${dmd.lint_report?.score ?? "—"} · WCAG ${dmd.wcag_score ?? "—"}`;
+      }
+    } catch (err) {
+      const contentEl = $("#design-md-content");
+      if (contentEl) contentEl.textContent = `Could not load DESIGN.md: ${err.message}`;
+    }
+  }
+
+  async function loadGovernanceData(opts = {}) {
     const bid = state.activeBrand?.brand_id;
 
-    try {
-      const dmd = await apiJson(`/api/brand/design-md${bp ? `?brand_path=${encodeURIComponent(bp)}` : ""}`);
-      state.designMdText = dmd.design_md || "";
-      $("#design-md-content").textContent = state.designMdText;
-      $("#design-md-score").textContent = `Lint ${dmd.lint_report?.score ?? "—"} · WCAG ${dmd.wcag_score ?? "—"}`;
-    } catch (err) {
-      $("#design-md-content").textContent = `Could not load DESIGN.md: ${err.message}`;
-    }
+    await refreshDesignMd();
 
     try {
       const q = await apiJson(`/api/workspace/qontext${bid ? `?brand_id=${encodeURIComponent(bid)}` : ""}`);
@@ -2463,7 +3297,15 @@
       // Ignore memory log errors
     }
 
-    await runBrandAudit();
+    const tasks = [runBrandAudit()];
+    if (!opts.skipAdvisor) {
+      if (state.advisorReport && state.advisorReport.brand_id === bid) {
+        renderGovAdvisorWorkbench();
+      } else {
+        tasks.push(loadAdvisorReport(false));
+      }
+    }
+    await Promise.all(tasks);
   }
 
   async function runBrandAudit() {
@@ -2547,7 +3389,23 @@
     document.addEventListener("click", (ev) => {
       const navBtn = ev.target.closest("[data-nav]");
       if (navBtn) {
-        navigate(navBtn.dataset.nav, { platformRoute: navBtn.dataset.platformRoute });
+        navigate(navBtn.dataset.nav, {
+          platformRoute: navBtn.dataset.platformRoute,
+          focusAdvisor: navBtn.dataset.focusAdvisor === "true",
+        });
+        return;
+      }
+
+      const advisorApplyBtn = ev.target.closest("[data-advisor-apply-id]");
+      if (advisorApplyBtn) {
+        void applyAdvisorFix(advisorApplyBtn.dataset.advisorApplyId, advisorApplyBtn);
+        return;
+      }
+
+      const advisorPromptBtn = ev.target.closest("[data-advisor-prompt]");
+      if (advisorPromptBtn) {
+        const promptText = advisorPromptBtn.dataset.advisorPrompt || "";
+        if (promptText) void sendAdvisorChat(promptText);
         return;
       }
 
@@ -2699,8 +3557,81 @@
     });
 
     $("#btn-refresh-all").addEventListener("click", async () => {
-      await Promise.all([loadStatus(), loadBrands(), loadArtifacts(), loadPendingRuns(), loadBaseTemplates()]);
+      await Promise.all([
+        loadStatus(),
+        loadBrands(),
+        loadArtifacts(),
+        loadPendingRuns(),
+        loadWorkflowRuns(),
+        loadBaseTemplates(),
+      ]);
+      void loadAdvisorReport(false);
       toast("Workspace synced across all tracks.");
+    });
+
+    // Cross-track iframe postMessage bridge (:3100 Onboarding & :3200 Platform)
+    window.addEventListener("message", (ev) => {
+      if (!getAllowedEmbedOrigins().has(ev.origin)) return;
+      const data = ev.data;
+      if (!data || typeof data !== "object") return;
+      const msgType = String(data.type || "");
+      if (msgType === "markedown:onboarding-updated" || msgType === "markedown:brand-updated") {
+        void handleEmbedBrandEvent(msgType, data);
+      } else if (msgType === "markedown:navigate") {
+        const target = String(data.target || "").trim();
+        const bid = typeof data.brandId === "string" ? data.brandId.trim() : "";
+        if (target === "platform" || target === "studio" || target === "hub" || target === "governance") {
+          void (async () => {
+            await loadBrands();
+            if (bid) {
+              const hit = state.brands.find((b) => b.brand_id === bid);
+              if (hit && hit.brand_path) {
+                await selectBrand(hit.brand_path);
+              }
+            }
+            setView(target);
+            if (target === "platform" && bid) {
+              notifyPlatformBrandChange(bid);
+            }
+          })();
+        }
+      }
+    });
+
+    // Brand Advice Agent controls (Command Hub & Governance Workbench)
+    $("#hub-advisor-deep-btn")?.addEventListener("click", () => void loadAdvisorReport(true));
+    $("#gov-advisor-refresh")?.addEventListener("click", () => void loadAdvisorReport(false));
+    $("#gov-advisor-deep")?.addEventListener("click", () => void loadAdvisorReport(true));
+    $$("#advisor-rec-filters .seg-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.advisorFilter = btn.dataset.advisorFilter || "all";
+        renderGovAdvisorWorkbench();
+      });
+    });
+    $("#form-advisor-chat")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const input = $("#advisor-chat-input");
+      if (!input) return;
+      const msg = input.value.trim();
+      if (!msg) return;
+      void sendAdvisorChat(msg);
+    });
+
+    // Studio Viewport Switcher & Durable Run History controls
+    $$("#studio-viewport-switcher .seg-opt").forEach((btn) => {
+      btn.addEventListener("click", () => setStudioViewport(btn.dataset.viewport || "fit"));
+    });
+    $("#studio-runs-active-label")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+    });
+    $("#studio-runs-active-only")?.addEventListener("change", (ev) => {
+      state.runsActiveOnly = ev.target.checked;
+      void loadWorkflowRuns();
+    });
+    $("#btn-refresh-runs")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      void loadWorkflowRuns();
     });
 
     // Workbench buttons
@@ -2741,8 +3672,20 @@
           method: "POST",
           body: JSON.stringify({ session_id: sid }),
         });
-        await Promise.all([loadBrands(), loadArtifacts(), loadStatus(), loadPendingRuns()]);
+        state.advisorOverrideBrand = null;
+        state.advisorPersistedPath = null;
+        state.hasAdvisorOverride = false;
+        state.appliedAdvisorIds = new Set();
+        await Promise.all([
+          loadBrands(),
+          loadArtifacts(),
+          loadStatus(),
+          loadPendingRuns(),
+          loadWorkflowRuns(),
+        ]);
+        notifyPlatformBrandChange(state.activeBrand?.brand_id);
         await loadBaseTemplates();
+        void loadAdvisorReport(false);
         toast(`Imported ${res.brand?.identity?.name || res.brand_id} & compiled DESIGN.md!`);
       } catch (err) {
         toast(err.message, "err");
@@ -3138,7 +4081,13 @@
   async function init() {
     bindEvents();
     await Promise.all([loadStatus(), loadBrands()]);
-    await Promise.all([loadArtifacts(), loadPendingRuns(), loadBaseTemplates()]);
+    await Promise.all([
+      loadArtifacts(),
+      loadPendingRuns(),
+      loadWorkflowRuns(),
+      loadBaseTemplates(),
+      loadAdvisorReport(false),
+    ]);
     // Periodic lightweight status check so booting :3100, :3200, or pending approvals updates automatically
     window.setInterval(() => void loadStatus(), 12000);
   }
