@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start -p 3100",
     "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup.mjs --test \"tests/**/*.test.ts\"",
+    "brand:record": "node --env-file-if-exists=.env.local scripts/record-branding-fixture.mjs",
     "example": "node scripts/run-example.mjs",
     "example:pdf": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --no-pdf-header-footer --print-to-pdf=data/examples/example-document.pdf data/examples/example-document.html",
     "check:color": "node scripts/check-color.mjs",
