@@ -1,0 +1,289 @@
+{
+  "meta": {
+    "note": "Which document types a company probably needs, keyed by the ChatGPT Business Hub sector names in chatgpt_business_taxonomy.json. 'typical' is ticked by default, 'maybe' is what the guide asks about. Lists are a first draft from template galleries and our WP2 research note; they are a starting point for the conversation, not usage data.",
+    "version": "0.1.0",
+    "updated": "2026-11-28"
+  },
+  "core": [
+    { "id": "offer", "label": "Offer / quote", "why": "Almost every company sends priced offers." },
+    { "id": "invoice", "label": "Invoice", "why": "Legally required fields; the most-sent document." },
+    { "id": "business-letter", "label": "Business letter", "why": "Letterhead and footer set the base layout for everything else." },
+    { "id": "presentation", "label": "Presentation deck", "why": "Sales and internal slides." },
+    { "id": "email-signature", "label": "Email signature", "why": "Seen more often than any other brand touchpoint." }
+  ],
+  "sectors": {
+    "Agriculture, animals and environment": {
+      "typical": [
+        { "id": "price-list", "label": "Price list", "why": "Seasonal produce and service prices." },
+        { "id": "delivery-note", "label": "Delivery note", "why": "Goes out with every delivery." },
+        { "id": "product-label", "label": "Product label", "why": "Origin, weight and certification marks." }
+      ],
+      "maybe": [
+        { "id": "certificate", "label": "Certificate (organic, origin)", "why": "Buyers ask for proof of certification." },
+        { "id": "flyer", "label": "Flyer", "why": "Farm shop and market advertising." },
+        { "id": "treatment-report", "label": "Treatment or visit report", "why": "Vets and animal services document each visit." }
+      ]
+    },
+    "Arts, culture and entertainment": {
+      "typical": [
+        { "id": "programme", "label": "Programme / season brochure", "why": "The main printed piece for visitors." },
+        { "id": "poster", "label": "Poster", "why": "Event advertising." },
+        { "id": "ticket", "label": "Ticket", "why": "Every visitor holds one." },
+        { "id": "social-post", "label": "Social media post", "why": "Event announcements." }
+      ],
+      "maybe": [
+        { "id": "press-release", "label": "Press release", "why": "Premieres, openings and exhibitions." },
+        { "id": "sponsorship-deck", "label": "Sponsorship deck", "why": "Funding often depends on sponsors." },
+        { "id": "wall-text", "label": "Exhibition label / wall text", "why": "Museums and galleries print many of these." }
+      ]
+    },
+    "Automotive and vehicle services": {
+      "typical": [
+        { "id": "cost-estimate", "label": "Cost estimate (Kostenvoranschlag)", "why": "Customers approve repairs from it." },
+        { "id": "work-order", "label": "Work order", "why": "Signed before the workshop starts." },
+        { "id": "service-report", "label": "Service / inspection report", "why": "Shows what was checked and replaced." }
+      ],
+      "maybe": [
+        { "id": "vehicle-listing", "label": "Vehicle listing sheet", "why": "Dealers need one per car on sale." },
+        { "id": "rental-agreement", "label": "Rental agreement", "why": "Rental and sharing firms sign one per hire." },
+        { "id": "handover-protocol", "label": "Handover protocol", "why": "Documents condition at pick-up and return." }
+      ]
+    },
+    "Beauty, fitness and wellness": {
+      "typical": [
+        { "id": "price-list", "label": "Price list / treatment menu", "why": "The piece every client reads first." },
+        { "id": "social-post", "label": "Social media post", "why": "The main sales channel for studios and salons." },
+        { "id": "voucher", "label": "Gift voucher", "why": "A large share of first-time visits." }
+      ],
+      "maybe": [
+        { "id": "membership-contract", "label": "Membership contract", "why": "Gyms and studios sign one per member." },
+        { "id": "consent-form", "label": "Consent / intake form", "why": "Needed before treatments and tattoos." },
+        { "id": "class-schedule", "label": "Class schedule", "why": "Fitness and yoga studios publish it weekly." }
+      ]
+    },
+    "Community, religious and public services": {
+      "typical": [
+        { "id": "newsletter", "label": "Newsletter", "why": "Regular news for members and citizens." },
+        { "id": "annual-report", "label": "Annual report", "why": "Shows donors and the public where the money went." },
+        { "id": "flyer", "label": "Flyer / notice", "why": "Events and public announcements." }
+      ],
+      "maybe": [
+        { "id": "donation-receipt", "label": "Donation receipt", "why": "Donors need it for their tax return." },
+        { "id": "grant-application", "label": "Grant application", "why": "Nonprofits live on funding rounds." },
+        { "id": "form", "label": "Application form", "why": "Authorities and associations issue many forms." },
+        { "id": "press-release", "label": "Press release", "why": "Public bodies announce decisions this way." }
+      ]
+    },
+    "Education and childcare": {
+      "typical": [
+        { "id": "course-brochure", "label": "Course brochure / prospectus", "why": "How parents and students choose." },
+        { "id": "certificate", "label": "Certificate / report card", "why": "Every learner leaves with one." },
+        { "id": "enrolment-contract", "label": "Enrolment contract", "why": "Signed before the course or care starts." }
+      ],
+      "maybe": [
+        { "id": "worksheet", "label": "Worksheet / handout", "why": "Teaching material carries the brand every day." },
+        { "id": "parent-letter", "label": "Parent letter", "why": "Schools and nurseries send these all year." },
+        { "id": "timetable", "label": "Timetable", "why": "Published each term." }
+      ]
+    },
+    "Events and celebrations": {
+      "typical": [
+        { "id": "event-proposal", "label": "Event proposal", "why": "The pitch that wins the booking." },
+        { "id": "run-sheet", "label": "Run sheet / schedule", "why": "Everyone on site works from it." },
+        { "id": "invitation", "label": "Invitation", "why": "The guest's first contact with the event." }
+      ],
+      "maybe": [
+        { "id": "venue-sheet", "label": "Venue fact sheet", "why": "Venues send capacity and floor plans." },
+        { "id": "menu", "label": "Menu card", "why": "Catered events print one per table." },
+        { "id": "signage", "label": "Event signage", "why": "Wayfinding and stage branding." }
+      ]
+    },
+    "Finance, insurance and legal": {
+      "typical": [
+        { "id": "engagement-letter", "label": "Engagement letter / mandate", "why": "Starts every client relationship." },
+        { "id": "client-report", "label": "Client report", "why": "Statements, reviews and portfolio reports." },
+        { "id": "contract", "label": "Contract / agreement", "why": "The firm's main product is paper." }
+      ],
+      "maybe": [
+        { "id": "legal-opinion", "label": "Legal opinion / memo", "why": "Law firms deliver advice as memos." },
+        { "id": "policy-document", "label": "Policy document", "why": "Insurers issue one per contract." },
+        { "id": "fee-statement", "label": "Fee statement", "why": "Tax advisers and lawyers bill by fee schedule." },
+        { "id": "factsheet", "label": "Product factsheet", "why": "Funds and financial products need a regulated one-pager." }
+      ]
+    },
+    "Food and drink": {
+      "typical": [
+        { "id": "menu", "label": "Menu", "why": "The most-read document in the house." },
+        { "id": "social-post", "label": "Social media post", "why": "Daily specials and events." },
+        { "id": "voucher", "label": "Gift voucher", "why": "Sold all year, most in December." }
+      ],
+      "maybe": [
+        { "id": "catering-offer", "label": "Catering offer", "why": "Events and company orders are priced individually." },
+        { "id": "product-label", "label": "Product / bottle label", "why": "Producers and bakeries label what they sell." },
+        { "id": "allergen-sheet", "label": "Allergen sheet", "why": "Must be available to guests on request." },
+        { "id": "wholesale-price-list", "label": "Wholesale price list", "why": "Breweries, roasters and wineries sell to trade." }
+      ]
+    },
+    "Health and medical": {
+      "typical": [
+        { "id": "patient-info", "label": "Patient information sheet", "why": "Explains treatments and aftercare." },
+        { "id": "consent-form", "label": "Consent form", "why": "Signed before each procedure." },
+        { "id": "appointment-card", "label": "Appointment card / reminder", "why": "Every patient gets one." }
+      ],
+      "maybe": [
+        { "id": "medical-report", "label": "Medical report / doctor's letter", "why": "Sent to patients and referring doctors." },
+        { "id": "cost-plan", "label": "Treatment and cost plan", "why": "Dentists and private practices quote treatments." },
+        { "id": "intake-form", "label": "Intake / anamnesis form", "why": "Filled in at the first visit." }
+      ]
+    },
+    "Home, building and property services": {
+      "typical": [
+        { "id": "cost-estimate", "label": "Cost estimate (Kostenvoranschlag)", "why": "Customers compare trades by it." },
+        { "id": "order-confirmation", "label": "Order confirmation", "why": "Fixes scope and price before work starts." },
+        { "id": "site-measurement", "label": "Site measurement (Aufmaß)", "why": "The basis for billing by quantity." },
+        { "id": "acceptance-protocol", "label": "Acceptance protocol (Abnahmeprotokoll)", "why": "Signed handover starts the warranty." }
+      ],
+      "maybe": [
+        { "id": "timesheet", "label": "Timesheet / day-work report", "why": "Hourly work is billed from signed sheets." },
+        { "id": "site-diary", "label": "Site diary (Bautagebuch)", "why": "Construction firms document each day." },
+        { "id": "payment-reminder", "label": "Payment reminder (Mahnung)", "why": "Trades chase late payments often." },
+        { "id": "vehicle-lettering", "label": "Vehicle lettering", "why": "The van is the biggest advert." }
+      ]
+    },
+    "Manufacturing, wholesale and industrial": {
+      "typical": [
+        { "id": "datasheet", "label": "Product datasheet", "why": "Engineers decide from specifications." },
+        { "id": "order-confirmation", "label": "Order confirmation", "why": "Fixes quantities, price and delivery date." },
+        { "id": "delivery-note", "label": "Delivery note (Lieferschein)", "why": "Travels with every shipment." },
+        { "id": "product-catalogue", "label": "Product catalogue", "why": "The range in one place for buyers." }
+      ],
+      "maybe": [
+        { "id": "inspection-certificate", "label": "Inspection certificate / test report", "why": "Buyers ask for material and measurement proof." },
+        { "id": "declaration-of-conformity", "label": "Declaration of conformity", "why": "Required for CE-marked products." },
+        { "id": "operating-manual", "label": "Operating manual", "why": "Machines ship with one." },
+        { "id": "safety-data-sheet", "label": "Safety data sheet", "why": "Mandatory for chemicals and hazardous goods." },
+        { "id": "trade-fair-material", "label": "Trade fair material", "why": "Stands, banners and handouts." }
+      ]
+    },
+    "Personal and household services": {
+      "typical": [
+        { "id": "price-list", "label": "Price list", "why": "Customers ask for prices first." },
+        { "id": "service-agreement", "label": "Service agreement", "why": "Sets scope and liability." },
+        { "id": "flyer", "label": "Flyer", "why": "Local advertising." }
+      ],
+      "maybe": [
+        { "id": "inventory-list", "label": "Inventory list", "why": "Movers and storage firms record each item." },
+        { "id": "order-of-service", "label": "Order of service / memorial card", "why": "Funeral homes print these for each service." },
+        { "id": "coaching-plan", "label": "Coaching plan", "why": "Coaches hand over a written plan." }
+      ]
+    },
+    "Places, landmarks and infrastructure": {
+      "typical": [
+        { "id": "visitor-guide", "label": "Visitor guide / map", "why": "Hands visitors the place in one sheet." },
+        { "id": "signage", "label": "Signage and wayfinding", "why": "The brand is mostly seen on signs." },
+        { "id": "flyer", "label": "Flyer", "why": "Tourist offices and hotels display them." }
+      ],
+      "maybe": [
+        { "id": "annual-report", "label": "Annual report", "why": "Public operators report each year." },
+        { "id": "press-release", "label": "Press release", "why": "Openings, closures and works." },
+        { "id": "ticket", "label": "Ticket", "why": "Paid sites issue one per visitor." }
+      ]
+    },
+    "Professional and business services": {
+      "typical": [
+        { "id": "proposal", "label": "Proposal", "why": "Projects are won on a written proposal." },
+        { "id": "statement-of-work", "label": "Statement of work (SOW)", "why": "Fixes deliverables, dates and fees." },
+        { "id": "final-report", "label": "Final report", "why": "The deliverable the client keeps." },
+        { "id": "case-study", "label": "Case study", "why": "Proof for the next client." }
+      ],
+      "maybe": [
+        { "id": "marketing-brief", "label": "Marketing / creative brief", "why": "Agencies start each job from a brief." },
+        { "id": "credentials-deck", "label": "Credentials deck", "why": "Sent before a pitch." },
+        { "id": "campaign-report", "label": "Campaign recap report", "why": "Agencies report results each month." },
+        { "id": "expert-report", "label": "Expert report / survey", "why": "Engineers and surveyors deliver formal reports." },
+        { "id": "one-pager", "label": "One-pager", "why": "A leave-behind for first meetings." }
+      ]
+    },
+    "Real estate and housing": {
+      "typical": [
+        { "id": "expose", "label": "Property exposé", "why": "The sales document for every listing; German law requires energy data in it." },
+        { "id": "broker-contract", "label": "Broker contract (Maklervertrag)", "why": "Signed with each seller or landlord." },
+        { "id": "handover-protocol", "label": "Handover protocol (Übergabeprotokoll)", "why": "Signed when keys change hands." }
+      ],
+      "maybe": [
+        { "id": "tenancy-agreement", "label": "Tenancy agreement", "why": "Property managers issue one per tenant." },
+        { "id": "tenant-self-disclosure", "label": "Tenant self-disclosure form", "why": "Collected before a letting decision." },
+        { "id": "listing-flyer", "label": "Listing flyer / window card", "why": "Local advertising for a property." },
+        { "id": "service-charge-statement", "label": "Service charge statement", "why": "Managers send one per unit each year." }
+      ]
+    },
+    "Shopping and retail": {
+      "typical": [
+        { "id": "product-sheet", "label": "Product sheet / listing", "why": "One per article, online and in store." },
+        { "id": "order-confirmation", "label": "Order confirmation", "why": "Sent after every online purchase." },
+        { "id": "social-post", "label": "Social media post", "why": "New arrivals and sales." },
+        { "id": "price-tag", "label": "Price tag / shelf label", "why": "The most printed item in the shop." }
+      ],
+      "maybe": [
+        { "id": "returns-slip", "label": "Returns slip", "why": "Packed into every parcel." },
+        { "id": "newsletter", "label": "Newsletter", "why": "The main channel for repeat sales." },
+        { "id": "voucher", "label": "Gift voucher", "why": "Sold all year, most in December." },
+        { "id": "packaging", "label": "Packaging / carrier bag", "why": "Leaves the shop with every customer." }
+      ]
+    },
+    "Sports, recreation and outdoors": {
+      "typical": [
+        { "id": "membership-form", "label": "Membership form", "why": "Clubs and facilities sign up members with it." },
+        { "id": "schedule", "label": "Course / fixture schedule", "why": "Published each season." },
+        { "id": "social-post", "label": "Social media post", "why": "Results, events and offers." }
+      ],
+      "maybe": [
+        { "id": "waiver", "label": "Liability waiver", "why": "Signed before climbing, diving or rental." },
+        { "id": "sponsorship-deck", "label": "Sponsorship deck", "why": "Clubs rely on local sponsors." },
+        { "id": "price-list", "label": "Price list", "why": "Passes, rentals and lessons." }
+      ]
+    },
+    "Technology, media and communications": {
+      "typical": [
+        { "id": "sales-proposal", "label": "Sales proposal", "why": "Deals close on a written proposal." },
+        { "id": "order-form", "label": "Order form / quote", "why": "Lists plan, seats and term." },
+        { "id": "one-pager", "label": "One-pager", "why": "The product in one page for buyers." },
+        { "id": "pitch-deck", "label": "Pitch / sales deck", "why": "Used in every demo and funding round." }
+      ],
+      "maybe": [
+        { "id": "saas-agreement", "label": "SaaS agreement / terms", "why": "Software firms sign one per customer." },
+        { "id": "case-study", "label": "Case study", "why": "Proof for the next buyer." },
+        { "id": "release-notes", "label": "Release notes / changelog", "why": "Shipped with every version." },
+        { "id": "security-whitepaper", "label": "Security whitepaper", "why": "Enterprise buyers ask for it in procurement." },
+        { "id": "media-kit", "label": "Media kit / rate card", "why": "Publishers and broadcasters sell advertising with it." },
+        { "id": "linkedin-post", "label": "LinkedIn post", "why": "The main B2B channel." }
+      ]
+    },
+    "Transportation and logistics": {
+      "typical": [
+        { "id": "freight-quote", "label": "Freight quote", "why": "Priced per lane or shipment." },
+        { "id": "waybill", "label": "Waybill / CMR", "why": "Travels with every consignment." },
+        { "id": "delivery-note", "label": "Delivery note / proof of delivery", "why": "Signed at the door." }
+      ],
+      "maybe": [
+        { "id": "tariff-sheet", "label": "Tariff sheet", "why": "Published rates for regular customers." },
+        { "id": "vehicle-lettering", "label": "Vehicle livery", "why": "The fleet is the brand on the road." },
+        { "id": "timetable", "label": "Timetable", "why": "Passenger services publish one per line." },
+        { "id": "moving-inventory", "label": "Moving inventory list", "why": "Movers record each item." }
+      ]
+    },
+    "Travel, lodging and tourism": {
+      "typical": [
+        { "id": "booking-confirmation", "label": "Booking confirmation", "why": "Sent for every reservation." },
+        { "id": "brochure", "label": "Brochure", "why": "The house or tour at a glance." },
+        { "id": "social-post", "label": "Social media post", "why": "Inspiration sells travel." }
+      ],
+      "maybe": [
+        { "id": "itinerary", "label": "Itinerary", "why": "Tour operators hand one to each guest." },
+        { "id": "guest-directory", "label": "Guest directory / room folder", "why": "In every hotel room." },
+        { "id": "menu", "label": "Menu", "why": "Hotels with a restaurant or bar." },
+        { "id": "voucher", "label": "Gift voucher", "why": "Stays and experiences as gifts." }
+      ]
+    }
+  }
+}

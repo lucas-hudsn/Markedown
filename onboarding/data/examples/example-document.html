@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mustermann Präzisionstechnik – Brand basics and sample offer (specimen)</title>
+<!--
+  Example input for the Markedown onboarding draft.
+  The company is fictitious ("Mustermann", HRB 00000). The file is built to contain
+  two disagreements that onboarding must find:
+    1. Page 1 declares the brand blue as #0050D8, page 2 uses #2F6BFF.
+    2. Page 1 sets headings in Helvetica Neue, page 2 sets them in Arial.
+  It also holds one accident that must NOT become a question: a single link in
+  browser-default blue (#0000EE).
+  Rebuild the PDF with:  npm run example:pdf
+-->
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Georgia, serif; font-size: 10.5pt; line-height: 1.5; color: #1F2933; }
+  .page { width: 210mm; height: 297mm; padding: 22mm 22mm 20mm; position: relative; page-break-after: always; overflow: hidden; }
+  .page:last-child { page-break-after: auto; }
+  .specimen { position: absolute; top: 9mm; right: 22mm; font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; color: #8A94A0; }
+  .logo { display: flex; align-items: center; gap: 4mm; }
+  .logo .mark { width: 11mm; height: 11mm; background: #0050D8; }
+  .logo .name { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 15pt; letter-spacing: -.01em; }
+  .logo .name small { display: block; font-weight: 400; font-size: 8pt; color: #5B6672; letter-spacing: .02em; }
+  footer { position: absolute; left: 22mm; right: 22mm; bottom: 11mm; font-size: 7.5pt; color: #5B6672; border-top: .3mm solid #D5DAE0; padding-top: 2.5mm; }
+
+  /* ---------- Page 1: brand basics (the declared values) ---------- */
+  .p1 h1 { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 30pt; line-height: 1.1; margin: 22mm 0 3mm; color: #0050D8; }
+  .p1 h2 { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 14pt; margin: 10mm 0 3mm; color: #1F2933; }
+  .p1 .lead { font-size: 12pt; max-width: 135mm; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; }
+  .swatch .chip { height: 26mm; border: .2mm solid #D5DAE0; }
+  .swatch .label { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 9pt; margin-top: 2mm; }
+  .swatch .hex { font-size: 9pt; color: #5B6672; }
+  .type-row { display: grid; grid-template-columns: 42mm 1fr; gap: 6mm; align-items: baseline; padding: 3mm 0; border-bottom: .2mm solid #D5DAE0; }
+  .type-row .k { font-size: 9pt; color: #5B6672; }
+  .type-row .head { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 17pt; }
+  .type-row .body { font-family: Georgia, serif; font-size: 11pt; }
+  .rules { margin: 0; padding-left: 5mm; }
+  .rules li { margin-bottom: 1.5mm; }
+
+  /* ---------- Page 2: sample offer (the drifted values) ---------- */
+  .p2 h1 { font-family: Arial, sans-serif; font-weight: 700; font-size: 22pt; margin: 16mm 0 1mm; color: #2F6BFF; }
+  .p2 h2 { font-family: Arial, sans-serif; font-weight: 700; font-size: 12.5pt; margin: 8mm 0 2.5mm; color: #2F6BFF; }
+  .p2 .meta { display: grid; grid-template-columns: 1fr 62mm; gap: 10mm; margin-top: 12mm; }
+  .p2 .meta .right { font-size: 9pt; color: #5B6672; }
+  .p2 table { width: 100%; border-collapse: collapse; margin-top: 2mm; font-size: 9.5pt; }
+  .p2 th { font-family: Arial, sans-serif; font-weight: 700; text-align: left; color: #FFFFFF; background: #2F6BFF; padding: 2.2mm 2.5mm; }
+  .p2 td { padding: 2.2mm 2.5mm; border-bottom: .2mm solid #D5DAE0; vertical-align: top; }
+  .p2 td.n, .p2 th.n { text-align: right; white-space: nowrap; }
+  .p2 tr.total td { font-family: Arial, sans-serif; font-weight: 700; border-bottom: none; border-top: .5mm solid #2F6BFF; }
+  .p2 .note { background: #FFB000; padding: 3mm 4mm; margin-top: 7mm; font-size: 9.5pt; }
+  a { color: #0000EE; }
+</style>
+</head>
+<body>
+
+<section class="page p1">
+  <div class="specimen">Specimen · fictitious company</div>
+  <div class="logo">
+    <div class="mark"></div>
+    <div class="name">Mustermann Präzisionstechnik<small>CNC parts and assemblies since 1987</small></div>
+  </div>
+
+  <h1>Brand basics</h1>
+  <p class="lead">The short version of how Mustermann Präzisionstechnik looks on paper and on screen. Use it for offers, datasheets, delivery notes and slides.</p>
+
+  <h2>Colours</h2>
+  <div class="swatches">
+    <div class="swatch"><div class="chip" style="background:#0050D8"></div><div class="label">Signal Blue (primary)</div><div class="hex">#0050D8</div></div>
+    <div class="swatch"><div class="chip" style="background:#FFB000"></div><div class="label">Amber (accent)</div><div class="hex">#FFB000</div></div>
+    <div class="swatch"><div class="chip" style="background:#1F2933"></div><div class="label">Graphite (text)</div><div class="hex">#1F2933</div></div>
+    <div class="swatch"><div class="chip" style="background:#FFFFFF"></div><div class="label">Paper (background)</div><div class="hex">#FFFFFF</div></div>
+  </div>
+
+  <h2>Typography</h2>
+  <div class="type-row"><div class="k">Headings</div><div class="head">Helvetica Neue Bold</div></div>
+  <div class="type-row"><div class="k">Body text</div><div class="body">Georgia Regular, 10.5 pt on 1.5 line height</div></div>
+
+  <h2>Three rules</h2>
+  <ul class="rules">
+    <li>Signal Blue is for headings, the logo mark and table headers. Never use it for body text.</li>
+    <li>Amber marks one thing per page: a deadline, a warning or a price change.</li>
+    <li>Write measurements with a unit and a tolerance, for example 12.00 mm ± 0.01 mm.</li>
+  </ul>
+
+  <footer>Mustermann Präzisionstechnik GmbH · Musterstraße 1 · 12345 Musterstadt · Amtsgericht Musterstadt HRB 00000 · Brand basics v3, March 2026</footer>
+</section>
+
+<section class="page p2">
+  <div class="specimen">Specimen · fictitious company</div>
+  <div class="logo">
+    <div class="mark" style="background:#2F6BFF"></div>
+    <div class="name" style="font-family: Arial, sans-serif">Mustermann Präzisionstechnik<small>CNC parts and assemblies since 1987</small></div>
+  </div>
+
+  <div class="meta">
+    <div>
+      Beispiel Antriebstechnik AG<br>
+      Purchasing, Ms Erika Beispiel<br>
+      Beispielweg 12<br>
+      54321 Beispielstadt
+    </div>
+    <div class="right">
+      Offer no. A-2026-0417<br>
+      Date: 14 September 2026<br>
+      Valid until: 14 October 2026<br>
+      Your contact: Max Mustermann
+    </div>
+  </div>
+
+  <h1>Offer</h1>
+  <p>Dear Ms Beispiel, thank you for your enquiry. We offer the following parts, turned and milled from your drawings, including first-article inspection.</p>
+
+  <h2>Items</h2>
+  <table>
+    <thead><tr><th>Pos.</th><th>Description</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Total</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm, drawing 7741-B</td><td class="n">250</td><td class="n">€ 38.40</td><td class="n">€ 9,600.00</td></tr>
+      <tr><td>2</td><td>Bearing housing, EN AW-6082, anodised, drawing 7802-A</td><td class="n">250</td><td class="n">€ 52.10</td><td class="n">€ 13,025.00</td></tr>
+      <tr><td>3</td><td>First-article inspection report with 3D measurement</td><td class="n">1</td><td class="n">€ 480.00</td><td class="n">€ 480.00</td></tr>
+      <tr class="total"><td></td><td>Net total</td><td></td><td></td><td class="n">€ 23,105.00</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">Delivery: 6 weeks after order. Prices are net, plus 19 % VAT.</div>
+
+  <h2>Terms</h2>
+  <p>Payment within 30 days net. Delivery EXW Musterstadt. Our general terms apply; you can read them at <a href="https://example.com/terms">example.com/terms</a>.</p>
+
+  <footer>Mustermann Präzisionstechnik GmbH · Musterstraße 1 · 12345 Musterstadt · Amtsgericht Musterstadt HRB 00000 · Managing director: Max Mustermann · VAT ID DE000000000</footer>
+</section>
+
+</body>
+</html>
