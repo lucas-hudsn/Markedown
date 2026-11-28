@@ -58,6 +58,7 @@ export function useDashboard(): DashboardContextValue {
 }
 
 const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
+const COPILOT_OPEN_KEY = "markedown:copilot-open";
 
 function useViewportWidth() {
   const [vw, setVw] = useState(1440);
@@ -79,9 +80,14 @@ interface Props {
 export default function DashboardShell({ brands: initial, loadErrors, children }: Props) {
   const [brands, setBrands] = useState(initial);
   const [activeId, setActiveId] = useState<string | null>(initial[0]?.brand_id ?? null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const vw = useViewportWidth();
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    if (window.innerWidth < 820) setSidebarOpen(false);
+  }, []);
 
   const page = pageFromPathname(pathname);
   const brand = brands.find((b) => b.brand_id === activeId) ?? null;
@@ -127,7 +133,14 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
     return (
       <DashboardContext.Provider value={emptyCtx}>
         <div className="app">
-          <Sidebar brand={null} page="Brands" onPage={navigate} full={vw >= 820} counts={{}} />
+          <Sidebar
+            brand={null}
+            page="Brands"
+            onPage={navigate}
+            full={sidebarOpen}
+            onToggle={() => setSidebarOpen((o) => !o)}
+            counts={{}}
+          />
           <main className="main">
             <header className="topbar">
               <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
@@ -151,6 +164,8 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       page={page}
       navigate={navigate}
       vw={vw}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={() => setSidebarOpen((o) => !o)}
     >
       {children}
     </Workspace>
@@ -167,13 +182,16 @@ interface WorkspaceProps {
   page: Page;
   navigate: (p: Page) => void;
   vw: number;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   children: React.ReactNode;
 }
 
-function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublished, page, navigate, vw, children }: WorkspaceProps) {
+function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublished, page, navigate, vw, sidebarOpen, onToggleSidebar, children }: WorkspaceProps) {
   const [pending, setPending] = useState<Pending>({});
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [chatOpen, setChatOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatStateLoaded, setChatStateLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
   const [modelLabel, setModelLabel] = useState("gemini-4-hydrogen");
@@ -210,8 +228,25 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const chatStorageKey = `markedown:chat:${brand.brand_id}`;
 
   useEffect(() => {
-    if (window.innerWidth < 1100) setChatOpen(false);
+    try {
+      const saved = window.localStorage.getItem(COPILOT_OPEN_KEY);
+      if (saved === "true") setChatOpen(true);
+      else if (saved === "false") setChatOpen(false);
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setChatStateLoaded(true);
+    }
   }, []);
+
+  useEffect(() => {
+    if (!chatStateLoaded) return;
+    try {
+      window.localStorage.setItem(COPILOT_OPEN_KEY, String(chatOpen));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [chatOpen, chatStateLoaded]);
 
   useEffect(() => {
     const engine = new VoiceEngine();
@@ -632,7 +667,8 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           brand={view}
           page={page}
           onPage={navigate}
-          full={vw >= 820}
+          full={sidebarOpen}
+          onToggle={onToggleSidebar}
           counts={{
             "Brand kit": health.missing.length ? String(health.missing.length) : "",
             Artifacts: String(ARTIFACTS.length),

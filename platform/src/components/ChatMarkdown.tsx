@@ -1,10 +1,182 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
+import type { MasterBrand } from "@/lib/types";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
-/** Lightweight zero-dependency Markdown renderer for Copilot chat bubbles. */
-export function ChatMarkdown({ text, hideImageUrls }: { text: string; hideImageUrls?: Set<string> }) {
-  const blocks = parseBlocks(text, hideImageUrls);
+/** Lightweight zero-dependency Markdown + live HTML preview renderer for Copilot chat bubbles. */
+export function ChatMarkdown({
+  text,
+  hideImageUrls,
+  brand,
+}: {
+  text: string;
+  hideImageUrls?: Set<string>;
+  brand?: MasterBrand;
+}) {
+  const blocks = parseBlocks(text, hideImageUrls, brand);
   return <div className="md">{blocks}</div>;
+}
+
+function isHtmlCode(lang: string, code: string): boolean {
+  const l = lang.trim().toLowerCase();
+  if (l === "html" || l === "htm" || l === "svg") return true;
+  const trimmed = code.trim();
+  return /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed) || /^<svg[\s>]/i.test(trimmed);
+}
+
+function extractTitle(html: string): string {
+  const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  return m ? m[1].trim() : "HTML preview";
+}
+
+function resolveHtmlAssets(html: string, brand?: MasterBrand): string {
+  if (!brand) return html;
+  const a = brand.visuals.assets;
+  const light = isImageRef(a.logo_light) ? a.logo_light : null;
+  const dark = isImageRef(a.logo_dark) ? a.logo_dark : null;
+  const fav = isImageRef(a.favicon) ? a.favicon : null;
+  const fallback = light || dark || fav;
+  if (!fallback) return html;
+
+  // Replace placeholder or broken relative <img src="..."> with the real brand asset URL
+  return html.replace(/<img\b([^>]*?)\bsrc=(["'])([^"']*)\2([^>]*)>/gi, (full, before, quote, src, after) => {
+    const trimmed = src.trim();
+    if (/^(https?:\/\/|data:image\/|\/generated\/)/i.test(trimmed)) return full;
+    const tagLower = `${before} ${trimmed} ${after}`.toLowerCase();
+    const chosen = /favicon|icon/.test(tagLower)
+      ? fav || fallback
+      : /dark/.test(tagLower)
+        ? dark || fallback
+        : light || fallback;
+    return `<img${before}src=${quote}${chosen}${quote}${after}>`;
+  });
+}
+
+function wrapHtmlDoc(html: string, brand?: MasterBrand): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const baseTag = origin ? `<base href="${origin}/" />` : "";
+  const resolved = resolveHtmlAssets(html.trim(), brand);
+
+  if (/^<!doctype\s+html/i.test(resolved) || /^<html[\s>]/i.test(resolved)) {
+    if (!baseTag || /<base\b/i.test(resolved)) return resolved;
+    if (/<head[^>]*>/i.test(resolved)) {
+      return resolved.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`);
+    }
+    return resolved.replace(/<html([^>]*)>/i, `<html$1><head>${baseTag}</head>`);
+  }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:16px;font-family:system-ui,-apple-system,sans-serif;}</style></head><body>${resolved}</body></html>`;
+}
+
+function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; brand?: MasterBrand }) {
+  const [tab, setTab] = useState<"preview" | "code">("preview");
+  const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const title = extractTitle(code);
+  const resolvedCode = resolveHtmlAssets(code, brand);
+  const srcDoc = wrapHtmlDoc(code, brand);
+  const filename = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document"}.${lang === "svg" ? "svg" : "html"}`;
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(resolvedCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const downloadHtml = () => {
+    const blob = new Blob([resolvedCode], { type: lang === "svg" ? "image/svg+xml;charset=utf-8" : "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="html-card">
+      <div className="html-card-bar">
+        <div className="html-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "preview"}
+            className="plain html-tab"
+            onClick={() => setTab("preview")}
+          >
+            Preview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "code"}
+            className="plain html-tab"
+            onClick={() => setTab("code")}
+          >
+            HTML
+          </button>
+        </div>
+        <span className="ellipsis muted" style={{ fontSize: 11, flex: 1, textAlign: "center" }}>{title}</span>
+        <div style={{ display: "flex", gap: 4, flex: "none" }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={downloadHtml}>
+            Download
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpanded(true)}>
+            Full
+          </button>
+        </div>
+      </div>
+
+      {tab === "preview" ? (
+        <div className="html-frame-wrap" onClick={() => setExpanded(true)} title="Click to open full preview">
+          <iframe
+            className="html-frame"
+            title={title}
+            srcDoc={srcDoc}
+            sandbox="allow-same-origin"
+          />
+        </div>
+      ) : (
+        <pre className="md-pre" style={{ borderRadius: 0 }}>
+          <code>{resolvedCode}</code>
+        </pre>
+      )}
+
+      {expanded && (
+        <div className="dialog-backdrop" onClick={() => setExpanded(false)}>
+          <div className="dialog html-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 15 }} className="ellipsis">{title}</div>
+                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>{filename}</div>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={copyCode}>
+                {copied ? "Copied" : "Copy HTML"}
+              </button>
+              <button type="button" className="btn btn-dark btn-sm" onClick={downloadHtml}>
+                Download
+              </button>
+              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>×</button>
+            </div>
+            <iframe
+              className="html-modal-frame"
+              title={`${title} full preview`}
+              srcDoc={srcDoc}
+              sandbox="allow-same-origin"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function parseInline(text: string, hideImageUrls?: Set<string>): React.ReactNode[] {
@@ -97,7 +269,7 @@ const splitCells = (line: string) =>
     .split("|")
     .map((c) => c.trim());
 
-function parseBlocks(raw: string, hideImageUrls?: Set<string>): React.ReactNode[] {
+function parseBlocks(raw: string, hideImageUrls?: Set<string>, brand?: MasterBrand): React.ReactNode[] {
   const lines = raw.replace(/\r\n/g, "\n").split("\n");
   const out: React.ReactNode[] = [];
   let i = 0;
@@ -112,8 +284,10 @@ function parseBlocks(raw: string, hideImageUrls?: Set<string>): React.ReactNode[
       continue;
     }
 
-    // Fenced code block
-    if (/^\s*```/.test(line)) {
+    // Fenced code block (with live HTML preview when block contains HTML/SVG)
+    const fence = line.match(/^\s*```(\S*)/);
+    if (fence) {
+      const lang = fence[1] || "";
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) {
@@ -121,11 +295,31 @@ function parseBlocks(raw: string, hideImageUrls?: Set<string>): React.ReactNode[
         i++;
       }
       if (i < lines.length) i++;
-      out.push(
-        <pre key={key++} className="md-pre">
-          <code>{codeLines.join("\n")}</code>
-        </pre>,
-      );
+      const code = codeLines.join("\n");
+      if (isHtmlCode(lang, code)) {
+        out.push(<HtmlArtifactBlock key={key++} code={code} lang={lang} brand={brand} />);
+      } else {
+        out.push(
+          <pre key={key++} className="md-pre">
+            <code>{code}</code>
+          </pre>,
+        );
+      }
+      continue;
+    }
+
+    // Raw unfenced HTML document starting with <!DOCTYPE html> or <html>
+    if (/^\s*(<!doctype\s+html|<html[\s>])/i.test(line)) {
+      const htmlLines: string[] = [];
+      while (i < lines.length) {
+        htmlLines.push(lines[i]);
+        if (/<\/html>/i.test(lines[i])) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      out.push(<HtmlArtifactBlock key={key++} code={htmlLines.join("\n")} lang="html" brand={brand} />);
       continue;
     }
 
@@ -221,6 +415,7 @@ function parseBlocks(raw: string, hideImageUrls?: Set<string>): React.ReactNode[
       i < lines.length &&
       lines[i].trim() &&
       !/^\s*```/.test(lines[i]) &&
+      !/^\s*(<!doctype\s+html|<html[\s>])/i.test(lines[i]) &&
       !/^\s*#{1,4}\s+/.test(lines[i]) &&
       !/^\s*[-*•]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&

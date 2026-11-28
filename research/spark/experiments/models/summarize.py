@@ -12,11 +12,21 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
 import statistics
+from pathlib import Path
 
 
 def load(path):
-    return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+    p = Path(path)
+    if ".." in p.parts:
+        raise ValueError(f"Parent traversal not allowed in path: {path!r}")
+    resolved = p.resolve()
+    parent = resolved.parent.resolve()
+    target = (parent / os.path.basename(resolved.name)).resolve()
+    if not target.is_relative_to(parent) or not target.is_file():
+        raise ValueError(f"Invalid input file path: {path!r}")
+    return [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def med(xs):

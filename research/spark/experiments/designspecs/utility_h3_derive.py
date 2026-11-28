@@ -279,5 +279,6 @@ for label, (hi, mid, lo) in (("h1/h2/body", ("h1", "h2", "body")), ("headline-lg
     d["median_rel_error_log_position_rule_pct"] = round(100 * float(np.median(errs_pos)), 1); d["median_rel_error_fixed_ratio_rule_pct"] = round(100 * float(np.median(errs_ratio)), 1)
     d["within_10pct_log_position_rule_pct"] = pct(sum(e < 0.10 for e in errs_pos), len(errs_pos)); d["within_10pct_fixed_ratio_rule_pct"] = pct(sum(e < 0.10 for e in errs_ratio), len(errs_ratio))
 
-json.dump(res, open(out_path, "w"), indent=1)
+from utility_common import safe_file_path as _safe_file_path
+_safe_file_path(out_path).write_text(json.dumps(res, indent=1), encoding="utf-8")
 for k, v in res.items(): print("##", k, json.dumps(v)[:2600], "\n")

@@ -12,11 +12,24 @@ words have no sketch; they are merged only by identical (name, palette).
 import collections
 import itertools
 import json
+import os
 import sys
+from pathlib import Path
 
 SCRATCH = sys.argv[1].rstrip("/")
 K = 64
-F = [json.loads(l) for l in open(f"{SCRATCH}/features.jsonl")]
+
+
+def _safe_child(base_dir: str, filename: str) -> Path:
+    base = Path(base_dir).resolve()
+    target = (base / os.path.basename(filename)).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {filename!r}")
+    return target
+
+
+with _safe_child(SCRATCH, "features.jsonl").open(encoding="utf-8") as _fh:
+    F = [json.loads(line) for line in _fh]
 idx = {f["sha256"]: i for i, f in enumerate(F)}
 
 
@@ -89,7 +102,7 @@ for members in by_np.values():
         uf50.union(members[0], m)
 
 out = {f["sha256"]: {"c50": uf50.find(i), "c80": uf80.find(i)} for i, f in enumerate(F)}
-json.dump(out, open(f"{SCRATCH}/clusters.json", "w"))
+_safe_child(SCRATCH, "clusters.json").write_text(json.dumps(out), encoding="utf-8")
 c50 = collections.Counter(v["c50"] for v in out.values())
 c80 = collections.Counter(v["c80"] for v in out.values())
 print(json.dumps({

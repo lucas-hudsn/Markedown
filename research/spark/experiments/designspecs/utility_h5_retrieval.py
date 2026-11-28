@@ -9,13 +9,15 @@ import collections, json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
+from dslib import safe_dir_file, safe_file_path
 from utility_common import font_class, hex_colors, is_m3, load, norm_hex, oklch, repo_groups, rgb, _lin
 
 ds, cache, out_path, notes_path = sys.argv[1:5]
 brand_paths = sys.argv[5:]
 repo_name = {}
-for line in open(f"{ds}/repositories.jsonl"):
-    r = json.loads(line); repo_name[r["repo_id"]] = (r["full_name"], r.get("license_spdx_id"), (r.get("description") or "")[:160])
+with safe_dir_file(ds, "repositories.jsonl").open() as fh:
+    for line in fh:
+        r = json.loads(line); repo_name[r["repo_id"]] = (r["full_name"], r.get("license_spdx_id"), (r.get("description") or "")[:160])
 
 
 def oklab(h):
@@ -181,7 +183,9 @@ res["retrieval_coherence_authored"] = {
 notes = []
 res["brands"] = {}
 for p in brand_paths:
-    mb = json.load(open(p)); v = mb["visuals"]; c = v["colors"]
+    with safe_file_path(p).open() as fh:
+        mb = json.load(fh)
+    v = mb["visuals"]; c = v["colors"]
     q = {"core": {k: oklab(norm_hex(c[src])) for k, src in (("primary", "primary"), ("secondary", "secondary"), ("accent", "accent"), ("background", "background"), ("text", "text_primary")) if c.get(src)},
          "head": font_class(v["typography"]["heading_font"]), "body": font_class(v["typography"]["body_font"])}
     # font_class works on names; unknown names default to sans, Georgia etc. are serif
@@ -207,8 +211,9 @@ notes.append("\n===== top repeated normalised bullets (count = repo groups) ====
 for s, d in boiler.items():
     notes.append(f"\n## {s}")
     for cnt, k in d["_local_top"]: notes.append(f"  {cnt:5d}  {k[:200]}")
-open(notes_path, "w").write("\n".join(notes))
-json.dump(res, open(out_path, "w"), indent=1)
+safe_file_path(notes_path).write_text("\n".join(notes))
+with safe_file_path(out_path).open("w") as fh:
+    json.dump(res, fh, indent=1)
 print(json.dumps(res["boilerplate"])); print(json.dumps(res["rule_topics_authored"], indent=0)); print(json.dumps(res["retrieval_coherence_authored"], indent=1))
 for k, v in res["brands"].items():
     print("##", k, v["query_roles"], v["head_class"], v["body_class"], v["corpus_distance_p1_p10_p50"])

@@ -6,7 +6,7 @@ Usage: python -I utility_h6_lint.py <dataset_dir> <cache_dir> <out.json>
 import collections, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from utility_common import hex_colors, is_m3, load
+from utility_common import hex_colors, is_m3, load, safe_dir_file, safe_file_path
 
 ds, cache, out_path = sys.argv[1:4]
 stratum = {r["sha"]: ("m3" if is_m3(hex_colors(r)) else "authored") for r in load(cache)}
@@ -16,13 +16,14 @@ n = collections.Counter(); wpf = {"m3": [], "authored": []}
 templ = collections.defaultdict(collections.Counter)
 contrast_comp = collections.Counter(); contrast_vals = []; contrast_files = 0
 broken = collections.Counter(); typo_props = collections.Counter(); ignored = collections.Counter(); orphan_names = collections.Counter(); unknown = collections.Counter()
-for line in open(f"{ds}/files.jsonl"):
-    r = json.loads(line)
-    if r["sha256"] in seen: continue
-    seen.add(r["sha256"])
-    s = stratum.get(r["sha256"], "authored"); n[s] += 1
-    ws = [d for d in r["linter_diagnostics"] if d.get("severity") == "warning"]
-    wpf[s].append(len(ws))
+with safe_dir_file(ds, "files.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        r = json.loads(line)
+        if r["sha256"] in seen: continue
+        seen.add(r["sha256"])
+        s = stratum.get(r["sha256"], "authored"); n[s] += 1
+        ws = [d for d in r["linter_diagnostics"] if d.get("severity") == "warning"]
+        wpf[s].append(len(ws))
     had_contrast = False
     for rid in {(d.get("rule") or "(typography property)") + "|" + d.get("severity", "") for d in r["linter_diagnostics"]}:
         rule[s][rid] += 1
@@ -58,5 +59,5 @@ res = {"unique_files": dict(n),
                           "share_below_2_pct": round(100 * float(np.mean(np.array(contrast_vals) < 2)), 1) if contrast_vals else None,
                           "by_component_kind_pct": [[k, round(100 * c / sum(contrast_comp.values()), 1)] for k, c in contrast_comp.most_common()]},
        "broken_ref_last_segment_top": broken.most_common(15), "unknown_typography_props_top": typo_props.most_common(12), "token_like_ignored_top": ignored.most_common(15), "unknown_key_top": unknown.most_common(10), "orphaned_colour_names_top": orphan_names.most_common(25)}
-json.dump(res, open(out_path, "w"), indent=1)
+safe_file_path(out_path).write_text(json.dumps(res, indent=1), encoding="utf-8")
 for k, v in res.items(): print("##", k, json.dumps(v)[:2200], "\n")

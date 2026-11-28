@@ -172,7 +172,8 @@ def prov(status: str, **kw) -> dict:
     p = {"status": status}
     p.update({k: v for k, v in kw.items() if v is not None})
     if status in ("derived", "defaulted"):
-        assert "rule" in p and p["rule"] in RULES, p
+        if "rule" not in p or p["rule"] not in RULES:
+            raise ValueError(f"Invalid provenance rule: {p}")
     return {NS: p}
 
 
@@ -527,7 +528,8 @@ def get(path: str, tree=None):
 def resolve(path: str, overrides: dict | None = None):
     seen = []
     while True:
-        assert path not in seen, f"cycle {seen}"
+        if path in seen:
+            raise ValueError(f"cycle {seen}")
         seen.append(path)
         node = None
         if overrides:

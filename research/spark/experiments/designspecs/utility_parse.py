@@ -6,26 +6,36 @@ Writes <cache_dir>/tokens.jsonl: one record per unique file (sha256) with parsed
 the repos it occurs in, linter warning rule ids, section headings and Do's/Don'ts bullets.
 The cache holds dataset content (academic-use licence): never copy it into the repository.
 """
-import collections, json, re, sys
+import collections, json, os, re, sys
+from pathlib import Path
 import yaml
 
 ds, cache = sys.argv[1:3]
 FM = re.compile(r"\A﻿?---\s*\r?\n(.*?)\r?\n---\s*(?:\r?\n|\Z)", re.S)
-Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _safe_child(base_dir: str, filename: str) -> Path:
+    base = Path(base_dir).resolve()
+    target = (base / os.path.basename(filename)).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {filename!r}")
+    return target
+
 
 # pass 1: provenance per sha (all repos, linter rules of the first occurrence)
 prov = {}
-for line in open(f"{ds}/files.jsonl"):
-    r = json.loads(line)
-    p = prov.get(r["sha256"])
-    if p is None:
-        p = prov[r["sha256"]] = {"repos": [], "paths": [], "warn": sorted({d.get("rule") or "typography-prop" for d in r["linter_diagnostics"] if d.get("severity") == "warning"}),
-                                 "n": 0}
-    p["n"] += 1
-    if r["repo_id"] not in p["repos"]:
-        p["repos"].append(r["repo_id"])
-    if len(p["paths"]) < 3:
-        p["paths"].append(r["path"])
+with _safe_child(ds, "files.jsonl").open(encoding="utf-8") as fh:
+    for line in fh:
+        r = json.loads(line)
+        p = prov.get(r["sha256"])
+        if p is None:
+            p = prov[r["sha256"]] = {"repos": [], "paths": [], "warn": sorted({d.get("rule") or "typography-prop" for d in r["linter_diagnostics"] if d.get("severity") == "warning"}),
+                                     "n": 0}
+        p["n"] += 1
+        if r["repo_id"] not in p["repos"]:
+            p["repos"].append(r["repo_id"])
+        if len(p["paths"]) < 3:
+            p["paths"].append(r["path"])
 
 
 def strmap(d):
@@ -43,8 +53,8 @@ def strmap(d):
 
 
 stats = collections.Counter()
-with open(f"{cache}/tokens.jsonl", "w") as out:
-    for line in open(f"{ds}/contents.jsonl"):
+with _safe_child(cache, "tokens.jsonl").open("w", encoding="utf-8") as out, _safe_child(ds, "contents.jsonl").open(encoding="utf-8") as contents_fh:
+    for line in contents_fh:
         r = json.loads(line)
         stats["unique"] += 1
         c = r["content"]
@@ -53,7 +63,7 @@ with open(f"{cache}/tokens.jsonl", "w") as out:
             stats["no_frontmatter"] += 1
             continue
         try:
-            fm = yaml.load(m.group(1), Loader=Loader)
+            fm = yaml.safe_load(m.group(1))
         except Exception:
             stats["yaml_error"] += 1
             continue

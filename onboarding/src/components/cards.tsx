@@ -351,7 +351,9 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
             </h3>
             <p>
               {f.kind === "web"
-                ? f.found_by_guide
+                ? f.read_by === "firecrawl"
+                  ? "your own site, as Firecrawl's brand scan reads it (experiment)"
+                  : f.found_by_guide
                   ? "your own site, found by the web research and read live"
                   : "web page, read live"
                 : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}

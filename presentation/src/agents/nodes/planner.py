@@ -44,11 +44,18 @@ def _load_sibling_presentation_design_system(brand_path: str | None) -> str:
     """Load Sebastian's per-document `design-systems/presentation.json` if sibling to `master_brand.json`."""
     if not brand_path:
         return ""
-    from pathlib import Path
+    from src.security import resolve_contained_path, resolve_safe_brand_path
 
-    p = Path(brand_path)
+    try:
+        p = resolve_safe_brand_path(brand_path, allow_missing=True)
+    except ValueError:
+        return ""
+    ds_dir = p.parent / "design-systems"
     for name in ("presentation.json", "pitch-deck.json"):
-        candidate = p.parent / "design-systems" / name
+        try:
+            candidate = resolve_contained_path(ds_dir, name)
+        except ValueError:
+            continue
         if candidate.exists():
             try:
                 return candidate.read_text(encoding="utf-8")[:3200]

@@ -31,11 +31,17 @@ import re
 import struct
 import uuid
 import wave
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+from src.security import (
+    SVG_XML_PARSE_ERROR,
+    parse_svg_xml_safely,
+    sanitize_svg_security,
+    svg_xml_tostring,
+)
 
 from src.agents.gemini_client import generate_structured, is_gemini_configured
 from src.agents.nodes.visual_editor import ensure_brand_logo_assets
@@ -421,7 +427,7 @@ def _render_svg_text_lines(
     return "\n    ".join(out)
 
 
-def _strip_svg_namespace(elem: ET.Element) -> None:
+def _strip_svg_namespace(elem: Any) -> None:
     if "}" in elem.tag:
         elem.tag = elem.tag.split("}", 1)[1]
     for child in elem:
@@ -477,8 +483,8 @@ def _load_inline_logo_group(
 
     if svg_path is not None:
         try:
-            raw_xml = svg_path.read_text(encoding="utf-8").strip()
-            root = ET.fromstring(raw_xml)
+            raw_xml = sanitize_svg_security(svg_path.read_text(encoding="utf-8").strip())
+            root = parse_svg_xml_safely(raw_xml)
             _strip_svg_namespace(root)
             vb_parts = [float(v) for v in (root.attrib.get("viewBox") or "0 0 144 40").split()]
             vb_x, vb_y, vb_w, vb_h = (
@@ -536,7 +542,7 @@ def _load_inline_logo_group(
                         else:
                             elem.attrib["fill"] = norm_fill
 
-            inner_fragments = [ET.tostring(child, encoding="unicode") for child in list(root)]
+            inner_fragments = [svg_xml_tostring(child) for child in list(root)]
             inner_svg = "\n      ".join(inner_fragments)
             scale = min(max_width / vb_w, max_height / vb_h)
             draw_w = vb_w * scale
@@ -547,7 +553,7 @@ def _load_inline_logo_group(
                 f'<g transform="translate({tx_pos:.1f}, {ty_pos:.1f}) scale({scale:.4f}) '
                 f'translate({-vb_x:.1f}, {-vb_y:.1f})">\n      {inner_svg}\n    </g>'
             )
-        except (ET.ParseError, OSError, ValueError) as exc:
+        except (OSError, *SVG_XML_PARSE_ERROR) as exc:
             logger.debug("Inline brand SVG logo parse fallback for %s: %s", brand.brand_id, exc)
 
     # Clean geometric fallback if SVG file unavailable
@@ -612,11 +618,13 @@ def _embed_source_asset_in_box(
             return None
     if suffix == ".svg":
         try:
-            raw_svg = _sanitize_brand_markup(brand, p.read_text(encoding="utf-8").strip())
+            raw_svg = sanitize_svg_security(
+                _sanitize_brand_markup(brand, p.read_text(encoding="utf-8").strip())
+            )
             # Strip any gradient defs if an external legacy SVG is supplied
             if "<linearGradient" in raw_svg or "<radialGradient" in raw_svg:
                 return None
-            root = ET.fromstring(raw_svg)
+            root = parse_svg_xml_safely(raw_svg)
             _strip_svg_namespace(root)
             vb_parts = [float(v) for v in (root.attrib.get("viewBox") or "0 0 400 400").split()]
             vb_x, vb_y, vb_w, vb_h = (
@@ -624,7 +632,7 @@ def _embed_source_asset_in_box(
                 if len(vb_parts) == 4 and vb_parts[2] > 0 and vb_parts[3] > 0
                 else (0.0, 0.0, 400.0, 400.0)
             )
-            inner = "\n      ".join(ET.tostring(ch, encoding="unicode") for ch in list(root))
+            inner = "\n      ".join(svg_xml_tostring(ch) for ch in list(root))
             scale = min(width / vb_w, height / vb_h)
             dx = x + (width - vb_w * scale) / 2.0
             dy = y + (height - vb_h * scale) / 2.0
@@ -632,7 +640,7 @@ def _embed_source_asset_in_box(
                 f'<g transform="translate({dx:.1f}, {dy:.1f}) scale({scale:.4f}) '
                 f'translate({-vb_x:.1f}, {-vb_y:.1f})">\n      {inner}\n    </g>'
             )
-        except (ET.ParseError, OSError, ValueError) as exc:
+        except (OSError, *SVG_XML_PARSE_ERROR) as exc:
             logger.debug("Source SVG embed fallback for %s: %s", source_ref, exc)
             return None
     return None

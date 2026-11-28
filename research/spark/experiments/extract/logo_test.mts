@@ -14,10 +14,32 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repo = process.env.ONBOARDING ?? path.join(here, "../../../../onboarding");
-const mupdf = await import(path.join(repo, "node_modules/mupdf/dist/mupdf.js"));
-const { pdfLogoCandidates, webLogoCandidates, pickLogo } = await import(path.join(repo, "src/lib/logo.ts"));
-const { openPage } = await import(path.join(repo, "src/lib/webpage.ts"));
+const repo = path.resolve(here, "../../../../onboarding");
+const mupdf = await import(path.resolve(repo, "node_modules/mupdf/dist/mupdf.js"));
+const { pdfLogoCandidates, webLogoCandidates, pickLogo } = await import(path.resolve(repo, "src/lib/logo.ts"));
+const { openPage } = await import(path.resolve(repo, "src/lib/webpage.ts"));
+
+function safePath(rawPath: string): string {
+  if (!rawPath || rawPath.includes("\0") || rawPath.split(/[\\/]/).includes("..")) {
+    throw new Error(`Invalid path: ${rawPath}`);
+  }
+  const abs = path.resolve(rawPath);
+  const dir = path.dirname(abs);
+  const target = path.resolve(dir, path.basename(abs));
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  if (target !== dir && !target.startsWith(prefix)) throw new Error(`Path escapes parent: ${rawPath}`);
+  return target;
+}
+
+function safeChild(baseDir: string, rawName: string): string {
+  const root = safePath(baseDir);
+  const name = path.basename(rawName);
+  if (!name || name === "." || name === "..") throw new Error(`Invalid filename: ${rawName}`);
+  const target = path.resolve(root, name);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!target.startsWith(prefix)) throw new Error(`Path escapes directory: ${target}`);
+  return target;
+}
 
 type Cand = {
   origin: string; how: string; score: number; page?: number; pages?: number[]; bbox?: number[]; url?: string;
@@ -29,15 +51,16 @@ const args = process.argv.slice(2);
 const mode = args[0];
 const flag = (name: string) => args.includes(`--${name}`);
 const outAt = args.indexOf("--out");
-const out = outAt >= 0 ? args[outAt + 1] : (process.env.LOGO_LAB ?? "");
+const rawOut = outAt >= 0 ? args[outAt + 1] : (process.env.LOGO_LAB ?? "");
 const inputs = args.slice(1).filter((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--out");
-if (!out || !["pdf", "web", "label"].includes(mode) || !inputs.length) {
+if (!rawOut || !["pdf", "web", "label"].includes(mode) || !inputs.length) {
   console.error("usage: logo_test.mts pdf|web|label <inputs...> [--pick] --out <scratch dir>   (or set LOGO_LAB)");
   process.exit(2);
 }
+const out = safePath(rawOut);
 fs.mkdirSync(out, { recursive: true });
-const truthFile = path.join(out, "truth.json");
-const resultsFile = path.join(out, `results-${mode}.json`);
+const truthFile = safeChild(out, "truth.json");
+const resultsFile = safeChild(out, `results-${mode}.json`);
 const truth: Record<string, number[][]> = fs.existsSync(truthFile) ? JSON.parse(fs.readFileSync(truthFile, "utf8")) : {};
 
 // The company a test file belongs to, as the app would know it from the first onboarding step.
@@ -82,14 +105,15 @@ function contactSheet(pngs: (Uint8Array | undefined)[], cell = 220): Uint8Array 
 }
 
 function save(name: string, cands: Cand[]) {
-  const dir = path.join(out, name);
+  const safeName = path.basename(name).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const dir = safeChild(out, safeName);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   cands.forEach((c, i) => {
-    if (c.png) fs.writeFileSync(path.join(dir, `cand${i + 1}.png`), c.png);
-    if (c.svg) fs.writeFileSync(path.join(dir, `cand${i + 1}.svg`), c.svg);
+    if (c.png) fs.writeFileSync(safeChild(dir, `cand${i + 1}.png`), c.png);
+    if (c.svg) fs.writeFileSync(safeChild(dir, `cand${i + 1}.svg`), c.svg);
   });
-  fs.writeFileSync(path.join(out, `${name}.sheet.png`), contactSheet(cands.slice(0, 6).map((c) => c.png)));
+  fs.writeFileSync(safeChild(out, `${safeName}.sheet.png`), contactSheet(cands.slice(0, 6).map((c) => c.png)));
 }
 
 function describe(c: Cand, i: number, name: string) {
@@ -118,7 +142,7 @@ const rows: Row[] = [];
 if (mode === "label") {
   // The boxes come from the last run's results, so the labels stay valid when the ranking changes later.
   const last: Row[] = ["pdf", "web"].flatMap((k) => {
-    const f = path.join(out, `results-${k}.json`);
+    const f = safeChild(out, `results-${k}.json`);
     return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as Row[]) : [];
   });
   for (const item of inputs) {
@@ -141,7 +165,15 @@ for (const input of inputs) {
   const t0 = performance.now();
   let cands: Cand[] = [];
   try {
-    if (mode === "pdf") cands = pdfLogoCandidates(new Uint8Array(fs.readFileSync(input)));
+    if (mode === "pdf") {
+      const pdfFile = safePath(input);
+      const pdfDir = path.dirname(pdfFile);
+      const checkedPdf = path.resolve(pdfDir, path.basename(pdfFile));
+      if (!checkedPdf.startsWith(pdfDir.endsWith(path.sep) ? pdfDir : pdfDir + path.sep)) {
+        throw new Error(`Invalid PDF path: ${input}`);
+      }
+      cands = pdfLogoCandidates(new Uint8Array(fs.readFileSync(checkedPdf)));
+    }
     else {
       // one page load per site, nothing else is fetched from it
       const res = await openPage(input, (page: unknown) => webLogoCandidates(page));

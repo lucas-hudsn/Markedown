@@ -13,11 +13,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import time
-import urllib.request
+from pathlib import Path
 
 import lab
+
+
+def _safe_cli_path(raw: str) -> Path:
+    p = Path(raw)
+    if ".." in p.parts:
+        raise ValueError(f"Parent traversal not allowed: {raw!r}")
+    resolved = p.resolve()
+    parent = resolved.parent.resolve()
+    checked = (parent / os.path.basename(resolved.name)).resolve()
+    if not checked.is_relative_to(parent):
+        raise ValueError(f"Invalid path: {raw!r}")
+    return checked
 
 
 def embed(model, inputs, num_ctx=None):
@@ -25,9 +38,7 @@ def embed(model, inputs, num_ctx=None):
     if num_ctx:
         payload["options"] = {"num_ctx": num_ctx}
     t = time.time()
-    req = urllib.request.Request(lab.OLLAMA + "/api/embed", json.dumps(payload).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        d = json.loads(r.read())
+    d = lab.ollama_post_json("/api/embed", payload, timeout_s=600)
     return time.time() - t, d
 
 
@@ -60,7 +71,7 @@ def main():
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     docs = []
-    with open(a.jsonl, encoding="utf-8") as f:
+    with _safe_cli_path(a.jsonl).open(encoding="utf-8") as f:
         for line in f:
             docs.append(json.loads(line)[a.field])
             if len(docs) >= a.docs:
@@ -80,7 +91,7 @@ def main():
             run(a.model, docs, 8, a.num_ctx, "docs"),
             run(a.model, [x[:2000] for x in docs], 8, a.num_ctx, "docs-first-2000-chars")]
     if a.out:
-        with open(a.out, "a") as f:
+        with _safe_cli_path(a.out).open("a", encoding="utf-8") as f:
             for r in rows:
                 f.write(json.dumps(r) + "\n")
 

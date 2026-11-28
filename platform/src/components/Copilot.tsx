@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Pending } from "@/lib/brand";
+import { applyPending, type Pending } from "@/lib/brand";
 import type { LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
 import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
@@ -144,6 +144,7 @@ export function Copilot({
   const scroll = useRef<HTMLDivElement>(null);
   const busy = thinking !== null;
   const hasVoice = voice.mode !== "text";
+  const viewBrand = applyPending(brand, pending);
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
@@ -199,7 +200,7 @@ export function Copilot({
           return (
             <div className="msg" data-from={m.from} key={i}>
               <div className="bubble">
-                {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} /> : m.text}
+                {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
               </div>
               {m.images && m.images.length > 0 && (
                 <div className="chat-img-grid">

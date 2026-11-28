@@ -26,11 +26,18 @@ import os
 import re
 import textwrap
 import uuid
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+from src.security import (
+    SVG_XML_PARSE_ERROR,
+    parse_svg_xml_safely,
+    register_svg_namespace,
+    sanitize_svg_security,
+    svg_xml_tostring,
+)
 
 from src.agents.gemini_client import (
     MODEL_FALLBACKS,
@@ -385,9 +392,9 @@ def _extract_inline_logo_svg(
 
     if svg_file is not None:
         try:
-            raw_svg = svg_file.read_text(encoding="utf-8")
-            ET.register_namespace("", "http://www.w3.org/2000/svg")
-            root = ET.fromstring(raw_svg)
+            raw_svg = sanitize_svg_security(svg_file.read_text(encoding="utf-8"))
+            register_svg_namespace()
+            root = parse_svg_xml_safely(raw_svg)
             viewbox = root.attrib.get("viewBox")
             if not viewbox:
                 w = root.attrib.get("width", "160").replace("px", "")
@@ -426,14 +433,14 @@ def _extract_inline_logo_svg(
 
             inner_parts: list[str] = []
             for child in list(root):
-                part_str = ET.tostring(child, encoding="unicode")
+                part_str = svg_xml_tostring(child)
                 part_str = part_str.replace(' xmlns="http://www.w3.org/2000/svg"', "")
                 part_str = part_str.replace("ns0:", "")
                 inner_parts.append(part_str)
             inner_markup = "\n".join(inner_parts).strip()
             if inner_markup:
                 return inner_markup, viewbox, variant
-        except (OSError, ET.ParseError, ValueError) as exc:
+        except (OSError, *SVG_XML_PARSE_ERROR) as exc:
             logger.debug("Falling back from brand logo SVG parse (%s): %s", svg_file, exc)
 
     # Fallback clean vector lockup bound strictly to brand tokens
@@ -2042,7 +2049,13 @@ def generate_merch_lookbook(
         brand_path=brand_path,
         query=f"merchandise packaging print swatches {campaign_theme}",
     )
-    target_dir = Path(output_dir) if output_dir else (DEFAULT_MERCH_DIR / brand.brand_id)
+    from src.security import resolve_contained_path, validate_safe_slug
+
+    target_dir = (
+        Path(output_dir)
+        if output_dir
+        else resolve_contained_path(DEFAULT_MERCH_DIR, validate_safe_slug(brand.brand_id, "brand_id"))
+    )
     target_dir.mkdir(parents=True, exist_ok=True)
 
     curated = recommend_merch_lineup(brand)

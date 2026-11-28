@@ -8,13 +8,14 @@ Each number answers: "in how many real design systems would this assumption be w
 import collections, json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-from utility_common import _lin, font_class, hex_colors, hue_diff, is_m3, load, oklch, repo_groups, rgb
+from utility_common import _lin, font_class, hex_colors, hue_diff, is_m3, load, oklch, repo_groups, rgb, safe_dir_file, safe_file_path
 
 ds, cache, out_path = sys.argv[1:4]
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0", "Unlicense", "0BSD", "CC-BY-4.0", "MPL-2.0"}
 lic = {}
-for line in open(f"{ds}/repositories.jsonl"):
-    r = json.loads(line); lic[r["repo_id"]] = r.get("license_spdx_id")
+with safe_dir_file(ds, "repositories.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        r = json.loads(line); lic[r["repo_id"]] = r.get("license_spdx_id")
 
 
 def lab(h):
@@ -42,7 +43,8 @@ def de00(h1, h2):
     return math.sqrt((dLp / Sl) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2 + Rt * (dCp / Sc) * (dHp / Sh))
 
 
-assert abs(de00("#FFFFFF", "#000000") - 100) < 0.01
+if abs(de00("#FFFFFF", "#000000") - 100) >= 0.01:
+    raise ValueError("CIEDE2000 calibration self-check failed")
 
 raw = list(load(cache)); grp = repo_groups(raw)
 seen = set(); rows = []
@@ -120,5 +122,5 @@ for r, cols, s in rows:
         fx["authored permissive: dark theme"] += Lb < 0.5; fx["authored permissive: neutral primary"] += Cp < 0.035
         fx["authored permissive: has Do's & Don'ts"] += bool(r["dd"])
 res["test_brand_pool_repo_groups"] = dict(fx)
-json.dump(res, open(out_path, "w"), indent=1)
+safe_file_path(out_path).write_text(json.dumps(res, indent=1), encoding="utf-8")
 print(json.dumps(res, indent=1))

@@ -95,25 +95,29 @@ def which(m, prefix="b"):
 
 
 F = {}
-for l in open(f"{SCRATCH}/features.jsonl"):
-    f = json.loads(l)
-    F[f["sha256"]] = f
-CL = json.load(open(f"{SCRATCH}/clusters.json"))
+with dslib.safe_dir_file(SCRATCH, "features.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        f = json.loads(line)
+        F[f["sha256"]] = f
+CL = json.loads(dslib.safe_dir_file(SCRATCH, "clusters.json").read_text(encoding="utf-8"))
 repos = {}
-for l in open(f"{DATA}/repositories.jsonl"):
-    r = json.loads(l)
-    repos[r["repo_id"]] = r
+with dslib.safe_dir_file(DATA, "repositories.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        r = json.loads(line)
+        repos[r["repo_id"]] = r
 files_by_sha = collections.defaultdict(list)
-for l in open(f"{SCRATCH}/files_slim.jsonl"):
-    r = json.loads(l)
-    files_by_sha[r["sha256"]].append(r)
+with dslib.safe_dir_file(SCRATCH, "files_slim.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        r = json.loads(line)
+        files_by_sha[r["sha256"]].append(r)
 
 # ---- T3 needs the start of the body: one streaming pass over contents
 overview = {}
-for l in open(f"{DATA}/contents.jsonl"):
-    r = json.loads(l)
-    _, body = dslib.split_front_matter(r["content"])
-    overview[r["sha256"]] = body[:1500]
+with dslib.safe_dir_file(DATA, "contents.jsonl").open(encoding="utf-8") as _fh:
+    for line in _fh:
+        r = json.loads(line)
+        _, body = dslib.split_front_matter(r["content"])
+        overview[r["sha256"]] = body[:1500]
 
 hits = {}
 tier_counts = collections.Counter()
@@ -161,7 +165,7 @@ for sha, f in F.items():
         hits[sha] = {"brand": brand, "tier": tier, "own_org": own}
         tier_counts[tier] += 1
 
-json.dump(hits, open(f"{SCRATCH}/brand_hits.json", "w"))
+dslib.safe_dir_file(SCRATCH, "brand_hits.json").write_text(json.dumps(hits), encoding="utf-8")
 
 # ---------------------------------------------------------------- aggregates
 res = {"unique_contents_by_tier": dict(tier_counts)}

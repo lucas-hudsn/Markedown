@@ -49,6 +49,7 @@ from src.multimodal.model_registry import (
     GEMINI_4_NEON_MODEL,
     ThinkingLevel,
 )
+from src.security import resolve_contained_path, resolve_safe_asset_path, validate_safe_slug
 
 
 def _ensure_brand_logos(brand: BrandMaster) -> None:
@@ -428,7 +429,11 @@ def render_slide_canvas_snapshot(
     if not foreground_override and not background_override:
         svg_doc = _sanitize_inline_svg_for_brand(brand, ctx, svg_doc) + "\n"
 
-    out_path = DEFAULT_VISION_SNAPSHOTS_DIR / f"snapshot-{brand.brand_id}-{slide.slide_id}.svg"
+    safe_brand_id = validate_safe_slug(brand.brand_id, "brand_id")
+    safe_slide_id = validate_safe_slug(slide.slide_id, "slide_id")
+    out_path = resolve_contained_path(
+        DEFAULT_VISION_SNAPSHOTS_DIR, f"snapshot-{safe_brand_id}-{safe_slide_id}.svg"
+    )
     out_path.write_text(svg_doc, encoding="utf-8")
     return out_path
 
@@ -548,15 +553,9 @@ def critique_slide_visual_multimodal(
             )
         )
 
-    # 4. Inspect referenced local SVG asset with `lint_svg_against_design_md` + visual_prompt avoid-color check
+    # 4. Inspect referenced local SVG asset safely within contained output/brand roots
     svg_asset_text = ""
-    resolved_asset = resolve_local_asset_path(image_path_or_url)
-    if resolved_asset is None and image_path_or_url:
-        candidate_file = Path(image_path_or_url)
-        if not candidate_file.is_absolute():
-            candidate_file = PROJECT_ROOT / image_path_or_url.lstrip("/")
-        if candidate_file.exists():
-            resolved_asset = candidate_file
+    resolved_asset = resolve_safe_asset_path(image_path_or_url)
 
     if resolved_asset and resolved_asset.suffix.lower() == ".svg":
         try:
@@ -710,23 +709,19 @@ def critique_visual_artifact(
     c = brand.visuals.colors
 
     raw_ref = str(asset_path)
-    resolved = resolve_local_asset_path(raw_ref)
-    if resolved is None:
-        candidate = Path(asset_path)
-        if not candidate.is_absolute():
-            candidate = PROJECT_ROOT / raw_ref.lstrip("/")
-        resolved = candidate
+    resolved = resolve_safe_asset_path(raw_ref)
 
-    artifact_id = f"artifact-{artifact_type}-{resolved.stem}"
+    artifact_label = resolved.stem if resolved else Path(raw_ref).stem or "missing"
+    artifact_id = f"artifact-{artifact_type}-{artifact_label}"
     issues: list[VisionCritiqueIssue] = []
 
-    if not resolved.exists():
+    if resolved is None or not resolved.exists():
         issues.append(
             VisionCritiqueIssue(
                 category="ai_slop_violation",
                 severity="error",
                 region="artifact_file",
-                description=f"Visual artifact file does not exist at `{resolved}`.",
+                description="Visual artifact file does not exist or is outside allowed asset directories.",
                 remediation="Generate and persist the visual artifact before running vision critique.",
             )
         )
@@ -741,9 +736,9 @@ def critique_visual_artifact(
             contrast_ratio_measured=0.0,
             headline_pixel_width_estimate=0,
             logo_status="missing_artifact",
-            snapshot_path=str(resolved),
-            snapshot_url=_to_outputs_url(resolved),
-            summary=f"Artifact '{resolved.name}' missing on disk (0/100).",
+            snapshot_path="",
+            snapshot_url="",
+            summary=f"Artifact '{artifact_label}' missing or inaccessible on disk (0/100).",
             issues=issues,
         )
 

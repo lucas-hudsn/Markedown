@@ -15,9 +15,32 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync } from "node:zlib";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repo = process.env.ONBOARDING ?? path.join(here, "../../../../onboarding");
-const lab = process.env.EXTRACT_LAB ?? ""; // the experiments' scratch directory, not part of the repository
-const { isOfficeFile, measureOffice } = await import(path.join(repo, "src/lib/office.ts"));
+const repo = path.resolve(here, "../../../../onboarding");
+
+function safePath(rawPath: string): string {
+  if (!rawPath || rawPath.includes("\0") || rawPath.split(/[\\/]/).includes("..")) {
+    throw new Error(`Invalid path: ${rawPath}`);
+  }
+  const abs = path.resolve(rawPath);
+  const dir = path.dirname(abs);
+  const target = path.resolve(dir, path.basename(abs));
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  if (target !== dir && !target.startsWith(prefix)) throw new Error(`Path escapes parent: ${rawPath}`);
+  return target;
+}
+
+function safeChild(baseDir: string, rawName: string): string {
+  const root = safePath(baseDir);
+  const name = path.basename(rawName);
+  if (!name || name === "." || name === "..") throw new Error(`Invalid filename: ${rawName}`);
+  const target = path.resolve(root, name);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!target.startsWith(prefix)) throw new Error(`Path escapes directory: ${target}`);
+  return target;
+}
+
+const lab = process.env.EXTRACT_LAB ? safePath(process.env.EXTRACT_LAB) : ""; // the experiments' scratch directory, not part of the repository
+const { isOfficeFile, measureOffice } = await import(path.resolve(repo, "src/lib/office.ts"));
 
 // ----------------------------------------------------------------------------- bookkeeping
 const tally: Record<string, [number, number]> = {};
@@ -439,12 +462,13 @@ section = "hostile input";
 }
 
 // ============================================================================= 3. built by python-pptx / python-docx
-const python = lab ? path.join(lab, "venv/bin/python") : "";
+const python = lab ? path.resolve(lab, "venv/bin/python") : "";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "office-test-"));
 section = "python-built";
 if (python && fs.existsSync(python)) {
-  const script = path.join(tmp, "build_fixtures.py");
-  fs.mkdirSync(path.join(tmp, "built"));
+  const script = safeChild(tmp, "build_fixtures.py");
+  const builtDir = safeChild(tmp, "built");
+  fs.mkdirSync(builtDir);
   fs.writeFileSync(
     script,
     `import sys
@@ -485,8 +509,8 @@ d.add_paragraph("On the second page")
 d.save(out + "/built.docx")
 `,
   );
-  execFileSync(python, ["-I", script, path.join(tmp, "built")]);
-  const pm = measureOffice("built.pptx", new Uint8Array(fs.readFileSync(path.join(tmp, "built/built.pptx")))).measurement as M;
+  execFileSync(python, ["-I", script, builtDir]);
+  const pm = measureOffice("built.pptx", new Uint8Array(fs.readFileSync(safeChild(builtDir, "built.pptx")))).measurement as M;
   eq("pptx pages", [pm.pages, pm.page_area], [2, [720 * 540, 720 * 540]]);
   run(pm, 1, "Planted Sans", "Bold", 27, "#123456", 10, "planted run in a text box");
   run(pm, 1, "Calibri", "Regular", 44, "#000000", 12, "title: the default template's master title style");
@@ -499,7 +523,7 @@ d.save(out + "/built.docx")
   fill(pm, 2, "#0F1E2D", 720 * 540, "background", "planted slide background");
   eq("python-pptx default template is the stock Office theme: nothing declared", pm.declared.length, 0);
 
-  const dm = measureOffice("built.docx", new Uint8Array(fs.readFileSync(path.join(tmp, "built/built.docx")))).measurement as M;
+  const dm = measureOffice("built.docx", new Uint8Array(fs.readFileSync(safeChild(builtDir, "built.docx")))).measurement as M;
   close("docx page_area A4", dm.page_area[0], 595.3 * 841.9, 60);
   eq("docx pages (manual break)", dm.page_area.length, 2);
   run(dm, 1, "Planted Serif", "Bold", 13, "#C01020", 10, "planted run");
@@ -512,10 +536,16 @@ d.save(out + "/built.docx")
 
 // ============================================================================= 4. real files against the Python prototype
 section = "real files vs prototype";
-const prototype = path.join(here, "office_theme.py");
-const realFiles = (lab ? [path.join(lab, "downloads"), path.join(lab, "synthetic")] : []).flatMap((dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(pptx|docx|potx|dotx)$/i.test(f)).map((f) => path.join(dir, f)) : []));
+const prototype = path.resolve(here, "office_theme.py");
+const realFiles = (lab ? [safeChild(lab, "downloads"), safeChild(lab, "synthetic")] : []).flatMap((dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(pptx|docx|potx|dotx)$/i.test(f)).map((f) => safeChild(dir, f)) : []));
 for (const file of realFiles) {
-  const data = new Uint8Array(fs.readFileSync(file));
+  const checkedFile = safePath(file);
+  const fileDir = path.dirname(checkedFile);
+  const target = path.resolve(fileDir, path.basename(checkedFile));
+  if (!target.startsWith(fileDir.endsWith(path.sep) ? fileDir : fileDir + path.sep)) {
+    throw new Error(`Invalid office file path: ${file}`);
+  }
+  const data = new Uint8Array(fs.readFileSync(target));
   const t0 = performance.now();
   const { measurement: m, kind } = measureOffice(path.basename(file), data) as { measurement: M; kind: string };
   const ms = Math.round(performance.now() - t0);

@@ -9,7 +9,8 @@ These are values the file states, not measurements: nothing is rendered.
 Usage: python -I office_theme.py file.pptx|file.docx [...]      (--json for machine output)
 """
 import json, re, sys, zipfile
-import xml.etree.ElementTree as ET
+from pathlib import Path
+import defusedxml.ElementTree as ET
 
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
@@ -170,7 +171,10 @@ def read_docx(z):
 
 if __name__ == "__main__":
     for path in [a for a in sys.argv[1:] if not a.startswith("--")]:
-        with zipfile.ZipFile(path) as z:
+        resolved = Path(path).resolve()
+        if not resolved.is_file():
+            raise FileNotFoundError(f"Office file not found: {resolved.name}")
+        with zipfile.ZipFile(resolved) as z:
             data = read_pptx(z) if "ppt/presentation.xml" in z.namelist() else read_docx(z)
         if "--json" in sys.argv:
             print(json.dumps({"file": path.rsplit("/", 1)[-1], **data}, indent=1)); continue

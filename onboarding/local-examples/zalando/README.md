@@ -30,16 +30,20 @@ Or run everything from the terminal: `npm run example:local` (writes to `output/
 
 ## What the run found (28 Nov 2026)
 
-One run through a separate server instance, 223 seconds, 15 sources.
+The last full run: 15 sources, about 10 minutes, with a 20-second pause before each web page.
 
-- **The declared orange was not picked up.** The portal states its colour values inside images, so onboarding read no declared value from any portal page. `#FF4C00` was measured once, in the fact sheet.
-- **Three questions were asked:**
+- **The brand's orange comes out right.** The portal states no colour value as text: every value is inside a picture. Onboarding now counts the flat colours in a brand guide's pictures. On the primary-colour page it measures `#FF4C00`.
+- **Five questions:** four were asked and one was parked.
+  - primary colour: `#FF4C00` (the guide shows it) or `#FF6900` (the supplier guide and the Q&A handout use it). The guide's colour leads, so the default answer is the right one;
   - heading typeface: Zalando Sans Semi Expanded or ZalandoSans-RegularExtended (one family, spelled two ways);
-  - primary colour: `#FF6900` or `#E78860`. Neither is the declared orange. `#FF6900` is the older orange of the supplier guide and the Q&A handout;
-  - text colour: `#000000` or `#1A1A1A`.
-- **Body typeface:** Zalando Sans, derived without a question. Arial in two documents did not trigger one.
-- **Rules:** 82 sentences from the portal pages were proposed as rules to confirm.
-- **Sources:** the guide found and read three pages on its own after the company step (the corporate front page, a brand glossary page and the 2024 press release on the new brand positioning). The writing style manual was labelled a website, the other seven portal pages a brand guideline.
+  - accent colour: `#008848` or `#6AA84F`;
+  - secondary colour: `#5B1B00` or `#460408`;
+  - parked: text colour, `#000000` or `#1A1A1A`.
+- **Body typeface:** Zalando Sans, derived without a question.
+- **Rules:** 88 sentences from the portal pages were proposed as rules to confirm.
+- **Sources:** all 13 listed sources were read. The guide also found and read three pages on its own after the company step (the corporate front page, the portal's brand-mark page and the 2024 press release on the new brand positioning). The writing style manual was labelled a website, the other portal pages a brand guideline.
+
+**The portal is slow and sometimes refuses.** In four earlier runs that day it answered single pages, or seven in a row, with a blank page that says "no endpoints", or Chrome timed out on it. Onboarding now asks again up to three times and then says it could not read the page. Leave pauses between pages, and do not run the set several times in a row.
 
 ## The PDFs are not in the repo
 
@@ -80,4 +84,4 @@ Onboarding does not read these.
 
 ## Output
 
-`output/` holds the result of that run: `master_brand.json`, `brand-file.json` and one design system per planned document. Every question was answered with option A, the value with more weight. **The primary colour in it, `#FF6900`, is therefore the older orange, not the brand's `#FF4C00`.**
+`output/` holds the result of that run: `master_brand.json`, `brand-file.json` and one design system per planned document. Every question was answered with option A. The primary colour in it is `#FF4C00`.

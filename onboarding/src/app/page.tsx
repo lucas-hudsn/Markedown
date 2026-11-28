@@ -290,6 +290,22 @@ function StatusChips({ health, voice }: { health: Health | null; voice: VoiceSta
         <i />
         {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
       </span>
+      {/* experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan of the company's site, as one more source */}
+      {health.brand_import?.enabled && (
+        <span
+          className={`chip ${health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn"}`}
+          title={
+            health.brand_import.mode === "mock"
+              ? "FIRECRAWL_MOCK is on: only answers recorded in fixtures/branding are used, no credits"
+              : health.brand_import.key
+                ? "Your company's website is also read by Firecrawl's brand scan (about 1 credit, kept for 7 days)"
+                : "No FIRECRAWL_API_KEY in .env.local: the brand scan is skipped"
+          }
+        >
+          <i />
+          {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
+        </span>
+      )}
     </>
   );
 }

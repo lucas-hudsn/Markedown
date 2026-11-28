@@ -111,7 +111,10 @@ def feather_cover_image_to_canvas(
 
 def ensure_brand_logo_assets(brand: BrandMaster) -> None:
     """Synthesize archetype-aware brand SVG logo lockups (light, dark, mark, mono, favicon) when missing on disk."""
-    brand_dir = DEFAULT_ASSETS_DIR / "brand" / brand.brand_id
+    from src.security import resolve_contained_path, validate_safe_slug
+
+    safe_brand_id = validate_safe_slug(brand.brand_id, "brand_id")
+    brand_dir = resolve_contained_path(DEFAULT_ASSETS_DIR, "brand", safe_brand_id)
     brand_dir.mkdir(parents=True, exist_ok=True)
     logo_svgs = build_brand_logo_svgs(brand)
 

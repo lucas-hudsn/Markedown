@@ -17,7 +17,7 @@ CIEDE2000 compliance across all 4 real brands (`telli`, `Mustermann`, `Zalando`,
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 from pathlib import Path
 
 import pytest

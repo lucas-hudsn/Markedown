@@ -44,6 +44,12 @@ from src.design_tools.sebastian_tokens import (
     compile_sebastian_design_tokens,
 )
 from src.models.brand import BrandMaster
+from src.security import (
+    resolve_contained_path,
+    resolve_safe_asset_path,
+    resolve_safe_brand_path,
+    validate_safe_slug,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = PROJECT_ROOT.parent
@@ -350,15 +356,21 @@ def load_sibling_design_system(
     if not doc_type:
         return None
 
+    safe_doc_type = validate_safe_slug(doc_type, "doc_type")
+    safe_brand_id = validate_safe_slug(brand.brand_id, "brand_id")
+
     candidate_dirs: list[Path] = []
     if brand_path:
-        p = Path(brand_path)
-        if not p.is_absolute():
-            p = PROJECT_ROOT / p
-        candidate_dirs.append(p.parent / "design-systems")
+        try:
+            p = resolve_safe_brand_path(brand_path, allow_missing=True)
+            candidate_dirs.append(p.parent / "design-systems")
+        except ValueError:
+            pass
 
     # Also discover Sebastian's local-examples/<brand_id>/output/design-systems
-    local_ex = REPO_ROOT / "onboarding" / "local-examples" / brand.brand_id / "output" / "design-systems"
+    local_ex = resolve_contained_path(
+        REPO_ROOT / "onboarding" / "local-examples", safe_brand_id, "output", "design-systems"
+    )
     if local_ex not in candidate_dirs:
         candidate_dirs.append(local_ex)
 
@@ -374,7 +386,7 @@ def load_sibling_design_system(
         "sales-proposal": ("sales-proposal.json", "offer.json"),
         "presentation": ("presentation.json", "pitch-deck.json"),
     }
-    filenames = aliases.get(doc_type, (f"{doc_type}.json",))
+    filenames = aliases.get(safe_doc_type, (f"{safe_doc_type}.json",))
 
     import json
 
@@ -382,7 +394,10 @@ def load_sibling_design_system(
         if not ds_dir.exists():
             continue
         for fname in filenames:
-            target = ds_dir / fname
+            try:
+                target = resolve_contained_path(ds_dir, fname)
+            except ValueError:
+                continue
             if target.exists():
                 try:
                     return json.loads(target.read_text(encoding="utf-8"))
@@ -772,18 +787,8 @@ def build_enriched_visual_prompt(
 
 
 def resolve_local_asset_path(ref: str | None) -> Path | None:
-    """Resolve an `/outputs/...`, `outputs/...`, or absolute asset path safely to an existing local file."""
-    cleaned = (ref or "").strip()
-    if not cleaned:
-        return None
-    if cleaned.startswith("/outputs/"):
-        p = DEFAULT_OUTPUT_DIR / cleaned[len("/outputs/") :]
-        return p if p.exists() else None
-    if cleaned.startswith("outputs/"):
-        p = PROJECT_ROOT / cleaned
-        return p if p.exists() else None
-    p = Path(cleaned)
-    return p if p.is_absolute() and p.exists() else None
+    """Resolve an `/outputs/...`, `outputs/...`, or contained absolute asset path safely to an existing local file."""
+    return resolve_safe_asset_path(ref)
 
 
 def load_multimodal_asset_bytes(ref: str | None) -> tuple[bytes, str] | None:

@@ -1360,8 +1360,10 @@ def _is_brand_industrial(brand: BrandMaster) -> bool:
 
 
 def sanitize_svg_tokens(brand: BrandMaster, svg_content: str) -> str:
-    """Deterministically replace any onboarding-rejected hex colors or fonts inside an SVG string."""
-    cleaned = svg_content
+    """Deterministically strip active SVG XSS content and replace onboarding-rejected colors or fonts."""
+    from src.security import sanitize_svg_security
+
+    cleaned = sanitize_svg_security(svg_content)
     c = brand.visuals.colors
     t = brand.visuals.typography
     if brand.onboarding:
@@ -1391,7 +1393,7 @@ def lint_svg_against_design_md(
     allow_gradients: bool = False,
 ) -> ArtifactLintReport:
     """Audit any generated SVG (logo, diagram, merch mockup, motion frame) against `DESIGN.md` & Sebastian rules."""
-    import xml.etree.ElementTree as ET
+    from src.security import SVG_XML_PARSE_ERROR, parse_svg_xml_safely
 
     issues: list[DesignMdLintIssue] = []
     c = brand.visuals.colors
@@ -1407,7 +1409,7 @@ def lint_svg_against_design_md(
         c.text_secondary.upper(),
     }
 
-    # 1. XML well-formedness & viewBox presence
+    # 1. XML well-formedness & viewBox presence (parsed safely with defusedxml)
     stripped = svg_content.strip()
     if not stripped.startswith("<svg"):
         issues.append(
@@ -1421,7 +1423,7 @@ def lint_svg_against_design_md(
         )
     else:
         try:
-            root = ET.fromstring(stripped)
+            root = parse_svg_xml_safely(stripped)
             if not root.attrib.get("viewBox"):
                 issues.append(
                     DesignMdLintIssue(
@@ -1432,14 +1434,14 @@ def lint_svg_against_design_md(
                         remediation="Include explicit `viewBox=\"0 0 W H\"` on the `<svg>` element.",
                     )
                 )
-        except ET.ParseError as exc:
+        except SVG_XML_PARSE_ERROR as exc:
             issues.append(
                 DesignMdLintIssue(
                     code="MALFORMED_SVG_XML",
                     severity="error",
                     location=artifact_label,
-                    message=f"Generated SVG failed XML parsing: {exc}",
-                    remediation="Ensure all SVG tags and XML entities are properly escaped and closed.",
+                    message=f"Generated SVG failed safe XML parsing: {exc}",
+                    remediation="Ensure all SVG tags and XML entities are properly escaped and closed without DTDs.",
                 )
             )
 

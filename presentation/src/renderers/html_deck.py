@@ -32,6 +32,14 @@ from pathlib import Path
 
 from src.models.brand import BrandMaster
 from src.models.presentation import Slide, SlideDeck
+from src.security import (
+    resolve_contained_path,
+    resolve_safe_asset_path,
+    sanitize_css_token,
+    sanitize_svg_security,
+    sanitize_url,
+    validate_safe_slug,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs")
@@ -135,17 +143,7 @@ def _build_google_fonts_link(brand: BrandMaster) -> str:
 
 
 def _resolve_local_file(ref: str | None) -> Path | None:
-    cleaned = (ref or "").strip()
-    if not cleaned:
-        return None
-    if cleaned.startswith("/outputs/"):
-        p = DEFAULT_OUTPUT_DIR / cleaned[len("/outputs/") :]
-        return p if p.exists() else None
-    if cleaned.startswith("outputs/"):
-        p = PROJECT_ROOT / cleaned
-        return p if p.exists() else None
-    p = Path(cleaned)
-    return p if p.is_absolute() and p.exists() else None
+    return resolve_safe_asset_path(ref)
 
 
 def _file_to_data_uri(path: Path) -> str:
@@ -162,15 +160,18 @@ def _file_to_data_uri(path: Path) -> str:
 
 
 def _resolve_image_src(ref: str | None) -> tuple[str | None, str | None]:
-    """Return `(img_src_or_data_uri, inline_svg_raw)` safely without exposing local filesystem paths."""
+    """Return `(img_src_or_data_uri, inline_svg_raw)` safely without exposing local filesystem paths or XSS."""
     local = _resolve_local_file(ref)
     if local:
         if local.suffix.lower() == ".svg":
-            return None, local.read_text(encoding="utf-8").strip()
+            return None, sanitize_svg_security(local.read_text(encoding="utf-8").strip())
         return _file_to_data_uri(local), None
-    cleaned = (ref or "").strip()
-    if cleaned and not cleaned.startswith(("/Users/", "/home/", "/var/", "/tmp/")):
-        return cleaned, None
+    safe_src = sanitize_url(ref, allow_relative=True, allow_data_image=True)
+    if safe_src and not safe_src.startswith("#"):
+        # Never leak absolute filesystem paths as web image URLs
+        if safe_src.startswith("/") and not safe_src.startswith("/outputs/"):
+            return None, None
+        return safe_src, None
     return None, None
 
 
@@ -188,7 +189,7 @@ def _render_brand_logo_lockup(
     )
     local = _resolve_local_file(logo_ref)
     if local and local.suffix.lower() == ".svg":
-        svg_raw = local.read_text(encoding="utf-8").strip()
+        svg_raw = sanitize_svg_security(local.read_text(encoding="utf-8").strip())
         cls = "logo logo-svg editorial-logo" if compact_editorial else "logo logo-svg"
         return f'<div class="{cls}">{svg_raw}</div>'
 
@@ -391,7 +392,7 @@ def _render_editorial_ui_card(slide: Slide, brand: BrandMaster) -> str:
         author_img_src, _ = _resolve_image_src(slide.quote_attribution_image)
         initials = "".join(part[:1].upper() for part in slide.quote_author.split()[:2]) or "T"
         avatar = (
-            f'<img src="{author_img_src}" alt="{_esc(slide.quote_author)}" class="ed-avatar-img" />'
+            f'<img src="{_esc(author_img_src)}" alt="{_esc(slide.quote_author)}" class="ed-avatar-img" />'
             if author_img_src
             else f'<div class="ed-avatar-mono">{_esc(initials)}</div>'
         )
@@ -461,7 +462,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
         img_src, svg_raw = _resolve_image_src(slide.image_url)
         bg_layer = ""
         if img_src:
-            bg_layer = f'<img src="{img_src}" alt="" class="ed-cover-bg-img" />'
+            bg_layer = f'<img src="{_esc(img_src)}" alt="" class="ed-cover-bg-img" />'
         elif svg_raw:
             bg_layer = f'<div class="ed-cover-bg-svg">{svg_raw}</div>'
         meta_html = (
@@ -575,7 +576,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
         if slide.visual_card_type or not (img_src or svg_raw):
             right_panel = _render_editorial_ui_card(slide, brand)
         elif img_src:
-            right_panel = f'<div class="ed-white-card ed-media-card"><img src="{img_src}" alt="{_esc(slide.headline)}" class="ed-card-photo" /></div>'
+            right_panel = f'<div class="ed-white-card ed-media-card"><img src="{_esc(img_src)}" alt="{_esc(slide.headline)}" class="ed-card-photo" /></div>'
         else:
             right_panel = f'<div class="ed-white-card ed-media-card">{svg_raw}</div>'
         return _wrap_editorial_section(
@@ -858,7 +859,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             img_src, svg_raw = _resolve_image_src(card.image_url)
             if card.icon_hint == "photo" and (img_src or svg_raw):
                 media = (
-                    f'<img src="{img_src}" alt="{_esc(card.title)}" class="ed-bento-photo" />'
+                    f'<img src="{_esc(img_src)}" alt="{_esc(card.title)}" class="ed-bento-photo" />'
                     if img_src
                     else f'<div class="ed-bento-svg">{svg_raw}</div>'
                 )
@@ -924,16 +925,16 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
     img_src, svg_raw = _resolve_image_src(slide.image_url)
     bg_layer = ""
     if img_src:
-        bg_layer = f'<img src="{img_src}" alt="" class="ed-closing-bg-img" />'
+        bg_layer = f'<img src="{_esc(img_src)}" alt="" class="ed-closing-bg-img" />'
     elif svg_raw:
         bg_layer = f'<div class="ed-closing-bg-svg">{svg_raw}</div>'
 
     lines_src = slide.contact_lines or slide.body_blocks
     contact_html = "".join(f'<p class="ed-closing-line">{_esc(ln)}</p>' for ln in lines_src[:4])
-    cta_url = (slide.cta_url or brand.source_url or "").strip()
+    cta_url = sanitize_url(slide.cta_url or brand.source_url, allow_relative=False)
     display_url = cta_url.replace("https://", "").replace("http://", "").rstrip("/")
     links_html = (
-        f'<div class="ed-closing-links"><a href="{_esc(cta_url)}" target="_blank" rel="noopener">{_esc(display_url)}</a>'
+        f'<div class="ed-closing-links"><a href="{_esc(cta_url)}" target="_blank" rel="noopener noreferrer">{_esc(display_url)}</a>'
         + (f'<span>{_esc(slide.cta_label)}</span>' if slide.cta_label else "")
         + "</div>"
         if display_url
@@ -977,7 +978,7 @@ def _resolve_visual_markup(slide: Slide, brand: BrandMaster) -> str:
     if img_src:
         return f"""
         <figure class="visual-frame">
-            <img src="{img_src}" alt="{_esc(slide.headline)}" class="slide-image" />
+            <img src="{_esc(img_src)}" alt="{_esc(slide.headline)}" class="slide-image" />
         </figure>
         """.strip()
 
@@ -1162,8 +1163,14 @@ def _render_swiss_slide_inner(slide: Slide, brand: BrandMaster, index: int, tota
         """
 
     cta_label = _esc(slide.cta_label or "Next Steps")
-    cta_url = _esc(slide.cta_url or brand.source_url)
+    safe_cta_url = sanitize_url(slide.cta_url or brand.source_url, allow_relative=False)
+    cta_url = _esc(safe_cta_url)
     terms_clause = "Delivery EXW · Payment within 30 days net · " if industrial else ""
+    cta_link_html = (
+        f'<a href="{cta_url}" target="_blank" rel="noopener noreferrer">{cta_url}</a>'
+        if cta_url
+        else ""
+    )
     return f"""
     <div class="layout-closing-cta">
         {_kicker('Next Steps & Contact')}
@@ -1172,7 +1179,7 @@ def _render_swiss_slide_inner(slide: Slide, brand: BrandMaster, index: int, tota
         {_render_bullets(slide.body_blocks)}
         <div class="note-callout">
             <strong>{cta_label}:</strong> {terms_clause}
-            <a href="{cta_url}" target="_blank" rel="noopener">{cta_url}</a>
+            {cta_link_html}
         </div>
     </div>
     """
@@ -1182,7 +1189,9 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
     """Compile a `SlideDeck` and `BrandMaster` into a studio-grade 16:9 HTML5 presentation."""
     css_vars = brand.to_css_variables()
     deck.css_variables = css_vars
-    css_vars_block = "\n        ".join(f"{k}: {v};" for k, v in css_vars.items())
+    css_vars_block = "\n        ".join(
+        f"{k}: {sanitize_css_token(v)};" for k, v in css_vars.items()
+    )
     google_fonts_block = _build_google_fonts_link(brand)
     editorial_mode = _is_editorial_modern(brand)
     pres_layout = brand.get_effective_presentation_layout()
@@ -3027,7 +3036,8 @@ def save_rendered_artifacts(
     if not base_dir.is_absolute():
         base_dir = PROJECT_ROOT / base_dir
 
-    deck_dir = base_dir / deck.deck_id
+    safe_deck_id = validate_safe_slug(deck.deck_id, "deck_id")
+    deck_dir = resolve_contained_path(base_dir, safe_deck_id)
     deck_dir.mkdir(parents=True, exist_ok=True)
 
     html_content = render_deck_to_html(deck, brand)

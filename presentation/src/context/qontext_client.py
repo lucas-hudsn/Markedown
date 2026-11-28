@@ -22,6 +22,7 @@ import httpx
 
 from src.design_tools.design_md import compile_design_md
 from src.models.brand import BrandMaster
+from src.security import resolve_contained_path, validate_safe_slug
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QONTEXT_LOCAL_DIR = PROJECT_ROOT / os.getenv("QONTEXT_LOCAL_DIR", "data/qontext_memory")
@@ -52,7 +53,8 @@ class QontextClient:
         return bool(self.api_key and self.api_key != "your_qontext_api_key_here")
 
     def _brand_dir(self, brand_id: str) -> Path:
-        target = self.local_dir / brand_id
+        safe_brand_id = validate_safe_slug(brand_id, "brand_id")
+        target = resolve_contained_path(self.local_dir, safe_brand_id)
         target.mkdir(parents=True, exist_ok=True)
         return target
 
@@ -268,7 +270,7 @@ class QontextClient:
                     response.raise_for_status()
                     remote_synced = True
             except Exception as exc:  # Fallback cleanly on offline/rate-limit
-                remote_error = str(exc)
+                remote_error = type(exc).__name__
 
         meta_payload["remote_synced"] = remote_synced
         if remote_error:

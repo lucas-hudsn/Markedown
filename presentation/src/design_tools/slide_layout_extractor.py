@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import tempfile
@@ -480,62 +481,77 @@ def _measure_pdf_with_macos_pdfkit(pdf_path: Path) -> tuple[list[dict[str, Any]]
     """Use macOS PDFKit + Pillow to measure text geometry, card boxes, logos, and surface hexes."""
     from PIL import Image
 
+    resolved_pdf = pdf_path.resolve()
+    if not resolved_pdf.is_file() or resolved_pdf.suffix.lower() != ".pdf":
+        raise ValueError("Reference layout extractor requires an existing .pdf file.")
+
+    swift_bin = shutil.which("swift")
+    if not swift_bin:
+        raise RuntimeError("Swift runtime not found on PATH for macOS PDFKit extraction.")
+
     with tempfile.TemporaryDirectory(prefix="markedown_layout_") as tmp:
         tmp_dir = Path(tmp)
+        clang_cache = tmp_dir / "clang-cache"
+        swift_cache = tmp_dir / "swift-cache"
+        clang_cache.mkdir(parents=True, exist_ok=True)
+        swift_cache.mkdir(parents=True, exist_ok=True)
+
         swift_src = tmp_dir / "measure.swift"
+        # Pass file paths exclusively via CommandLine.arguments (never string interpolation)
         swift_src.write_text(
-            f"""
+            """
 import Foundation
 import PDFKit
 import AppKit
 
-let url = URL(fileURLWithPath: "{pdf_path.resolve()}")
-guard let doc = PDFDocument(url: url) else {{ exit(1) }}
-let outDir = "{tmp_dir}"
+guard CommandLine.arguments.count >= 3 else { exit(2) }
+let url = URL(fileURLWithPath: CommandLine.arguments[1])
+guard let doc = PDFDocument(url: url) else { exit(1) }
+let outDir = CommandLine.arguments[2]
 var report: [[String: Any]] = []
-for i in 0..<doc.pageCount {{
-    guard let page = doc.page(at: i) else {{ continue }}
+for i in 0..<doc.pageCount {
+    guard let page = doc.page(at: i) else { continue }
     let b = page.bounds(for: .mediaBox)
     let sx = 1440.0 / b.width
     let sy = 810.0 / b.height
     let img = NSImage(size: NSSize(width: 1440, height: 810))
     img.lockFocus()
-    if let ctx = NSGraphicsContext.current?.cgContext {{
+    if let ctx = NSGraphicsContext.current?.cgContext {
         ctx.setFillColor(NSColor.white.cgColor)
         ctx.fill(CGRect(x: 0, y: 0, width: 1440, height: 810))
         ctx.saveGState()
         ctx.scaleBy(x: sx, y: sy)
         page.draw(with: .mediaBox, to: ctx)
         ctx.restoreGState()
-    }}
+    }
     img.unlockFocus()
     if let tiff = img.tiffRepresentation,
        let rep = NSBitmapImageRep(data: tiff),
-       let png = rep.representation(using: .png, properties: [:]) {{
+       let png = rep.representation(using: .png, properties: [:]) {
         try? png.write(to: URL(fileURLWithPath: "\\(outDir)/p_\\(i+1).png"))
-    }}
+    }
     var lines: [[String: Any]] = []
-    if let full = page.string, !full.isEmpty {{
+    if let full = page.string, !full.isEmpty {
         let ns = full as NSString
         var idx = 0
-        while idx < ns.length {{
+        while idx < ns.length {
             let lr = ns.lineRange(for: NSRange(location: idx, length: 0))
             let raw = ns.substring(with: lr).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !raw.isEmpty, let sel = page.selection(for: lr) {{
+            if !raw.isEmpty, let sel = page.selection(for: lr) {
                 let r = sel.bounds(for: page)
                 var fname = ""
                 var fsize = 0.0
                 var chex = ""
-                if let attr = sel.attributedString, attr.length > 0 {{
+                if let attr = sel.attributedString, attr.length > 0 {
                     let a = attr.attributes(at: 0, effectiveRange: nil)
-                    if let f = a[.font] as? NSFont {{
+                    if let f = a[.font] as? NSFont {
                         fname = f.fontName
                         fsize = Double(f.pointSize) * sy
-                    }}
-                    if let c = a[.foregroundColor] as? NSColor, let rgb = c.usingColorSpace(.sRGB) {{
+                    }
+                    if let c = a[.foregroundColor] as? NSColor, let rgb = c.usingColorSpace(.sRGB) {
                         chex = String(format: "#%02X%02X%02X", Int(round(rgb.redComponent*255)), Int(round(rgb.greenComponent*255)), Int(round(rgb.blueComponent*255)))
-                    }}
-                }}
+                    }
+                }
                 lines.append([
                     "text": String(raw.prefix(100)),
                     "left": round(r.origin.x * sx * 10) / 10,
@@ -546,27 +562,35 @@ for i in 0..<doc.pageCount {{
                     "font_px_1440": round(fsize * 10) / 10,
                     "color": chex
                 ])
-            }}
+            }
             idx = lr.location + lr.length
-            if lr.length == 0 {{ break }}
-        }}
-    }}
+            if lr.length == 0 { break }
+        }
+    }
     report.append(["page": i + 1, "media_w": b.width, "media_h": b.height, "lines": lines])
-}}
+}
 let data = try! JSONSerialization.data(withJSONObject: report)
 try! data.write(to: URL(fileURLWithPath: "\\(outDir)/geometry.json"))
 """.strip(),
             encoding="utf-8",
         )
         env = dict(os.environ)
-        env["TMPDIR"] = "/tmp"
-        env["CLANG_MODULE_CACHE_PATH"] = "/tmp/clang-cache"
-        subprocess.run(
-            ["swift", "-module-cache-path", "/tmp/swift-cache", str(swift_src)],
+        env["TMPDIR"] = str(tmp_dir)
+        env["CLANG_MODULE_CACHE_PATH"] = str(clang_cache)
+        subprocess.run(  # noqa: S603
+            [
+                swift_bin,
+                "-module-cache-path",
+                str(swift_cache),
+                str(swift_src),
+                str(resolved_pdf),
+                str(tmp_dir),
+            ],
             check=True,
             capture_output=True,
             text=True,
             env=env,
+            timeout=60,
         )
 
         pages: list[dict[str, Any]] = json.loads((tmp_dir / "geometry.json").read_text(encoding="utf-8"))
