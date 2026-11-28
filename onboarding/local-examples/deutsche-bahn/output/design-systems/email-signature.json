@@ -1,10 +1,10 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T16:41:17.972Z",
+  "generated_at": "2026-11-28T18:08:01.889Z",
   "brand": {
     "id": "deutsche-bahn",
     "name": "Deutsche Bahn",
-    "rule_set_version": 3
+    "rule_set_version": 4
   },
   "document": {
     "id": "email-signature",
@@ -41,13 +41,13 @@
       "status": "confirmed"
     },
     "background": {
-      "value": "#F2F2F2",
+      "value": "#FFFFFF",
       "token": "color.background",
       "name": null,
       "status": "measured"
     },
     "surface": {
-      "value": "#FFFFFF",
+      "value": "#F2F2F2",
       "token": "color.surface",
       "name": null,
       "status": "measured"
@@ -72,14 +72,14 @@
     },
     "on-primary": {
       "value": "#FFFFFF",
-      "token": null,
-      "name": "White",
+      "token": "color.background",
+      "name": null,
       "status": "computed: best contrast on color.primary (4.4:1)"
     },
     "on-accent": {
       "value": "#FFFFFF",
-      "token": null,
-      "name": "White",
+      "token": "color.background",
+      "name": null,
       "status": "computed: best contrast on color.accent (4.9:1)"
     }
   },
@@ -112,12 +112,12 @@
     {
       "token": "color.background",
       "name": null,
-      "value": "#F2F2F2"
+      "value": "#FFFFFF"
     },
     {
       "token": "color.surface",
       "name": null,
-      "value": "#FFFFFF"
+      "value": "#F2F2F2"
     }
   ],
   "typography": {
@@ -125,21 +125,21 @@
     "body_size": "15px",
     "roles": {
       "title": {
-        "font": "DB Sans",
+        "font": "DB Neo Sans",
         "size": "30px",
         "weight": 700,
         "line_height": 1.15,
         "source": "format default (2× body); the brand states no type scale"
       },
       "h1": {
-        "font": "DB Sans",
+        "font": "DB Neo Sans",
         "size": "23px",
         "weight": 700,
         "line_height": 1.15,
         "source": "format default (1.5× body); the brand states no type scale"
       },
       "h2": {
-        "font": "DB Sans",
+        "font": "DB Neo Sans",
         "size": "18px",
         "weight": 700,
         "line_height": 1.15,
@@ -200,7 +200,7 @@
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.56,
+          "ratio": 16.3,
           "needs": 4.5,
           "passes": true
         }
@@ -215,7 +215,7 @@
       ],
       "type_role": "title",
       "typography": {
-        "font": "DB Sans",
+        "font": "DB Neo Sans",
         "size": "30px",
         "weight": 700,
         "line_height": 1.15
@@ -230,7 +230,7 @@
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.56,
+          "ratio": 16.3,
           "needs": 3,
           "passes": true
         }
@@ -260,7 +260,7 @@
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.56,
+          "ratio": 16.3,
           "needs": 4.5,
           "passes": true
         }
@@ -283,7 +283,7 @@
       "colors": {
         "text": {
           "role": "on-primary",
-          "token": null,
+          "token": "color.background",
           "value": "#FFFFFF"
         },
         "fill": {
@@ -329,14 +329,14 @@
         "rule": {
           "role": "surface",
           "token": null,
-          "value": "#D1D0D0",
+          "value": "#DCDBDB",
           "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.56,
+          "ratio": 16.3,
           "needs": 4.5,
           "passes": true
         }
@@ -368,7 +368,7 @@
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.56,
+          "ratio": 16.3,
           "needs": 4.5,
           "passes": true
         }
@@ -377,6 +377,19 @@
   ],
   "rules": {
     "brand": [
+      {
+        "id": "font-heading-value",
+        "statement": "Set headings in DB Neo Sans; avoid DB Sans.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.heading",
+          "expected": "DB Neo Sans",
+          "banned": [
+            "DB Sans"
+          ]
+        }
+      },
       {
         "id": "color-primary-value",
         "statement": "Use #ED1C24 for the primary colour; avoid #FBD9C9.",
@@ -425,6 +438,7 @@
         "#000000"
       ],
       "fonts": [
+        "DB Sans",
         "DB Sans"
       ]
     },
@@ -437,9 +451,9 @@
   "status": {
     "ready": false,
     "values": {
-      "confirmed": 3,
+      "confirmed": 4,
       "declared": 0,
-      "measured": 2,
+      "measured": 1,
       "flexible": 0,
       "computed": 1,
       "assumed": 0
@@ -455,13 +469,13 @@
     "--brand-primary": "#ED1C24",
     "--brand-secondary": "#5D6E2B",
     "--brand-accent": "#E3000F",
-    "--brand-background": "#F2F2F2",
-    "--brand-surface": "#FFFFFF",
+    "--brand-background": "#FFFFFF",
+    "--brand-surface": "#F2F2F2",
     "--brand-text-primary": "#231F20",
     "--brand-on-primary": "#FFFFFF",
     "--brand-on-accent": "#FFFFFF",
-    "--brand-font-heading": "'DB Sans', system-ui, sans-serif",
-    "--brand-font-title": "'DB Sans', system-ui, sans-serif",
+    "--brand-font-heading": "'DB Neo Sans', system-ui, sans-serif",
+    "--brand-font-title": "'DB Neo Sans', system-ui, sans-serif",
     "--brand-font-body": "'DB Neo Sans', system-ui, sans-serif",
     "--doc-size-title": "30px",
     "--doc-size-h1": "23px",
