@@ -1,5 +1,6 @@
 import { fmt, isHex, type Pending } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
+import { ImagePreview, isImageRef } from "./ImagePreview";
 
 function Backdrop({ onClose, width, children }: { onClose: () => void; width: number; children: React.ReactNode }) {
   return (
@@ -26,20 +27,39 @@ export function ReviewDialog({ pending, onRevert, onClose, onPublish }: ReviewPr
         Publishing writes to master_brand.json, syncs Qontext and marks these fields as confirmed. Future generations use the new values.
       </div>
       <div className="divided" style={{ maxHeight: "50vh", overflow: "auto" }}>
-        {Object.entries(pending).map(([path, d]) => (
-          <div className="diff-row" key={path}>
-            <div>
-              <b style={{ fontSize: 13 }}>{d.label}</b> <span className="mono faint" style={{ fontSize: 11 }}>{path}</span>
+        {Object.entries(pending).map(([path, d]) => {
+          const toImages = Array.isArray(d.to) ? d.to.filter(isImageRef) : isImageRef(d.to) ? [d.to] : [];
+          const fromIsImg = isImageRef(d.from);
+          const isDark = /logo_dark/i.test(path);
+          return (
+            <div className="diff-row" key={path}>
+              <div>
+                <b style={{ fontSize: 13 }}>{d.label}</b> <span className="mono faint" style={{ fontSize: 11 }}>{path}</span>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => onRevert(path)}>Revert</button>
+              <div className="diff">
+                {fromIsImg ? (
+                  <ImagePreview src={d.from} alt={`Previous ${d.label}`} compact darkBg={isDark} />
+                ) : (
+                  <s>{d.from}</s>
+                )}
+                <span className="faint">→</span>
+                {toImages.length > 0 ? (
+                  <div className="chips" style={{ gap: 6 }}>
+                    {toImages.map((src) => (
+                      <ImagePreview key={src} src={src} alt={d.label} caption={src.split("/").pop()} compact darkBg={isDark} />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    {isHex(d.to) && <span className="dot" style={{ width: 12, height: 12, background: d.to }} />}
+                    <b>{fmt(d.to)}</b>
+                  </>
+                )}
+              </div>
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => onRevert(path)}>Revert</button>
-            <div className="diff">
-              <s>{d.from}</s>
-              <span className="faint">→</span>
-              {isHex(d.to) && <span className="dot" style={{ width: 12, height: 12, background: d.to }} />}
-              <b>{fmt(d.to)}</b>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={onClose}>Keep editing</button>

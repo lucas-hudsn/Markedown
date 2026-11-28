@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
+import { isImageRef } from "./ImagePreview";
 
 const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Artifacts", "Assets", "Memory"];
 
@@ -61,11 +62,19 @@ export function Sidebar({ brand, page, full, counts }: Props) {
           className="brand-avatar"
           style={
             brand
-              ? { background: brand.visuals.colors.primary ?? "var(--color-accent)", color: brand.visuals.colors.background ?? "#fff" }
+              ? { background: brand.visuals.colors.primary ?? "var(--color-accent)", color: brand.visuals.colors.background ?? "#fff", overflow: "hidden" }
               : { border: "1.5px dashed var(--color-neutral-500)", color: "var(--color-neutral-400)" }
           }
         >
-          {brand ? brand.identity.name.charAt(0) : "+"}
+          {brand && (isImageRef(brand.visuals.assets.favicon) || isImageRef(brand.visuals.assets.logo_dark) || isImageRef(brand.visuals.assets.logo_light)) ? (
+            <img
+              src={(brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!}
+              alt={brand.identity.name}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            brand ? brand.identity.name.charAt(0) : "+"
+          )}
         </div>
         {full && (
           <>

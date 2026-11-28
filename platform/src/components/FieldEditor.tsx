@@ -2,6 +2,7 @@ import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, ty
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { Editing } from "./Dashboard";
+import { ImagePreview, isImageRef } from "./ImagePreview";
 
 interface Props {
   brand: MasterBrand;
@@ -95,6 +96,11 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
           <div className="field">
             <label htmlFor="val">Value</label>
             <textarea id="val" className="input" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            {isImageRef(text) && (
+              <div style={{ marginTop: 8 }}>
+                <ImagePreview src={text} alt={e.label} caption={e.label} darkBg={/logo_dark/i.test(e.path)} />
+              </div>
+            )}
           </div>
         )}
 

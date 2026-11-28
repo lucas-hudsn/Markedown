@@ -1,5 +1,6 @@
 import { fileHealth } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
+import { isImageRef } from "./ImagePreview";
 
 const host = (url: string | null) => (url ? url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : null);
 
@@ -32,8 +33,16 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                   {ob.palette.slice(0, 12).map((p) => <div key={p.token} style={{ background: p.value }} />)}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div className="brand-avatar" style={{ width: 32, height: 32, background: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff" }}>
-                    {b.identity.name.charAt(0)}
+                  <div className="brand-avatar" style={{ width: 32, height: 32, background: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff", overflow: "hidden" }}>
+                    {(isImageRef(b.visuals.assets.favicon) || isImageRef(b.visuals.assets.logo_light) || isImageRef(b.visuals.assets.logo_dark)) ? (
+                      <img
+                        src={(b.visuals.assets.favicon || b.visuals.assets.logo_light || b.visuals.assets.logo_dark)!}
+                        alt={b.identity.name}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      b.identity.name.charAt(0)
+                    )}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ fontSize: 15 }}>{b.identity.name}</b>

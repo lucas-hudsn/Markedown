@@ -5,12 +5,20 @@ import type { MasterBrand } from "./types";
 
 export type PageName = "Brands" | "Overview" | "Brand kit" | "Artifacts" | "Assets" | "Memory";
 
+export interface ChatImageAttachment {
+  url: string;
+  label: string;
+  kind?: "visual" | "logo_light" | "logo_dark" | "favicon";
+  model?: string;
+}
+
 export type ClientAction =
   | { type: "stage_edit"; path: string; label: string; from: string; to: unknown }
   | { type: "discard_edits"; path?: string }
   | { type: "brand_published"; brand: MasterBrand; count: number }
   | { type: "open_editor"; path: string; label?: string; preset?: string | string[] }
-  | { type: "navigate"; page: PageName };
+  | { type: "navigate"; page: PageName }
+  | { type: "image_generated"; image: ChatImageAttachment; prompt: string };
 
 export interface ToolCallSummary {
   name: string;
@@ -29,13 +37,14 @@ export interface Message {
   text: string;
   refs?: string[];
   tools?: ToolCallSummary[];
+  images?: ChatImageAttachment[];
 }
 
 export type ChatStreamEvent =
   | { type: "status"; text: string }
   | { type: "tool_start"; name: string }
   | { type: "tool_end"; name: string; ok: boolean; refs: string[] }
-  | { type: "done"; text: string; model: string; refs: string[]; tools: ToolCallSummary[]; actions: ClientAction[] }
+  | { type: "done"; text: string; model: string; refs: string[]; tools: ToolCallSummary[]; actions: ClientAction[]; images?: ChatImageAttachment[] }
   | { type: "error"; error: string };
 
 export function greeting(b: MasterBrand): Message {

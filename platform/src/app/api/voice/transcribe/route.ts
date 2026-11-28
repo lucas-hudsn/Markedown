@@ -4,9 +4,10 @@ import { getGeminiApiKey } from "@/lib/llm";
 export const dynamic = "force-dynamic";
 
 const TRANSCRIBE_MODELS = [
-  process.env.GEMINI_AUDIO_MODEL?.trim() || "gemini-2.5-flash-lite",
-  "gemini-2.5-flash",
-  "gemini-4-hydrogen",
+  process.env.GEMINI_AUDIO_MODEL?.trim() || "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-4-neon",
 ].filter((m, i, a) => a.indexOf(m) === i);
 
 /** POST /api/voice/transcribe — transcribes a recorded browser audio clip using GEMINI_API_KEY. */

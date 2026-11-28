@@ -19,6 +19,7 @@ const TOOL_STATUS_LABEL: Record<string, string> = {
   discard_pending_edits: "Reverting staged drafts…",
   open_field_editor: "Opening field editor…",
   navigate_page: "Switching view…",
+  generate_brand_image: "Generating brand image with Gemini…",
 };
 
 interface ChatRequestBody {
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
         pending: structuredClone(body.pending ?? {}),
         actions: [],
         refs: new Set<string>(),
+        images: [],
       };
 
       const toolCalls: ToolCallSummary[] = [];
@@ -169,6 +171,7 @@ export async function POST(req: Request) {
           refs: [...ctx.refs],
           tools: toolCalls,
           actions: ctx.actions,
+          images: ctx.images,
         });
       } catch (err) {
         emit({

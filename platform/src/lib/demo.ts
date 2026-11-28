@@ -28,13 +28,16 @@ export type ArtifactCategory = "Decks" | "Documents" | "Visuals";
 export const artifactCategory = (a: Artifact): ArtifactCategory =>
   /deck/i.test(a.type) ? "Decks" : /generated|image/i.test(a.type) ? "Visuals" : "Documents";
 
-/** A visual made on the Assets page. Generation is simulated until the image agent is connected. */
+/** A visual made on the Assets page via Google's Gemini image models. */
 export interface GeneratedVisual {
   id: number;
   title: string;
   prompt: string;
   bg: string;
-  status: "Generating" | "Draft" | "Published";
+  imageUrl?: string;
+  model?: string;
+  error?: string;
+  status: "Generating" | "Draft" | "Published" | "Error";
 }
 
 export type Tone = "neutral" | "sage" | "accent";
