@@ -27,6 +27,13 @@ from src.design_tools.sebastian_tokens import (
     compile_sebastian_design_tokens,
     evaluate_sebastian_rules,
 )
+from src.generators.merch_studio import (
+    MerchFinishMode,
+    MerchItemType,
+    generate_merch_item,
+    generate_merch_lookbook,
+)
+from src.generators.svg_studio import SvgCategory, generate_branded_svg
 from src.models.presentation import Slide, SlideDeck
 from src.multimodal.inline_copy import InlineCopyTweakRequest, tweak_copy_inline
 from src.multimodal.model_registry import (
@@ -45,7 +52,10 @@ from src.multimodal.nano_banana import (
     harmonize_scraped_assets,
     micro_edit_visual,
 )
-from src.multimodal.vision_critic import critique_slide_visual_multimodal
+from src.multimodal.vision_critic import (
+    critique_slide_visual_multimodal,
+    critique_visual_artifact,
+)
 from src.renderers.document_templates import (
     SUPPORTED_PLANNED_DOC_TYPES,
     PlannedDocType,
@@ -441,7 +451,7 @@ def check_sebastian_rules_endpoint(
 def generate_planned_document_endpoint(
     request: GeneratePlannedDocumentRequest,
 ) -> dict[str, Any]:
-    """Generate an A4 business document from Sebastian's `document_plan` via deterministic skill templates and DTCG tokens (zero AI coding)."""
+    """Generate an A4/digital business document from Sebastian's `document_plan` via deterministic skill templates and DTCG tokens."""
     brand = load_brand(request.brand_path)
     active_model = request.model_override or GEMINI_4_HYDROGEN_MODEL
     rendered = render_planned_document(
@@ -449,9 +459,134 @@ def generate_planned_document_endpoint(
         doc_type=request.doc_type,
         custom_focus=request.custom_focus,
         model_used=active_model,
+        brand_path=request.brand_path,
     )
     return {
         "status": "generated",
         "supported_doc_types": list(SUPPORTED_PLANNED_DOC_TYPES),
         "document": rendered.model_dump(mode="json"),
+    }
+
+
+class GenerateSvgEndpointRequest(BaseModel):
+    """Request payload for `POST /api/generate/svg` (Neon SVG Studio)."""
+
+    prompt: str = Field(..., min_length=3, description="Prompt describing the SVG visual to synthesize")
+    category: SvgCategory = Field(
+        default="auto",
+        description="One of: 'auto', 'editorial_illustration', 'technical_blueprint', 'system_architecture', 'data_infographic', 'social_card', 'logo_lockup'",
+    )
+    aspect_ratio: str = Field(default="16:10", description="Aspect ratio ('16:10', '16:9', '1:1', '4:3', '1200x630')")
+    surface_theme: Literal["auto", "light", "dark"] = Field(default="auto")
+    model_override: str | None = Field(default=None)
+    brand_path: str | None = Field(default=None)
+
+
+class GenerateMerchItemEndpointRequest(BaseModel):
+    """Request payload for `POST /api/generate/merch` (Single Brand Merch Studio Item)."""
+
+    item_type: MerchItemType = Field(
+        default="apparel",
+        description="One of: 'apparel', 'tote_bag', 'drinkware', 'notebook_stationery', 'packaging_box', 'event_signage', 'sticker_lanyard'",
+    )
+    prompt: str = Field(default="", description="Optional campaign/custom creative direction")
+    colorway: str = Field(default="auto", description="Target garment/body colorway ('auto', 'dark', 'light', 'primary', 'accent', or #RRGGBB)")
+    finish_mode: MerchFinishMode = Field(default="auto")
+    surface_theme: Literal["auto", "dark", "light"] = Field(default="auto")
+    use_pro: bool = Field(default=True)
+    brand_path: str | None = Field(default=None)
+
+
+class GenerateMerchStudioLookbookRequest(BaseModel):
+    """Request payload for `POST /api/generate/merch/lookbook` (Full Merch Studio Lookbook)."""
+
+    campaign_theme: str = Field(default="", description="Optional campaign or event theme")
+    item_types: list[MerchItemType] | None = Field(default=None, description="Optional subset of merch silhouettes")
+    brand_path: str | None = Field(default=None)
+
+
+class CritiqueArtifactEndpointRequest(BaseModel):
+    """Request payload for `POST /api/critic/artifact` (Generalized Artifact Vision & DESIGN.md Critic)."""
+
+    asset_path: str = Field(..., min_length=1, description="Local path or `/outputs/...` URL to inspect")
+    artifact_type: str = Field(default="svg", description="Artifact kind ('svg', 'merch', 'motion', 'image')")
+    prompt: str = Field(default="")
+    model_override: str | None = Field(default=None)
+    thinking_level: ThinkingLevel = Field(default="high")
+    brand_path: str | None = Field(default=None)
+
+
+@router.post("/api/generate/svg")
+def generate_branded_svg_endpoint(request: GenerateSvgEndpointRequest) -> dict[str, Any]:
+    """Generate a brand-locked, DESIGN.md & CIEDE2000 verified vector SVG visual via Neon SVG Studio."""
+    brand = load_brand(request.brand_path)
+    result = generate_branded_svg(
+        brand=brand,
+        prompt=request.prompt,
+        category=request.category,
+        aspect_ratio=request.aspect_ratio,
+        surface_theme=request.surface_theme,
+        model_override=request.model_override,
+        brand_path=request.brand_path,
+    )
+    return {
+        "status": "generated",
+        "svg": result.model_dump(mode="json"),
+    }
+
+
+@router.post("/api/generate/merch")
+def generate_merch_item_endpoint(request: GenerateMerchItemEndpointRequest) -> dict[str, Any]:
+    """Generate a brand-locked physical merch/packaging mockup + CMYK/Pantone production specification."""
+    brand = load_brand(request.brand_path)
+    result = generate_merch_item(
+        brand=brand,
+        item_type=request.item_type,
+        prompt=request.prompt,
+        colorway=request.colorway,
+        finish_mode=request.finish_mode,
+        surface_theme=request.surface_theme,
+        use_pro=request.use_pro,
+        brand_path=request.brand_path,
+    )
+    return {
+        "status": "generated",
+        "merch": result.model_dump(mode="json"),
+    }
+
+
+@router.post("/api/generate/merch/lookbook")
+def generate_merch_studio_lookbook_endpoint(
+    request: GenerateMerchStudioLookbookRequest | None = None,
+) -> dict[str, Any]:
+    """Generate a complete, print-ready Merch Studio Lookbook with contoured vector silhouettes & CMYK/Pantone specs."""
+    req = request or GenerateMerchStudioLookbookRequest()
+    brand = load_brand(req.brand_path)
+    result = generate_merch_lookbook(
+        brand=brand,
+        campaign_theme=req.campaign_theme,
+        item_types=req.item_types,
+        brand_path=req.brand_path,
+    )
+    return {
+        "status": "generated",
+        "lookbook": result.model_dump(mode="json"),
+    }
+
+
+@router.post("/api/critic/artifact")
+def critique_visual_artifact_endpoint(request: CritiqueArtifactEndpointRequest) -> dict[str, Any]:
+    """Run generalized multimodal Vision + DESIGN.md + Sebastian CIEDE2000 critique on any generated SVG/merch/motion/image artifact."""
+    brand = load_brand(request.brand_path)
+    report = critique_visual_artifact(
+        brand=brand,
+        asset_path=request.asset_path,
+        artifact_type=request.artifact_type,
+        prompt=request.prompt,
+        model_override=request.model_override,
+        thinking_level=request.thinking_level,
+    )
+    return {
+        "status": "inspected",
+        "vision_critique": report.model_dump(mode="json"),
     }

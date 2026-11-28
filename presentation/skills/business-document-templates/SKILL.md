@@ -1,40 +1,48 @@
 ---
 name: business-document-templates
-description: Deterministic A4 print and digital document templates for Sebastian's onboarding `document_plan` (`offer`, `datasheet`, `invoice`, `delivery-note`, `business-letter`, `technical-drawing`, `quality-plan`), styled strictly via Sebastian's measured DTCG tokens.
+description: Multi-aesthetic, brand-aware print and digital business document templates for Sebastian's onboarding `document_plan` (`offer`, `datasheet`, `invoice`, `delivery-note`, `quality-plan`, `business-letter`, `email-signature`, `one-pager`, `sales-proposal`, `order-form`, `product-sheet`, `brochure`, `freight-quote`), bound to `DESIGN.md`, Sebastian DTCG tokens, and sibling `design-systems/<doc_type>.json`.
 ---
 
 # Business Document Templates Skill (`document_plan` Execution)
 
-## Core Principle: Deterministic Specimen & Document Generation From Measured Tokens
+## Core Principle: Deterministic, Multi-Aesthetic Document Rendering From Brand Context
 
-Sebastian's onboarding pipeline classifies the company into the ChatGPT Business Hub taxonomy and builds a `document_plan` of business touchpoints (`offer`, `invoice`, `business-letter`, `presentation`, `email-signature`, `datasheet`, `order-confirmation`, `delivery-note`, `product-catalogue`, `technical-drawing`, `quality-plan`).
-
-Every document type is rendered via **deterministic, tokenized HTML/print templates** governed by Sebastian's measured tokens (`color.primary`, `color.accent`, `color.text`, `color.background`, `font.heading`, `font.body`, `scale.h1: 30pt`, `scale.body: 10.5pt`) — **never** by freeform AI HTML coding.
+Every business touchpoint in Sebastian's `document_plan` is compiled via `build_brand_design_context(brand, brand_path=..., doc_type=...)` and rendered through **pre-engineered, archetype-specific HTML/print templates** — never via freeform AI HTML/CSS coding. Models populate only structured `PlannedDocumentSlotData` slots grounded in the active `BrandMaster` (offerings, messaging pillars, legal imprint, locale, and verified metrics).
 
 ---
 
-## 1. Canonical A4 Print & Digital Layout Rules (Derived from `example-document.html`)
+## 1. Dual-Aesthetic Parity & Sibling `design-systems/<doc_type>.json` Binding
 
-- **Page Geometry:** ISO A4 (`210mm × 297mm`), padding `22mm 22mm 20mm`, bottom footer pinned at `11mm` with `0.3mm solid` neutral border and `7.5pt` secondary text (`color.text.secondary`).
-- **Brand Header Lockup:**
-  - Square geometric mark (`11mm × 11mm`) filled with `var(--brand-primary)` (`#0050D8` Signal Blue, never `#2F6BFF`).
-  - Company name set in `var(--brand-font-heading)` (`Helvetica Neue Bold`, `15pt`, `-0.01em` tracking) with subtitle in `8pt` `var(--brand-text-secondary)`.
-- **Typography Rules:**
-  - **Document Title (`h1`):** `var(--brand-font-heading)` Bold, `var(--brand-scale-h1)` (`30pt` on guideline/cover, `22pt` on commercial documents), colour `var(--brand-primary)`.
-  - **Section Heading (`h2`):** `var(--brand-font-heading)` Bold, `14pt`, colour `var(--brand-text-primary)` or `var(--brand-primary)`.
-  - **Running Body Copy:** `var(--brand-font-body)` (`Georgia Regular`), `var(--brand-scale-body)` (`10.5pt`), `1.5` line-height, colour `var(--brand-text-primary)` (`#1F2933` Graphite).
-- **Table & Callout Rules:**
-  - **Table Header (`th`):** `var(--brand-font-heading)` Bold, `#FFFFFF` text on `var(--brand-primary)` (`#0050D8`) background (correcting the drifted `#2F6BFF` and `Arial` from page 2 of the specimen!).
-  - **Numeric Columns (`.n`):** Right-aligned, `white-space: nowrap`, tabular figures (`font-variant-numeric: tabular-nums`), explicit units and tolerances (`Ø 28.00 mm ± 0.01 mm`).
-  - **Single Amber Callout (`.note`):** Background `var(--brand-accent)` (`#FFB000`), `color: var(--brand-text-primary)` (`#1F2933`), padding `3mm 4mm`, used **at most once per page** for a delivery deadline, warning, or price validity notice.
+- **`editorial-modern` (e.g. telli, AI/software & gallery-paper brands):**
+  - Warm gallery-paper canvas (`--brand-canvas` / `--brand-background`), pure elevated cards (`--brand-surface`), print-calibrated rounded corners (`--doc-card-radius`), editorial serif titles (`--brand-font-editorial`, e.g. `Tiempos Text` → `Newsreader`), and Brand Black ink (`#252525`, never `#000000` when avoided).
+- **`swiss-editorial-specimen` (e.g. Mustermann, Zalando, Deutsche Bahn, Kessler):**
+  - Paper-first DIN 5008 / ISO A4 sheets with sharp `0px` architectural corners, crisp hairline borders (`--brand-border`), subtle DIN fold/punch marks (`105mm` / `148.5mm` / `210mm`), and tabular monospace metadata (`font-variant-numeric: tabular-nums`).
+- **Sibling `design-systems/<doc_type>.json` Binding:**
+  - Automatically loads Sebastian's per-document JSON beside `master_brand.json` (or under `onboarding/local-examples/<brand_id>/output/design-systems/`) to apply exact page margins (`margins.top/right/bottom/left`), document type scales (`--doc-size-*`), computed contrast pairs, format guidance, and `rules.brand`.
+- **Commercial-to-Google Font Fallbacks:**
+  - Embeds `ctx.google_fonts_link` so commercial brand fonts (`ABC Diatype`, `Tiempos Text`, `Zalando Sans`, `DB Neo Sans`) render with open web siblings (`Inter`, `Newsreader`, `Plus Jakarta Sans`, `Space Grotesk`) while never requesting system fonts (`Helvetica Neue`, `Georgia`) from Google and stripping any `onboarding.avoid.fonts`.
 
 ---
 
-## 2. Supported `document_plan` Blueprints
+## 2. WCAG Contrast & Anti-Slop Guarantees
 
-1. **`offer` (Offer / Quote):** Recipient & offer metadata block (`Offer no.`, `Date`, `Valid until`, `Contact`), itemized pricing table with drawing numbers and tolerances, net/VAT total row with `0.5mm solid var(--brand-primary)` top rule, single `--brand-accent` delivery notice box, and EXW commercial terms.
-2. **`datasheet` (Product Datasheet):** Technical specification table (Dimensions, Material Alloy, Tolerance Class, Surface Finish, QA Protocol), parametric CAD blueprint SVG slot, and ISO compliance badges.
-3. **`invoice` (Invoice):** Legal commercial invoice layout with invoice number, delivery reference, line items, net total, VAT breakdown, and IBAN/HRB footer.
-4. **`delivery-note` (Delivery note / Lieferschein):** Shipment packing table (Pos., Part No., Drawing Rev., Ordered Qty, Delivered Qty, Batch/Lot ID, 3D CMM FAI Certificate status) and single `--brand-accent` incoming inspection notice.
-5. **`quality-plan` (Quality Plan & FAI Report):** First-Article Inspection (FAI) control plan listing characteristic, nominal dimension, tolerance (`± 0.01 mm`), measurement equipment (`3D CMM Zeiss`), and pass status.
-6. **`business-letter` & `email-signature`:** Executive DIN 5008 letterhead and compact HTML email signature bound to `--brand-primary`, `--brand-font-heading`, and `--brand-font-body`.
+- **Contrast-Safe Fills:**
+  - Table headers bind `background: var(--brand-primary); color: var(--brand-on-primary);` (computed via `best_contrast_text`, ensuring `#000000` on Zalando `#FF6900`, `#FFFFFF` on Mustermann `#0050D8` & telli `#004FE1`, and WCAG-safe contrast on DB `#ED1C24`).
+  - Focal accent callouts (`.note`, strictly at most ONE per page) bind `background: var(--brand-accent); color: var(--brand-on-accent);` (e.g., Graphite on Amber, Brand Black on telli Orange, White on DB Red).
+  - Headings bind `--doc-heading-ink`: uses `--brand-primary` when contrast against the sheet reaches ≥ 4.5:1, automatically switching to `--brand-text-primary` on bright-primary brands (e.g. Zalando Orange `#FF6900` on white).
+- **Zero AI-Slop Policy:**
+  - Zero CSS/SVG gradients (`linear-gradient`, `radial-gradient`), zero `border-radius: 999px` pill badges, zero hardcoded slate fallbacks (`#0F172A`, `#0B1120`, `#E2E8F0`), zero `onboarding.avoid` colors/fonts, and real inline sanitized SVG logos via `ensure_brand_logo_assets(brand)`.
+- **Post-Render Verification & Memory:**
+  - Every render runs `lint_html_document_against_design_md(...)`, `evaluate_sebastian_rules(...)` (CIEDE2000 `ΔE00 ≤ 2.0`), and records artifact metadata to Qontext via `record_artifact_memory(...)`.
+
+---
+
+## 3. Supported Document Archetypes (13 Touchpoints · 6 Distinct Layouts)
+
+1. **`email-signature` (600px Digital Card):** Compact 600px card with inline brand SVG logo, vertical `--brand-primary` accent bar, sender name/role, direct email/phone/website links, tagline, and compact legal line (NO A4 sheet, NO pricing table).
+2. **`business-letter` (DIN 5008 A4 Correspondence):** DIN return micro-line, address window, right-aligned reference block, authoritative subject (`h1`), multi-paragraph executive prose, optional single `.note`, closing signature block, and legal footer (NO pricing table).
+3. **`one-pager` & `brochure` (Executive Brief):** Dark brand hero band (`--brand-dark-surface` / `--brand-on-dark-surface`) with inverted SVG logo, verified KPI metric strip, 3 value pillar cards, compliance badges, single accent callout, and contact CTA footer (NO invoice table).
+4. **`datasheet` & `product-sheet` (Technical Specification Sheet):** Header with revision metadata, technical KPI strip, embedded brand-aware inline vector schematic (via `svg_studio` with zero-slop domain fallback), structured parameters matrix, compliance badges, and engineering notes.
+5. **`delivery-note` (Dispatch / Packing Slip):** Consignee & shipment metadata grid, packing manifest table (Pos., Item, Lot/Spec, Ordered, Delivered/QA Status), single incoming QA `.note`, and dual dispatch/recipient sign-off boxes.
+6. **`quality-plan` (QA & SLA Control Plan):** Standards badge strip, 6-column control characteristic table (ID, Control Point, Method/Tool, Target Spec, Tolerance/SLA, Release Status), calibration lock `.note`, and QA approval sign-off boxes.
+7. **`offer`, `invoice`, `sales-proposal`, `order-form`, `freight-quote` (Commercial Priced Documents):** DIN 5008 recipient & validity block, itemized pricing table with tabular numeric alignment, Net/VAT/Gross summary underscored by `--brand-primary`, single focal `.note`, commercial terms, and full legal footer.

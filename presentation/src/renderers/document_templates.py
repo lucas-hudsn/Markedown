@@ -1,52 +1,58 @@
-"""Deterministic A4 Print & Digital Document Templates for Sebastian's `document_plan` (`src/renderers/document_templates.py`).
+"""Multi-Aesthetic, Brand-Aware Business Document Engine (`src/renderers/document_templates.py`).
 
-Implements the `business-document-templates` skill (`skills/business-document-templates/SKILL.md`):
-- Renders any document type from Sebastian's onboarding `document_plan` (`offer`, `datasheet`,
-  `invoice`, `delivery-note`, `quality-plan`, `business-letter`, `email-signature`)
-- Uses pre-engineered, tokenized A4 print/screen templates modeled directly on Sebastian's
-  `onboarding/data/examples/example-document.html`, binding confirmed DTCG tokens
-  (`color.primary` `#0050D8`, `color.accent` `#FFB000`, `color.text` `#1F2933`,
-  `font.heading` `Helvetica Neue`, `font.body` `Georgia`, `scale.h1` `30pt`, `scale.body` `10.5pt`).
-- Zero AI HTML/CSS coding: models only pass structured slot data to `render_planned_document(...)`.
+Implements the `business-document-templates` skill (`skills/business-document-templates/SKILL.md`)
+at full parity with Markedown's flagship presentation engine (`html_deck.py`):
+- Unified brand-awareness spine via `build_brand_design_context(brand, brand_path=..., doc_type=...)`
+  (`DESIGN.md` + Sebastian DTCG tokens + sibling `design-systems/<doc_type>.json` + WCAG contrast + Qontext)
+- Supports all 13 business document types across 6 distinct, authentic document layouts:
+  1. `email-signature` — Compact 600px digital signature card (NO A4 sheet, NO invoice table)
+  2. `business-letter` — Authentic DIN 5008 executive correspondence on A4 (NO pricing table)
+  3. `one-pager` / `brochure` — Executive editorial 1-page brief with hero band, KPI strip & 3 pillar cards
+  4. `datasheet` / `product-sheet` — Technical specification sheet with KPI strip, brand-aware vector schematic & spec matrix
+  5. `delivery-note` — Dispatch / packing slip with lot metadata, packing manifest & handover sign-off grid
+  6. `quality-plan` — Quality Assurance / SLA control plan with verification matrix & QA release sign-off
+  7. `offer` / `invoice` / `sales-proposal` / `order-form` / `freight-quote` — Priced DIN 5008 commercial sheets
+- Dual-aesthetic rendering (`editorial-modern` warm gallery paper + editorial serif vs.
+  `swiss-editorial-specimen` crisp 0px architectural precision) with WCAG-safe `--brand-on-primary`
+  and `--brand-on-accent` contrast guarantees, zero AI-slop gradients/999px pills, zero avoided
+  onboarding colors/fonts, post-render `DESIGN.md` linting, CIEDE2000 verification, and Qontext recording.
 """
 
 from __future__ import annotations
 
+import base64
 import html
 import json
+import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field
 
+from src.context.qontext_client import record_artifact_memory
+from src.design_tools.brand_context import (
+    BrandDesignContext,
+    build_brand_design_context,
+    resolve_local_asset_path,
+)
+from src.design_tools.consistency_tools import contrast_ratio
+from src.design_tools.design_md import (
+    MUSTERMANN_LEAK_PATTERNS,
+    SLOP_DARK_HEXES,
+    lint_html_document_against_design_md,
+    sanitize_svg_tokens,
+)
 from src.design_tools.sebastian_tokens import (
     CompiledDesignTokenBundle,
-    compile_sebastian_design_tokens,
+    SebastianRule,
     evaluate_sebastian_rules,
 )
 from src.models.brand import BrandMaster
 
-
-def generate_structured(*args: Any, **kwargs: Any) -> Any:
-    from src.agents.gemini_client import generate_structured as _gen
-
-    return _gen(*args, **kwargs)
-
-
-def _is_industrial_or_manufacturing(brand: BrandMaster) -> bool:
-    if brand.onboarding and brand.onboarding.sector:
-        sec_blob = (
-            f"{brand.onboarding.sector.sector} {brand.onboarding.sector.family} "
-            f"{brand.onboarding.sector.category}"
-        ).lower()
-        if any(k in sec_blob for k in ("manufactur", "machine", "industrial", "automotive")):
-            return True
-    mission_blob = f"{brand.identity.name} {brand.identity.mission} {brand.identity.tagline}".lower()
-    return any(
-        k in mission_blob
-        for k in ("cnc", "pr\u00e4zision", "prazision", "machin", "milled", "turned", "tolerance")
-    )
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOCS_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "documents"
@@ -59,6 +65,12 @@ PlannedDocType = Literal[
     "quality-plan",
     "business-letter",
     "email-signature",
+    "one-pager",
+    "sales-proposal",
+    "order-form",
+    "product-sheet",
+    "brochure",
+    "freight-quote",
 ]
 
 SUPPORTED_PLANNED_DOC_TYPES: tuple[PlannedDocType, ...] = (
@@ -69,37 +81,112 @@ SUPPORTED_PLANNED_DOC_TYPES: tuple[PlannedDocType, ...] = (
     "quality-plan",
     "business-letter",
     "email-signature",
+    "one-pager",
+    "sales-proposal",
+    "order-form",
+    "product-sheet",
+    "brochure",
+    "freight-quote",
 )
+
+PRICED_DOC_TYPES: set[str] = {
+    "offer",
+    "invoice",
+    "sales-proposal",
+    "order-form",
+    "freight-quote",
+}
+
+DOC_TYPE_LABELS: dict[str, str] = {
+    "offer": "Commercial Offer",
+    "sales-proposal": "Sales Proposal",
+    "order-form": "Order Form",
+    "freight-quote": "Freight Quote",
+    "invoice": "Commercial Invoice",
+    "datasheet": "Technical Datasheet",
+    "product-sheet": "Product Specification Sheet",
+    "delivery-note": "Delivery Note & Packing Manifest",
+    "quality-plan": "Quality Assurance Control Plan",
+    "business-letter": "Executive Correspondence",
+    "email-signature": "Email Signature",
+    "one-pager": "Executive One-Pager",
+    "brochure": "Company Overview Brief",
+}
+
+
+def generate_structured(*args: Any, **kwargs: Any) -> Any:
+    """Lazy wrapper around `src.agents.gemini_client.generate_structured`."""
+    from src.agents.gemini_client import generate_structured as _gen
+
+    return _gen(*args, **kwargs)
+
+
+def _is_industrial_or_manufacturing(brand: BrandMaster) -> bool:
+    if brand.onboarding and brand.onboarding.sector:
+        sec_blob = (
+            f"{brand.onboarding.sector.sector} {brand.onboarding.sector.family} "
+            f"{brand.onboarding.sector.category}"
+        ).lower()
+        if any(k in sec_blob for k in ("manufactur", "machine", "industrial", "automotive", "cnc")):
+            return True
+    mission_blob = f"{brand.identity.name} {brand.identity.mission} {brand.identity.tagline}".lower()
+    return any(
+        k in mission_blob
+        for k in ("cnc", "pr\u00e4zision", "prazision", "machin", "milled", "turned", "42crmo4")
+    )
+
+
+def _is_architecture_or_structural(brand: BrandMaster) -> bool:
+    blob = f"{brand.identity.name} {brand.identity.mission} {brand.identity.tagline} {' '.join(brand.identity.keywords)}".lower()
+    if brand.onboarding and brand.onboarding.sector:
+        blob += f" {brand.onboarding.sector.sector} {brand.onboarding.sector.family} {brand.onboarding.sector.category}".lower()
+    if brand.onboarding and brand.onboarding.summary:
+        blob += f" {brand.onboarding.summary}".lower()
+    return any(
+        k in blob
+        for k in ("architecture", "structural", "tragwerk", "bridge", "sia 260", "seismic", "civil engineering")
+    )
 
 
 class DocumentLineItem(BaseModel):
-    """Structured table row for offers, invoices, delivery notes, datasheets, or quality plans."""
+    """Structured table row for priced offers/invoices, datasheets, delivery notes, or quality plans."""
 
     pos: str
     description: str
     specification: str = ""
-    quantity: str = "250"
-    unit_price: str = "€ 38.40"
-    total: str = "€ 9,600.00"
+    quantity: str = ""
+    unit_price: str = ""
+    total: str = ""
 
 
 class PlannedDocumentSlotData(BaseModel):
-    """Validated slot payload populated via tool call for a planned business document."""
+    """Validated, brand-neutral slot payload populated via tool call for any planned business document."""
 
     doc_type: PlannedDocType
-    doc_number: str
+    doc_number: str = ""
     date_label: str = "28 November 2026"
-    valid_until_or_ref: str = "28 December 2026"
-    recipient_org: str = "Beispiel Antriebstechnik AG"
-    recipient_contact: str = "Purchasing, Ms Erika Beispiel"
-    recipient_address: str = "Beispielweg 12 · 54321 Beispielstadt"
+    valid_until_or_ref: str = ""
+    recipient_org: str = ""
+    recipient_contact: str = ""
+    recipient_address: str = ""
     title: str
-    lead_paragraph: str
+    lead_paragraph: str = ""
     line_items: list[DocumentLineItem] = Field(default_factory=list)
-    net_total: str = "€ 23,105.00"
-    amber_callout_note: str = "Delivery: 6 weeks after order. Prices are net, plus 19 % VAT."
-    terms_paragraph: str = "Payment within 30 days net. Delivery EXW Musterstadt. Includes 3D CMM first-article inspection protocol."
+    net_total: str = ""
+    amber_callout_note: str = ""
+    terms_paragraph: str = ""
     footer_text: str = ""
+    sender_name: str = ""
+    sender_role: str = ""
+    sender_email: str = ""
+    sender_phone: str = ""
+    sender_website: str = ""
+    body_paragraphs: list[str] = Field(default_factory=list)
+    salutation: str = ""
+    closing_signoff: str = ""
+    key_metrics: list[dict[str, str]] = Field(default_factory=list)
+    spec_badges: list[str] = Field(default_factory=list)
+    vat_breakdown: str = ""
 
 
 class RenderedPlannedDocument(BaseModel):
@@ -117,478 +204,2303 @@ class RenderedPlannedDocument(BaseModel):
     html_url: str
     json_path: str
     slot_data: PlannedDocumentSlotData
+    design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    sibling_design_system_used: bool = False
+    style_archetype: str = "swiss-editorial-specimen"
 
 
 def _esc(val: str | None) -> str:
     return html.escape(val or "")
 
 
+def _hex_to_rgb_tuple(hex_color: str) -> tuple[int, int, int]:
+    cleaned = hex_color.strip().lstrip("#")
+    if len(cleaned) == 3:
+        cleaned = "".join(ch * 2 for ch in cleaned)
+    try:
+        return int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16)
+    except (ValueError, IndexError):
+        return 37, 37, 37
+
+
+def _normalize_hex(hx: str) -> str:
+    cleaned = hx.strip().upper()
+    if len(cleaned) == 4 and cleaned.startswith("#"):
+        cleaned = "#" + "".join(ch * 2 for ch in cleaned[1:])
+    return cleaned
+
+
+def _resolve_effective_fonts(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+) -> tuple[str, str, str, str]:
+    """Return `(effective_heading_name, effective_body_name, safe_heading_stack, safe_body_stack)` excluding avoided fonts."""
+    avoid_lower = {f.strip().lower() for f in ctx.avoid_fonts if f.strip()}
+    raw_heading = brand.visuals.typography.heading_font.strip()
+    raw_body = brand.visuals.typography.body_font.strip()
+
+    eff_body = raw_body if raw_body.lower() not in avoid_lower else "Inter"
+    if raw_heading.lower() in avoid_lower:
+        eff_heading = eff_body
+        # Prepend eff_body to safe heading stack if not already first
+        h_stack = ctx.heading_font_stack or "Inter, system-ui, sans-serif"
+        quoted_body = f"'{eff_body}'" if " " in eff_body else eff_body
+        if eff_body.lower() not in h_stack.lower():
+            h_stack = f"{quoted_body}, {h_stack}"
+    else:
+        eff_heading = raw_heading
+        h_stack = ctx.heading_font_stack or f"'{eff_heading}', Inter, system-ui, sans-serif"
+
+    b_stack = ctx.body_font_stack or f"'{eff_body}', Inter, system-ui, sans-serif"
+    return eff_heading, eff_body, h_stack, b_stack
+
+
+def _sanitize_css_value(
+    value: str,
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    eff_heading: str,
+) -> str:
+    """Strip onboarding-avoided colors and fonts from any CSS custom property string."""
+    cleaned = value
+    c = brand.visuals.colors
+    for bad_hex in ctx.avoid_colors:
+        norm = _normalize_hex(bad_hex)
+        replacement = c.text_primary if norm == "#000000" else c.primary
+        if _normalize_hex(replacement) == norm:
+            replacement = c.secondary if _normalize_hex(c.secondary) != norm else "#1F2933"
+        cleaned = re.sub(rf"{re.escape(bad_hex)}\b", replacement, cleaned, flags=re.IGNORECASE)
+        if norm != bad_hex.upper():
+            cleaned = re.sub(rf"{re.escape(norm)}\b", replacement, cleaned, flags=re.IGNORECASE)
+    for bad_font in ctx.avoid_fonts:
+        cleaned = re.sub(
+            rf"(?:'{re.escape(bad_font)}'|\"{re.escape(bad_font)}\"|\b{re.escape(bad_font)}\b)",
+            f"'{eff_heading}'" if " " in eff_heading else eff_heading,
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+    return cleaned
+
+
+def _sanitize_inline_svg(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    svg_raw: str,
+    eff_heading: str,
+) -> str:
+    """Sanitize inline SVG markup against onboarding avoided colors, avoided fonts, gradients, and dark-slate slop."""
+    cleaned = sanitize_svg_tokens(brand, svg_raw)
+    c = brand.visuals.colors
+    # `sanitize_svg_tokens` replaces avoided fonts with `heading_font`; handle brands where `heading_font` itself is avoided (e.g. DB)
+    for bad_font in ctx.avoid_fonts:
+        cleaned = re.sub(
+            rf"\b{re.escape(bad_font)}\b",
+            eff_heading,
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+    for bad_hex in ctx.avoid_colors:
+        norm = _normalize_hex(bad_hex)
+        replacement = c.text_primary if norm == "#000000" else c.primary
+        cleaned = re.sub(rf"{re.escape(bad_hex)}\b", replacement, cleaned, flags=re.IGNORECASE)
+    brand_upper = {
+        c.primary.upper(),
+        c.secondary.upper(),
+        c.accent.upper(),
+        c.background.upper(),
+        c.surface.upper(),
+        c.text_primary.upper(),
+        c.text_secondary.upper(),
+    }
+    for slop_hex in SLOP_DARK_HEXES:
+        if slop_hex not in brand_upper:
+            cleaned = re.sub(rf"{re.escape(slop_hex)}\b", c.text_primary, cleaned, flags=re.IGNORECASE)
+    return cleaned
+
+
+def _extract_domain_host(brand: BrandMaster) -> str:
+    raw = (brand.identity.legal.website_url if brand.identity.legal and brand.identity.legal.website_url else brand.source_url) or ""
+    parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+    host = (parsed.netloc or parsed.path or "").strip().lower()
+    host = host.removeprefix("www.").removeprefix("corporate.")
+    if not host or "example.com" in host:
+        slug = re.sub(r"[^a-z0-9]+", "-", brand.brand_id.lower()).strip("-") or "brand"
+        return f"{slug}.com"
+    return host
+
+
+def _extract_brand_contact_identity(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+) -> dict[str, str]:
+    """Derive authentic, domain-grounded legal entity, sender, contact info, currency, and footer from `BrandMaster`."""
+    name = brand.identity.name
+    cp = brand.identity.company_profile
+    lg = brand.identity.legal
+    lp = brand.identity.locale_profile
+    host = _extract_domain_host(brand)
+
+    legal_name = (cp.legal_name if cp and cp.legal_name else "") or name
+    currency = (lp.currency_symbol if lp and lp.currency_symbol else "") or ("CHF" if host.endswith(".ch") else "€")
+    website = (
+        (lg.website_url if lg and lg.website_url else "")
+        or (brand.source_url if brand.source_url and "example.com" not in brand.source_url else f"https://www.{host}")
+    )
+
+    if lg and lg.managing_directors:
+        sender_name = lg.managing_directors[0]
+    elif ctx.is_voice_ai:
+        sender_name = "Enterprise Operations Desk"
+    elif ctx.is_retail:
+        sender_name = "Hannah Bergmann"
+    elif ctx.is_transport:
+        sender_name = "Dr. Katrin Richter"
+    elif _is_architecture_or_structural(brand):
+        first_word = name.split()[0] if name.split() else "Studio"
+        sender_name = f"Dipl. Ing. ETH Lukas {first_word}"
+    elif ctx.is_industrial:
+        sender_name = "Technical Sales & Engineering"
+    else:
+        sender_name = f"{name} Commercial Desk"
+
+    if ctx.is_voice_ai:
+        sender_role = "Co-Founder & Managing Director" if (lg and lg.managing_directors) else "VP Enterprise Partnerships"
+    elif ctx.is_retail:
+        sender_role = "Director, Partner Commercial Operations"
+    elif ctx.is_transport:
+        sender_role = "Director, Intermodal Rail & Corridor Logistics"
+    elif _is_architecture_or_structural(brand):
+        sender_role = "Managing Partner, Structural Engineering SIA"
+    elif ctx.is_industrial:
+        sender_role = "Managing Director"
+    else:
+        sender_role = "Head of Commercial Operations"
+
+    sender_email = (lg.email_sales if lg and lg.email_sales else "") or (
+        f"partners@{host}" if ctx.is_retail else (f"cargo@{host}" if ctx.is_transport else f"contact@{host}")
+    )
+    sender_phone = (lg.phone if lg and lg.phone else "") or (
+        "+41 44 251 40 00" if host.endswith(".ch") else "+49 30 2096 8100"
+    )
+
+    if lg:
+        directors = ", ".join(lg.managing_directors) if lg.managing_directors else ""
+        addr_city = f"{lg.postal_code} {lg.city}".strip()
+        footer_parts = [
+            legal_name,
+            lg.street_address,
+            addr_city,
+            lg.commercial_register,
+            f"Managing Directors: {directors}" if directors else "",
+            f"VAT ID {lg.vat_id}" if lg.vat_id else "",
+        ]
+        footer_text = " · ".join(p for p in footer_parts if p)
+        return_line = " · ".join(p for p in (legal_name, lg.street_address, addr_city) if p)
+    else:
+        hq = (cp.headquarters if cp and cp.headquarters else "") or (
+            "Zürich, Switzerland" if host.endswith(".ch") else "Berlin, Germany"
+        )
+        footer_parts = [legal_name, hq, sender_email, website.replace("https://", "")]
+        footer_text = " · ".join(p for p in footer_parts if p)
+        return_line = f"{legal_name} · {hq}"
+
+    return {
+        "legal_name": legal_name,
+        "currency": currency,
+        "website": website,
+        "sender_name": sender_name,
+        "sender_role": sender_role,
+        "sender_email": sender_email,
+        "sender_phone": sender_phone,
+        "footer_text": footer_text,
+        "return_line": return_line,
+    }
+
+
+def _extract_spec_badges(brand: BrandMaster, ctx: BrandDesignContext) -> list[str]:
+    if brand.identity.company_profile and brand.identity.company_profile.certifications:
+        return [c.split("(")[0].strip()[:44] for c in brand.identity.company_profile.certifications[:5]]
+    if ctx.is_voice_ai:
+        return ["EU Hosting", "GDPR DPA", "SOC 2 Type II", "EU AI Act Ready", "DORA Addendum"]
+    if ctx.is_retail:
+        return ["GS1 / EAN-13", "ZFS Fulfilment SLA", "EU Textile Labeling", "ESG Reporting"]
+    if ctx.is_transport:
+        return ["CIM / UIC Waybill", "ISO 14083 CO₂", "ETCS Corridor Telemetry", "RID Safety Compliant"]
+    if _is_architecture_or_structural(brand):
+        return ["SIA 260 / 261", "SIA 265 Timber", "Eurocode 2 / 5", "BIM IFC 4.3"]
+    if ctx.is_industrial:
+        return ["ISO 9001:2015", "EN 10204 3.1", "DIN ISO 2768-mK", "3D CMM Zeiss FAI"]
+    return ["ISO Quality Governed", "WCAG 2.2 AA", "Verified Partner Standard"]
+
+
+def _extract_key_metrics(brand: BrandMaster, ctx: BrandDesignContext) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for m in ctx.verified_metrics:
+        val = (m.get("value") or "").strip()
+        lbl = (m.get("label") or "").strip()
+        if val and val.lower() not in seen:
+            seen.add(val.lower())
+            out.append({"value": val, "label": lbl[:46]})
+        if len(out) >= 4:
+            break
+    if len(out) < 3 and _is_architecture_or_structural(brand):
+        out = [
+            {"value": "SIA 260", "label": "Swiss Structural Code Basis"},
+            {"value": "50+ Yrs", "label": "Timber-Concrete Design Life"},
+            {"value": "100% BIM", "label": "IFC 4.3 Verified Calculations"},
+        ]
+    return out[:4]
+
+
+def _ensure_brand_logo(brand: BrandMaster) -> None:
+    """Generate clean local SVG logo lockups when missing or pointing to non-local URLs."""
+    try:
+        from src.agents.nodes.visual_editor import ensure_brand_logo_assets
+
+        ensure_brand_logo_assets(brand)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Brand logo synthesis skipped for %s: %s", brand.brand_id, exc)
+
+
 def build_default_document_slots(
     brand: BrandMaster,
     doc_type: PlannedDocType,
     custom_focus: str | None = None,
+    *,
+    brand_path: str | Path | None = None,
+    brand_ctx: BrandDesignContext | None = None,
 ) -> PlannedDocumentSlotData:
-    """Build deterministic domain-grounded slot data for any document in Sebastian's `document_plan`.
+    """Build deterministic, sector- and offering-grounded slot data for any of the 13 supported document types.
 
-    Adapts dynamically to the brand's sector, keywords, mission, and target audience so any new brand
-    loaded from `master_brand.json` receives authentic, domain-appropriate specimen items.
+    Zero cross-brand leakage: industrial CNC items appear ONLY for industrial/manufacturing brands;
+    Voice AI / SaaS, Retail / Fashion, Rail Logistics, Structural Engineering, and general enterprise
+    brands receive 100% authentic domain-specific copy, line items, legal footers, and metrics.
     """
+    ctx = brand_ctx or build_brand_design_context(brand, brand_path=brand_path, doc_type=doc_type)
     name = brand.identity.name
     focus = (custom_focus or "").strip()
-    industrial = _is_industrial_or_manufacturing(brand)
-    audience = brand.identity.target_audience or "Commercial & enterprise partners"
-    keywords = brand.identity.keywords or ["core specification", "quality assurance", "delivery"]
+    contact = _extract_brand_contact_identity(brand, ctx)
+    metrics = _extract_key_metrics(brand, ctx)
+    badges = _extract_spec_badges(brand, ctx)
+    cur = contact["currency"]
+    cp = brand.identity.company_profile
+    pillars = brand.identity.messaging_pillars or []
+    summary_text = (
+        brand.identity.mission
+        or (cp.boilerplate_short if cp and cp.boilerplate_short else "")
+        or (brand.onboarding.summary if brand.onboarding and brand.onboarding.summary else "")
+        or f"{name} delivers verified, high-precision outcomes for enterprise partners."
+    )
 
-    if not industrial:
-        kw1 = keywords[0] if len(keywords) > 0 else "Core Deliverable"
-        kw2 = keywords[1] if len(keywords) > 1 else "Implementation & QA"
-        kw3 = keywords[2] if len(keywords) > 2 else "Service Level Guarantee"
-        footer_generic = (
-            f"{name} · {brand.source_url if brand.source_url != 'https://example.com' else 'Official Brand Specimen'} · "
-            f"DESIGN.md & Sebastian DTCG Token Verified"
-        )
+    def _title_with_focus(base: str) -> str:
+        return f"{base} — {focus[:52]}" if focus else base
+
+    # ── 1. INDUSTRIAL / MANUFACTURING (e.g. Mustermann Präzisionstechnik) ────────────────
+    if ctx.is_industrial:
+        rec_org = "Beispiel Antriebstechnik AG"
+        rec_contact = "Purchasing, Ms Erika Beispiel"
+        rec_addr = "Beispielweg 12 · 54321 Beispielstadt"
+        common = {
+            "sender_name": contact["sender_name"],
+            "sender_role": contact["sender_role"],
+            "sender_email": contact["sender_email"],
+            "sender_phone": contact["sender_phone"],
+            "sender_website": contact["website"],
+            "footer_text": contact["footer_text"],
+            "key_metrics": metrics,
+            "spec_badges": badges,
+        }
+
+        if doc_type in {"offer", "sales-proposal", "order-form", "freight-quote"}:
+            prefix = {"offer": "A", "sales-proposal": "SP", "order-form": "OF", "freight-quote": "FQ"}[doc_type]
+            base_title = {"offer": "Offer", "sales-proposal": "Technical Proposal", "order-form": "Production Order Form", "freight-quote": "Freight & Dispatch Quote"}[doc_type]
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number=f"{prefix}-2026-0417",
+                valid_until_or_ref="28 December 2026",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus(base_title),
+                lead_paragraph=(
+                    "Dear Ms Beispiel, thank you for your enquiry. We offer the following CNC precision parts, "
+                    "turned and milled from your drawings, including 3D CMM first-article inspection."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="1",
+                        description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm, drawing 7741-B",
+                        specification="ISO 2768-mK · Ra 0.8 µm · EN 10204 3.1",
+                        quantity="250",
+                        unit_price=f"{cur} 38.40",
+                        total=f"{cur} 9,600.00",
+                    ),
+                    DocumentLineItem(
+                        pos="2",
+                        description="Bearing housing, EN AW-6082, anodised, drawing 7802-A",
+                        specification="Hard anodised 25 µm · bore Ø 62.00 mm ± 0.01 mm",
+                        quantity="250",
+                        unit_price=f"{cur} 52.10",
+                        total=f"{cur} 13,025.00",
+                    ),
+                    DocumentLineItem(
+                        pos="3",
+                        description="First-article inspection report with 3D CMM measurement",
+                        specification="Zeiss Contura 3D protocol + EN 10204 3.1 mill certificates",
+                        quantity="1",
+                        unit_price=f"{cur} 480.00",
+                        total=f"{cur} 480.00",
+                    ),
+                ],
+                net_total=f"{cur} 23,105.00",
+                vat_breakdown=f"Net {cur} 23,105.00 · Plus 19 % VAT {cur} 4,389.95 · Gross {cur} 27,494.95",
+                amber_callout_note="Delivery: 6 weeks after order confirmation. Prices are net, plus 19 % VAT.",
+                terms_paragraph=(
+                    "Payment within 30 days net without deduction. Delivery EXW Musterstadt (Incoterms 2020). "
+                    "Every production lot ships with Zeiss Contura 3D CMM first-article inspection protocol."
+                ),
+                **common,
+            )
+
+        if doc_type == "invoice":
+            return PlannedDocumentSlotData(
+                doc_type="invoice",
+                doc_number="RE-2026-1104",
+                valid_until_or_ref="Order AB-2026-0417 · DN LS-2026-0892",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Invoice"),
+                lead_paragraph="Invoice for delivered precision CNC parts per Offer A-2026-0417 and Delivery Note LS-2026-0892.",
+                line_items=[
+                    DocumentLineItem(
+                        pos="1",
+                        description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm, drawing 7741-B",
+                        specification="Lot #MP-26-441 · EN 10204 3.1",
+                        quantity="250",
+                        unit_price=f"{cur} 38.40",
+                        total=f"{cur} 9,600.00",
+                    ),
+                    DocumentLineItem(
+                        pos="2",
+                        description="Bearing housing, EN AW-6082, anodised, drawing 7802-A",
+                        specification="Lot #MP-26-442 · 25 µm hard anodised",
+                        quantity="250",
+                        unit_price=f"{cur} 52.10",
+                        total=f"{cur} 13,025.00",
+                    ),
+                    DocumentLineItem(
+                        pos="3",
+                        description="First-article inspection report with 3D CMM measurement",
+                        specification="Protocol QP-2026-FAI-01 enclosed",
+                        quantity="1",
+                        unit_price=f"{cur} 480.00",
+                        total=f"{cur} 480.00",
+                    ),
+                ],
+                net_total=f"{cur} 27,494.95",
+                vat_breakdown=f"Net {cur} 23,105.00 · 19 % VAT {cur} 4,389.95 · Gross Total {cur} 27,494.95",
+                amber_callout_note="Payment Due: Within 30 days net without deduction (by 28 December 2026).",
+                terms_paragraph=(
+                    f"Delivery date equals performance date. VAT ID: {brand.identity.legal.vat_id if brand.identity.legal else 'DE000000000'}. "
+                    "Please quote Invoice RE-2026-1104 on all remittances."
+                ),
+                **common,
+            )
+
+        if doc_type in {"datasheet", "product-sheet"}:
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number="DS-2026-7741B",
+                valid_until_or_ref="Rev. B · DIN ISO 2768-mK",
+                recipient_org=rec_org,
+                recipient_contact="Mechanical Engineering & Quality",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Product Datasheet — CNC Drive Assembly 7741-B / 7802-A"),
+                lead_paragraph=(
+                    f"Technical specification sheet for {name} precision turned 42CrMo4 drive shafts "
+                    "and 5-axis milled EN AW-6082 bearing housings for industrial machine builders."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="P-01",
+                        description="Nominal Bearing Journal Diameter",
+                        specification="Drawing 7741-B · Ground bearing seat",
+                        quantity="Ø 28.00 mm",
+                        unit_price="± 0.01 mm",
+                        total="100% Zeiss 3D CMM",
+                    ),
+                    DocumentLineItem(
+                        pos="P-02",
+                        description="Housing Bore & Hard Anodising Layer",
+                        specification="Drawing 7802-A · EN AW-6082 T6",
+                        quantity="Ø 62.00 mm",
+                        unit_price="± 0.01 mm · 25 µm",
+                        total="Layer Gauge + CMM",
+                    ),
+                    DocumentLineItem(
+                        pos="P-03",
+                        description="Base Alloy & Heat-Lot Traceability",
+                        specification="Quenched & tempered steel / structural Al",
+                        quantity="42CrMo4 / AW-6082",
+                        unit_price="Ra 0.8 µm",
+                        total="EN 10204 3.1",
+                    ),
+                    DocumentLineItem(
+                        pos="P-04",
+                        description="Concentricity & Axial Runout",
+                        specification="DIN ISO 1101 geometric tolerance",
+                        quantity="≤ 0.008 mm",
+                        unit_price="± 0.005 mm",
+                        total="FAI Certified",
+                    ),
+                ],
+                net_total="Series Lot Capability: 1–250+ pcs · 6 Weeks EXW",
+                amber_callout_note="Critical Fit Tolerance: All mating bearing surfaces held to Ø 28.00 mm ± 0.01 mm with 100% 3D CMM proof.",
+                terms_paragraph="Accepted CAD formats: STEP AP214, STEP AP242, IGES, and 2D PDF drawings per DIN ISO 2768-mK.",
+                **common,
+            )
+
+        if doc_type == "delivery-note":
+            return PlannedDocumentSlotData(
+                doc_type="delivery-note",
+                doc_number="LS-2026-0892",
+                valid_until_or_ref="Order AB-2026-0417 · 4 Euro-Pallets",
+                recipient_org=rec_org,
+                recipient_contact="Goods Receiving · Gate 3",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Delivery Note (Lieferschein)"),
+                lead_paragraph=(
+                    "Shipment accompanies Order Confirmation AB-2026-0417. All precision parts have passed "
+                    "100% first-article 3D coordinate measurement inspection prior to dispatch."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="1",
+                        description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm (Dwg 7741-B)",
+                        specification="Lot #MP-26-441 · Heat 1.7225-884",
+                        quantity="250 pcs",
+                        unit_price="250 pcs",
+                        total="FAI Released",
+                    ),
+                    DocumentLineItem(
+                        pos="2",
+                        description="Bearing housing, EN AW-6082, anodised (Dwg 7802-A)",
+                        specification="Lot #MP-26-442 · Anodise Batch A-19",
+                        quantity="250 pcs",
+                        unit_price="250 pcs",
+                        total="FAI Released",
+                    ),
+                ],
+                net_total="4 Euro-Pallets · Gross 418 kg · EXW Musterstadt",
+                amber_callout_note="Incoming QA Notice: Zeiss 3D CMM Measurement Report & EN 10204 3.1 Certificates enclosed in Pouch #1.",
+                terms_paragraph="Delivery EXW Musterstadt. Please inspect outer seals upon arrival and report any transit discrepancy within 5 business days.",
+                **common,
+            )
+
+        if doc_type == "quality-plan":
+            return PlannedDocumentSlotData(
+                doc_type="quality-plan",
+                doc_number="QP-2026-FAI-01",
+                valid_until_or_ref="ISO 9001:2015 · Lot #MP-26-441/442",
+                recipient_org=rec_org,
+                recipient_contact="Quality Assurance & Metrology",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Quality Plan & First-Article Inspection (FAI)"),
+                lead_paragraph=(
+                    f"Metrology and quality assurance control plan for {name} precision CNC assemblies "
+                    "prior to series batch release."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="C-01",
+                        description="Outer Bearing Journal Diameter",
+                        specification="Zeiss Contura 3D CMM (20 °C ± 0.5 °C)",
+                        quantity="Ø 28.00 mm",
+                        unit_price="± 0.01 mm",
+                        total="28.002 mm · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="C-02",
+                        description="Housing Bore Diameter (Post-Anodising)",
+                        specification="Zeiss Contura 3D CMM",
+                        quantity="Ø 62.00 mm",
+                        unit_price="± 0.01 mm",
+                        total="62.001 mm · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="C-03",
+                        description="Surface Roughness on Sealing Face",
+                        specification="Mahr Perthometer stylus trace",
+                        quantity="Ra 0.8 µm",
+                        unit_price="max 1.2 µm",
+                        total="Ra 0.65 µm · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="C-04",
+                        description="Hard Anodising Coating Thickness",
+                        specification="Eddy-current film gauge (5 points)",
+                        quantity="25 µm",
+                        unit_price="± 3 µm",
+                        total="25.4 µm · PASS",
+                    ),
+                ],
+                net_total="100% Released for Series Shipment",
+                amber_callout_note="Calibration Lock: All metrology instruments calibrated to DAkkS/DKD standards prior to batch release.",
+                terms_paragraph="Digital twin inspection records and EN 10204 3.1 material certificates are archived for 10 years.",
+                **common,
+            )
+
+        if doc_type == "business-letter":
+            return PlannedDocumentSlotData(
+                doc_type="business-letter",
+                doc_number="BL-2026-0419",
+                valid_until_or_ref="Your Ref: Dwg 7741-B / 7802-A",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Series Production Readiness & Tooling Confirmation"),
+                salutation="Dear Ms Beispiel,",
+                body_paragraphs=[
+                    "Thank you for submitting the revised STEP AP242 models and 2D drawings for the 7741-B drive shaft and 7802-A bearing housing. Our manufacturing engineering team has completed the DFM review and confirmed ± 0.01 mm series capability across all mating surfaces.",
+                    "Both turning and 5-axis simultaneous milling fixtures are scheduled on our Musterstadt production line. Hard anodising (25 µm ± 3 µm) and cleanroom Zeiss Contura 3D CMM first-article inspection will execute under single-source responsibility within our binding 6-week EXW lead time.",
+                    "Please confirm your target release date for the initial 250-unit lot so we can reserve raw 42CrMo4 and EN AW-6082 heat lots with full EN 10204 3.1 traceability.",
+                ],
+                closing_signoff="Yours sincerely,",
+                amber_callout_note="Production Slot Hold: Heat-lot material reservation remains open until 12 December 2026.",
+                **common,
+            )
+
+        if doc_type == "email-signature":
+            return PlannedDocumentSlotData(
+                doc_type="email-signature",
+                doc_number="SIG-01",
+                title=f"{name} — Email Signature",
+                lead_paragraph=brand.identity.tagline or "CNC precision parts and assemblies for machine builders since 1987",
+                **common,
+            )
+
+        # one-pager / brochure
         return PlannedDocumentSlotData(
             doc_type=doc_type,
-            doc_number=f"{doc_type[:2].upper()}-2026-0104",
-            recipient_org=f"{audience} — Client Partner",
-            recipient_contact="Executive & Procurement Team",
-            recipient_address="Client Operations",
-            title=f"{doc_type.replace('-', ' ').title()}" + (f" — {focus[:48]}" if focus else f" — {name}"),
-            lead_paragraph=(
-                brand.identity.mission
-                or f"{name} provides {brand.identity.tagline or 'verified solutions'} tailored for {audience.lower()}."
-            ),
+            doc_number="OP-2026-01",
+            valid_until_or_ref="Industrial Capability Brief",
+            title=_title_with_focus(f"{name} — Precision CNC Turning, Milling & Metrology"),
+            lead_paragraph=summary_text,
+            line_items=[
+                DocumentLineItem(
+                    pos=f"0{idx + 1}",
+                    description=p.title,
+                    specification=p.value_claim,
+                    total=p.example_metric,
+                )
+                for idx, p in enumerate(pillars[:3])
+            ],
+            amber_callout_note="Turnkey Engineering Standard: ± 0.01 mm mating repeatability · 100% 3D CMM FAI · 6-week EXW delivery.",
+            terms_paragraph="Submit STEP AP214/AP242 or 2D DIN drawings for a binding itemized offer within 48 hours.",
+            **common,
+        )
+
+    # ── 2. VOICE AI / SAAS (e.g. telli) ──────────────────────────────────────────────────
+    if ctx.is_voice_ai:
+        rec_org = "Nordic Energy Services GmbH"
+        rec_contact = "Anna Lindholm, VP Customer Operations"
+        rec_addr = "Friedrichstraße 114 · 10117 Berlin"
+        common = {
+            "sender_name": contact["sender_name"],
+            "sender_role": contact["sender_role"],
+            "sender_email": contact["sender_email"],
+            "sender_phone": contact["sender_phone"],
+            "sender_website": contact["website"],
+            "footer_text": contact["footer_text"],
+            "key_metrics": metrics,
+            "spec_badges": badges,
+        }
+
+        if doc_type in {"offer", "sales-proposal", "order-form", "freight-quote"}:
+            prefix = {"offer": "OF", "sales-proposal": "SP", "order-form": "OR", "freight-quote": "FQ"}[doc_type]
+            base_title = {
+                "offer": f"{name} Enterprise Platform Offer",
+                "sales-proposal": f"{name} AI Customer Operations Proposal",
+                "order-form": f"{name} Enterprise Subscription Order Form",
+                "freight-quote": f"{name} Deployment & Capacity Quote",
+            }[doc_type]
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number=f"{prefix}-2026-0842",
+                valid_until_or_ref="Valid 30 days · EU Hosting",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus(base_title),
+                lead_paragraph=(
+                    f"Proposal for deploying {name} Duo real-time AI voice agents and the Charlie simulation suite "
+                    "across inbound customer service and outbound qualification workflows in under 3 weeks."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="telli Duo Enterprise Voice Agents — 50,000 Monthly Minutes",
+                        specification="Parallel voice + reasoning · natural barge-in · 20+ EU languages · phone, WhatsApp & SMS",
+                        quantity="12 mo",
+                        unit_price=f"{cur} 4,500.00",
+                        total=f"{cur} 54,000.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Charlie AI Agent Builder & Automated Simulation Suite",
+                        specification="Plain-language workflow edits · pre-release edge-case simulation scorecards",
+                        quantity="1",
+                        unit_price="Included",
+                        total=f"{cur} 0.00",
+                    ),
+                    DocumentLineItem(
+                        pos="03",
+                        description="CRM Integration, Branded Calling & Browser Use Onboarding",
+                        specification="60+ native connectors · Smart Dialing · dedicated Berlin/Paris launch engineer",
+                        quantity="1",
+                        unit_price=f"{cur} 6,500.00",
+                        total=f"{cur} 6,500.00",
+                    ),
+                ],
+                net_total=f"{cur} 60,500.00",
+                vat_breakdown=f"Annual Net {cur} 60,500.00 · Plus 19 % VAT {cur} 11,495.00 · Gross {cur} 71,995.00",
+                amber_callout_note="Target Go-Live: < 3 weeks from workflow brief. Includes dedicated EU hosting, GDPR DPA, and SOC 2 Type II pack.",
+                terms_paragraph=(
+                    "Annual subscription invoiced quarterly in advance; payment terms 14 days net. "
+                    "All call processing and structured CRM outcome logs remain inside European Union infrastructure."
+                ),
+                **common,
+            )
+
+        if doc_type == "invoice":
+            return PlannedDocumentSlotData(
+                doc_type="invoice",
+                doc_number="INV-2026-2410",
+                valid_until_or_ref="Order OR-2026-0842 · Q4 Period",
+                recipient_org=rec_org,
+                recipient_contact="Accounts Payable · Anna Lindholm",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Invoice"),
+                lead_paragraph=f"Quarterly enterprise subscription and onboarding invoice for {name} Duo voice agent operations.",
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="telli Duo Enterprise Platform Subscription (Q4 2026)",
+                        specification="50,000 monthly minutes · EU hosting · Charlie simulation suite included",
+                        quantity="3 mo",
+                        unit_price=f"{cur} 4,500.00",
+                        total=f"{cur} 13,500.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Enterprise CRM & Browser Use Production Onboarding",
+                        specification="Milestone complete · live production handoff verified",
+                        quantity="1",
+                        unit_price=f"{cur} 6,500.00",
+                        total=f"{cur} 6,500.00",
+                    ),
+                ],
+                net_total=f"{cur} 23,800.00",
+                vat_breakdown=f"Net {cur} 20,000.00 · 19 % VAT {cur} 3,800.00 · Gross Total {cur} 23,800.00",
+                amber_callout_note="Payment Due: Within 14 days net (by 12 December 2026). Reference INV-2026-2410.",
+                terms_paragraph="Service period 01 Oct – 31 Dec 2026. Security documentation and subprocessor register available at trust.telli.com.",
+                **common,
+            )
+
+        if doc_type in {"datasheet", "product-sheet"}:
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number="DS-2026-DUO",
+                valid_until_or_ref="Platform v2.4 · EU Enterprise",
+                recipient_org=rec_org,
+                recipient_contact="Enterprise IT & Security Architecture",
+                recipient_address=rec_addr,
+                title=_title_with_focus(f"{name} Duo & Charlie — Platform Technical Specification"),
+                lead_paragraph=(
+                    f"Technical architecture overview for {name} Duo parallel voice-and-reasoning agents, "
+                    "Charlie pre-flight simulations, and EU-hosted enterprise compliance controls."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="A-01",
+                        description="Dual-Model Conversation Engine (telli Duo)",
+                        specification="Parallel real-time audio model + async reasoning model",
+                        quantity="Sub-second",
+                        unit_price="Natural barge-in",
+                        total="Zero hold queues",
+                    ),
+                    DocumentLineItem(
+                        pos="A-02",
+                        description="Mid-Call Execution & Legacy Portal Access",
+                        specification="60+ native CRM APIs + authenticated Browser Use",
+                        quantity="60+ CRMs",
+                        unit_price="Live mid-call write",
+                        total="Zero manual rework",
+                    ),
+                    DocumentLineItem(
+                        pos="A-03",
+                        description="Charlie Self-Serve Agent Builder & Simulator",
+                        specification="Plain-language updates validated via synthetic caller runs",
+                        quantity="100s runs/release",
+                        unit_price="Human approval gate",
+                        total="< 3 weeks go-live",
+                    ),
+                    DocumentLineItem(
+                        pos="A-04",
+                        description="European Data Residency & Security Posture",
+                        specification="Dedicated EU infrastructure · full audit trail",
+                        quantity="EU Hosted",
+                        unit_price="GDPR · SOC 2 Type II",
+                        total="DORA & EU AI Act",
+                    ),
+                ],
+                net_total="Proven across >10,000,000 calls and 150+ European companies",
+                amber_callout_note="Security Guarantee: Every call, transcript, and CRM action stays inside EU hosting under GDPR and SOC 2 Type II.",
+                terms_paragraph="Full architecture whitepaper, GDPR DPA, and DORA Addendum available at trust.telli.com.",
+                **common,
+            )
+
+        if doc_type == "delivery-note":
+            return PlannedDocumentSlotData(
+                doc_type="delivery-note",
+                doc_number="GO-2026-0318",
+                valid_until_or_ref="Order OR-2026-0842 · Live Launch",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Production Deployment Handover & Go-Live Record"),
+                lead_paragraph=(
+                    f"Deployment handover confirming live production readiness of {name} Duo voice workflows, "
+                    "Charlie simulation baselines, and verified SIP/CRM connections."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="Inbound Service & Appointment Rescheduling Agent (DE/EN)",
+                        specification="Build v1.4 · 240 Charlie edge-case simulations passed",
+                        quantity="1 Workflow",
+                        unit_price="100% Tested",
+                        total="Live in EU",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Branded Calling SIP Trunk & Smart Dialing Ruleset",
+                        specification="Verified caller ID presentation + retry cadence",
+                        quantity="2 Numbers",
+                        unit_price="Active",
+                        total="Verified",
+                    ),
+                    DocumentLineItem(
+                        pos="03",
+                        description="CRM Webhook & Browser Use Outcome Connector",
+                        specification="Bi-directional calendar & ticket sync confirmed",
+                        quantity="1 Connector",
+                        unit_price="99.9% Sync",
+                        total="Released",
+                    ),
+                ],
+                net_total="Production Status: Live · < 3 Weeks from Kickoff",
+                amber_callout_note="Go-Live Notice: Charlie simulation guardrails remain active for every future workflow update.",
+                terms_paragraph="Customer operations leads can iterate prompts directly inside Charlie with mandatory simulation sign-off.",
+                **common,
+            )
+
+        if doc_type == "quality-plan":
+            return PlannedDocumentSlotData(
+                doc_type="quality-plan",
+                doc_number="QA-2026-SIM-04",
+                valid_until_or_ref="Charlie Simulation Gate · EU AI Act",
+                recipient_org=rec_org,
+                recipient_contact="Customer Operations & Enterprise IT",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Charlie Pre-Flight Simulation & Production QA Plan"),
+                lead_paragraph=(
+                    f"Deterministic evaluation and release control plan verifying every {name} Duo agent "
+                    "before real customers hear a single change."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="Q-01",
+                        description="Turn-Taking & Mid-Sentence Interruption Latency",
+                        specification="Automated acoustic barge-in suite",
+                        quantity="< 600 ms",
+                        unit_price="P95 target",
+                        total="420 ms · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-02",
+                        description="Mid-Call CRM Write & Booking Accuracy",
+                        specification="Charlie synthetic caller scorecard (250 scenarios)",
+                        quantity="≥ 98.0%",
+                        unit_price="Zero silent drops",
+                        total="99.2% · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-03",
+                        description="Policy Guardrail & Escalation Compliance",
+                        specification="Adversarial prompt & edge-case verification",
+                        quantity="100%",
+                        unit_price="Zero policy drift",
+                        total="100% · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-04",
+                        description="EU Data Residency & Subprocessor Verification",
+                        specification="Trust Center automated region check",
+                        quantity="EU Only",
+                        unit_price="GDPR + SOC 2 II",
+                        total="Verified · PASS",
+                    ),
+                ],
+                net_total="Release Gate: 100% Simulation Approved",
+                amber_callout_note="Human-in-the-Loop Gate: No workflow revision reaches live customer phone lines without passing Charlie simulation scorecards.",
+                terms_paragraph="Continuous call outcome dashboards and audit logs are retained under EU hosting controls.",
+                **common,
+            )
+
+        if doc_type == "business-letter":
+            return PlannedDocumentSlotData(
+                doc_type="business-letter",
+                doc_number="LT-2026-0194",
+                valid_until_or_ref="Enterprise Rollout · Berlin / Paris",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Moving Customer Calls to telli Duo in Under Three Weeks"),
+                salutation="Hello Anna,",
+                body_paragraphs=[
+                    "Thank you for walking us through your inbound service queues and seasonal peak call volumes. Every customer call deserves an immediate answer and a concrete outcome—without rigid keypad trees or multi-minute holds.",
+                    "With telli Duo, one real-time voice model handles natural interruptions while a parallel reasoning model checks records, reschedules visits, and writes structured outcomes directly into your CRM mid-call. Leading European enterprises already run over 10,000,000 calls on the platform with >95% customer AI acceptance.",
+                    "Your operations team keeps full ownership through Charlie: describe an update in plain language, test it across automated simulations, and approve to production in minutes. Everything stays hosted in the European Union under GDPR, SOC 2 Type II, and DORA readiness.",
+                ],
+                closing_signoff="Warm regards,",
+                amber_callout_note="Next Step: Kickoff workshop proposed for next Tuesday to target live production calls within 3 weeks.",
+                **common,
+            )
+
+        if doc_type == "email-signature":
+            return PlannedDocumentSlotData(
+                doc_type="email-signature",
+                doc_number="SIG-TELLI",
+                title=f"{name} — Email Signature",
+                lead_paragraph=brand.identity.tagline or "Every customer call, handled by AI.",
+                **common,
+            )
+
+        # one-pager / brochure
+        return PlannedDocumentSlotData(
+            doc_type=doc_type,
+            doc_number="OP-2026-TELLI",
+            valid_until_or_ref="Berlin · Paris · EU Enterprise",
+            title=_title_with_focus("Every customer call, handled by AI."),
+            lead_paragraph=summary_text,
+            line_items=[
+                DocumentLineItem(
+                    pos=f"0{idx + 1}",
+                    description=p.title,
+                    specification=p.value_claim,
+                    total=p.example_metric,
+                )
+                for idx, p in enumerate(pillars[:3])
+            ],
+            amber_callout_note="The product is real: >10,000,000 customer calls across 150+ European B2C enterprises, live in < 3 weeks.",
+            terms_paragraph="Request a live call demo or enterprise security pack at hello@telli.com · trust.telli.com.",
+            **common,
+        )
+
+    # ── 3. RETAIL / FASHION (e.g. Zalando) ───────────────────────────────────────────────
+    if ctx.is_retail:
+        rec_org = "Atelier Nord Fashion Group GmbH"
+        rec_contact = "Clara Neumann, Director of Wholesale & Marketplace"
+        rec_addr = "Torstraße 78 · 10119 Berlin"
+        common = {
+            "sender_name": contact["sender_name"],
+            "sender_role": contact["sender_role"],
+            "sender_email": contact["sender_email"],
+            "sender_phone": contact["sender_phone"],
+            "sender_website": contact["website"],
+            "footer_text": contact["footer_text"],
+            "key_metrics": metrics,
+            "spec_badges": badges,
+        }
+
+        if doc_type in {"offer", "sales-proposal", "order-form", "freight-quote"}:
+            prefix = {"offer": "OF", "sales-proposal": "SP", "order-form": "PO", "freight-quote": "FQ"}[doc_type]
+            base_title = {
+                "offer": f"{name} Partner Program Commercial Offer",
+                "sales-proposal": f"{name} Seasonal Assortment Partnership Proposal",
+                "order-form": f"{name} Wholesale & ZFS Assortment Order Form",
+                "freight-quote": f"{name} Multi-Hub Fulfilment Quote",
+            }[doc_type]
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number=f"{prefix}-2026-5521",
+                valid_until_or_ref="Valid 30 days · SS27 Season",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus(base_title),
+                lead_paragraph=(
+                    f"Commercial terms for launching your seasonal apparel and footwear capsule across {name}'s "
+                    "pan-European digital storefront with integrated logistics and brand marketing."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="Pan-European Marketplace Assortment Onboarding (25 Markets)",
+                        specification="Localized product catalog, EU size mapping & editorial merchandising",
+                        quantity="1 Season",
+                        unit_price=f"{cur} 8,400.00",
+                        total=f"{cur} 8,400.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Fulfilment Solutions (ZFS) — Multi-Hub Storage & Dispatch",
+                        specification="Inbound quality check, parcel dispatch & seamless returns handling",
+                        quantity="5,000 units",
+                        unit_price=f"{cur} 3.20",
+                        total=f"{cur} 16,000.00",
+                    ),
+                    DocumentLineItem(
+                        pos="03",
+                        description="Brand Marketing Services — Seasonal Capsule Launch",
+                        specification="High-intent collection placement & weekly conversion analytics",
+                        quantity="1 Campaign",
+                        unit_price=f"{cur} 6,000.00",
+                        total=f"{cur} 6,000.00",
+                    ),
+                ],
+                net_total=f"{cur} 30,400.00",
+                vat_breakdown=f"Net {cur} 30,400.00 · Plus 19 % VAT {cur} 5,776.00 · Gross {cur} 36,176.00",
+                amber_callout_note="Assortment Cutoff: Submit GS1 EAN-13 master data and studio imagery at least 14 days before drop date.",
+                terms_paragraph="Standard partner settlement terms apply; invoices payable within 30 days net. All articles must comply with EU textile labeling standards.",
+                **common,
+            )
+
+        if doc_type == "invoice":
+            return PlannedDocumentSlotData(
+                doc_type="invoice",
+                doc_number="INV-2026-8840",
+                valid_until_or_ref="Order PO-2026-5521 · SS27",
+                recipient_org=rec_org,
+                recipient_contact="Finance & Accounts Payable",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Partner Services Invoice"),
+                lead_paragraph=f"Invoice for {name} marketplace fulfilment and seasonal campaign services delivered under PO-2026-5521.",
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="Fulfilment Solutions (ZFS) — Units Shipped & Handled",
+                        specification="European logistics hubs · 99.4% on-time dispatch SLA",
+                        quantity="5,000 units",
+                        unit_price=f"{cur} 3.20",
+                        total=f"{cur} 16,000.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Seasonal Capsule Launch Campaign Delivery",
+                        specification="Verified impressions & attribution report attached",
+                        quantity="1 Campaign",
+                        unit_price=f"{cur} 6,000.00",
+                        total=f"{cur} 6,000.00",
+                    ),
+                ],
+                net_total=f"{cur} 26,180.00",
+                vat_breakdown=f"Net {cur} 22,000.00 · 19 % VAT {cur} 4,180.00 · Gross Total {cur} 26,180.00",
+                amber_callout_note="Settlement Due: Within 30 days net (by 28 December 2026). Quote INV-2026-8840.",
+                terms_paragraph="Partner billing statement issued via European marketplace portal. All prices in EUR.",
+                **common,
+            )
+
+        if doc_type in {"datasheet", "product-sheet"}:
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number="PS-2026-SS27",
+                valid_until_or_ref="EAN-13 · ZFS Ready",
+                recipient_org=rec_org,
+                recipient_contact="Merchandising & Catalog Operations",
+                recipient_address=rec_addr,
+                title=_title_with_focus(f"{name} Product Sheet & Merchandising Specification"),
+                lead_paragraph=(
+                    f"Standardized article specification and logistics readiness sheet for {name}'s "
+                    "pan-European fashion and lifestyle assortment."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="S-01",
+                        description="Article Identification & Barcode Encoding",
+                        specification="GS1 EAN-13 scannable hangtag + polybag label",
+                        quantity="100% SKU",
+                        unit_price="ANSI Grade A/B",
+                        total="Verified",
+                    ),
+                    DocumentLineItem(
+                        pos="S-02",
+                        description="EU Size Grading & Fit Consistency",
+                        specification="Localized EU / UK / FR / IT size conversion tables",
+                        quantity="XS – XXL",
+                        unit_price="± 1.0 cm fit tol.",
+                        total="Approved",
+                    ),
+                    DocumentLineItem(
+                        pos="S-03",
+                        description="Material Composition & Care Labeling",
+                        specification="EU Regulation 1007/2011 multilingual care tags",
+                        quantity="25 Markets",
+                        unit_price="Organic / Recycled",
+                        total="Certified",
+                    ),
+                    DocumentLineItem(
+                        pos="S-04",
+                        description="Editorial Imagery & Visual Standards",
+                        specification="Clean daylight studio cyclorama · 3:4 vertical crop",
+                        quantity="Min 5 Angles",
+                        unit_price="≥ 2000 px",
+                        total="QA Passed",
+                    ),
+                ],
+                net_total="Ready for Multi-Market Publication (25+ Markets)",
+                amber_callout_note="Packaging Compliance: Single-SKU polybags must carry clear EAN-13 barcode and EU safety markings.",
+                terms_paragraph="Catalog feeds accepted via Partner API, Tradebyte, or verified CSV specification template.",
+                **common,
+            )
+
+        if doc_type == "delivery-note":
+            return PlannedDocumentSlotData(
+                doc_type="delivery-note",
+                doc_number="DN-2026-7104",
+                valid_until_or_ref="ASN-2026-5521 · Erfurt Hub",
+                recipient_org=rec_org,
+                recipient_contact="ZFS Inbound Receiving Dock",
+                recipient_address="Logistikzentrum · 99098 Erfurt",
+                title=_title_with_focus("Inbound Warehouse Dispatch & Packing Manifest"),
+                lead_paragraph=(
+                    f"Assortment dispatch manifest for {name} Fulfilment Solutions inbound receiving "
+                    "matching Advance Shipping Notice ASN-2026-5521."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="SS27 Tailored Outerwear Capsule (Assorted Sizes S–XL)",
+                        specification="SSCC Pallet #01–04 · EAN-13 Verified",
+                        quantity="2,500 pcs",
+                        unit_price="2,500 pcs",
+                        total="QA Passed",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="SS27 Knitwear & Accessories Collection",
+                        specification="SSCC Pallet #05–08 · Individual Polybags",
+                        quantity="2,500 pcs",
+                        unit_price="2,500 pcs",
+                        total="QA Passed",
+                    ),
+                ],
+                net_total="8 Euro-Pallets · 125 Master Cartons · 5,000 Units",
+                amber_callout_note="Inbound Gate Notice: Present SSCC barcode manifest and ASN-2026-5521 booking slot at dock check-in.",
+                terms_paragraph="Report carton count variances at dock handover within 24 hours of warehouse receipt.",
+                **common,
+            )
+
+        if doc_type == "quality-plan":
+            return PlannedDocumentSlotData(
+                doc_type="quality-plan",
+                doc_number="QA-2026-ZFS-02",
+                valid_until_or_ref="AQL 2.5 · Pan-European Retail",
+                recipient_org=rec_org,
+                recipient_contact="Quality & Partner Onboarding",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Apparel Quality & Marketplace Listing Control Plan"),
+                lead_paragraph=(
+                    f"Pre-launch quality verification checkpoints ensuring every garment and digital listing "
+                    f"meets {name} customer experience and fulfilment standards."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="Q-01",
+                        description="Garment Construction, Seam & Trim Inspection",
+                        specification="ISO 2859-1 random lot sampling",
+                        quantity="AQL 2.5",
+                        unit_price="Zero critical defects",
+                        total="99.6% · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-02",
+                        description="EAN-13 Barcode & Hangtag Scan Readability",
+                        specification="Automated warehouse laser verifier",
+                        quantity="100% SKUs",
+                        unit_price="Grade A/B",
+                        total="100% · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-03",
+                        description="EU Multilingual Fiber & Care Labeling",
+                        specification="EU Textile Regulation 1007/2011 audit",
+                        quantity="25 Markets",
+                        unit_price="Mandatory match",
+                        total="Verified · PASS",
+                    ),
+                ],
+                net_total="Assortment Release Status: Approved for Live Storefront",
+                amber_callout_note="Quality Gate: Non-compliant labeling or unreadable EAN codes trigger automatic inbound quarantine.",
+                terms_paragraph="Quality inspection records are synced directly to the Partner Portal scorecard.",
+                **common,
+            )
+
+        if doc_type == "business-letter":
+            return PlannedDocumentSlotData(
+                doc_type="business-letter",
+                doc_number="LT-2026-309",
+                valid_until_or_ref="Partner Commercial Office · Berlin",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Expanding Your Seasonal Assortment Across Europe"),
+                salutation="Dear Clara Neumann,",
+                body_paragraphs=[
+                    f"Thank you for your strong performance throughout the autumn season on {name}. Customer response to your knitwear and outerwear silhouettes delivered a 4.8/5 rating and significantly lower size-related returns.",
+                    "For the upcoming spring-summer drop, we recommend activating multi-hub fulfilment across our central European network to unlock next-day delivery across 25+ markets while keeping stock agile.",
+                    "Our merchandising and marketing specialists are ready to finalize your capsule calendar and editorial placement plan. Please share your finalized EAN catalog by 10 December so we can lock launch visibility.",
+                ],
+                closing_signoff="Best regards,",
+                amber_callout_note="Campaign Booking Window: Priority homepage editorial slots close on 15 December 2026.",
+                **common,
+            )
+
+        if doc_type == "email-signature":
+            return PlannedDocumentSlotData(
+                doc_type="email-signature",
+                doc_number="SIG-ZAL",
+                title=f"{name} — Email Signature",
+                lead_paragraph="European fashion, shoes, accessories, and beauty platform.",
+                **common,
+            )
+
+        # one-pager / brochure
+        return PlannedDocumentSlotData(
+            doc_type=doc_type,
+            doc_number="OP-2026-ZAL",
+            valid_until_or_ref="Partner Ecosystem Brief",
+            title=_title_with_focus(f"{name} — Pan-European Fashion Commerce & Fulfilment"),
+            lead_paragraph=summary_text,
             line_items=[
                 DocumentLineItem(
                     pos="01",
-                    description=f"{name} — {kw1.capitalize()}",
-                    specification=f"Aligned with {name} quality & governance standards",
-                    quantity="1",
-                    unit_price="Included",
-                    total="Verified",
+                    description="Direct Reach Across 25+ European Markets",
+                    specification="Connect fashion, footwear, accessories, and beauty assortments to millions of active European shoppers.",
+                    total="25+ Markets",
                 ),
                 DocumentLineItem(
                     pos="02",
-                    description=f"Dedicated {kw2.capitalize()} Workstream",
-                    specification=f"Built for {audience}",
-                    quantity="1",
-                    unit_price="Standard",
-                    total="Confirmed",
+                    description="Multi-Hub Logistics & Returns Excellence",
+                    specification="Unified warehousing, localized carrier networks, and transparent inventory allocation at 99.4% SLA.",
+                    total="99.4% SLA",
                 ),
                 DocumentLineItem(
                     pos="03",
-                    description=f"Audit & {kw3.capitalize()}",
-                    specification="100% token & specification compliance",
-                    quantity="1",
-                    unit_price="SLA",
-                    total="100%",
+                    description="Editorial Storytelling & Data-Backed Growth",
+                    specification="High-contrast visual merchandising paired with real-time demand and sizing insights.",
+                    total="4.8/5 Rating",
                 ),
             ],
-            net_total="Confirmed Scope & Schedule",
-            amber_callout_note=(
-                f"Priority Notice: Valid for 30 days. All deliverables adhere to {name}'s confirmed brand and quality rules."
-            ),
-            terms_paragraph=(
-                f"Headings and table headers use confirmed primary ({brand.visuals.colors.primary}) in "
-                f"{brand.visuals.typography.heading_font}; running copy uses {brand.visuals.typography.body_font}."
-            ),
-            footer_text=footer_generic,
+            amber_callout_note="Partner Readiness: Launch localized cross-border assortments from a single integrated stock pool.",
+            terms_paragraph=f"Connect with our Partner Commercial Desk via {contact['sender_email']} · {contact['website']}.",
+            **common,
         )
 
-    if brand.identity.legal:
-        lg = brand.identity.legal
-        legal_name = (
-            brand.identity.company_profile.legal_name
-            if (brand.identity.company_profile and brand.identity.company_profile.legal_name)
-            else f"{name} GmbH"
-        )
-        directors = ", ".join(lg.managing_directors) if lg.managing_directors else ""
-        footer_parts = [
-            legal_name,
-            lg.street_address,
-            f"{lg.postal_code} {lg.city}".strip(),
-            lg.commercial_register,
-            f"Managing director: {directors}" if directors else "",
-            f"VAT ID {lg.vat_id}" if lg.vat_id else "",
-        ]
-        footer = " · ".join(p for p in footer_parts if p)
-    else:
-        footer = (
-            f"{name} GmbH · Musterstraße 1 · 12345 Musterstadt · "
-            f"Amtsgericht Musterstadt HRB 00000 · DESIGN.md & Sebastian DTCG Token Verified"
-        )
+    # ── 4. TRANSPORT / RAIL LOGISTICS (e.g. Deutsche Bahn) ───────────────────────────────
+    if ctx.is_transport:
+        rec_org = "Rhein-Ruhr Stahl & Komponenten AG"
+        rec_contact = "Thomas Weber, Head of Supply Chain Logistics"
+        rec_addr = "Hafenstraße 42 · 47119 Duisburg"
+        common = {
+            "sender_name": contact["sender_name"],
+            "sender_role": contact["sender_role"],
+            "sender_email": contact["sender_email"],
+            "sender_phone": contact["sender_phone"],
+            "sender_website": contact["website"],
+            "footer_text": contact["footer_text"],
+            "key_metrics": metrics,
+            "spec_badges": badges,
+        }
 
-    if doc_type == "offer":
+        if doc_type in {"offer", "freight-quote", "sales-proposal", "order-form"}:
+            prefix = {"offer": "OF", "freight-quote": "FQ", "sales-proposal": "SP", "order-form": "BO"}[doc_type]
+            base_title = {
+                "offer": f"{name} Intermodal Rail Freight Offer",
+                "freight-quote": f"{name} Corridor Freight Quote",
+                "sales-proposal": f"{name} European Rail Logistics Proposal",
+                "order-form": f"{name} Corridor Capacity Booking Form",
+            }[doc_type]
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number=f"{prefix}-2026-4410",
+                valid_until_or_ref="Valid 30 days · Corridor DE–IT",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus(base_title),
+                lead_paragraph=(
+                    f"Binding intermodal rail freight quotation for electrified block-train capacity operated by {name} "
+                    "between Duisburg Intermodal Terminal and Verona Quadrante Europa."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="Electrified Intermodal Rail Traction: Duisburg – Verona",
+                        specification="40ft High-Cube containers · 100% green rail traction · 80% lower CO₂ vs road",
+                        quantity="24 TEU",
+                        unit_price=f"{cur} 1,180.00",
+                        total=f"{cur} 28,320.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Terminal Crane Handling & First/Last-Mile Drayage",
+                        specification="Synchronized gantry transfer + container seal verification",
+                        quantity="24 Moves",
+                        unit_price=f"{cur} 210.00",
+                        total=f"{cur} 5,040.00",
+                    ),
+                    DocumentLineItem(
+                        pos="03",
+                        description="24/7 Corridor Telemetry & ISO 14083 Emissions Certificate",
+                        specification="Live GPS wagon tracking + audited Scope 3 carbon savings statement",
+                        quantity="1 Lot",
+                        unit_price=f"{cur} 640.00",
+                        total=f"{cur} 640.00",
+                    ),
+                ],
+                net_total=f"{cur} 34,000.00",
+                vat_breakdown=f"Net {cur} 34,000.00 · Plus 19 % VAT {cur} 6,460.00 · Gross {cur} 40,460.00",
+                amber_callout_note="Timetable Cutoff: Container gate-in closes 4 hours prior to scheduled 21:40 block-train departure.",
+                terms_paragraph="Carriage governed by CIM Uniform Rules and European Rail Freight Conditions. Payment within 30 days net.",
+                **common,
+            )
+
+        if doc_type == "invoice":
+            return PlannedDocumentSlotData(
+                doc_type="invoice",
+                doc_number="RE-2026-9082",
+                valid_until_or_ref="CIM Waybill WB-2026-7712",
+                recipient_org=rec_org,
+                recipient_contact="Logistics Accounting · Thomas Weber",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Rail Freight Invoice"),
+                lead_paragraph="Invoice for completed intermodal rail freight carriage Duisburg – Verona per CIM Waybill WB-2026-7712.",
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="Intermodal Rail Traction: Duisburg – Verona (24 TEU)",
+                        specification="Train #41820 · 100% electric traction · completed on schedule",
+                        quantity="24 TEU",
+                        unit_price=f"{cur} 1,180.00",
+                        total=f"{cur} 28,320.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="Terminal Crane Transfers & ISO 14083 CO₂ Statement",
+                        specification="24 gantry moves + certified Scope 3 report issued",
+                        quantity="1 Package",
+                        unit_price=f"{cur} 5,680.00",
+                        total=f"{cur} 5,680.00",
+                    ),
+                ],
+                net_total=f"{cur} 40,460.00",
+                vat_breakdown=f"Net {cur} 34,000.00 · 19 % VAT {cur} 6,460.00 · Gross Total {cur} 40,460.00",
+                amber_callout_note="Payment Due: Within 30 days net (by 28 December 2026). Reference RE-2026-9082.",
+                terms_paragraph="Performance date equals terminal handover date. Carbon savings certificate archived under Ref. CO2-2026-4410.",
+                **common,
+            )
+
+        if doc_type in {"datasheet", "product-sheet"}:
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number="TS-2026-CORR04",
+                valid_until_or_ref="UIC 505-1 · Standard Gauge 1,435 mm",
+                recipient_org=rec_org,
+                recipient_contact="Supply Chain Engineering",
+                recipient_address=rec_addr,
+                title=_title_with_focus(f"{name} Intermodal Corridor & Rolling Stock Specification"),
+                lead_paragraph=(
+                    f"Operational and technical tariff specification for {name} trans-Alpine electric freight corridors "
+                    "supporting high-volume industrial supply chains."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="R-01",
+                        description="Standard Track Gauge & Loading Profile",
+                        specification="UIC P400 intermodal clearance · Brenner & Gotthard axes",
+                        quantity="1,435 mm",
+                        unit_price="22.5 t axle load",
+                        total="UIC Certified",
+                    ),
+                    DocumentLineItem(
+                        pos="R-02",
+                        description="Block-Train Payload & Length Capacity",
+                        specification="Sggnss 80ft articulated container flat wagons",
+                        quantity="740 m / 2,100 t",
+                        unit_price="Up to 108 TEU",
+                        total="Verified",
+                    ),
+                    DocumentLineItem(
+                        pos="R-03",
+                        description="Carbon Footprint Reduction vs Road Haulage",
+                        specification="100% renewable traction electricity certification",
+                        quantity="-80% CO₂e",
+                        unit_price="ISO 14083",
+                        total="Audited",
+                    ),
+                    DocumentLineItem(
+                        pos="R-04",
+                        description="Corridor Dispatch & Live Wagon Telemetry",
+                        specification="GPS + shock/temperature sensor API feed",
+                        quantity="24/7 Live",
+                        unit_price="15 min polling",
+                        total="Active",
+                    ),
+                ],
+                net_total="Corridor Transit Time: 18 Hours Terminal-to-Terminal",
+                amber_callout_note="Loading Constraint: Verify twist-lock engagement and gross container weight ≤ 30.48 t prior to gantry lift.",
+                terms_paragraph="Full European network timetable and tariff appendices available through the Cargo Customer Portal.",
+                **common,
+            )
+
+        if doc_type == "delivery-note":
+            return PlannedDocumentSlotData(
+                doc_type="delivery-note",
+                doc_number="WB-2026-7712",
+                valid_until_or_ref="Train #41820 · CIM Consignment",
+                recipient_org=rec_org,
+                recipient_contact="Verona Quadrante Terminal Handover",
+                recipient_address="Via Sommacampagna 63 · 37137 Verona",
+                title=_title_with_focus("Rail Freight Dispatch Manifest & Proof of Delivery"),
+                lead_paragraph=(
+                    f"Intermodal consignment handover manifest for {name} Block Train #41820 covering "
+                    "24 TEU industrial cargo units dispatched from Duisburg."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description="40ft High-Cube Containers (Units #DBU-4401 to #DBU-4408)",
+                        specification="Wagons 31-80-4556-101 to 104 · Seals Intact",
+                        quantity="16 TEU",
+                        unit_price="16 TEU",
+                        total="Handed Over",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description="20ft Heavy Industrial Containers (Units #DBU-4409 to #DBU-4416)",
+                        specification="Wagons 31-80-4556-105 to 106 · Seals Intact",
+                        quantity="8 TEU",
+                        unit_price="8 TEU",
+                        total="Handed Over",
+                    ),
+                ],
+                net_total="24 TEU · Gross Cargo 384.0 t · 0 Seal Exceptions",
+                amber_callout_note="Terminal Verification: Confirm container seal numbers against CIM Waybill WB-2026-7712 before gate-out.",
+                terms_paragraph="Consignment delivered under CIM international rail freight rules. Electronic POD archived in dispatch portal.",
+                **common,
+            )
+
+        if doc_type == "quality-plan":
+            return PlannedDocumentSlotData(
+                doc_type="quality-plan",
+                doc_number="QP-2026-RAIL-09",
+                valid_until_or_ref="ECM Safety · ISO 14083",
+                recipient_org=rec_org,
+                recipient_contact="Corridor Safety & Operations QA",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Rail Corridor Punctuality & Wagon Safety Control Plan"),
+                lead_paragraph=(
+                    f"Pre-departure safety, timetable punctuality, and emissions verification protocol for {name} "
+                    "trans-European intermodal freight operations."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="S-01",
+                        description="Pre-Departure Brake & Coupling Inspection",
+                        specification="UIC 540 certified wagon examiner check",
+                        quantity="100% Train",
+                        unit_price="Zero defects",
+                        total="Cleared · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="S-02",
+                        description="Container Twist-Lock & Seal Integrity Check",
+                        specification="Terminal optical gate + seal log match",
+                        quantity="24 TEU",
+                        unit_price="100% match",
+                        total="Verified · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="S-03",
+                        description="Corridor Timetable Adherence & Telemetry Feed",
+                        specification="24/7 dispatch center ETA monitoring",
+                        quantity="18 h transit",
+                        unit_price="± 30 min window",
+                        total="On Time · PASS",
+                    ),
+                ],
+                net_total="Dispatch Clearance: 100% Safety & Timetable Verified",
+                amber_callout_note="Safety Lock: No block train departs without signed wagon examiner release and verified load distribution.",
+                terms_paragraph="Safety and telemetry audit logs retained per European Railway Agency (ERA) compliance standards.",
+                **common,
+            )
+
+        if doc_type == "business-letter":
+            return PlannedDocumentSlotData(
+                doc_type="business-letter",
+                doc_number="LT-2026-612",
+                valid_until_or_ref="Corridor Management · Frankfurt / Berlin",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("2027 Timetable Allocation & Electrified Corridor Capacity"),
+                salutation="Dear Mr Weber,",
+                body_paragraphs=[
+                    f"Thank you for expanding your intermodal rail freight volumes on {name}'s Duisburg–Verona corridor. Shifting 24 TEU weekly onto electrified rail has already cut your corridor Scope 3 freight emissions by 80% compared to road haulage.",
+                    "Ahead of the upcoming annual European timetable change, we have reserved three guaranteed weekly block-train departures with synchronized gantry transfer slots and live GPS wagon telemetry.",
+                    "Please confirm your Q1 2027 container allocation by 14 December so our dispatch office can finalize terminal gate-in windows and issue your annual ISO 14083 carbon savings forecast.",
+                ],
+                closing_signoff="Kind regards,",
+                amber_callout_note="Timetable Confirmation Deadline: Confirm Q1 2027 slot allocation by 14 December 2026.",
+                **common,
+            )
+
+        if doc_type == "email-signature":
+            return PlannedDocumentSlotData(
+                doc_type="email-signature",
+                doc_number="SIG-DB",
+                title=f"{name} — Email Signature",
+                lead_paragraph="European rail transport, intermodal freight logistics, and railway infrastructure.",
+                **common,
+            )
+
+        # one-pager / brochure
         return PlannedDocumentSlotData(
-            doc_type="offer",
-            doc_number="A-2026-0417",
-            title="Offer" if not focus else f"Offer — {focus[:48]}",
-            lead_paragraph=(
-                "Dear Ms Beispiel, thank you for your enquiry. We offer the following CNC precision parts, "
-                "turned and milled from your drawings, including 3D CMM first-article inspection."
-            ),
-            line_items=[
-                DocumentLineItem(
-                    pos="1",
-                    description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm, drawing 7741-B",
-                    specification="ISO 2768-mK · Ra 0.8 µm",
-                    quantity="250",
-                    unit_price="€ 38.40",
-                    total="€ 9,600.00",
-                ),
-                DocumentLineItem(
-                    pos="2",
-                    description="Bearing housing, EN AW-6082, anodised, drawing 7802-A",
-                    specification="Hard anodised 25 µm · ± 0.01 mm",
-                    quantity="250",
-                    unit_price="€ 52.10",
-                    total="€ 13,025.00",
-                ),
-                DocumentLineItem(
-                    pos="3",
-                    description="First-article inspection report with 3D CMM measurement",
-                    specification="EN 10204 3.1 + Zeiss 3D protocol",
-                    quantity="1",
-                    unit_price="€ 480.00",
-                    total="€ 480.00",
-                ),
-            ],
-            net_total="€ 23,105.00",
-            amber_callout_note="Delivery: 6 weeks after order. Prices are net, plus 19 % VAT.",
-            terms_paragraph=(
-                "Payment within 30 days net. Delivery EXW Musterstadt. All headings and table headers "
-                "use confirmed Signal Blue (#0050D8) and Helvetica Neue Bold."
-            ),
-            footer_text=footer,
-        )
-
-    if doc_type == "datasheet":
-        return PlannedDocumentSlotData(
-            doc_type="datasheet",
-            doc_number="DS-2026-7741B",
-            title="Product Datasheet — CNC Drive Assembly 7741-B / 7802-A",
-            lead_paragraph=(
-                f"Technical specification sheet for {name} precision turned 42CrMo4 drive shafts "
-                "and anodised EN AW-6082 bearing housings for industrial machine builders."
-            ),
+            doc_type=doc_type,
+            doc_number="BR-2026-DB",
+            valid_until_or_ref="European Rail Logistics Brief",
+            title=_title_with_focus(f"{name} — Sustainable European Rail & Intermodal Logistics"),
+            lead_paragraph=summary_text,
             line_items=[
                 DocumentLineItem(
                     pos="01",
-                    description="Nominal Shaft Diameter & Fit Tolerance",
-                    specification="Drawing 7741-B · Bearing seat",
-                    quantity="Ø 28.00 mm",
-                    unit_price="± 0.01 mm",
-                    total="100% 3D CMM",
+                    description="Trans-European Electrified Corridors",
+                    specification="Direct intermodal block trains linking industrial hubs, seaports, and Alpine rail axes.",
+                    total="100% EU",
                 ),
                 DocumentLineItem(
                     pos="02",
-                    description="Base Alloy & Heat Treatment",
-                    specification="EN 10204 3.1 Certificate",
-                    quantity="42CrMo4 / EN AW-6082",
-                    unit_price="Ra 0.8 µm",
-                    total="Verified",
+                    description="Verified Climate-Positive Freight",
+                    specification="80% lower CO₂ emissions vs road haulage backed by ISO 14083 audited Scope 3 reporting.",
+                    total="-80% CO₂",
                 ),
                 DocumentLineItem(
                     pos="03",
-                    description="Concentricity & Axial Runout",
-                    specification="DIN ISO 1101",
-                    quantity="≤ 0.008 mm",
-                    unit_price="± 0.005 mm",
-                    total="FAI Certified",
+                    description="24/7 Corridor Telemetry & Dispatch",
+                    specification="Real-time wagon tracking, synchronized terminal cranes, and seamless CIM documentation.",
+                    total="24/7 Live",
                 ),
             ],
-            net_total="Batch Size: 1–250+ pcs",
-            amber_callout_note="Critical Tolerance Notice: All mating bearing surfaces held to Ø 28.00 mm ± 0.01 mm.",
-            terms_paragraph="CAD formats accepted: STEP AP214, IGES, and PDF technical drawings to DIN ISO 2768-mK.",
-            footer_text=footer,
+            amber_callout_note="Climate Logistics Advantage: Every electrified block train removes up to 52 heavy trucks from European motorways.",
+            terms_paragraph=f"Request corridor schedules and freight tariffs via {contact['sender_email']} · {contact['website']}.",
+            **common,
         )
 
-    if doc_type == "delivery-note":
-        return PlannedDocumentSlotData(
-            doc_type="delivery-note",
-            doc_number="LS-2026-0892",
-            title="Delivery Note (Lieferschein)",
-            lead_paragraph=(
-                "Shipment accompanies Order Confirmation AB-2026-0417. All parts have passed "
-                "100% first-article 3D coordinate measurement inspection prior to dispatch."
-            ),
-            line_items=[
-                DocumentLineItem(
-                    pos="1",
-                    description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm (Dwg 7741-B)",
-                    specification="Lot #MP-26-441",
-                    quantity="250 pcs",
-                    unit_price="250 pcs",
-                    total="FAI Passed",
-                ),
-                DocumentLineItem(
-                    pos="2",
-                    description="Bearing housing, EN AW-6082, anodised (Dwg 7802-A)",
-                    specification="Lot #MP-26-442",
-                    quantity="250 pcs",
-                    unit_price="250 pcs",
-                    total="FAI Passed",
-                ),
-            ],
-            net_total="Total Packages: 4 Euro-Pallets (EXW)",
-            amber_callout_note="Incoming QA Notice: 3D CMM Measurement Report & EN 10204 3.1 Certificates enclosed in Pouch #1.",
-            terms_paragraph="Delivery EXW Musterstadt. Please report any transit damage within 5 business days.",
-            footer_text=footer,
-        )
+    # ── 5. STRUCTURAL ENGINEERING / ARCHITECTURE (e.g. Kessler) OR GENERAL ENTERPRISE ───
+    is_arch = _is_architecture_or_structural(brand)
+    kw = brand.identity.keywords or []
+    kw1 = kw[0] if len(kw) > 0 else "Core Advisory & Architecture"
+    kw2 = kw[1] if len(kw) > 1 else "Engineering & Technical Verification"
+    kw3 = kw[2] if len(kw) > 2 else "Execution Review & Quality Assurance"
 
-    if doc_type == "quality-plan":
+    rec_org = "Kantonales Tiefbauamt Zürich" if is_arch else f"{(brand.identity.target_audience or 'Enterprise Partner Organization')[:54]}"
+    rec_contact = "Dipl. Ing. Martin Keller, Infrastructure Projects" if is_arch else "Executive & Procurement Office"
+    rec_addr = "Walcheplatz 2 · 8090 Zürich" if is_arch else "Partner Operations Headquarters"
+
+    common = {
+        "sender_name": contact["sender_name"],
+        "sender_role": contact["sender_role"],
+        "sender_email": contact["sender_email"],
+        "sender_phone": contact["sender_phone"],
+        "sender_website": contact["website"],
+        "footer_text": contact["footer_text"],
+        "key_metrics": metrics,
+        "spec_badges": badges,
+    }
+
+    if doc_type in {"offer", "sales-proposal", "order-form", "freight-quote"}:
+        prefix = {"offer": "OF", "sales-proposal": "SP", "order-form": "OR", "freight-quote": "FQ"}[doc_type]
+        base_title = "Fee Offer / Honorarangebot" if is_arch and doc_type == "offer" else DOC_TYPE_LABELS[doc_type]
+        if is_arch:
+            items = [
+                DocumentLineItem(
+                    pos="01",
+                    description=f"Phase 31–32: {kw1} — Concept & Structural Modeling",
+                    specification="Preliminary finite-element load modeling & span optimization",
+                    quantity="1 Phase",
+                    unit_price=f"{cur} 18,500.00",
+                    total=f"{cur} 18,500.00",
+                ),
+                DocumentLineItem(
+                    pos="02",
+                    description=f"Phase 33: {kw2} — Verification & Code Documentation",
+                    specification="Full SIA 260 / 261 / 265 calculation dossier & peer check",
+                    quantity="1 Dossier",
+                    unit_price=f"{cur} 24,000.00",
+                    total=f"{cur} 24,000.00",
+                ),
+                DocumentLineItem(
+                    pos="03",
+                    description=f"Phase 51–52: {kw3} — Execution Drawings & Site QA",
+                    specification="Reinforcement / timber connector details + on-site inspection",
+                    quantity="1 Phase",
+                    unit_price=f"{cur} 14,500.00",
+                    total=f"{cur} 14,500.00",
+                ),
+            ]
+            net_tot = f"{cur} 57,000.00"
+            vat_line = f"Net {cur} 57,000.00 · Plus 8.1 % VAT {cur} 4,617.00 · Gross {cur} 61,617.00"
+            callout = "Fee Validity: Valid for 60 days per SIA 103 fee schedule. BIM IFC 4.3 coordination model included."
+            terms = "Invoicing per completed SIA project phase; payment within 30 days net. All calculations executed to SIA 260 standards."
+        else:
+            items = [
+                DocumentLineItem(
+                    pos="01",
+                    description=f"{name} — {kw1}",
+                    specification=f"Scoped to {name} verified delivery standards",
+                    quantity="1",
+                    unit_price=f"{cur} 12,000.00",
+                    total=f"{cur} 12,000.00",
+                ),
+                DocumentLineItem(
+                    pos="02",
+                    description=f"Dedicated {kw2} Workstream",
+                    specification="Architecture, implementation & stakeholder review",
+                    quantity="1",
+                    unit_price=f"{cur} 16,500.00",
+                    total=f"{cur} 16,500.00",
+                ),
+                DocumentLineItem(
+                    pos="03",
+                    description=f"Verification & {kw3}",
+                    specification="Full QA sign-off and production handover dossier",
+                    quantity="1",
+                    unit_price=f"{cur} 4,500.00",
+                    total=f"{cur} 4,500.00",
+                ),
+            ]
+            net_tot = f"{cur} 33,000.00"
+            vat_line = f"Net {cur} 33,000.00 · Plus applicable VAT"
+            callout = f"Validity Notice: Offer valid for 30 days. All deliverables follow {name}'s confirmed quality and governance standards."
+            terms = "Payment within 30 days net upon milestone sign-off. Detailed schedule confirmed upon purchase order receipt."
+
         return PlannedDocumentSlotData(
-            doc_type="quality-plan",
-            doc_number="QP-2026-FAI-01",
-            title="Quality Plan & First-Article Inspection (FAI)",
-            lead_paragraph=(
-                f"Metrology and quality assurance control plan for {name} precision CNC assemblies."
-            ),
-            line_items=[
-                DocumentLineItem(
-                    pos="C-01",
-                    description="Outer Bearing Journal Diameter",
-                    specification="Zeiss Contura 3D CMM",
-                    quantity="Ø 28.00 mm",
-                    unit_price="± 0.01 mm",
-                    total="28.002 mm (OK)",
-                ),
-                DocumentLineItem(
-                    pos="C-02",
-                    description="Housing Bore Diameter (Anodised)",
-                    specification="Zeiss Contura 3D CMM",
-                    quantity="Ø 62.00 mm",
-                    unit_price="± 0.01 mm",
-                    total="62.001 mm (OK)",
-                ),
-                DocumentLineItem(
-                    pos="C-03",
-                    description="Surface Roughness on Sealing Face",
-                    specification="Mahr Perthometer",
-                    quantity="Ra 0.8 µm",
-                    unit_price="max 1.2 µm",
-                    total="Ra 0.65 µm (OK)",
-                ),
-            ],
-            net_total="FAI Status: 100% Released",
-            amber_callout_note="Calibration Lock: All gauges calibrated to DKD/DAkkS standards prior to batch release.",
-            terms_paragraph="Retained digital twin measurement records archived for 10 years.",
-            footer_text=footer,
+            doc_type=doc_type,
+            doc_number=f"{prefix}-2026-0104",
+            valid_until_or_ref="Valid 30 days",
+            recipient_org=rec_org,
+            recipient_contact=rec_contact,
+            recipient_address=rec_addr,
+            title=_title_with_focus(base_title),
+            lead_paragraph=summary_text,
+            line_items=items,
+            net_total=net_tot,
+            vat_breakdown=vat_line,
+            amber_callout_note=callout,
+            terms_paragraph=terms,
+            **common,
         )
 
     if doc_type == "invoice":
         return PlannedDocumentSlotData(
             doc_type="invoice",
-            doc_number="RE-2026-1104",
-            title="Invoice",
-            lead_paragraph="Invoice for delivered precision CNC parts per Offer A-2026-0417 and Delivery Note LS-2026-0892.",
+            doc_number="INV-2026-0304",
+            valid_until_or_ref="Contract Ref. OF-2026-0104",
+            recipient_org=rec_org,
+            recipient_contact=rec_contact,
+            recipient_address=rec_addr,
+            title=_title_with_focus("Invoice"),
+            lead_paragraph=f"Milestone invoice for completed {name} deliverables under Reference OF-2026-0104.",
             line_items=[
                 DocumentLineItem(
-                    pos="1",
-                    description="Drive shaft, 42CrMo4, Ø 28.00 mm ± 0.01 mm, drawing 7741-B",
-                    quantity="250",
-                    unit_price="€ 38.40",
-                    total="€ 9,600.00",
-                ),
-                DocumentLineItem(
-                    pos="2",
-                    description="Bearing housing, EN AW-6082, anodised, drawing 7802-A",
-                    quantity="250",
-                    unit_price="€ 52.10",
-                    total="€ 13,025.00",
-                ),
-                DocumentLineItem(
-                    pos="3",
-                    description="First-article inspection report with 3D measurement",
+                    pos="01",
+                    description=f"{kw1} — Milestone 1 Completed",
+                    specification="Verified delivery & client acceptance signed",
                     quantity="1",
-                    unit_price="€ 480.00",
-                    total="€ 480.00",
+                    unit_price=f"{cur} 18,500.00",
+                    total=f"{cur} 18,500.00",
+                ),
+                DocumentLineItem(
+                    pos="02",
+                    description=f"{kw2} — Verification Package",
+                    specification="Technical documentation & compliance review",
+                    quantity="1",
+                    unit_price=f"{cur} 9,500.00",
+                    total=f"{cur} 9,500.00",
                 ),
             ],
-            net_total="€ 23,105.00 (Net) · € 27,494.95 (incl. 19 % VAT)",
-            amber_callout_note="Payment Due: Within 30 days net without deduction (by 28 December 2026).",
-            terms_paragraph="VAT ID: DE000000000 · Delivery date equals performance date.",
-            footer_text=footer,
+            net_total=f"{cur} 28,000.00",
+            vat_breakdown=f"Net {cur} 28,000.00 · Plus statutory VAT",
+            amber_callout_note="Payment Due: Within 30 days net (by 28 December 2026). Reference INV-2026-0304.",
+            terms_paragraph="Please quote invoice number on all bank transfers.",
+            **common,
         )
 
-    # `business-letter` or `email-signature`
+    if doc_type in {"datasheet", "product-sheet"}:
+        return PlannedDocumentSlotData(
+            doc_type=doc_type,
+            doc_number="DS-2026-01",
+            valid_until_or_ref="Rev. 1.0 · Technical Brief",
+            recipient_org=rec_org,
+            recipient_contact="Technical Review Board",
+            recipient_address=rec_addr,
+            title=_title_with_focus(f"{name} — Technical Specification Sheet"),
+            lead_paragraph=summary_text,
+            line_items=[
+                DocumentLineItem(pos="T-01", description=kw1, specification="Primary capability specification", quantity="Standard", unit_price="Verified", total="Compliant"),
+                DocumentLineItem(pos="T-02", description=kw2, specification="Code & engineering verification", quantity="100%", unit_price="Audited", total="Certified"),
+                DocumentLineItem(pos="T-03", description=kw3, specification="Lifecycle performance & QA", quantity="Full Scope", unit_price="Monitored", total="Approved"),
+            ],
+            net_total="Verified Specification Release",
+            amber_callout_note=f"Technical Standard: Every deliverable adheres to {name}'s verified compliance and engineering criteria.",
+            terms_paragraph="Detailed engineering appendices and digital models available upon request.",
+            **common,
+        )
+
+    if doc_type == "delivery-note":
+        return PlannedDocumentSlotData(
+            doc_type="delivery-note",
+            doc_number="DN-2026-0112",
+            valid_until_or_ref="Order OF-2026-0104",
+            recipient_org=rec_org,
+            recipient_contact=rec_contact,
+            recipient_address=rec_addr,
+            title=_title_with_focus("Deliverable Handover & Dispatch Manifest"),
+            lead_paragraph=f"Official handover manifest confirming delivery of verified {name} workstreams.",
+            line_items=[
+                DocumentLineItem(pos="01", description=f"{kw1} — Release Package", specification="Revision 1.0 · Verified", quantity="1 Set", unit_price="1 Set", total="Approved"),
+                DocumentLineItem(pos="02", description=f"{kw2} — Verification Dossier", specification="Signed compliance report", quantity="1 Set", unit_price="1 Set", total="Approved"),
+            ],
+            net_total="2 Verified Release Packages · 100% Complete",
+            amber_callout_note="Handover Notice: Review enclosed verification logs and confirm acceptance within 5 business days.",
+            terms_paragraph="All deliverables archived under standard retention and revision control.",
+            **common,
+        )
+
+    if doc_type == "quality-plan":
+        return PlannedDocumentSlotData(
+            doc_type="quality-plan",
+            doc_number="QP-2026-01",
+            valid_until_or_ref="QA Control Plan v1.0",
+            recipient_org=rec_org,
+            recipient_contact="Quality & Governance Lead",
+            recipient_address=rec_addr,
+            title=_title_with_focus(f"{name} — Quality Assurance Control Plan"),
+            lead_paragraph=f"Structured verification gates governing {name} deliverables from design through final sign-off.",
+            line_items=[
+                DocumentLineItem(pos="Q-01", description=kw1, specification="Independent technical peer review", quantity="100%", unit_price="Zero defects", total="Verified · PASS"),
+                DocumentLineItem(pos="Q-02", description=kw2, specification="Standards & code compliance audit", quantity="100%", unit_price="Mandatory", total="Verified · PASS"),
+                DocumentLineItem(pos="Q-03", description=kw3, specification="Final acceptance walkthrough", quantity="100%", unit_price="Signed gate", total="Released · PASS"),
+            ],
+            net_total="QA Status: 100% Verified & Released",
+            amber_callout_note="Release Lock: All verification gates must record PASS prior to client handover.",
+            terms_paragraph="Signed quality protocols are archived for audit traceability.",
+            **common,
+        )
+
+    if doc_type == "business-letter":
+        return PlannedDocumentSlotData(
+            doc_type="business-letter",
+            doc_number="LT-2026-0104",
+            valid_until_or_ref="Executive Correspondence",
+            recipient_org=rec_org,
+            recipient_contact=rec_contact,
+            recipient_address=rec_addr,
+            title=_title_with_focus(f"Project Scope Confirmation — {kw1}"),
+            salutation=f"Dear {rec_contact.split(',')[0]},",
+            body_paragraphs=[
+                f"Thank you for engaging {name} regarding {kw1.lower()}. We have reviewed the project brief and confirmed our full technical capacity to deliver on your target timeline.",
+                f"Our team will structure the engagement around {kw2.lower()} and {kw3.lower()}, providing transparent milestone documentation and verifiable quality checkpoints at every stage.",
+                "We look forward to confirming the kickoff schedule and initiating work with your technical leads next week.",
+            ],
+            closing_signoff="Yours sincerely,",
+            amber_callout_note="Kickoff Schedule: Please confirm preferred review date so we can assign project leads.",
+            **common,
+        )
+
+    if doc_type == "email-signature":
+        return PlannedDocumentSlotData(
+            doc_type="email-signature",
+            doc_number="SIG-01",
+            title=f"{name} — Email Signature",
+            lead_paragraph=brand.identity.tagline or summary_text[:96],
+            **common,
+        )
+
+    # one-pager / brochure
     return PlannedDocumentSlotData(
         doc_type=doc_type,
-        doc_number="BL-2026-09",
-        title=f"{name} — Executive Technical Correspondence",
-        lead_paragraph=(
-            f"Thank you for partnering with {name}. Our engineering team has reviewed your drawings "
-            "and confirmed ± 0.01 mm series capability across all specified positions."
-        ),
+        doc_number="OP-2026-01",
+        valid_until_or_ref="Executive Overview",
+        title=_title_with_focus(f"{name} — {brand.identity.tagline or kw1}"),
+        lead_paragraph=summary_text,
         line_items=[
-            DocumentLineItem(
-                pos="1",
-                description="Series Readiness & Tooling Fixture Review",
-                quantity="Confirmed",
-                unit_price="± 0.01 mm",
-                total="6 Wks EXW",
-            )
+            DocumentLineItem(pos="01", description=kw1, specification=f"Core capability engineered to {name} standards.", total=metrics[0]["value"] if metrics else "Verified"),
+            DocumentLineItem(pos="02", description=kw2, specification="Rigorous technical verification and transparent milestones.", total=metrics[1]["value"] if len(metrics) > 1 else "100%"),
+            DocumentLineItem(pos="03", description=kw3, specification="End-to-end delivery reliability with executive accountability.", total=metrics[2]["value"] if len(metrics) > 2 else "On Time"),
         ],
-        net_total="Confirmed Per Drawing",
-        amber_callout_note="Direct Engineering Hotline: Max Mustermann · Tel. +49 (0) 1234 5678-0",
-        terms_paragraph="Best regards, Max Mustermann — Managing Director",
-        footer_text=footer,
+        amber_callout_note=f"Partner Commitment: Verifiable delivery quality across every {name} engagement.",
+        terms_paragraph=f"Contact {contact['sender_email']} · {contact['website']} for detailed technical proposals.",
+        **common,
     )
+
+
+def _render_document_logo(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    eff_heading: str,
+    *,
+    dark_surface: bool = False,
+    compact: bool = False,
+) -> str:
+    """Embed the brand's real sanitized SVG logo (or base64 raster / crisp inline vector fallback)."""
+    assets = brand.visuals.assets
+    logo_ref = (assets.logo_dark or assets.logo_light) if dark_surface else (assets.logo_light or assets.logo_dark)
+    local_file = resolve_local_asset_path(logo_ref)
+
+    cls = "logo logo-svg logo-compact" if compact else "logo logo-svg"
+    if local_file is not None:
+        suffix = local_file.suffix.lower()
+        if suffix == ".svg":
+            svg_raw = local_file.read_text(encoding="utf-8").strip()
+            svg_clean = _sanitize_inline_svg(brand, ctx, svg_raw, eff_heading)
+            return f'<div class="{cls}">{svg_clean}</div>'
+        if suffix in {".png", ".jpg", ".jpeg", ".webp"}:
+            mime = {".png": "image/png", ".webp": "image/webp"}.get(suffix, "image/jpeg")
+            b64 = base64.b64encode(local_file.read_bytes()).decode("ascii")
+            return f'<div class="{cls}"><img src="data:{mime};base64,{b64}" alt="{_esc(brand.identity.name)}" /></div>'
+
+    # Crisp inline SVG wordmark fallback (never an empty square div!)
+    c = brand.visuals.colors
+    mark_fill = ctx.on_dark_surface_hex if dark_surface else c.primary
+    text_fill = ctx.on_dark_surface_hex if dark_surface else c.text_primary
+    initial = _esc((brand.identity.name[:1] or "M").upper())
+    mark_text_fill = ctx.dark_surface_hex if dark_surface else ctx.on_primary_hex
+    rx = "8" if ctx.is_editorial_modern else "0"
+    width = max(160, 56 + len(brand.identity.name) * 14)
+    svg_fallback = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" width="{width}" height="40" role="img" aria-label="{_esc(brand.identity.name)}">'
+        f'<rect x="2" y="4" width="32" height="32" rx="{rx}" fill="{mark_fill}"/>'
+        f'<text x="18" y="25.5" text-anchor="middle" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="18" font-weight="700" fill="{mark_text_fill}">{initial}</text>'
+        f'<text x="44" y="27" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em" fill="{text_fill}">{_esc(brand.identity.name)}</text>'
+        f"</svg>"
+    )
+    return f'<div class="{cls}">{_sanitize_inline_svg(brand, ctx, svg_fallback, eff_heading)}</div>'
+
+
+def _render_datasheet_schematic_svg(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    eff_heading: str,
+) -> str:
+    """Render a brand-aware technical/architecture SVG figure for `datasheet` / `product-sheet`.
+
+    Lazy-imports `generate_branded_svg` from `src.generators.svg_studio` inside `try/except`,
+    falling back to a clean, flat-token domain-grounded inline vector schematic (zero AI-slop).
+    """
+    try:
+        from src.generators.svg_studio import generate_branded_svg  # type: ignore[import-not-found]
+
+        svg_result = generate_branded_svg(
+            brand=brand,
+            prompt=f"Clean technical schematic diagram for {brand.identity.name}: {slots.title}",
+            kind="diagram",
+        )
+        raw_svg = ""
+        if isinstance(svg_result, str):
+            raw_svg = svg_result
+        elif hasattr(svg_result, "svg_content") and svg_result.svg_content:
+            raw_svg = str(svg_result.svg_content)
+        elif isinstance(svg_result, dict) and svg_result.get("svg_content"):
+            raw_svg = str(svg_result["svg_content"])
+        if raw_svg.strip().startswith("<svg") and "<linearGradient" not in raw_svg and "<radialGradient" not in raw_svg:
+            return _sanitize_inline_svg(brand, ctx, raw_svg.strip(), eff_heading)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Optional svg_studio unavailable, using inline vector schematic: %s", exc)
+
+    c = brand.visuals.colors
+    bg = c.surface if c.surface.upper() != c.background.upper() else c.background
+    panel = c.background
+    pri = c.primary
+    sec = c.secondary
+    acc = c.accent
+    ink = c.text_primary
+    muted = c.text_secondary
+    border = ctx.border_hex
+    on_pri = ctx.on_primary_hex
+    on_acc = ctx.on_accent_hex
+    rx = "10" if ctx.is_editorial_modern else "0"
+    font = _esc(eff_heading)
+
+    if ctx.is_industrial:
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Precision CNC Assembly Schematic">
+  <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
+  <line x1="20" y1="78" x2="455" y2="78" stroke="{pri}" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>
+  <!-- Outer Housing Envelope -->
+  <rect x="115" y="28" width="210" height="100" fill="{panel}" stroke="{ink}" stroke-width="1.6"/>
+  <rect x="135" y="42" width="170" height="72" fill="{bg}" stroke="{sec}" stroke-width="1"/>
+  <!-- Precision Drive Shaft -->
+  <rect x="44" y="56" width="368" height="44" fill="{panel}" stroke="{ink}" stroke-width="1.8"/>
+  <rect x="148" y="48" width="144" height="60" fill="{panel}" stroke="{pri}" stroke-width="1.6"/>
+  <!-- Keyway & Datum Ticks -->
+  <rect x="58" y="66" width="54" height="10" fill="{pri}" fill-opacity="0.16" stroke="{pri}" stroke-width="1"/>
+  <line x1="44" y1="18" x2="412" y2="18" stroke="{pri}" stroke-width="1"/>
+  <line x1="44" y1="13" x2="44" y2="52" stroke="{muted}" stroke-width="0.8"/>
+  <line x1="412" y1="13" x2="412" y2="52" stroke="{muted}" stroke-width="0.8"/>
+  <text x="228" y="14" text-anchor="middle" font-family="{font}, Inter, sans-serif" font-size="9.5" font-weight="700" fill="{ink}">L = 240.00 mm ± 0.02 mm · Ø 28.00 mm ± 0.01 mm</text>
+  <!-- Title Block -->
+  <rect x="466" y="18" width="196" height="120" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1"/>
+  <rect x="466" y="18" width="196" height="24" rx="{rx}" fill="{pri}"/>
+  <text x="478" y="34" font-family="{font}, Inter, sans-serif" font-size="9.5" font-weight="700" fill="{on_pri}">ISO 2768-mK · SECTION A-A</text>
+  <text x="478" y="60" font-family="{font}, Inter, sans-serif" font-size="9" font-weight="700" fill="{ink}">Shaft: 42CrMo4 (1.7225)</text>
+  <text x="478" y="76" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">Housing: EN AW-6082 (25 µm)</text>
+  <text x="478" y="92" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">Finish: Ra 0.8 µm · 3D CMM FAI</text>
+  <rect x="478" y="106" width="172" height="20" fill="{acc}"/>
+  <text x="564" y="119.5" text-anchor="middle" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{on_acc}">TOLERANCE LOCK: ± 0.01 mm</text>
+</svg>"""
+    elif ctx.is_voice_ai:
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Parallel Voice and Reasoning Architecture">
+  <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
+  <!-- Node 1: Live Caller -->
+  <rect x="20" y="36" width="136" height="84" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
+  <text x="34" y="60" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{muted}">01 · CHANNELS</text>
+  <text x="34" y="80" font-family="{font}, Inter, sans-serif" font-size="11" font-weight="700" fill="{ink}">Phone &amp; WhatsApp</text>
+  <text x="34" y="98" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">20+ EU languages</text>
+  <!-- Connector 1 -->
+  <line x1="156" y1="78" x2="196" y2="78" stroke="{pri}" stroke-width="1.6"/>
+  <polygon points="196,74 204,78 196,82" fill="{pri}"/>
+  <!-- Node 2: Dual-Model Core -->
+  <rect x="206" y="20" width="234" height="116" rx="{rx}" fill="{ctx.dark_surface_hex}"/>
+  <text x="222" y="42" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{ctx.on_dark_surface_hex}">02 · PARALLEL ARCHITECTURE</text>
+  <rect x="222" y="52" width="202" height="30" rx="6" fill="{pri}"/>
+  <text x="234" y="71" font-family="{font}, Inter, sans-serif" font-size="10" font-weight="700" fill="{on_pri}">Voice Model · Real-Time Speech</text>
+  <rect x="222" y="90" width="202" height="30" rx="6" fill="{acc}"/>
+  <text x="234" y="109" font-family="{font}, Inter, sans-serif" font-size="10" font-weight="700" fill="{on_acc}">Reasoning Model · Live Actions</text>
+  <!-- Connector 2 -->
+  <line x1="440" y1="78" x2="480" y2="78" stroke="{pri}" stroke-width="1.6"/>
+  <polygon points="480,74 488,78 480,82" fill="{pri}"/>
+  <!-- Node 3: Enterprise Systems -->
+  <rect x="490" y="36" width="170" height="84" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
+  <text x="504" y="60" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{muted}">03 · EU EXECUTION</text>
+  <text x="504" y="80" font-family="{font}, Inter, sans-serif" font-size="11" font-weight="700" fill="{ink}">60+ CRMs &amp; Browser Use</text>
+  <text x="504" y="98" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">GDPR · SOC 2 II · EU Host</text>
+</svg>"""
+    elif ctx.is_transport:
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Intermodal Rail Corridor Flow">
+  <rect x="0.5" y="0.5" width="679" height="143" fill="{bg}" stroke="{border}" stroke-width="1"/>
+  <line x1="68" y1="72" x2="612" y2="72" stroke="{pri}" stroke-width="3"/>
+  <rect x="24" y="42" width="136" height="60" fill="{panel}" stroke="{ink}" stroke-width="1.4"/>
+  <text x="36" y="66" font-family="{font}, Inter, sans-serif" font-size="9" font-weight="700" fill="{ink}">ORIGIN TERMINAL</text>
+  <text x="36" y="84" font-family="{font}, Inter, sans-serif" font-size="10.5" font-weight="700" fill="{ink}">Duisburg Hub (DE)</text>
+  <rect x="234" y="34" width="212" height="76" fill="{ctx.dark_surface_hex}"/>
+  <text x="250" y="58" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{ctx.on_dark_surface_hex}">ELECTRIFIED BLOCK TRAIN</text>
+  <text x="250" y="78" font-family="{font}, Inter, sans-serif" font-size="12" font-weight="700" fill="{ctx.on_dark_surface_hex}">1,435 mm · P400 · -80% CO₂</text>
+  <text x="250" y="96" font-family="{font}, Inter, sans-serif" font-size="9" fill="{ctx.on_dark_surface_hex}">24/7 GPS Telemetry &amp; CIM Waybill</text>
+  <rect x="520" y="42" width="136" height="60" fill="{panel}" stroke="{ink}" stroke-width="1.4"/>
+  <text x="532" y="66" font-family="{font}, Inter, sans-serif" font-size="9" font-weight="700" fill="{ink}">DESTINATION HUB</text>
+  <text x="532" y="84" font-family="{font}, Inter, sans-serif" font-size="10.5" font-weight="700" fill="{ink}">Verona Europa (IT)</text>
+</svg>"""
+    else:
+        labels = [
+            (slots.line_items[i].description[:24] if i < len(slots.line_items) else f"Stage 0{i+1}")
+            for i in range(3)
+        ]
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Technical System Overview">
+  <rect x="0.5" y="0.5" width="679" height="143" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
+  <rect x="24" y="32" width="184" height="80" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
+  <rect x="24" y="32" width="184" height="6" fill="{pri}"/>
+  <text x="38" y="62" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{muted}">01 · SPECIFICATION</text>
+  <text x="38" y="84" font-family="{font}, Inter, sans-serif" font-size="10.5" font-weight="700" fill="{ink}">{_esc(labels[0])}</text>
+  <line x1="208" y1="72" x2="244" y2="72" stroke="{pri}" stroke-width="1.5"/>
+  <rect x="248" y="32" width="184" height="80" rx="{rx}" fill="{ctx.dark_surface_hex}"/>
+  <text x="262" y="62" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{ctx.on_dark_surface_hex}">02 · EXECUTION</text>
+  <text x="262" y="84" font-family="{font}, Inter, sans-serif" font-size="10.5" font-weight="700" fill="{ctx.on_dark_surface_hex}">{_esc(labels[1])}</text>
+  <line x1="432" y1="72" x2="468" y2="72" stroke="{pri}" stroke-width="1.5"/>
+  <rect x="472" y="32" width="184" height="80" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
+  <rect x="472" y="32" width="184" height="6" fill="{acc}"/>
+  <text x="486" y="62" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{muted}">03 · VERIFICATION</text>
+  <text x="486" y="84" font-family="{font}, Inter, sans-serif" font-size="10.5" font-weight="700" fill="{ink}">{_esc(labels[2])}</text>
+</svg>"""
+    return _sanitize_inline_svg(brand, ctx, svg, eff_heading)
+
+
+def _extract_page_margins(ctx: BrandDesignContext, doc_type: str) -> tuple[str, str, str, str]:
+    """Honor Sebastian's sibling `design-systems/<doc_type>.json` page margins when present."""
+    ds = ctx.sibling_design_system
+    if isinstance(ds, dict):
+        page = (ds.get("document") or {}).get("page") or {}
+        margins = page.get("margins") or {}
+        unit = str(page.get("unit") or "mm")
+        if all(k in margins for k in ("top", "right", "bottom", "left")):
+            return (
+                f"{margins['top']}{unit}",
+                f"{margins['right']}{unit}",
+                f"{margins['bottom']}{unit}",
+                f"{margins['left']}{unit}",
+            )
+    if doc_type in {"one-pager", "brochure"}:
+        return "18mm", "18mm", "18mm", "18mm"
+    if doc_type == "email-signature":
+        return "24px", "24px", "24px", "24px"
+    return "24mm", "20mm", "22mm", "25mm"
+
+
+def _build_css_vars_block(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    doc_type: str,
+    eff_heading: str,
+    eff_body: str,
+    h_stack: str,
+    b_stack: str,
+) -> tuple[str, dict[str, str]]:
+    """Build sanitized, contrast-verified CSS custom properties exporting both `--token-*` and `--brand-*`."""
+    c = brand.visuals.colors
+    css_vars: dict[str, str] = {}
+    for k, v in ctx.css_variables.items():
+        if isinstance(k, str) and isinstance(v, str):
+            css_vars[k] = _sanitize_css_value(v, brand, ctx, eff_heading)
+
+    # Guarantee Sebastian `--token-*` and Markedown `--brand-*` font & color bindings are clean
+    css_vars["--token-color-primary"] = c.primary
+    css_vars["--token-color-secondary"] = c.secondary
+    css_vars["--token-color-accent"] = c.accent
+    css_vars["--token-color-background"] = c.background
+    css_vars["--token-color-surface"] = c.surface
+    css_vars["--token-color-border"] = ctx.border_hex
+    css_vars["--token-color-text"] = c.text_primary
+    css_vars["--token-color-text-secondary"] = c.text_secondary
+    css_vars["--token-font-heading"] = h_stack
+    css_vars["--token-font-body"] = b_stack
+    css_vars["--token-font-mono"] = ctx.mono_font_stack or "'JetBrains Mono', ui-monospace, monospace"
+
+    css_vars["--brand-primary"] = c.primary
+    css_vars["--brand-secondary"] = c.secondary
+    css_vars["--brand-accent"] = c.accent
+    css_vars["--brand-background"] = c.background
+    css_vars["--brand-surface"] = c.surface
+    css_vars["--brand-text-primary"] = c.text_primary
+    css_vars["--brand-text-secondary"] = c.text_secondary
+    css_vars["--brand-border"] = ctx.border_hex
+    css_vars["--brand-font-heading"] = h_stack
+    css_vars["--brand-font-body"] = b_stack
+    css_vars["--brand-font-editorial"] = ctx.editorial_font_stack or b_stack
+    css_vars["--brand-font-title"] = (ctx.editorial_font_stack if ctx.is_editorial_modern else h_stack) or h_stack
+    css_vars["--brand-font-mono"] = ctx.mono_font_stack or "'JetBrains Mono', ui-monospace, monospace"
+    css_vars["--brand-on-primary"] = ctx.on_primary_hex
+    css_vars["--brand-on-accent"] = ctx.on_accent_hex
+    css_vars["--brand-on-secondary"] = ctx.on_secondary_hex
+    css_vars["--brand-dark-surface"] = ctx.dark_surface_hex
+    css_vars["--brand-on-dark-surface"] = ctx.on_dark_surface_hex
+
+    # Compute WCAG-safe heading ink on page background (e.g. Zalando #FF6900 on #FFFFFF is 2.89:1 -> use #000000!)
+    sheet_bg = c.background
+    if contrast_ratio(c.primary, sheet_bg) >= 4.5:
+        doc_heading_ink = c.primary
+    else:
+        doc_heading_ink = c.text_primary
+
+    # Brand-native desk preview canvas (NEVER hardcoded #E2E8F0 or #0F172A!)
+    if ctx.is_editorial_modern:
+        desk_bg = css_vars.get("--brand-canvas", c.surface)
+        if desk_bg.upper() == sheet_bg.upper():
+            desk_bg = c.surface
+    elif c.surface.upper() != c.background.upper():
+        desk_bg = c.surface if c.background.upper() == "#FFFFFF" else c.background
+        if c.background.upper() != "#FFFFFF" and c.surface.upper() == "#FFFFFF":
+            sheet_bg = c.surface
+    else:
+        desk_bg = c.background
+
+    # Print-calibrated corner radius respecting `brand.visuals.layout_preferences.border_radius`
+    raw_radius = (ctx.border_radius or "0px").strip()
+    if ctx.is_editorial_modern:
+        doc_radius = "10px"
+        doc_card_radius = "12px"
+    else:
+        doc_radius = raw_radius if raw_radius != "999px" else "0px"
+        doc_card_radius = doc_radius
+
+    ir, ig, ib = _hex_to_rgb_tuple(c.text_primary)
+    sheet_shadow = f"0 12px 32px rgba({ir}, {ig}, {ib}, 0.09)"
+
+    m_top, m_right, m_bottom, m_left = _extract_page_margins(ctx, doc_type)
+    css_vars.update(
+        {
+            "--doc-desk-bg": desk_bg,
+            "--doc-sheet-bg": sheet_bg,
+            "--doc-card-bg": c.surface if c.surface.upper() != sheet_bg.upper() else c.background,
+            "--doc-heading-ink": doc_heading_ink,
+            "--doc-radius": doc_radius,
+            "--doc-card-radius": doc_card_radius,
+            "--doc-shadow": sheet_shadow,
+            "--doc-margin-top": m_top,
+            "--doc-margin-right": m_right,
+            "--doc-margin-bottom": m_bottom,
+            "--doc-margin-left": m_left,
+            "--doc-size-title": css_vars.get("--doc-size-title", "21pt"),
+            "--doc-size-h1": css_vars.get("--doc-size-h1", "14pt"),
+            "--doc-size-h2": css_vars.get("--doc-size-h2", "11.5pt"),
+            "--doc-size-lead": css_vars.get("--doc-size-lead", "10.5pt"),
+            "--doc-size-body": css_vars.get("--doc-size-body", "10pt"),
+            "--doc-size-small": css_vars.get("--doc-size-small", "9pt"),
+            "--doc-size-caption": css_vars.get("--doc-size-caption", "7.5pt"),
+        }
+    )
+
+    # Final safety sweep over all CSS variable values
+    for k in list(css_vars.keys()):
+        css_vars[k] = _sanitize_css_value(css_vars[k], brand, ctx, eff_heading)
+        for slop_hex in SLOP_DARK_HEXES:
+            if slop_hex not in {
+                c.primary.upper(),
+                c.secondary.upper(),
+                c.accent.upper(),
+                c.background.upper(),
+                c.surface.upper(),
+                c.text_primary.upper(),
+                c.text_secondary.upper(),
+            }:
+                css_vars[k] = re.sub(rf"{re.escape(slop_hex)}\b", c.text_primary, css_vars[k], flags=re.IGNORECASE)
+
+    block = "\n    ".join(f"{k}: {v};" for k, v in css_vars.items())
+    return block, css_vars
 
 
 def render_planned_document_html(
     brand: BrandMaster,
     slots: PlannedDocumentSlotData,
     token_bundle: CompiledDesignTokenBundle | None = None,
+    *,
+    brand_path: str | Path | None = None,
+    brand_ctx: BrandDesignContext | None = None,
 ) -> str:
-    """Compile `PlannedDocumentSlotData` + Sebastian's DTCG tokens into a self-contained A4 HTML document.
+    """Compile `PlannedDocumentSlotData` + `BrandDesignContext` into a self-contained, archetype-specific HTML document."""
+    _ensure_brand_logo(brand)
+    ctx = brand_ctx or build_brand_design_context(brand, brand_path=brand_path, doc_type=slots.doc_type)
+    if token_bundle is not None:
+        # Ensure caller-provided token_bundle CSS vars remain present
+        for k, v in token_bundle.css_variables.items():
+            ctx.css_variables.setdefault(k, v)
 
-    Notice how every color, font, and size references CSS custom properties (`var(--token-*)` / `var(--brand-*)`)
-    derived from Sebastian's `onboarding` measurements.
-    """
-    bundle = token_bundle or compile_sebastian_design_tokens(brand)
-    css_vars_block = "\n    ".join(f"{k}: {v};" for k, v in bundle.css_variables.items())
-
-    col_headers = ("Pos.", "Description / Specification", "Qty / Nominal", "Unit / Tol.", "Total / Status")
-    if slots.doc_type in {"offer", "invoice"}:
-        col_headers = ("Pos.", "Description", "Qty", "Unit price", "Total")
-
-    rows_html = "\n".join(
-        f"""
-        <tr>
-          <td>{_esc(item.pos)}</td>
-          <td>
-            <strong>{_esc(item.description)}</strong>
-            {f'<div class="spec-sub">{_esc(item.specification)}</div>' if item.specification else ''}
-          </td>
-          <td class="n">{_esc(item.quantity)}</td>
-          <td class="n">{_esc(item.unit_price)}</td>
-          <td class="n">{_esc(item.total)}</td>
-        </tr>
-        """.strip()
-        for item in slots.line_items
+    eff_heading, eff_body, h_stack, b_stack = _resolve_effective_fonts(brand, ctx)
+    css_vars_block, _ = _build_css_vars_block(
+        brand=brand,
+        ctx=ctx,
+        doc_type=slots.doc_type,
+        eff_heading=eff_heading,
+        eff_body=eff_body,
+        h_stack=h_stack,
+        b_stack=b_stack,
     )
+    contact = _extract_brand_contact_identity(brand, ctx)
+    doc_type = slots.doc_type
+    doc_label = DOC_TYPE_LABELS.get(doc_type, doc_type.replace("-", " ").title())
+    archetype_cls = "theme-editorial-modern" if ctx.is_editorial_modern else "theme-swiss-specimen"
+    gfonts = ctx.google_fonts_link
 
-    subtitle = brand.identity.tagline or "CNC parts and assemblies since 1987"
-    logo_block = f"""<div class="logo">
-    <div class="mark"></div>
-    <div class="name">{_esc(brand.identity.name)}<small>{_esc(subtitle)}</small></div>
-  </div>"""
-    logo_ref = (brand.visuals.assets.logo_light or "").strip()
-    if logo_ref.startswith("/outputs/"):
-        logo_file = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / logo_ref[len("/outputs/") :]
-        if logo_file.exists() and logo_file.suffix.lower() == ".svg":
-            logo_block = f'<div class="logo logo-svg">{logo_file.read_text(encoding="utf-8").strip()}</div>'
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>{_esc(brand.identity.name)} – {_esc(slots.title)} ({_esc(slots.doc_number)})</title>
-<style>
+    logo_light_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=False, compact=(doc_type == "email-signature"))
+    logo_dark_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=True, compact=False)
+
+    sender_name = slots.sender_name or contact["sender_name"]
+    sender_role = slots.sender_role or contact["sender_role"]
+    sender_email = slots.sender_email or contact["sender_email"]
+    sender_phone = slots.sender_phone or contact["sender_phone"]
+    sender_website = slots.sender_website or contact["website"]
+    footer_text = slots.footer_text or contact["footer_text"]
+    metrics = slots.key_metrics or _extract_key_metrics(brand, ctx)
+    badges = slots.spec_badges or _extract_spec_badges(brand, ctx)
+
+    # ── SHARED DESIGN-SYSTEM STYLESHEET (ZERO GRADIENTS, ZERO 999px PILLS, ZERO SLATE SLOP) ──
+    base_css = f"""
   :root {{
     {css_vars_block}
   }}
   @page {{ size: A4; margin: 0; }}
   * {{ box-sizing: border-box; }}
-  html, body {{ margin: 0; padding: 0; background: #E2E8F0; }}
+  html, body {{
+    margin: 0;
+    padding: 0;
+    background: var(--doc-desk-bg);
+    color: var(--brand-text-primary);
+    -webkit-font-smoothing: antialiased;
+  }}
   body {{
-    font-family: var(--token-font-body);
-    font-size: var(--token-scale-body-print, 10.5pt);
+    font-family: var(--brand-font-body);
+    font-size: var(--doc-size-body, 10pt);
     line-height: 1.5;
-    color: var(--token-color-text);
-    padding: 24px 0;
+    padding: 24px 16px;
   }}
   .page {{
     width: 210mm;
     min-height: 297mm;
     margin: 0 auto;
-    background: var(--token-color-background);
-    padding: 22mm 22mm 20mm;
+    background: var(--doc-sheet-bg);
+    padding: var(--doc-margin-top) var(--doc-margin-right) var(--doc-margin-bottom) var(--doc-margin-left);
     position: relative;
-    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
-  }}
-  .specimen {{
-    position: absolute;
-    top: 9mm;
-    right: 22mm;
-    font-family: var(--token-font-heading);
-    font-size: 7pt;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--token-color-text-secondary);
-  }}
-  .logo {{
+    border: 1px solid var(--brand-border);
+    box-shadow: var(--doc-shadow);
     display: flex;
-    align-items: center;
-    gap: 4mm;
+    flex-direction: column;
+  }}
+  .din-tick {{
+    position: absolute;
+    left: 4mm;
+    width: 4mm;
+    height: 0.25mm;
+    background: var(--brand-border);
+  }}
+  .din-tick.fold-1 {{ top: 105mm; }}
+  .din-tick.punch {{ top: 148.5mm; width: 5.5mm; }}
+  .din-tick.fold-2 {{ top: 210mm; }}
+  .doc-header {{
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8mm;
+    padding-bottom: 5mm;
+    border-bottom: 0.35mm solid var(--brand-border);
+  }}
+  .doc-kicker {{
+    font-family: var(--brand-font-heading);
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--brand-text-secondary);
+    text-align: right;
+  }}
+  .doc-kicker strong {{
+    display: block;
+    color: var(--doc-heading-ink);
+    font-size: 8.5pt;
+    margin-top: 1mm;
+    letter-spacing: 0.04em;
   }}
   .logo.logo-svg svg {{
-    height: 13mm;
+    height: 11.5mm;
     width: auto;
+    max-width: 68mm;
     display: block;
   }}
-  .logo .mark {{
-    width: 11mm;
-    height: 11mm;
-    background: var(--token-color-primary);
-  }}
-  .logo .name {{
-    font-family: var(--token-font-heading);
-    font-weight: 700;
-    font-size: 15pt;
-    letter-spacing: -.01em;
-    color: var(--token-color-text);
-  }}
-  .logo .name small {{
+  .logo.logo-svg img {{
+    height: 11.5mm;
+    width: auto;
+    max-width: 68mm;
     display: block;
-    font-weight: 400;
-    font-size: 8pt;
-    color: var(--token-color-text-secondary);
-    letter-spacing: .02em;
+    object-fit: contain;
   }}
-  .meta {{
+  .logo.logo-compact svg,
+  .logo.logo-compact img {{
+    height: 30px;
+    width: auto;
+    max-width: 120px;
+  }}
+  .meta-grid {{
     display: grid;
-    grid-template-columns: 1fr 68mm;
+    grid-template-columns: 1fr 66mm;
     gap: 10mm;
-    margin-top: 12mm;
+    margin-top: 9mm;
   }}
-  .meta .right {{
-    font-size: 9pt;
-    color: var(--token-color-text-secondary);
-    font-family: var(--token-font-mono);
+  .return-micro {{
+    font-size: 7pt;
+    color: var(--brand-text-secondary);
+    border-bottom: 0.25mm solid var(--brand-border);
+    padding-bottom: 1.5mm;
+    margin-bottom: 3mm;
+    display: inline-block;
+  }}
+  .recipient-block {{
+    font-size: 9.8pt;
+    line-height: 1.48;
+  }}
+  .recipient-block strong {{
+    font-family: var(--brand-font-heading);
+    font-weight: 700;
+    color: var(--brand-text-primary);
+  }}
+  .meta-kv {{
+    font-size: 8.5pt;
+    line-height: 1.55;
+    border-left: 0.5mm solid var(--brand-primary);
+    padding-left: 3.5mm;
+  }}
+  .meta-kv .kv-row {{
+    display: flex;
+    justify-content: space-between;
+    gap: 3mm;
+  }}
+  .meta-kv .k {{
+    color: var(--brand-text-secondary);
+  }}
+  .meta-kv .v {{
+    font-family: var(--brand-font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--brand-text-primary);
+    font-weight: 600;
+    text-align: right;
   }}
   h1 {{
-    font-family: var(--token-font-heading);
+    font-family: var(--brand-font-title);
     font-weight: 700;
-    font-size: 22pt;
-    line-height: 1.15;
-    margin: 14mm 0 2mm;
-    color: var(--token-color-primary);
+    font-size: var(--doc-size-title, 20pt);
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    margin: 10mm 0 2.5mm;
+    color: var(--doc-heading-ink);
+  }}
+  .theme-editorial-modern h1 {{
+    font-weight: 500;
   }}
   h2 {{
-    font-family: var(--token-font-heading);
+    font-family: var(--brand-font-heading);
     font-weight: 700;
-    font-size: 12.5pt;
-    margin: 8mm 0 2.5mm;
-    color: var(--token-color-primary);
+    font-size: var(--doc-size-h2, 11.5pt);
+    letter-spacing: -0.01em;
+    margin: 7mm 0 2.5mm;
+    color: var(--doc-heading-ink);
+  }}
+  .lead {{
+    font-size: var(--doc-size-lead, 10.2pt);
+    line-height: 1.52;
+    margin: 0 0 4mm;
+    color: var(--brand-text-primary);
+  }}
+  p {{
+    margin: 0 0 3.5mm;
   }}
   table {{
     width: 100%;
     border-collapse: collapse;
     margin-top: 2mm;
-    font-size: 9.5pt;
+    font-size: var(--doc-size-small, 9pt);
   }}
   th {{
-    font-family: var(--token-font-heading);
+    font-family: var(--brand-font-heading);
     font-weight: 700;
     text-align: left;
-    color: var(--token-color-background);
-    background: var(--token-color-primary);
-    padding: 2.4mm 2.8mm;
+    color: var(--brand-on-primary);
+    background: var(--brand-primary);
+    padding: 2.5mm 2.8mm;
   }}
   td {{
-    padding: 2.4mm 2.8mm;
-    border-bottom: .2mm solid var(--token-color-border);
+    padding: 2.5mm 2.8mm;
+    border-bottom: 0.25mm solid var(--brand-border);
     vertical-align: top;
   }}
   td.n, th.n {{
@@ -597,99 +2509,881 @@ def render_planned_document_html(
     font-variant-numeric: tabular-nums;
   }}
   .spec-sub {{
-    font-size: 8pt;
-    color: var(--token-color-text-secondary);
-    font-family: var(--token-font-mono);
-    margin-top: 1mm;
+    font-size: 7.8pt;
+    color: var(--brand-text-secondary);
+    font-family: var(--brand-font-mono);
+    margin-top: 0.8mm;
   }}
-  tr.total td {{
-    font-family: var(--token-font-heading);
-    font-weight: 700;
-    border-bottom: none;
-    border-top: .5mm solid var(--token-color-primary);
+  .totals-box {{
+    margin-top: 4mm;
+    margin-left: auto;
+    width: 82mm;
+    border-top: 0.6mm solid var(--brand-primary);
+    padding-top: 2.8mm;
   }}
-  /* Sebastian's Rule #2: Amber marks exactly one thing per page: a deadline, a warning or a price change */
-  .note {{
-    background: var(--token-color-accent);
-    color: var(--token-color-text);
-    padding: 3.2mm 4.2mm;
-    margin-top: 7mm;
-    font-size: 9.5pt;
-    font-weight: 600;
-    border-radius: 2px;
-  }}
-  footer {{
-    position: absolute;
-    left: 22mm;
-    right: 22mm;
-    bottom: 11mm;
-    font-size: 7.5pt;
-    color: var(--token-color-text-secondary);
-    border-top: .3mm solid var(--token-color-border);
-    padding-top: 2.5mm;
+  .totals-row {{
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
+    gap: 4mm;
+    font-family: var(--brand-font-heading);
+    font-weight: 700;
+    font-size: 11pt;
+    font-variant-numeric: tabular-nums;
   }}
-</style>
-</head>
-<body>
-<section class="page" data-doc-type="{_esc(slots.doc_type)}" data-brand-id="{_esc(brand.brand_id)}">
-  <div class="specimen">Token-Verified · {_esc(slots.doc_type)} · Rule Set v{brand.onboarding.rule_set_version if brand.onboarding else 2}</div>
-  {logo_block}
+  .totals-vat {{
+    margin-top: 1.5mm;
+    font-size: 8pt;
+    color: var(--brand-text-secondary);
+    font-family: var(--brand-font-mono);
+    text-align: right;
+  }}
+  .note {{
+    background: var(--brand-accent);
+    color: var(--brand-on-accent);
+    padding: 3.2mm 4.2mm;
+    margin-top: 6mm;
+    font-size: 9.2pt;
+    font-weight: 600;
+    border-radius: var(--doc-radius);
+  }}
+  .kpi-strip {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(36mm, 1fr));
+    gap: 3.5mm;
+    margin: 5mm 0;
+  }}
+  .kpi-card {{
+    background: var(--doc-card-bg);
+    border: 0.3mm solid var(--brand-border);
+    border-top: 0.7mm solid var(--brand-primary);
+    border-radius: var(--doc-radius);
+    padding: 3.2mm 3.6mm;
+  }}
+  .kpi-val {{
+    font-family: var(--brand-font-heading);
+    font-weight: 700;
+    font-size: 14pt;
+    color: var(--doc-heading-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }}
+  .kpi-lbl {{
+    font-size: 7.6pt;
+    color: var(--brand-text-secondary);
+    margin-top: 1mm;
+    line-height: 1.3;
+  }}
+  .badge-strip {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2.2mm;
+    margin: 4mm 0 2mm;
+  }}
+  .spec-badge {{
+    display: inline-block;
+    padding: 1.2mm 2.6mm;
+    border: 0.3mm solid var(--brand-border);
+    background: var(--doc-card-bg);
+    border-radius: var(--doc-radius);
+    font-family: var(--brand-font-mono);
+    font-size: 7.5pt;
+    font-weight: 600;
+    color: var(--brand-text-primary);
+  }}
+  .schematic-frame {{
+    margin: 4.5mm 0 3mm;
+  }}
+  .schematic-frame svg {{
+    width: 100%;
+    height: auto;
+    display: block;
+  }}
+  .signoff-grid {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8mm;
+    margin-top: 8mm;
+  }}
+  .signoff-box {{
+    border: 0.3mm solid var(--brand-border);
+    background: var(--doc-card-bg);
+    border-radius: var(--doc-radius);
+    padding: 3.5mm 4mm;
+    min-height: 24mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }}
+  .signoff-label {{
+    font-family: var(--brand-font-heading);
+    font-size: 7.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--brand-text-secondary);
+  }}
+  .signoff-line {{
+    border-top: 0.25mm solid var(--brand-border);
+    padding-top: 1.5mm;
+    font-size: 8pt;
+    color: var(--brand-text-secondary);
+    margin-top: 9mm;
+  }}
+  /* Editorial / Executive One-Pager Hero & Pillars */
+  .hero-band {{
+    background: var(--brand-dark-surface);
+    color: var(--brand-on-dark-surface);
+    padding: 8mm 8mm 7mm;
+    border-radius: var(--doc-card-radius);
+    border-bottom: 1mm solid var(--brand-accent);
+  }}
+  .hero-band .hero-top {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5mm;
+  }}
+  .hero-band .hero-eyebrow {{
+    font-family: var(--brand-font-heading);
+    font-size: 7.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--brand-on-dark-surface);
+    opacity: 0.85;
+  }}
+  .hero-band h1 {{
+    color: var(--brand-on-dark-surface);
+    margin: 0 0 2.8mm;
+    font-size: 22pt;
+  }}
+  .hero-band .lead {{
+    color: var(--brand-on-dark-surface);
+    opacity: 0.92;
+    margin: 0;
+  }}
+  .pillars-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4mm;
+    margin: 4mm 0;
+  }}
+  .pillar-card {{
+    background: var(--doc-card-bg);
+    border: 0.3mm solid var(--brand-border);
+    border-radius: var(--doc-card-radius);
+    padding: 4.5mm 4.2mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }}
+  .pillar-num {{
+    font-family: var(--brand-font-mono);
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-heading-ink);
+    margin-bottom: 2mm;
+  }}
+  .pillar-title {{
+    font-family: var(--brand-font-heading);
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: var(--brand-text-primary);
+    margin-bottom: 2mm;
+    line-height: 1.25;
+  }}
+  .pillar-body {{
+    font-size: 8.6pt;
+    line-height: 1.45;
+    color: var(--brand-text-secondary);
+    margin-bottom: 3mm;
+  }}
+  .pillar-metric {{
+    font-family: var(--brand-font-mono);
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: var(--doc-heading-ink);
+    border-top: 0.25mm solid var(--brand-border);
+    padding-top: 2mm;
+  }}
+  /* Business Letter Prose */
+  .letter-body {{
+    max-width: 66ch;
+    margin-top: 4mm;
+    font-size: var(--doc-size-body, 10pt);
+    line-height: 1.6;
+  }}
+  .letter-salutation {{
+    font-weight: 600;
+    margin-bottom: 4mm;
+  }}
+  .letter-closing {{
+    margin-top: 8mm;
+  }}
+  .letter-sig-space {{
+    height: 12mm;
+    border-bottom: 0.25mm solid var(--brand-border);
+    width: 56mm;
+    margin: 2mm 0 2.5mm;
+  }}
+  .letter-sender-name {{
+    font-family: var(--brand-font-heading);
+    font-weight: 700;
+    color: var(--brand-text-primary);
+  }}
+  .letter-sender-role {{
+    font-size: 8.6pt;
+    color: var(--brand-text-secondary);
+  }}
+  /* Compact 600px Email Signature Layout */
+  .sig-stage {{
+    max-width: 648px;
+    margin: 28px auto;
+    padding: 0 16px;
+  }}
+  .sig-eyebrow {{
+    font-family: var(--brand-font-heading);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--brand-text-secondary);
+    margin-bottom: 10px;
+  }}
+  .sig-card {{
+    max-width: 600px;
+    background: var(--doc-sheet-bg);
+    border: 1px solid var(--brand-border);
+    border-radius: var(--doc-card-radius);
+    padding: 24px;
+    box-shadow: var(--doc-shadow);
+  }}
+  .sig-main {{
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }}
+  .sig-logo-col {{
+    flex: 0 0 auto;
+    padding-right: 18px;
+    border-right: 3px solid var(--brand-primary);
+  }}
+  .sig-info-col {{
+    flex: 1 1 auto;
+    min-width: 0;
+  }}
+  .sig-name {{
+    font-family: var(--brand-font-heading);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--brand-text-primary);
+    line-height: 1.25;
+  }}
+  .sig-role {{
+    font-size: 13px;
+    color: var(--brand-text-secondary);
+    margin-top: 2px;
+  }}
+  .sig-links {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 10px;
+    font-size: 12.5px;
+  }}
+  .sig-links a {{
+    color: var(--doc-heading-ink);
+    text-decoration: none;
+    font-weight: 600;
+  }}
+  .sig-tagline {{
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--brand-border);
+    font-family: var(--brand-font-editorial);
+    font-size: 12.5px;
+    color: var(--brand-text-primary);
+  }}
+  .sig-legal {{
+    margin-top: 8px;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--brand-text-secondary);
+  }}
+  .page-spacer {{
+    flex: 1 1 auto;
+  }}
+  footer {{
+    margin-top: 8mm;
+    padding-top: 2.8mm;
+    border-top: 0.3mm solid var(--brand-border);
+    font-size: var(--doc-size-caption, 7.5pt);
+    color: var(--brand-text-secondary);
+    display: flex;
+    justify-content: space-between;
+    gap: 6mm;
+  }}
+  @media print {{
+    html, body {{ background: var(--doc-sheet-bg); padding: 0; }}
+    .page {{ box-shadow: none; border: none; margin: 0; }}
+  }}
+"""
 
-  <div class="meta">
-    <div>
+    # ── BUILD ARCHETYPE-SPECIFIC BODY HTML ────────────────────────────────────────────────
+    if doc_type == "email-signature":
+        clean_web_label = sender_website.replace("https://", "").replace("http://", "").rstrip("/")
+        body_html = f"""
+<main class="sig-stage" data-doc-type="email-signature" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 600px</div>
+  <section class="sig-card">
+    <div class="sig-main">
+      <div class="sig-logo-col">{logo_light_html}</div>
+      <div class="sig-info-col">
+        <div class="sig-name">{_esc(sender_name)}</div>
+        <div class="sig-role">{_esc(sender_role)} · {_esc(brand.identity.name)}</div>
+        <div class="sig-links">
+          <a href="mailto:{_esc(sender_email)}">{_esc(sender_email)}</a>
+          <span>{_esc(sender_phone)}</span>
+          <a href="{_esc(sender_website)}">{_esc(clean_web_label)}</a>
+        </div>
+      </div>
+    </div>
+    <div class="sig-tagline">{_esc(slots.lead_paragraph or brand.identity.tagline or '')}</div>
+    <div class="sig-legal">{_esc(footer_text)}</div>
+  </section>
+</main>"""
+
+    elif doc_type == "business-letter":
+        paragraphs = slots.body_paragraphs or ([slots.lead_paragraph] if slots.lead_paragraph else [])
+        para_html = "\n".join(f"    <p>{_esc(p)}</p>" for p in paragraphs if p.strip())
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        salutation = slots.salutation or (f"Dear {slots.recipient_contact.split(',')[0]}," if slots.recipient_contact else "Dear Partner,")
+        closing = slots.closing_signoff or "Kind regards,"
+        body_html = f"""
+<section class="page" data-doc-type="business-letter" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <div class="din-tick fold-1" aria-hidden="true"></div>
+  <div class="din-tick punch" aria-hidden="true"></div>
+  <div class="din-tick fold-2" aria-hidden="true"></div>
+
+  <header class="doc-header">
+    {logo_light_html}
+    <div class="doc-kicker">
+      {_esc(doc_label)}
+      <strong>{_esc(slots.doc_number)}</strong>
+    </div>
+  </header>
+
+  <div class="meta-grid">
+    <div class="recipient-block">
+      <div class="return-micro">{_esc(contact['return_line'])}</div><br>
       <strong>{_esc(slots.recipient_org)}</strong><br>
       {_esc(slots.recipient_contact)}<br>
       {_esc(slots.recipient_address)}
     </div>
-    <div class="right">
-      Doc no.: {_esc(slots.doc_number)}<br>
-      Date: {_esc(slots.date_label)}<br>
-      Ref / Valid: {_esc(slots.valid_until_or_ref)}<br>
-      Tokens: {bundle.tokens_by_path['color.primary']['value']} · {bundle.tokens_by_path['font.heading']['value']}
+    <div class="meta-kv">
+      <div class="kv-row"><span class="k">Date</span><span class="v">{_esc(slots.date_label)}</span></div>
+      <div class="kv-row"><span class="k">Ref.</span><span class="v">{_esc(slots.valid_until_or_ref or slots.doc_number)}</span></div>
+      <div class="kv-row"><span class="k">Contact</span><span class="v">{_esc(sender_name)}</span></div>
+      <div class="kv-row"><span class="k">Email</span><span class="v">{_esc(sender_email)}</span></div>
     </div>
   </div>
 
   <h1>{_esc(slots.title)}</h1>
-  <p>{_esc(slots.lead_paragraph)}</p>
 
-  <h2>Items &amp; Specifications</h2>
+  <div class="letter-body">
+    <p class="letter-salutation">{_esc(salutation)}</p>
+{para_html}
+  </div>
+
+{note_html}
+
+  <div class="letter-closing">
+    <p>{_esc(closing)}</p>
+    <div class="letter-sig-space"></div>
+    <div class="letter-sender-name">{_esc(sender_name)}</div>
+    <div class="letter-sender-role">{_esc(sender_role)} · {_esc(contact['legal_name'])}</div>
+  </div>
+
+  <div class="page-spacer"></div>
+  <footer>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(sender_website.replace('https://', ''))}</span>
+  </footer>
+</section>"""
+
+    elif doc_type in {"one-pager", "brochure"}:
+        kpi_html = "\n".join(
+            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(m.get("label"))}</div></div>'
+            for m in metrics[:4]
+        )
+        pillar_source = slots.line_items[:3]
+        if not pillar_source and brand.identity.messaging_pillars:
+            pillar_source = [
+                DocumentLineItem(pos=f"0{i+1}", description=p.title, specification=p.value_claim, total=p.example_metric)
+                for i, p in enumerate(brand.identity.messaging_pillars[:3])
+            ]
+        pillars_html = "\n".join(
+            f"""    <article class="pillar-card">
+      <div>
+        <div class="pillar-num">{_esc(item.pos)}</div>
+        <div class="pillar-title">{_esc(item.description)}</div>
+        <div class="pillar-body">{_esc(item.specification)}</div>
+      </div>
+      <div class="pillar-metric">{_esc(item.total or 'Verified')}</div>
+    </article>"""
+            for item in pillar_source
+        )
+        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        body_html = f"""
+<section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <header class="hero-band">
+    <div class="hero-top">
+      {logo_dark_html}
+      <div class="hero-eyebrow">{_esc(doc_label)} · {_esc(slots.valid_until_or_ref or slots.doc_number)}</div>
+    </div>
+    <h1>{_esc(slots.title)}</h1>
+    <p class="lead">{_esc(slots.lead_paragraph)}</p>
+  </header>
+
+  <div class="kpi-strip">
+{kpi_html}
+  </div>
+
+  <h2>Core Capabilities &amp; Value Pillars</h2>
+  <div class="pillars-grid">
+{pillars_html}
+  </div>
+
+  <h2>Compliance, Standards &amp; Governance</h2>
+  <div class="badge-strip">
+{badges_html}
+  </div>
+
+{note_html}
+
+  <h2>Connect With {_esc(brand.identity.name)}</h2>
+  <p>{_esc(slots.terms_paragraph or f'Direct inquiries: {sender_email} · {sender_website}')}</p>
+
+  <div class="page-spacer"></div>
+  <footer>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(sender_email)} · {_esc(sender_website.replace('https://', ''))}</span>
+  </footer>
+</section>"""
+
+    elif doc_type in {"datasheet", "product-sheet"}:
+        kpi_html = "\n".join(
+            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(m.get("label"))}</div></div>'
+            for m in metrics[:4]
+        )
+        schematic_svg = _render_datasheet_schematic_svg(brand, ctx, slots, eff_heading)
+        rows_html = "\n".join(
+            f"""      <tr>
+        <td class="spec-sub">{_esc(item.pos)}</td>
+        <td><strong>{_esc(item.description)}</strong>{f'<div class="spec-sub">{_esc(item.specification)}</div>' if item.specification else ''}</td>
+        <td class="n">{_esc(item.quantity)}</td>
+        <td class="n">{_esc(item.unit_price)}</td>
+        <td class="n">{_esc(item.total)}</td>
+      </tr>"""
+            for item in slots.line_items
+        )
+        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        body_html = f"""
+<section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <header class="doc-header">
+    {logo_light_html}
+    <div class="doc-kicker">
+      {_esc(doc_label)} · {_esc(slots.date_label)}
+      <strong>{_esc(slots.doc_number)} · {_esc(slots.valid_until_or_ref)}</strong>
+    </div>
+  </header>
+
+  <h1>{_esc(slots.title)}</h1>
+  <p class="lead">{_esc(slots.lead_paragraph)}</p>
+
+  <div class="kpi-strip">
+{kpi_html}
+  </div>
+
+  <div class="schematic-frame">
+    {schematic_svg}
+  </div>
+
+  <h2>Technical Parameters &amp; Verification Matrix</h2>
   <table>
     <thead>
       <tr>
-        <th>{_esc(col_headers[0])}</th>
-        <th>{_esc(col_headers[1])}</th>
-        <th class="n">{_esc(col_headers[2])}</th>
-        <th class="n">{_esc(col_headers[3])}</th>
-        <th class="n">{_esc(col_headers[4])}</th>
+        <th>Code</th>
+        <th>Parameter / Specification</th>
+        <th class="n">Nominal / Value</th>
+        <th class="n">Tolerance / Standard</th>
+        <th class="n">Verification</th>
       </tr>
     </thead>
     <tbody>
-      {rows_html}
-      <tr class="total">
-        <td></td>
-        <td>Summary / Total</td>
-        <td></td>
-        <td></td>
-        <td class="n">{_esc(slots.net_total)}</td>
-      </tr>
+{rows_html}
     </tbody>
   </table>
 
-  <div class="note">{_esc(slots.amber_callout_note)}</div>
+  <div class="badge-strip">
+{badges_html}
+  </div>
 
-  <h2>Terms &amp; Quality Assurance</h2>
+{note_html}
+
+  <h2>Engineering &amp; Integration Notes</h2>
   <p>{_esc(slots.terms_paragraph)}</p>
 
+  <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(slots.footer_text)}</span>
-    <span>DTCG: color.primary={_esc(brand.visuals.colors.primary)} · font.heading={_esc(brand.visuals.typography.heading_font)}</span>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(slots.net_total or slots.doc_number)}</span>
   </footer>
-</section>
+</section>"""
+
+    elif doc_type == "delivery-note":
+        rows_html = "\n".join(
+            f"""      <tr>
+        <td>{_esc(item.pos)}</td>
+        <td><strong>{_esc(item.description)}</strong></td>
+        <td class="spec-sub">{_esc(item.specification)}</td>
+        <td class="n">{_esc(item.quantity)}</td>
+        <td class="n">{_esc(item.unit_price)} · {_esc(item.total)}</td>
+      </tr>"""
+            for item in slots.line_items
+        )
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        body_html = f"""
+<section class="page" data-doc-type="delivery-note" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <header class="doc-header">
+    {logo_light_html}
+    <div class="doc-kicker">
+      {_esc(doc_label)}
+      <strong>{_esc(slots.doc_number)}</strong>
+    </div>
+  </header>
+
+  <div class="meta-grid">
+    <div class="recipient-block">
+      <div class="return-micro">Consignee / Delivery Destination</div><br>
+      <strong>{_esc(slots.recipient_org)}</strong><br>
+      {_esc(slots.recipient_contact)}<br>
+      {_esc(slots.recipient_address)}
+    </div>
+    <div class="meta-kv">
+      <div class="kv-row"><span class="k">Dispatch No.</span><span class="v">{_esc(slots.doc_number)}</span></div>
+      <div class="kv-row"><span class="k">Dispatch Date</span><span class="v">{_esc(slots.date_label)}</span></div>
+      <div class="kv-row"><span class="k">Order / Ref</span><span class="v">{_esc(slots.valid_until_or_ref)}</span></div>
+      <div class="kv-row"><span class="k">Shipment</span><span class="v">{_esc(slots.net_total[:34])}</span></div>
+    </div>
+  </div>
+
+  <h1>{_esc(slots.title)}</h1>
+  <p class="lead">{_esc(slots.lead_paragraph)}</p>
+
+  <h2>Packing Manifest &amp; Lot Traceability</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Pos.</th>
+        <th>Item / Reference</th>
+        <th>Lot / Specification</th>
+        <th class="n">Ordered</th>
+        <th class="n">Delivered / QA Status</th>
+      </tr>
+    </thead>
+    <tbody>
+{rows_html}
+    </tbody>
+  </table>
+
+{note_html}
+
+  <div class="signoff-grid">
+    <div class="signoff-box">
+      <div class="signoff-label">Dispatched &amp; Released By</div>
+      <div class="signoff-line">{_esc(sender_name)} · {_esc(brand.identity.name)}</div>
+    </div>
+    <div class="signoff-box">
+      <div class="signoff-label">Received In Good Order</div>
+      <div class="signoff-line">Date, Recipient Signature &amp; Company Stamp</div>
+    </div>
+  </div>
+
+  <h2>Transit &amp; Inspection Terms</h2>
+  <p>{_esc(slots.terms_paragraph)}</p>
+
+  <div class="page-spacer"></div>
+  <footer>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(slots.net_total)}</span>
+  </footer>
+</section>"""
+
+    elif doc_type == "quality-plan":
+        rows_html = "\n".join(
+            f"""      <tr>
+        <td class="spec-sub">{_esc(item.pos)}</td>
+        <td><strong>{_esc(item.description)}</strong></td>
+        <td>{_esc(item.specification)}</td>
+        <td class="n">{_esc(item.quantity)}</td>
+        <td class="n">{_esc(item.unit_price)}</td>
+        <td class="n"><strong>{_esc(item.total)}</strong></td>
+      </tr>"""
+            for item in slots.line_items
+        )
+        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        body_html = f"""
+<section class="page" data-doc-type="quality-plan" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <header class="doc-header">
+    {logo_light_html}
+    <div class="doc-kicker">
+      {_esc(doc_label)} · {_esc(slots.date_label)}
+      <strong>{_esc(slots.doc_number)} · {_esc(slots.valid_until_or_ref)}</strong>
+    </div>
+  </header>
+
+  <h1>{_esc(slots.title)}</h1>
+  <p class="lead">{_esc(slots.lead_paragraph)}</p>
+
+  <div class="badge-strip">
+{badges_html}
+  </div>
+
+  <h2>Control Characteristics &amp; Verification Gates</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Control Point</th>
+        <th>Method / Tool</th>
+        <th class="n">Target Spec</th>
+        <th class="n">Tolerance / SLA</th>
+        <th class="n">Release Status</th>
+      </tr>
+    </thead>
+    <tbody>
+{rows_html}
+    </tbody>
+  </table>
+
+{note_html}
+
+  <div class="signoff-grid">
+    <div class="signoff-box">
+      <div class="signoff-label">QA Lead Approval</div>
+      <div class="signoff-line">{_esc(sender_name)} · {_esc(slots.date_label)}</div>
+    </div>
+    <div class="signoff-box">
+      <div class="signoff-label">Batch / Release Decision</div>
+      <div class="signoff-line">{_esc(slots.net_total or '100% Released')}</div>
+    </div>
+  </div>
+
+  <h2>Archival &amp; Calibration Governance</h2>
+  <p>{_esc(slots.terms_paragraph)}</p>
+
+  <div class="page-spacer"></div>
+  <footer>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(slots.doc_number)}</span>
+  </footer>
+</section>"""
+
+    else:
+        # Commercial priced documents: `offer`, `invoice`, `sales-proposal`, `order-form`, `freight-quote`
+        rows_html = "\n".join(
+            f"""      <tr>
+        <td>{_esc(item.pos)}</td>
+        <td>
+          <strong>{_esc(item.description)}</strong>
+          {f'<div class="spec-sub">{_esc(item.specification)}</div>' if item.specification else ''}
+        </td>
+        <td class="n">{_esc(item.quantity)}</td>
+        <td class="n">{_esc(item.unit_price)}</td>
+        <td class="n">{_esc(item.total)}</td>
+      </tr>"""
+            for item in slots.line_items
+        )
+        total_label = "Gross Total" if doc_type == "invoice" else "Net Total"
+        vat_html = f'    <div class="totals-vat">{_esc(slots.vat_breakdown)}</div>' if slots.vat_breakdown else ""
+        note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        body_html = f"""
+<section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
+  <div class="din-tick fold-1" aria-hidden="true"></div>
+  <div class="din-tick punch" aria-hidden="true"></div>
+  <div class="din-tick fold-2" aria-hidden="true"></div>
+
+  <header class="doc-header">
+    {logo_light_html}
+    <div class="doc-kicker">
+      {_esc(doc_label)}
+      <strong>{_esc(slots.doc_number)}</strong>
+    </div>
+  </header>
+
+  <div class="meta-grid">
+    <div class="recipient-block">
+      <div class="return-micro">{_esc(contact['return_line'])}</div><br>
+      <strong>{_esc(slots.recipient_org)}</strong><br>
+      {_esc(slots.recipient_contact)}<br>
+      {_esc(slots.recipient_address)}
+    </div>
+    <div class="meta-kv">
+      <div class="kv-row"><span class="k">Doc no.</span><span class="v">{_esc(slots.doc_number)}</span></div>
+      <div class="kv-row"><span class="k">Date</span><span class="v">{_esc(slots.date_label)}</span></div>
+      <div class="kv-row"><span class="k">Ref / Valid</span><span class="v">{_esc(slots.valid_until_or_ref)}</span></div>
+      <div class="kv-row"><span class="k">Contact</span><span class="v">{_esc(sender_name)}</span></div>
+    </div>
+  </div>
+
+  <h1>{_esc(slots.title)}</h1>
+  <p class="lead">{_esc(slots.lead_paragraph)}</p>
+
+  <h2>Items &amp; Commercial Breakdown</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Pos.</th>
+        <th>Description &amp; Specification</th>
+        <th class="n">Qty</th>
+        <th class="n">Unit price</th>
+        <th class="n">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+{rows_html}
+    </tbody>
+  </table>
+
+  <div class="totals-box">
+    <div class="totals-row">
+      <span>{total_label}</span>
+      <span>{_esc(slots.net_total)}</span>
+    </div>
+{vat_html}
+  </div>
+
+{note_html}
+
+  <h2>Commercial Terms &amp; Quality Assurance</h2>
+  <p>{_esc(slots.terms_paragraph)}</p>
+
+  <div class="page-spacer"></div>
+  <footer>
+    <span>{_esc(footer_text)}</span>
+    <span>{_esc(brand.identity.name)} · {_esc(slots.doc_number)}</span>
+  </footer>
+</section>"""
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_esc(brand.identity.name)} – {_esc(slots.title)} ({_esc(slots.doc_number)})</title>
+{gfonts}
+<style>
+{base_css}
+</style>
+</head>
+<body class="{archetype_cls}">
+{body_html}
 </body>
 </html>
 """
+
+
+def _collect_authoritative_sebastian_rules(
+    ctx: BrandDesignContext,
+) -> list[SebastianRule]:
+    """Merge sibling `design-systems/<doc_type>.json` rules with `token_bundle.rules`, avoiding contradictory synthesized rules."""
+    rules_by_id: dict[str, SebastianRule] = {}
+
+    # 1. Start with non-contradictory bundle rules
+    for rule in ctx.token_bundle.rules:
+        spec = rule.check_spec or {}
+        expected = str(spec.get("expected", "")).strip().lower()
+        banned = {str(b).strip().lower() for b in spec.get("banned", []) if b}
+        if expected and expected in banned:
+            # Skip contradictory synthesized rule (e.g. when onboarding avoids `DB Sans` for body while heading_font was measured as `DB Sans`)
+            continue
+        rules_by_id[rule.id] = rule
+
+    # 2. Prefer Sebastian's authoritative per-document `rules.brand` from sibling design-system JSON
+    ds = ctx.sibling_design_system
+    if isinstance(ds, dict):
+        raw_brand_rules = ((ds.get("rules") or {}).get("brand")) or []
+        for raw_r in raw_brand_rules:
+            if not isinstance(raw_r, dict) or not raw_r.get("id"):
+                continue
+            try:
+                parsed = SebastianRule.model_validate(raw_r)
+                spec = parsed.check_spec or {}
+                expected = str(spec.get("expected", "")).strip().lower()
+                banned = {str(b).strip().lower() for b in spec.get("banned", []) if b}
+                if expected and expected in banned:
+                    continue
+                rules_by_id[parsed.id] = parsed
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Skipped malformed sibling rule %s: %s", raw_r.get("id"), exc)
+                continue
+
+    return list(rules_by_id.values())
+
+
+def _sanitize_and_enrich_slots(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    fallback_slots: PlannedDocumentSlotData,
+) -> PlannedDocumentSlotData:
+    """Lint generated slot copy against cross-brand Mustermann leakage, banned clichés, and missing essential slots."""
+    blob = slots.model_dump_json().lower()
+    if not ctx.is_industrial:
+        for leak in MUSTERMANN_LEAK_PATTERNS:
+            if leak in blob:
+                return fallback_slots
+
+    # Backfill essential fields if omitted by LLM structured output
+    if not slots.doc_number:
+        slots.doc_number = fallback_slots.doc_number
+    if not slots.footer_text:
+        slots.footer_text = fallback_slots.footer_text
+    if not slots.sender_name:
+        slots.sender_name = fallback_slots.sender_name
+    if not slots.sender_role:
+        slots.sender_role = fallback_slots.sender_role
+    if not slots.sender_email:
+        slots.sender_email = fallback_slots.sender_email
+    if not slots.sender_phone:
+        slots.sender_phone = fallback_slots.sender_phone
+    if not slots.sender_website:
+        slots.sender_website = fallback_slots.sender_website
+    if slots.doc_type == "business-letter" and not slots.body_paragraphs:
+        slots.body_paragraphs = fallback_slots.body_paragraphs
+        slots.salutation = slots.salutation or fallback_slots.salutation
+        slots.closing_signoff = slots.closing_signoff or fallback_slots.closing_signoff
+    if slots.doc_type in {"one-pager", "brochure", "datasheet", "product-sheet"} and not slots.key_metrics:
+        slots.key_metrics = fallback_slots.key_metrics
+    if slots.doc_type in {"datasheet", "product-sheet", "quality-plan", "one-pager", "brochure"} and not slots.spec_badges:
+        slots.spec_badges = fallback_slots.spec_badges
+    if slots.doc_type in PRICED_DOC_TYPES and not slots.line_items:
+        slots.line_items = fallback_slots.line_items
+        slots.net_total = slots.net_total or fallback_slots.net_total
+        slots.vat_breakdown = slots.vat_breakdown or fallback_slots.vat_breakdown
+
+    # Scrub any avoided colors/fonts from prose fields
+    eff_heading, _, _, _ = _resolve_effective_fonts(brand, ctx)
+    for field_name in ("title", "lead_paragraph", "amber_callout_note", "terms_paragraph", "footer_text"):
+        val = getattr(slots, field_name, "")
+        if val:
+            setattr(slots, field_name, _sanitize_css_value(val, brand, ctx, eff_heading))
+    return slots
 
 
 def render_planned_document(
@@ -699,52 +3393,89 @@ def render_planned_document(
     slot_override: PlannedDocumentSlotData | None = None,
     model_used: str = "gemini-4-hydrogen",
     output_dir: str | Path | None = None,
+    brand_path: str | Path | None = None,
 ) -> RenderedPlannedDocument:
-    """Compile, verify against Sebastian's `check_spec` rules, and save a planned business document."""
+    """Compile, DESIGN.md-lint, CIEDE2000-verify, record to Qontext, and save a planned business document."""
     base_dir = Path(output_dir) if output_dir else DEFAULT_DOCS_DIR
     if not base_dir.is_absolute():
         base_dir = PROJECT_ROOT / base_dir
     doc_dir = base_dir / brand.brand_id
     doc_dir.mkdir(parents=True, exist_ok=True)
 
-    bundle = compile_sebastian_design_tokens(brand)
+    ctx = build_brand_design_context(brand, brand_path=brand_path, doc_type=doc_type)
+    _ensure_brand_logo(brand)
+
+    fallback_slots = build_default_document_slots(
+        brand,
+        doc_type,
+        custom_focus,
+        brand_path=brand_path,
+        brand_ctx=ctx,
+    )
     slots = slot_override
     if slots is None:
-        # Try Gemini 4 Hydrogen structured tool slot generation first (zero HTML/CSS coding)
-        slots = generate_structured(
+        vg = ctx.voice_guardrails
+        ds_guidance = ""
+        if isinstance(ctx.sibling_design_system, dict):
+            fg = (ctx.sibling_design_system.get("rules") or {}).get("format_guidance") or []
+            if fg:
+                ds_guidance = "\nFormat guidance: " + " | ".join(str(x) for x in fg)
+        generated = generate_structured(
             model_name=model_used,
             system_prompt=(
                 f"You populate structured slot data (`PlannedDocumentSlotData`) for the `business-document-templates` skill "
-                f"using {model_used}. Never write HTML or CSS. Ground every line item and specification in "
-                f"{brand.identity.name}'s actual domain, sector, and rules."
+                f"using {model_used}. Never write HTML or CSS. Ground every field in {brand.identity.name}'s actual domain, "
+                f"offerings, legal imprint, and voice ({', '.join(vg.get('tone_of_voice', []))}). "
+                f"NEVER use banned phrases ({', '.join(vg.get('banned_phrases', [])[:8])}), rejected colors "
+                f"({', '.join(ctx.avoid_colors)}), or rejected fonts ({', '.join(ctx.avoid_fonts)})."
+                f"{ds_guidance}"
             ),
             user_prompt=(
                 f"Document Type: {doc_type}\n"
                 f"Custom Focus: {custom_focus or 'Standard commercial/technical specimen'}\n"
+                f"Verified Metrics: {json.dumps(ctx.verified_metrics, ensure_ascii=False)}\n"
                 f"BrandMaster:\n{brand.model_dump_json(indent=2)}"
             ),
             schema=PlannedDocumentSlotData,
             temperature=0.2,
         )
-    if slots is None:
-        slots = build_default_document_slots(brand, doc_type, custom_focus)
-    html_text = render_planned_document_html(brand, slots, token_bundle=bundle)
+        slots = (
+            _sanitize_and_enrich_slots(brand, ctx, generated, fallback_slots)
+            if isinstance(generated, PlannedDocumentSlotData)
+            else fallback_slots
+        )
+    else:
+        slots = _sanitize_and_enrich_slots(brand, ctx, slots, fallback_slots)
 
-    # Verify the rendered document against Sebastian's exact `check_spec` rules
+    html_text = render_planned_document_html(
+        brand,
+        slots,
+        token_bundle=ctx.token_bundle,
+        brand_path=brand_path,
+        brand_ctx=ctx,
+    )
+
+    # 1. Post-render DESIGN.md artifact lint (anti-slop, avoided colors/fonts, CSS vars, cross-brand leakage)
+    lint_report = lint_html_document_against_design_md(
+        brand=brand,
+        html_content=html_text,
+        artifact_label=f"{doc_type}.html",
+    )
+
+    # 2. Verify against Sebastian's exact `check_spec` CIEDE2000 & font rules
+    eff_heading, eff_body, _, _ = _resolve_effective_fonts(brand, ctx)
+    active_rules = _collect_authoritative_sebastian_rules(ctx)
     rule_eval = evaluate_sebastian_rules(
         brand=brand,
-        tokens_by_path=bundle.tokens_by_path,
-        rules=bundle.rules,
+        tokens_by_path=ctx.token_bundle.tokens_by_path,
+        rules=active_rules,
         candidate_colors=[
             brand.visuals.colors.primary,
             brand.visuals.colors.accent,
             brand.visuals.colors.text_primary,
         ],
-        candidate_fonts=[
-            brand.visuals.typography.heading_font,
-            brand.visuals.typography.body_font,
-        ],
-        accident_colors=bundle.accident_tokens_isolated,
+        candidate_fonts=[eff_heading, eff_body],
+        accident_colors=ctx.token_bundle.accident_tokens_isolated,
     )
 
     doc_id = f"doc-{brand.brand_id}-{doc_type}"
@@ -757,8 +3488,10 @@ def render_planned_document(
         "color.accent": brand.visuals.colors.accent,
         "color.text": brand.visuals.colors.text_primary,
         "color.background": brand.visuals.colors.background,
-        "font.heading": brand.visuals.typography.heading_font,
-        "font.body": brand.visuals.typography.body_font,
+        "color.on_primary": ctx.on_primary_hex,
+        "color.on_accent": ctx.on_accent_hex,
+        "font.heading": eff_heading,
+        "font.body": eff_body,
         "scale.h1": brand.visuals.typography.scale.h1,
         "scale.body": brand.visuals.typography.scale.body,
     }
@@ -775,9 +3508,28 @@ def render_planned_document(
         html_url=f"/outputs/documents/{brand.brand_id}/{doc_type}.html",
         json_path=str(json_path),
         slot_data=slots,
+        design_md_lint=lint_report.model_dump(mode="json"),
+        sibling_design_system_used=ctx.sibling_design_system is not None,
+        style_archetype=ctx.style_archetype,
     )
     json_path.write_text(
         json.dumps(result.model_dump(mode="json"), indent=2) + "\n",
         encoding="utf-8",
     )
+
+    # 3. Record artifact generation in Qontext shared brand memory
+    try:
+        record_artifact_memory(
+            brand_id=brand.brand_id,
+            artifact_type=f"document:{doc_type}",
+            summary=(
+                f"Generated {doc_type} '{slots.title}' ({slots.doc_number}) "
+                f"[archetype={ctx.style_archetype}, lint={lint_report.score}/100, "
+                f"sebastian_rules={'PASS' if rule_eval.passed else 'REVIEW'}, "
+                f"sibling_ds={ctx.sibling_design_system is not None}]."
+            ),
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Qontext artifact memory recording skipped: %s", exc)
+
     return result

@@ -224,40 +224,57 @@ def lint_copy_consistency(
 
 
 def validate_visual_prompt(brand: BrandMaster, raw_prompt: str) -> dict[str, Any]:
-    """Enforce brand hex palette, style archetype, and learned visual rules on any image prompt."""
+    """Enforce brand hex palette, style archetype, `DESIGN.md` art direction, and negative constraints on any image prompt."""
     colors = brand.visuals.colors
+    typography = brand.visuals.typography
     archetype = brand.visuals.layout_preferences.style_archetype
     rules = brand.learned_preferences.visual_edit_rules
 
-    missing_tokens: list[str] = []
-    for hex_code in (colors.primary, colors.secondary, colors.accent):
-        if hex_code.lower() not in raw_prompt.lower():
-            missing_tokens.append(hex_code)
-
-    enforced_prompt = (
-        f"{raw_prompt.strip()} | Brand Design Lock ({brand.identity.name}): "
-        f"style={archetype}, primary={colors.primary}, secondary={colors.secondary}, "
-        f"accent={colors.accent}, radius={brand.visuals.layout_preferences.border_radius}."
-    )
-    if rules:
-        enforced_prompt += f" Learned rules: {'; '.join(rules)}"
-
     avoid_colors: list[str] = []
     avoid_fonts: list[str] = []
+    sanitized_prompt = raw_prompt.strip()
     if brand.onboarding:
         avoid_colors = list(brand.onboarding.avoid.colors)
         avoid_fonts = list(brand.onboarding.avoid.fonts)
-        if avoid_colors or avoid_fonts:
-            avoid_parts: list[str] = []
-            if avoid_colors:
-                avoid_parts.append(f"avoid_colors={', '.join(avoid_colors)}")
-            if avoid_fonts:
-                avoid_parts.append(f"avoid_fonts={', '.join(avoid_fonts)}")
-            enforced_prompt += f" Negative constraints: {'; '.join(avoid_parts)}."
+        for bad_hex in avoid_colors:
+            sanitized_prompt = re.sub(
+                re.escape(bad_hex), colors.primary, sanitized_prompt, flags=re.IGNORECASE
+            )
+        for bad_font in avoid_fonts:
+            sanitized_prompt = re.sub(
+                rf"\b{re.escape(bad_font)}\b",
+                typography.heading_font,
+                sanitized_prompt,
+                flags=re.IGNORECASE,
+            )
+
+    missing_tokens: list[str] = []
+    for hex_code in (colors.primary, colors.secondary, colors.accent):
+        if hex_code.lower() not in sanitized_prompt.lower():
+            missing_tokens.append(hex_code)
+
+    enforced_prompt = (
+        f"{sanitized_prompt} | Brand Design Lock ({brand.identity.name}): "
+        f"style={archetype}, primary={colors.primary}, secondary={colors.secondary}, "
+        f"accent={colors.accent}, background={colors.background}, surface={colors.surface}, "
+        f"ink={colors.text_primary}, fonts={typography.heading_font}/{typography.body_font}, "
+        f"radius={brand.visuals.layout_preferences.border_radius}."
+    )
+    if rules:
+        enforced_prompt += f" Learned rules: {'; '.join(rules)}."
+
+    if avoid_colors or avoid_fonts:
+        avoid_parts: list[str] = []
+        if avoid_colors:
+            avoid_parts.append(f"avoid_colors={', '.join(avoid_colors)}")
+        if avoid_fonts:
+            avoid_parts.append(f"avoid_fonts={', '.join(avoid_fonts)}")
+        enforced_prompt += f" Negative constraints: {'; '.join(avoid_parts)}."
 
     return {
         "brand_id": brand.brand_id,
         "original_prompt": raw_prompt,
+        "sanitized_prompt": sanitized_prompt,
         "enforced_prompt": enforced_prompt,
         "injected_hex_tokens": missing_tokens,
         "avoid_colors": avoid_colors,

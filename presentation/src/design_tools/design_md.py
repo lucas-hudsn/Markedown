@@ -193,6 +193,7 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
     cs = brand.visuals.color_system
     sp = brand.visuals.spatial_and_surface
     sm = brand.visuals.sonic_motion
+    pl = brand.get_effective_presentation_layout()
 
     fm: dict[str, Any] = {
         "schema": "design.md/v1",
@@ -228,16 +229,24 @@ def build_design_md_frontmatter(brand: BrandMaster, wcag: WCAGAuditReport | None
         },
         "spacing": {
             "grid_unit": f"{sp.base_unit_px}px" if sp else "8px",
-            "border_radius": layout.border_radius,
-            "slide_padding": (
-                str(sp.grid_slide_16x9.get("padding", "56px 72px"))
-                if (sp and sp.grid_slide_16x9)
-                else "56px 72px"
-            ),
-            "card_padding": "28px",
+            "border_radius": pl.surface.card_radius,
+            "slide_padding": f"{pl.canvas.padding_top} {pl.canvas.padding_right} {pl.canvas.padding_bottom} {pl.canvas.padding_left}",
+            "card_padding": pl.archetypes.three_column_grid.card_padding,
             "max_bullets_per_slide": 4,
             "max_words_per_headline": 12,
             "max_words_per_bullet": 22,
+        },
+        "presentation_layout": {
+            "source_reference": pl.source_reference,
+            "provenance": pl.provenance,
+            "canvas": f"{pl.canvas.width_px}x{pl.canvas.height_px}",
+            "padding": f"{pl.canvas.padding_top} {pl.canvas.padding_right} {pl.canvas.padding_bottom} {pl.canvas.padding_left}",
+            "logo_height": pl.chrome.logo_height,
+            "topbar_margin_bottom": pl.chrome.topbar_margin_bottom,
+            "eyebrow_size": pl.typography.eyebrow_size,
+            "headline_size": pl.typography.headline_size,
+            "card_radius": pl.surface.card_radius,
+            "card_shadow": pl.surface.card_shadow,
         },
         "assets": {
             "logo_light": assets.logo_light,
@@ -518,8 +527,25 @@ def compile_design_md(
             typo_extra_lines.append(f"- {tr}")
     typo_extra_block = ("\n" + "\n".join(typo_extra_lines) + "\n") if typo_extra_lines else ""
 
-    # 4. Spatial scale, DIN 5008 print geometry & omitted styles
+    # 4. Spatial scale, JSON presentation layout geometry, DIN 5008 print geometry & omitted styles
     layout_extra_lines: list[str] = []
+    pl = brand.get_effective_presentation_layout()
+    if sp and sp.presentation_layout:
+        layout_extra_lines.append(
+            f"- **16:9 Slide Geometry (`{pl.provenance}`{f' from `{pl.source_reference}`' if pl.source_reference else ''}):** "
+            f"`{pl.canvas.width_px}×{pl.canvas.height_px}px` · Safe-area padding `{pl.canvas.padding_top} {pl.canvas.padding_right} {pl.canvas.padding_bottom} {pl.canvas.padding_left}` · "
+            f"Logo height `{pl.chrome.logo_height}` (cover `{pl.chrome.cover_logo_height}`, closing `{pl.chrome.closing_logo_height}`) · "
+            f"Topbar gap `{pl.chrome.topbar_margin_bottom}` · Eyebrow `{pl.typography.eyebrow_size}` · Headline `{pl.typography.headline_size}`"
+        )
+        layout_extra_lines.append(
+            f"- **Slide Card Proportions (JSON-bound `--slide-*`):** "
+            f"3-col height `{pl.archetypes.three_column_grid.card_height}` (gap `{pl.archetypes.three_column_grid.grid_gap}`) · "
+            f"Contrast height `{pl.archetypes.contrast_split.card_height}` · "
+            f"KPI split `{pl.archetypes.kpi_feature_split.columns_ratio}` (`{pl.archetypes.kpi_feature_split.total_height}`) · "
+            f"Timeline height `{pl.archetypes.process_timeline.card_height}` · "
+            f"Bento tile `{pl.archetypes.bento_grid.tile_height}` (gap `{pl.archetypes.bento_grid.grid_gap}`) · "
+            f"Cover col `{pl.archetypes.cover.right_column_width}` · Closing top `{pl.archetypes.closing_cta.overlay_padding_top}`"
+        )
     if sp:
         if sp.spacing_scale:
             sp_str = " · ".join(f"`space-{k}: {v}`" for k, v in sp.spacing_scale.items())
@@ -792,7 +818,7 @@ def compile_design_md(
 {typo_extra_block}
 ## 4. Layout, Spacing & Elevation
 
-- **Spatial Grid:** 8px base spatial unit (`56px 72px` slide frame padding, `24px` card grid gap, `28px` internal card padding).
+- **Spatial Grid:** {fm_data['spacing']['grid_unit']} base spatial unit (`{fm_data['spacing']['slide_padding']}` slide frame padding, `{pl.archetypes.three_column_grid.grid_gap}` card grid gap, `{fm_data['spacing']['card_padding']}` internal card padding).
 - **Corner Radius (`--brand-border-radius`):** `{layout.border_radius}` for cards, tables, and visual frames.
 - **Surface Themes:**
   - `dark`: Deep `{c.primary}` surface with crisp `#FFFFFF` typography and `{c.accent}` focal badges. Required on Slide 1 (`hero_title`) and closing/divider slides.
@@ -1215,6 +1241,37 @@ def lint_artifact_against_design_md(
                     )
                 )
 
+        # Verify editorial decks bind all JSON-driven `--slide-*` spacing & layout tokens consistently
+        if "editorial-deck-body" in html_content:
+            from src.design_tools.slide_layout_extractor import (
+                audit_deck_layout_consistency,
+            )
+
+            layout_audit = audit_deck_layout_consistency(brand, html_content)
+            if not layout_audit["passed"]:
+                details: list[str] = []
+                if layout_audit["missing_root_vars"]:
+                    details.append(f"missing: {', '.join(layout_audit['missing_root_vars'][:4])}")
+                if layout_audit["mismatched_values"]:
+                    details.append(
+                        "mismatched: "
+                        + ", ".join(m["variable"] for m in layout_audit["mismatched_values"][:4])
+                    )
+                if layout_audit["unbound_vars"]:
+                    details.append(f"unbound: {', '.join(layout_audit['unbound_vars'][:4])}")
+                issues.append(
+                    DesignMdLintIssue(
+                        code="LAYOUT_TOKEN_DRIFT",
+                        severity="error",
+                        location="deck.html:style",
+                        message=(
+                            "Rendered editorial HTML drifted from JSON `presentation_layout` spacing tokens "
+                            f"({'; '.join(details)})."
+                        ),
+                        remediation="Bind slide margins, gaps, heights, and typography to `var(--slide-*)` exported from `master_brand.json`.",
+                    )
+                )
+
         # Verify no broken local filesystem paths in `<img src="/Users/..."`
         if re.search(r'<img[^>]+src=["\']/(?:Users|home|var|tmp)/', html_content):
             issues.append(
@@ -1277,6 +1334,383 @@ def lint_artifact_against_design_md(
     )
 
 
+SLOP_DARK_HEXES: set[str] = {"#0B1120", "#0F172A"}
+MUSTERMANN_LEAK_PATTERNS: tuple[str, ...] = (
+    "42crmo4",
+    "en aw-6082",
+    "exw musterstadt",
+    "beispiel antriebstechnik",
+    "ms erika beispiel",
+    "max mustermann",
+    "cnc parts and assemblies since 1987",
+    "dwg 7741-b",
+)
+
+
+def _is_brand_industrial(brand: BrandMaster) -> bool:
+    if brand.onboarding and brand.onboarding.sector:
+        blob = (
+            f"{brand.onboarding.sector.sector} {brand.onboarding.sector.family} "
+            f"{brand.onboarding.sector.category}"
+        ).lower()
+        if any(k in blob for k in ("manufactur", "machine", "industrial", "automotive", "cnc")):
+            return True
+    blob = f"{brand.identity.name} {brand.identity.mission} {brand.identity.tagline}".lower()
+    return any(k in blob for k in ("cnc", "präzision", "prazision", "machin", "42crmo4"))
+
+
+def sanitize_svg_tokens(brand: BrandMaster, svg_content: str) -> str:
+    """Deterministically replace any onboarding-rejected hex colors or fonts inside an SVG string."""
+    cleaned = svg_content
+    c = brand.visuals.colors
+    t = brand.visuals.typography
+    if brand.onboarding:
+        for bad_hex in brand.onboarding.avoid.colors:
+            norm = bad_hex.strip().upper()
+            if len(norm) == 4 and norm.startswith("#"):
+                norm = "#" + "".join(ch * 2 for ch in norm[1:])
+            replacement = c.text_primary if norm == "#000000" else c.primary
+            cleaned = re.sub(re.escape(bad_hex), replacement, cleaned, flags=re.IGNORECASE)
+            if norm != bad_hex.upper():
+                cleaned = re.sub(re.escape(norm), replacement, cleaned, flags=re.IGNORECASE)
+        for bad_font in brand.onboarding.avoid.fonts:
+            cleaned = re.sub(
+                rf"\b{re.escape(bad_font)}\b",
+                t.heading_font,
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+    return cleaned
+
+
+def lint_svg_against_design_md(
+    brand: BrandMaster,
+    svg_content: str,
+    *,
+    artifact_label: str = "asset.svg",
+    allow_gradients: bool = False,
+) -> ArtifactLintReport:
+    """Audit any generated SVG (logo, diagram, merch mockup, motion frame) against `DESIGN.md` & Sebastian rules."""
+    import xml.etree.ElementTree as ET
+
+    issues: list[DesignMdLintIssue] = []
+    c = brand.visuals.colors
+    avoid_colors = {x.strip().upper() for x in (brand.onboarding.avoid.colors if brand.onboarding else [])}
+    avoid_fonts = [x.strip() for x in (brand.onboarding.avoid.fonts if brand.onboarding else [])]
+    brand_palette_upper = {
+        c.primary.upper(),
+        c.secondary.upper(),
+        c.accent.upper(),
+        c.background.upper(),
+        c.surface.upper(),
+        c.text_primary.upper(),
+        c.text_secondary.upper(),
+    }
+
+    # 1. XML well-formedness & viewBox presence
+    stripped = svg_content.strip()
+    if not stripped.startswith("<svg"):
+        issues.append(
+            DesignMdLintIssue(
+                code="INVALID_SVG_ROOT",
+                severity="error",
+                location=artifact_label,
+                message="Generated SVG does not start with an `<svg>` root element.",
+                remediation="Emit a valid standalone `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"...\">` document.",
+            )
+        )
+    else:
+        try:
+            root = ET.fromstring(stripped)
+            if not root.attrib.get("viewBox"):
+                issues.append(
+                    DesignMdLintIssue(
+                        code="MISSING_SVG_VIEWBOX",
+                        severity="warning",
+                        location=artifact_label,
+                        message="SVG root element is missing a `viewBox` attribute for responsive scaling.",
+                        remediation="Include explicit `viewBox=\"0 0 W H\"` on the `<svg>` element.",
+                    )
+                )
+        except ET.ParseError as exc:
+            issues.append(
+                DesignMdLintIssue(
+                    code="MALFORMED_SVG_XML",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"Generated SVG failed XML parsing: {exc}",
+                    remediation="Ensure all SVG tags and XML entities are properly escaped and closed.",
+                )
+            )
+
+    # 2. Rejected onboarding colors
+    for bad_hex in avoid_colors:
+        if re.search(rf"{re.escape(bad_hex)}\b", svg_content, re.IGNORECASE):
+            issues.append(
+                DesignMdLintIssue(
+                    code="SVG_REJECTED_COLOR",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"SVG contains onboarding-rejected color `{bad_hex}`.",
+                    remediation=f"Replace `{bad_hex}` with confirmed brand token `{c.primary}` or `{c.text_primary}`.",
+                )
+            )
+
+    # 3. Rejected onboarding fonts
+    for bad_font in avoid_fonts:
+        if re.search(rf"\b{re.escape(bad_font)}\b", svg_content, re.IGNORECASE):
+            issues.append(
+                DesignMdLintIssue(
+                    code="SVG_REJECTED_FONT",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"SVG references onboarding-rejected font `{bad_font}`.",
+                    remediation=f"Use confirmed brand font `{brand.visuals.typography.heading_font}` or `{brand.visuals.typography.body_font}`.",
+                )
+            )
+
+    # 4. Anti-AI-slop: forbidden gradients & hardcoded dark-slate slop hexes
+    if not allow_gradients and (
+        "<linearGradient" in svg_content
+        or "<radialGradient" in svg_content
+        or "linear-gradient(" in svg_content
+        or "radial-gradient(" in svg_content
+    ):
+        issues.append(
+            DesignMdLintIssue(
+                code="AI_SLOP_GRADIENT",
+                severity="error",
+                location=artifact_label,
+                message="SVG uses `<linearGradient>`/`<radialGradient>` violating flat-token brand discipline.",
+                remediation="Use flat semantic brand color fields and layered geometric shapes instead of gradients.",
+            )
+        )
+
+    for slop_hex in SLOP_DARK_HEXES:
+        if slop_hex not in brand_palette_upper and re.search(rf"{re.escape(slop_hex)}\b", svg_content, re.IGNORECASE):
+            issues.append(
+                DesignMdLintIssue(
+                    code="AI_SLOP_HARDCODED_SLATE",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"SVG uses hardcoded dark-slate fallback `{slop_hex}` not in `{brand.brand_id}` palette.",
+                    remediation=f"Use brand tokens (`{c.primary}`, `{c.text_primary}`, `{c.background}`, `{c.surface}`).",
+                )
+            )
+
+    # 5. Cross-brand Mustermann CNC leakage check on non-industrial brands
+    if not _is_brand_industrial(brand):
+        lower_svg = svg_content.lower()
+        for leak in MUSTERMANN_LEAK_PATTERNS:
+            if leak in lower_svg:
+                issues.append(
+                    DesignMdLintIssue(
+                        code="CROSS_BRAND_LEAKAGE",
+                        severity="error",
+                        location=artifact_label,
+                        message=f"SVG contains hardcoded Mustermann industrial text (`{leak}`) on non-industrial brand `{brand.identity.name}`.",
+                        remediation="Ground all SVG copy and labels strictly in the active BrandMaster.",
+                    )
+                )
+                break
+
+    # 6. Debug / placeholder leakage check
+    for debug_str in ("DTCG Token Lock:", "Verified Specimen Asset", "SYSTEM ARCHITECTURE SPECIMEN"):
+        if debug_str in svg_content:
+            issues.append(
+                DesignMdLintIssue(
+                    code="DEBUG_PLACEHOLDER_LEAKAGE",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"SVG exposes internal fallback/debug label `{debug_str}`.",
+                    remediation="Render authentic customer-facing visual artwork and brand copy.",
+                )
+            )
+
+    # 7. Broken local filesystem paths
+    if re.search(r'(?:href|src)=["\']/(?:Users|home|var|tmp)/', svg_content):
+        issues.append(
+            DesignMdLintIssue(
+                code="BROKEN_FILESYSTEM_IMAGE_SRC",
+                severity="error",
+                location=artifact_label,
+                message="SVG embeds an absolute local filesystem path.",
+                remediation="Use inline SVG markup, data URIs, or `/outputs/...` URLs.",
+            )
+        )
+
+    error_count = sum(1 for i in issues if i.severity == "error")
+    warning_count = sum(1 for i in issues if i.severity == "warning")
+    score = max(0, 100 - error_count * 15 - warning_count * 5)
+
+    return ArtifactLintReport(
+        brand_id=brand.brand_id,
+        deck_id=artifact_label,
+        passed=error_count == 0 and score >= 85,
+        score=score,
+        checked_slides=0,
+        html_checked=False,
+        issues=issues,
+    )
+
+
+def lint_html_document_against_design_md(
+    brand: BrandMaster,
+    html_content: str,
+    *,
+    artifact_label: str = "document.html",
+    require_css_vars: bool = True,
+) -> ArtifactLintReport:
+    """Audit any generated HTML artifact (business document, merch lookbook, motion player, design kit) against `DESIGN.md`."""
+    issues: list[DesignMdLintIssue] = []
+    c = brand.visuals.colors
+    avoid_colors = {x.strip().upper() for x in (brand.onboarding.avoid.colors if brand.onboarding else [])}
+    avoid_fonts = [x.strip() for x in (brand.onboarding.avoid.fonts if brand.onboarding else [])]
+    brand_palette_upper = {
+        c.primary.upper(),
+        c.secondary.upper(),
+        c.accent.upper(),
+        c.background.upper(),
+        c.surface.upper(),
+        c.text_primary.upper(),
+        c.text_secondary.upper(),
+    }
+
+    if require_css_vars:
+        for req_var in (
+            "--brand-primary",
+            "--brand-accent",
+            "--brand-background",
+            "--brand-text-primary",
+            "--brand-font-heading",
+            "--brand-font-body",
+        ):
+            token_alt = req_var.replace("--brand-", "--token-color-").replace("--token-color-font-", "--token-font-")
+            if req_var not in html_content and token_alt not in html_content:
+                issues.append(
+                    DesignMdLintIssue(
+                        code="MISSING_CSS_VARIABLE",
+                        severity="error",
+                        location=f"{artifact_label}:style",
+                        message=f"HTML artifact is missing required DESIGN.md CSS variable `{req_var}`.",
+                        remediation=f"Bind `{req_var}` in `:root`.",
+                    )
+                )
+
+    for bad_hex in avoid_colors:
+        # Ignore explanatory "Avoid: #XXXX" lines inside Brand Kit / Lookbook negative-constraint documentation
+        stripped_doc = re.sub(
+            r'<div class="avoid-strip">.*?</div>',
+            "",
+            html_content,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if re.search(rf"{re.escape(bad_hex)}\b", stripped_doc, re.IGNORECASE):
+            issues.append(
+                DesignMdLintIssue(
+                    code="HTML_REJECTED_COLOR",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"Rendered HTML contains onboarding-rejected color `{bad_hex}`.",
+                    remediation=f"Replace `{bad_hex}` with confirmed brand token `{c.primary}` or `{c.text_primary}`.",
+                )
+            )
+
+    for bad_font in avoid_fonts:
+        stripped_doc = re.sub(
+            r'<div class="avoid-strip">.*?</div>',
+            "",
+            html_content,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if (
+            re.search(rf"font-family\s*:[^;\"']*\b{re.escape(bad_font)}\b", stripped_doc, re.IGNORECASE)
+        ):
+            issues.append(
+                DesignMdLintIssue(
+                    code="HTML_REJECTED_FONT",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"Rendered HTML CSS references onboarding-rejected font `{bad_font}`.",
+                    remediation=f"Use confirmed brand font `{brand.visuals.typography.heading_font}`.",
+                )
+            )
+
+    if "linear-gradient(" in html_content or "radial-gradient(" in html_content or "<linearGradient" in html_content or "<radialGradient" in html_content:
+        issues.append(
+            DesignMdLintIssue(
+                code="AI_SLOP_GRADIENT",
+                severity="error",
+                location=f"{artifact_label}:style",
+                message="Rendered HTML uses CSS/SVG gradients violating flat-token brand discipline.",
+                remediation="Replace gradients with flat semantic color fields.",
+            )
+        )
+
+    if re.search(r"border-radius\s*:\s*999\d*px", html_content):
+        issues.append(
+            DesignMdLintIssue(
+                code="AI_SLOP_PILL_BADGE",
+                severity="error",
+                location=f"{artifact_label}:style",
+                message="Rendered HTML uses `border-radius: 999px` pill badges.",
+                remediation="Replace rounded pill badges with clean typographic kickers or `var(--brand-border-radius)`.",
+            )
+        )
+
+    for slop_hex in SLOP_DARK_HEXES:
+        if slop_hex not in brand_palette_upper and re.search(rf"{re.escape(slop_hex)}\b", html_content, re.IGNORECASE):
+            issues.append(
+                DesignMdLintIssue(
+                    code="AI_SLOP_HARDCODED_SLATE",
+                    severity="error",
+                    location=artifact_label,
+                    message=f"Rendered HTML uses hardcoded dark-slate fallback `{slop_hex}` outside brand palette.",
+                    remediation=f"Bind surfaces strictly to `{brand.brand_id}` tokens.",
+                )
+            )
+
+    if re.search(r'<img[^>]+src=["\']/(?:Users|home|var|tmp)/', html_content):
+        issues.append(
+            DesignMdLintIssue(
+                code="BROKEN_FILESYSTEM_IMAGE_SRC",
+                severity="error",
+                location=f"{artifact_label}:img",
+                message="Rendered HTML contains an absolute local filesystem path in `<img src=...>`.",
+                remediation="Embed SVG/data URI or `/outputs/...` URL.",
+            )
+        )
+
+    if not _is_brand_industrial(brand):
+        lower_html = html_content.lower()
+        for leak in MUSTERMANN_LEAK_PATTERNS:
+            if leak in lower_html:
+                issues.append(
+                    DesignMdLintIssue(
+                        code="CROSS_BRAND_LEAKAGE",
+                        severity="error",
+                        location=artifact_label,
+                        message=f"Rendered HTML contains hardcoded Mustermann industrial text (`{leak}`) on non-industrial brand `{brand.identity.name}`.",
+                        remediation="Ground all copy, metrics, and placeholders strictly in the active BrandMaster.",
+                    )
+                )
+                break
+
+    error_count = sum(1 for i in issues if i.severity == "error")
+    warning_count = sum(1 for i in issues if i.severity == "warning")
+    score = max(0, 100 - error_count * 12 - warning_count * 4)
+
+    return ArtifactLintReport(
+        brand_id=brand.brand_id,
+        deck_id=artifact_label,
+        passed=error_count == 0 and score >= 85,
+        score=score,
+        checked_slides=0,
+        html_checked=True,
+        issues=issues,
+    )
+
+
 def diff_design_md(
     previous_md: str | None,
     current_md: str,
@@ -1306,7 +1740,7 @@ def diff_design_md(
 
     token_changes: list[TokenChange] = []
     if isinstance(prev_fm, dict):
-        for section in ("colors", "typography", "spacing"):
+        for section in ("colors", "typography", "spacing", "presentation_layout"):
             prev_sec = prev_fm.get(section) or {}
             curr_sec = curr_fm.get(section) or {}
             if isinstance(prev_sec, dict) and isinstance(curr_sec, dict):

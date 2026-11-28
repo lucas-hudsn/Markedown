@@ -130,7 +130,7 @@ GEMINI_DESIGN_TOOL_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "generate_planned_document_tool",
-        "description": "Generate an A4 business document from Sebastian's `document_plan` (`offer`, `datasheet`, `invoice`, `delivery-note`, `quality-plan`).",
+        "description": "Generate an A4/digital business document from Sebastian's `document_plan` (`offer`, `datasheet`, `invoice`, `delivery-note`, `quality-plan`, `business-letter`, `email-signature`, `one-pager`, `sales-proposal`).",
         "parameters": {
             "type": "OBJECT",
             "properties": {
@@ -138,6 +138,42 @@ GEMINI_DESIGN_TOOL_DECLARATIONS: list[dict[str, Any]] = [
                 "custom_focus": {"type": "STRING"},
             },
             "required": ["doc_type"],
+        },
+    },
+    {
+        "name": "generate_branded_svg_tool",
+        "description": "Generate a brand-locked, DESIGN.md & CIEDE2000 verified vector SVG ('editorial_illustration', 'technical_blueprint', 'system_architecture', 'data_infographic', 'social_card', 'logo_lockup').",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "prompt": {"type": "STRING"},
+                "category": {"type": "STRING"},
+                "aspect_ratio": {"type": "STRING"},
+            },
+            "required": ["prompt"],
+        },
+    },
+    {
+        "name": "generate_merch_item_tool",
+        "description": "Generate a brand-locked physical merch/packaging mockup + CMYK/Pantone production spec ('apparel', 'tote_bag', 'drinkware', 'notebook_stationery', 'packaging_box', 'event_signage', 'sticker_lanyard').",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "item_type": {"type": "STRING"},
+                "prompt": {"type": "STRING"},
+                "finish_mode": {"type": "STRING"},
+            },
+            "required": ["item_type"],
+        },
+    },
+    {
+        "name": "generate_merch_lookbook_tool",
+        "description": "Compile a complete print-ready brand Merch Studio Lookbook HTML with contoured vector mockups, embedded brand logos, and CMYK/Pantone specs.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "campaign_theme": {"type": "STRING"},
+            },
         },
     },
 ]
@@ -375,3 +411,108 @@ def invoke_generate_planned_document_tool(
         ),
     )
     return rendered, rec
+
+
+def invoke_generate_branded_svg_tool(
+    brand: BrandMaster,
+    prompt: str,
+    category: str = "auto",
+    aspect_ratio: str = "16:10",
+    model: str = "gemini-4-neon",
+    output_dir: str | None = None,
+) -> tuple[Any, ToolCallRecord]:
+    """Tool 6: Synthesize a DESIGN.md-verified vector SVG via Neon SVG Studio."""
+    from src.generators.svg_studio import generate_branded_svg
+
+    asset = generate_branded_svg(
+        brand=brand,
+        prompt=prompt,
+        category=category,  # type: ignore[arg-type]
+        aspect_ratio=aspect_ratio,
+        output_dir=output_dir,
+        model_override=model,
+    )
+    rec = ToolCallRecord(
+        tool_name="generate_branded_svg_tool",
+        model=model,
+        node="svg_studio",
+        skill_id="sebastian-design-tokens",
+        arguments={"prompt": prompt, "category": asset.category, "aspect_ratio": aspect_ratio},
+        tokens_bound=asset.tokens_bound,
+        result_summary=(
+            f"Generated `{asset.category}` SVG ('{asset.title}') at {asset.svg_path} "
+            f"(lint={asset.design_md_lint.get('score', 100)}/100, sebastian={asset.sebastian_rules_passed})."
+        ),
+    )
+    return asset, rec
+
+
+def invoke_generate_merch_item_tool(
+    brand: BrandMaster,
+    item_type: str = "apparel",
+    prompt: str = "",
+    finish_mode: str = "auto",
+    model: str = "gemini-3-pro-image",
+    output_dir: str | None = None,
+) -> tuple[Any, ToolCallRecord]:
+    """Tool 7: Synthesize a brand-locked physical merch item & CMYK/Pantone production spec."""
+    from src.generators.merch_studio import generate_merch_item
+
+    item = generate_merch_item(
+        brand=brand,
+        item_type=item_type,  # type: ignore[arg-type]
+        prompt=prompt,
+        finish_mode=finish_mode,  # type: ignore[arg-type]
+        output_dir=output_dir,
+    )
+    rec = ToolCallRecord(
+        tool_name="generate_merch_item_tool",
+        model=model,
+        node="merch_studio",
+        skill_id="sebastian-design-tokens",
+        arguments={"item_type": item_type, "finish_mode": item.production_spec.finish_mode},
+        tokens_bound={
+            "body_hex": item.production_spec.fabric_or_body_hex,
+            "ink_hex": item.production_spec.ink_or_thread_hex,
+            "accent_hex": item.production_spec.accent_detail_hex,
+            "cmyk": item.production_spec.cmyk_breakdown,
+        },
+        result_summary=(
+            f"Generated `{item.item_type}` merch mockup ('{item.title}') at {item.asset_path} "
+            f"(contrast={item.production_spec.surface_contrast_ratio}:1, lint={item.design_md_lint.get('score', 100)}/100)."
+        ),
+    )
+    return item, rec
+
+
+def invoke_generate_merch_lookbook_tool(
+    brand: BrandMaster,
+    campaign_theme: str = "",
+    model: str = "gemini-4-neon",
+    output_dir: str | None = None,
+) -> tuple[Any, ToolCallRecord]:
+    """Tool 8: Compile a complete print-ready Merch Studio Lookbook HTML & JSON spec."""
+    from src.generators.merch_studio import generate_merch_lookbook
+
+    lookbook = generate_merch_lookbook(
+        brand=brand,
+        campaign_theme=campaign_theme,
+        output_dir=output_dir,
+    )
+    rec = ToolCallRecord(
+        tool_name="generate_merch_lookbook_tool",
+        model=model,
+        node="merch_studio",
+        skill_id="sebastian-design-tokens",
+        arguments={"campaign_theme": campaign_theme, "items_count": len(lookbook.items)},
+        tokens_bound={
+            "color.primary": brand.visuals.colors.primary,
+            "color.accent": brand.visuals.colors.accent,
+            "style_archetype": lookbook.style_archetype,
+        },
+        result_summary=(
+            f"Compiled {len(lookbook.items)}-item Merch Studio Lookbook at {lookbook.lookbook_html_path} "
+            f"(lint={lookbook.design_md_lint.get('score', 100)}/100, sebastian={lookbook.sebastian_rules_passed})."
+        ),
+    )
+    return lookbook, rec

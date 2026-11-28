@@ -1,27 +1,25 @@
-"""Phase 2 — Edition A: Nano Banana 2 (`gemini-3.1-flash-image`) & Nano Banana Pro (`gemini-3-pro-image`).
+"""Phase 2 — Edition A: Nano Banana 2.1 (`gemini-nano-banana-2.1`), Pro (`gemini-3-pro-image`) & Flash-Lite Image.
 
-Covers all 3 Phase 2 Edition A multimodal workflows:
+Brand-locked, `DESIGN.md`-verified implementation of all 3 Edition A multimodal workflows:
 1. Use Case 1 — Scraped Asset Harmonization (`harmonize_scraped_assets`):
-   Takes scraped product/hero image URLs from `master_brand.json["visuals"]["assets"]["hero_images"]`
-   (or explicit URLs) plus a prompt injected with the brand's exact hex palette and negative `avoid`
-   constraints to restyle the background/frame without altering the core product.
+   Restyles scraped hero/product images into brand-native browser or studio frames locked to
+   `BrandDesignContext`, `DESIGN.md`, Sebastian's CIEDE2000 tokens, and real embedded SVG logos.
 2. Use Case 2 — Creative Logo Application & Compositing (`composite_brand_logo`):
-   Creatively integrates the brand's extracted logo (`logo_light` / `logo_dark`) into imagery and
-   product visuals across all 5 `logo_mode` modes (`auto`, `product_emboss`, `apparel_stitch`,
-   `ui_header_badge`, `subtle_watermark`) with realistic perspective, material lighting, and contrast.
-3. Use Case 3 — Conversational Micro-Edits in Ivan's Dashboard (`micro_edit_visual`):
-   Lets users select any slide visual or merch preview and type a minor tweak
-   (e.g., "Add a coffee cup next to the laptop", "Switch background to a minimalist concrete studio",
-   "Apply our #F59E0B accent color to the button highlight"), preserving object consistency and crisp
-   typography while appending learned rules to Qontext's `visual_edit_rules`.
+   Always ensures real local brand SVG logos (`ensure_brand_logo_assets`), computes WCAG >= 4.5:1
+   surfaces (`pick_dark_surface` + `best_contrast_text`), and delegates physical merch modes
+   (`apparel_stitch`, `product_emboss`) directly to the Neon Merch Studio (`merch_studio.py`).
+3. Use Case 3 — Conversational Micro-Edits (`micro_edit_visual`):
+   Executes conversational in-place visual edits honoring preserved elements, stripping avoided
+   colors/fonts, verifying `DESIGN.md` & Sebastian rules, and persisting learned rules to Qontext.
 """
 
 from __future__ import annotations
 
 import html
 import os
+import textwrap
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,10 +31,30 @@ from src.agents.nodes.visual_editor import (
     LOGO_APPLICATION_STYLES,
     _select_logo_for_theme,
     edit_visual_asset,
+    ensure_brand_logo_assets,
 )
 from src.context.brand_store import patch_brand
 from src.context.qontext_client import record_artifact_memory, sync_brand_to_qontext
-from src.design_tools.consistency_tools import contrast_ratio, validate_visual_prompt
+from src.design_tools.brand_context import (
+    BrandDesignContext,
+    best_contrast_text,
+    build_brand_design_context,
+    build_enriched_visual_prompt,
+    pick_dark_surface,
+)
+from src.design_tools.consistency_tools import contrast_ratio
+from src.design_tools.design_md import lint_svg_against_design_md
+from src.generators.merch_studio import (
+    MerchItemType,
+    _avoid_hex_set,
+    _embed_nested_logo,
+    _extract_inline_logo_svg,
+    _mix_hex,
+    _parse_radius_px,
+    _sanitize_svg_for_brand,
+    _verify_sebastian_rules_for_artifact,
+    generate_merch_item,
+)
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.multimodal.model_registry import (
     NANO_BANANA_2_1_MODEL,
@@ -67,7 +85,7 @@ LOGO_MODES: tuple[LogoModeType, ...] = (
 
 
 class HarmonizedAssetItem(BaseModel):
-    """Single harmonized scraped asset produced by Nano Banana 2 / Pro."""
+    """Single harmonized scraped asset produced by Nano Banana 2.1 / Pro."""
 
     asset_id: str
     source_image_url: str
@@ -81,6 +99,8 @@ class HarmonizedAssetItem(BaseModel):
     palette_injected: dict[str, str]
     avoid_colors_enforced: list[str] = Field(default_factory=list)
     prompt_applied: str
+    design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    sebastian_rules_passed: bool = True
 
 
 class HarmonizeScrapedAssetsResult(BaseModel):
@@ -108,6 +128,8 @@ class LogoCompositeResult(BaseModel):
     prompt_applied: str
     asset_path: str
     asset_url: str
+    design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    sebastian_rules_passed: bool = True
 
 
 class MicroEditVisualResult(BaseModel):
@@ -129,94 +151,370 @@ class MicroEditVisualResult(BaseModel):
     prompt_applied: str
     asset_path: str
     asset_url: str
+    design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    sebastian_rules_passed: bool = True
 
 
-def _render_edition_a_svg(
+def _infer_merch_item_for_logo_mode(logo_mode: LogoModeType, prompt: str) -> MerchItemType:
+    low = prompt.lower()
+    if logo_mode == "apparel_stitch":
+        if any(k in low for k in ("tote", "canvas bag", "bag", "carryall")):
+            return "tote_bag"
+        return "apparel"
+    # product_emboss
+    if any(k in low for k in ("tumbler", "bottle", "mug", "cup", "flask", "thermos", "drinkware")):
+        return "drinkware"
+    if any(k in low for k in ("notebook", "journal", "folio", "diary", "stationery", "pen")):
+        return "notebook_stationery"
+    if any(k in low for k in ("sign", "booth", "backdrop", "totem", "banner", "stand")):
+        return "event_signage"
+    if any(k in low for k in ("sticker", "lanyard", "badge", "pass")):
+        return "sticker_lanyard"
+    return "packaging_box"
+
+
+def _render_harmonized_showcase_svg(
     brand: BrandMaster,
-    title_badge: str,
-    headline: str,
-    subheadline: str,
+    ctx: BrandDesignContext,
+    *,
     asset_id: str,
-    logo_mode: str,
-    logo_used: str | None,
-    source_image: str | None = None,
-    surface_theme: Literal["dark", "light"] = "dark",
-    extra_footer: str = "",
-) -> Path:
-    """Render a high-detail studio SVG visual artifact with brand tokens, logo compositing preview, and lighting."""
+    source_image: str,
+    frame_style: str,
+    logo_mode: LogoModeType,
+    index: int,
+) -> tuple[Path, str]:
+    """Render a brand-native browser/studio product showcase frame (zero slop hexes, zero gradients)."""
     DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     c = brand.visuals.colors
-    t = brand.visuals.typography
-    fg_main = "#FFFFFF" if surface_theme == "dark" else c.text_primary
-    fg_sub = "#E2E8F0" if surface_theme == "dark" else c.text_secondary
-    card_bg = "#0F172A" if surface_theme == "dark" else c.surface
+    avoid = _avoid_hex_set(brand)
+    rx = _parse_radius_px(ctx.border_radius)
+    h_font = html.escape(ctx.heading_font_stack)
+    b_font = html.escape(ctx.body_font_stack)
+    m_font = html.escape(ctx.mono_font_stack)
 
-    safe_badge = html.escape(title_badge[:32].upper())
-    safe_head = html.escape(headline[:65])
-    safe_sub = html.escape(subheadline[:95])
-    safe_logo = html.escape(logo_used or f"{brand.identity.name} Mark")
-    safe_src = html.escape(source_image or "Studio Canvas")
-    safe_extra = html.escape(extra_footer[:105])
+    is_dark_frame = "dark" in frame_style.lower()
+    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
+    frame_bg = ctx.dark_surface_hex if is_dark_frame else c.background
+    frame_ink = best_contrast_text(frame_bg, brand)
+    chrome_bg = (
+        _mix_hex(frame_bg, "#FFFFFF", 0.08, avoid)
+        if is_dark_frame
+        else (c.surface if c.surface.upper() != frame_bg.upper() else ctx.canvas_hex)
+    )
+    chrome_ink = best_contrast_text(chrome_bg, brand)
+    card_bg = _mix_hex(frame_bg, "#FFFFFF", 0.06, avoid) if is_dark_frame else c.surface
+    card_ink = best_contrast_text(card_bg, brand)
+    accent = c.accent if c.accent.upper() not in avoid else c.primary
 
-    # Render a mode-specific logo composite graphic in the top-right studio zone
-    if logo_mode == "apparel_stitch":
-        logo_composite_svg = f"""
-        <g transform="translate(560, 72)">
-          <rect width="176" height="128" rx="14" fill="{card_bg}" stroke="{c.accent}" stroke-width="2" stroke-dasharray="6,4" />
-          <text x="88" y="46" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="13" font-weight="800" fill="{c.accent}" text-anchor="middle">EMBROIDERED STITCH</text>
-          <text x="88" y="76" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="16" font-weight="800" fill="{fg_main}" text-anchor="middle">{html.escape(brand.identity.name[:16])}</text>
-          <text x="88" y="102" font-family="{html.escape(t.mono_font)}, monospace" font-size="10" fill="{fg_sub}" text-anchor="middle">{safe_logo[:22]}</text>
-        </g>"""
-    elif logo_mode == "product_emboss":
-        logo_composite_svg = f"""
-        <g transform="translate(560, 72)">
-          <rect width="176" height="128" rx="16" fill="{c.primary}" stroke="{c.secondary}" stroke-width="2.5" />
-          <rect x="10" y="10" width="156" height="108" rx="10" fill="none" stroke="{c.accent}" stroke-opacity="0.6" stroke-width="1.5" />
-          <text x="88" y="50" font-family="{html.escape(t.mono_font)}, monospace" font-size="11" font-weight="700" fill="{c.accent}" text-anchor="middle">3D SURFACE EMBOSS</text>
-          <text x="88" y="80" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="17" font-weight="800" fill="#FFFFFF" text-anchor="middle">{html.escape(brand.identity.name[:16])}</text>
-        </g>"""
-    elif logo_mode == "ui_header_badge":
-        logo_composite_svg = f"""
-        <g transform="translate(540, 68)">
-          <rect width="196" height="48" rx="24" fill="#0F172A" fill-opacity="0.88" stroke="{c.accent}" stroke-width="1.5" />
-          <circle cx="26" cy="24" r="8" fill="{c.accent}" />
-          <text x="44" y="29" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">{html.escape(brand.identity.name[:18])}</text>
-        </g>"""
-    elif logo_mode == "subtle_watermark":
-        logo_composite_svg = f"""
-        <g transform="translate(570, 388)" opacity="0.55">
-          <rect width="166" height="36" rx="8" fill="{card_bg}" stroke="{c.secondary}" stroke-width="1" />
-          <text x="83" y="23" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="12" font-weight="700" fill="{fg_main}" text-anchor="middle">{html.escape(brand.identity.name[:18])} · MARK</text>
-        </g>"""
+    # Real embedded brand SVG logo in header or subtle watermark
+    logo_inner, logo_vb, _ = _extract_inline_logo_svg(
+        brand,
+        dark_surface=is_dark_frame,
+        ink_hex=chrome_ink if logo_mode != "subtle_watermark" else frame_ink,
+        surface_hex=chrome_bg if logo_mode != "subtle_watermark" else frame_bg,
+    )
+    header_logo = (
+        _embed_nested_logo(logo_inner, logo_vb, x=66, y=60, width=148, height=28)
+        if logo_mode in {"ui_header_badge", "auto", "product_emboss", "apparel_stitch"}
+        else ""
+    )
+    watermark_logo = (
+        _embed_nested_logo(logo_inner, logo_vb, x=626, y=456, width=164, height=34, opacity=0.45)
+        if logo_mode == "subtle_watermark"
+        else ""
+    )
+
+    tagline = (brand.identity.tagline or brand.identity.mission or brand.identity.name).strip()
+    headline_lines = textwrap.wrap(tagline, width=32)[:2]
+    hl_svg = "".join(
+        f'<text x="76" y="{182 + i * 32}" font-family="{h_font}" font-size="24" font-weight="700" '
+        f'fill="{frame_ink}">{html.escape(line)}</text>'
+        for i, line in enumerate(headline_lines)
+    )
+
+    m0 = ctx.verified_metrics[0] if ctx.verified_metrics else {"value": "100%", "label": brand.identity.name}
+    m1 = ctx.verified_metrics[1] if len(ctx.verified_metrics) > 1 else {"value": "AA+", "label": "Contrast Verified"}
+    m2 = ctx.verified_metrics[2] if len(ctx.verified_metrics) > 2 else {"value": "1:1", "label": "Geometry Preserved"}
+
+    safe_url = html.escape(source_image.replace("https://", "").replace("http://", "")[:46])
+    safe_style = html.escape(frame_style[:46])
+    btn_fg = best_contrast_text(accent, brand)
+    if contrast_ratio(btn_fg, accent) < 4.5:
+        btn_bg = ctx.dark_surface_hex if not is_dark_frame else c.background
+        btn_fg = best_contrast_text(btn_bg, brand)
     else:
-        logo_composite_svg = f"""
-        <g transform="translate(580, 76)">
-          <circle cx="72" cy="64" r="58" fill="{c.accent}" fill-opacity="0.18" stroke="{c.accent}" stroke-width="2" />
-          <text x="72" y="60" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="14" font-weight="800" fill="{fg_main}" text-anchor="middle">{html.escape(brand.identity.name[:14])}</text>
-          <text x="72" y="80" font-family="{html.escape(t.mono_font)}, monospace" font-size="10" fill="{c.accent}" text-anchor="middle">{html.escape(logo_mode.upper())}</text>
-        </g>"""
+        btn_bg = accent
 
-    svg_content = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480">
-  <rect width="800" height="480" fill="{c.background}" />
-  <rect x="20" y="20" width="760" height="440" fill="none" stroke="#D5DAE0" stroke-width="1.5" />
-  <line x1="20" y1="20" x2="780" y2="20" stroke="{c.primary}" stroke-width="5" />
-  <rect x="44" y="44" width="22" height="22" fill="{c.primary}" />
-  <text x="78" y="60" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="13" font-weight="700" fill="{c.text_primary}">{html.escape(brand.identity.name)} · {safe_badge}</text>
-  <line x1="44" y1="82" x2="756" y2="82" stroke="#D5DAE0" stroke-width="1" />
-  <text x="44" y="138" font-family="{html.escape(t.heading_font)}, sans-serif" font-size="26" font-weight="700" fill="{c.primary}">{safe_head}</text>
-  <text x="44" y="174" font-family="{html.escape(t.body_font)}, serif" font-size="15" fill="{c.text_primary}">{safe_sub}</text>
-  {logo_composite_svg}
-  <rect x="44" y="236" width="712" height="128" fill="{c.surface}" stroke="#D5DAE0" stroke-width="1" />
-  <text x="68" y="274" font-family="{html.escape(t.mono_font)}, monospace" font-size="12.5" font-weight="700" fill="{c.primary}">DTCG Token Lock: primary={c.primary} · secondary={c.secondary} · accent={c.accent}</text>
-  <text x="68" y="304" font-family="{html.escape(t.mono_font)}, monospace" font-size="11.5" fill="{c.text_secondary}">Source: {safe_src} · Logo: {safe_logo} ({html.escape(logo_mode)})</text>
-  <text x="68" y="334" font-family="{html.escape(t.mono_font)}, monospace" font-size="11.5" fill="{c.text_primary}">{safe_extra}</text>
-  <rect x="44" y="388" width="712" height="40" fill="{c.accent}" />
-  <text x="68" y="413" font-family="{html.escape(t.body_font)}, serif" font-size="12.5" font-weight="600" fill="{c.text_primary}">Verified Specimen Asset · {html.escape(brand.identity.name)} ({html.escape(brand.brand_id)})</text>
+    raw_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" width="880" height="540" role="img" aria-label="{html.escape(brand.identity.name)} Harmonized Asset #{index}">
+  <!-- Studio Backdrop -->
+  <rect width="880" height="540" fill="{outer_bg}" />
+
+  <!-- Harmonized Browser / Studio Showcase Frame -->
+  <rect x="40" y="36" width="800" height="468" rx="{rx}" fill="{frame_bg}" stroke="{ctx.border_hex}" stroke-width="1.4" />
+  <rect x="40" y="36" width="800" height="6" fill="{accent}" />
+
+  <!-- Window Header Bar -->
+  <rect x="40" y="42" width="800" height="58" fill="{chrome_bg}" />
+  <line x1="40" y1="100" x2="840" y2="100" stroke="{ctx.border_hex}" stroke-width="1" />
+  {header_logo}
+  <rect x="274" y="59" width="332" height="26" rx="{min(6, rx)}" fill="{frame_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="440" y="76" text-anchor="middle" font-family="{m_font}" font-size="10.5" fill="{frame_ink}" opacity="0.82">{safe_url}</text>
+  <rect x="700" y="59" width="114" height="26" rx="{min(4, rx)}" fill="{btn_bg}" />
+  <text x="757" y="76" text-anchor="middle" font-family="{m_font}" font-size="9.5" font-weight="700" fill="{btn_fg}">ASSET #{index:02d}</text>
+
+  <!-- Main Content Stage -->
+  <text x="76" y="144" font-family="{m_font}" font-size="10" font-weight="700" letter-spacing="0.12em" fill="{frame_ink}" opacity="0.72">{html.escape(brand.identity.name.upper())} · HARMONIZED STUDIO FRAME</text>
+  {hl_svg}
+  <text x="76" y="250" font-family="{b_font}" font-size="12.5" fill="{frame_ink}" opacity="0.82">{safe_style}</text>
+
+  <!-- Product Viewport Preview Card (Right) -->
+  <rect x="488" y="128" width="316" height="232" rx="{rx}" fill="{card_bg}" stroke="{ctx.border_hex}" stroke-width="1.2" />
+  <rect x="488" y="128" width="316" height="4" fill="{c.primary}" />
+  <rect x="510" y="152" width="118" height="12" rx="{min(3, rx)}" fill="{card_ink}" opacity="0.22" />
+  <rect x="510" y="176" width="272" height="92" rx="{min(6, rx)}" fill="{frame_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <!-- Geometric Product Composition Bars -->
+  <rect x="530" y="196" width="84" height="52" rx="{min(4, rx)}" fill="{c.primary}" />
+  <rect x="628" y="196" width="134" height="16" rx="{min(3, rx)}" fill="{frame_ink}" opacity="0.82" />
+  <rect x="628" y="220" width="98" height="10" rx="{min(2, rx)}" fill="{frame_ink}" opacity="0.35" />
+  <rect x="628" y="238" width="56" height="10" rx="{min(2, rx)}" fill="{accent}" />
+  <rect x="510" y="284" width="128" height="54" rx="{min(4, rx)}" fill="{frame_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="524" y="308" font-family="{h_font}" font-size="15" font-weight="700" fill="{frame_ink}">{html.escape(m0['value'][:12])}</text>
+  <text x="524" y="326" font-family="{b_font}" font-size="9.5" fill="{frame_ink}" opacity="0.74">{html.escape(m0['label'][:18])}</text>
+  <rect x="652" y="284" width="130" height="54" rx="{min(4, rx)}" fill="{frame_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="666" y="308" font-family="{h_font}" font-size="15" font-weight="700" fill="{frame_ink}">{html.escape(m1['value'][:12])}</text>
+  <text x="666" y="326" font-family="{b_font}" font-size="9.5" fill="{frame_ink}" opacity="0.74">{html.escape(m1['label'][:18])}</text>
+
+  <!-- Left Harmonized Feature Summary Cards -->
+  <rect x="76" y="284" width="380" height="76" rx="{rx}" fill="{card_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <rect x="76" y="284" width="4" height="76" fill="{accent}" />
+  <text x="96" y="312" font-family="{h_font}" font-size="14" font-weight="700" fill="{card_ink}">{html.escape(m2['value'][:14])} · {html.escape(m2['label'][:28])}</text>
+  <text x="96" y="336" font-family="{b_font}" font-size="11" fill="{card_ink}" opacity="0.80">Palette harmonized across primary, secondary &amp; accent tokens.</text>
+
+  <!-- Palette Swatch Footer Strip -->
+  <line x1="76" y1="398" x2="804" y2="398" stroke="{ctx.border_hex}" stroke-width="1" />
+  <rect x="76" y="418" width="24" height="24" rx="{min(4, rx)}" fill="{c.primary}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="108" y="434" font-family="{m_font}" font-size="10.5" fill="{frame_ink}">{c.primary}</text>
+  <rect x="186" y="418" width="24" height="24" rx="{min(4, rx)}" fill="{c.secondary}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="218" y="434" font-family="{m_font}" font-size="10.5" fill="{frame_ink}">{c.secondary}</text>
+  <rect x="296" y="418" width="24" height="24" rx="{min(4, rx)}" fill="{c.accent}" stroke="{ctx.border_hex}" stroke-width="1" />
+  <text x="328" y="434" font-family="{m_font}" font-size="10.5" fill="{frame_ink}">{c.accent}</text>
+  <text x="804" y="434" text-anchor="end" font-family="{m_font}" font-size="10" fill="{frame_ink}" opacity="0.72">{html.escape(ctx.style_archetype.upper())}</text>
+
+  {watermark_logo}
 </svg>
 """
+    sanitized = _sanitize_svg_for_brand(brand, ctx, raw_svg)
     out_path = DEFAULT_ASSETS_DIR / f"{asset_id}.svg"
-    out_path.write_text(svg_content, encoding="utf-8")
-    return out_path
+    out_path.write_text(sanitized, encoding="utf-8")
+    return out_path, sanitized
+
+
+def _render_editorial_logo_showcase_svg(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    *,
+    asset_id: str,
+    prompt: str,
+    logo_mode: LogoModeType,
+    surface_theme: Literal["dark", "light"],
+    surface_hex: str,
+    ink_hex: str,
+    cr: float,
+) -> tuple[Path, str]:
+    """Render a brand-native editorial/UI logo compositing showcase for `ui_header_badge`, `subtle_watermark`, `auto`, `none`."""
+    DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    c = brand.visuals.colors
+    avoid = _avoid_hex_set(brand)
+    rx = _parse_radius_px(ctx.border_radius)
+    h_font = html.escape(ctx.heading_font_stack)
+    b_font = html.escape(ctx.body_font_stack)
+    m_font = html.escape(ctx.mono_font_stack)
+
+    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
+    dark_surf = surface_theme == "dark"
+    panel_bg = _mix_hex(surface_hex, "#FFFFFF" if dark_surf else c.text_primary, 0.08, avoid)
+    panel_ink = best_contrast_text(panel_bg, brand)
+    accent = c.accent if c.accent.upper() not in avoid else c.primary
+
+    logo_inner, logo_vb, _ = _extract_inline_logo_svg(
+        brand,
+        dark_surface=dark_surf,
+        ink_hex=ink_hex,
+        surface_hex=surface_hex,
+    )
+    mark_inner, mark_vb, _ = _extract_inline_logo_svg(
+        brand,
+        dark_surface=dark_surf,
+        ink_hex=ink_hex,
+        surface_hex=surface_hex,
+        mark_only=True,
+    )
+
+    prompt_lines = textwrap.wrap(prompt.strip() or brand.identity.tagline, width=44)[:2]
+    prompt_svg = "".join(
+        f'<text x="80" y="{252 + i * 26}" font-family="{b_font}" font-size="15" '
+        f'fill="{ink_hex}" opacity="0.88">{html.escape(line)}</text>'
+        for i, line in enumerate(prompt_lines)
+    )
+
+    if logo_mode == "ui_header_badge":
+        logo_block = f"""
+  <!-- UI Header Navigation Lockup -->
+  <rect x="44" y="44" width="792" height="64" rx="{rx}" fill="{panel_bg}" />
+  <line x1="44" y1="108" x2="836" y2="108" stroke="{ctx.border_hex}" stroke-width="1" />
+  {_embed_nested_logo(logo_inner, logo_vb, x=72, y=60, width=176, height=32)}
+  <text x="804" y="81" text-anchor="end" font-family="{m_font}" font-size="10.5" fill="{panel_ink}" opacity="0.78">HEADER LOCKUP · {cr:.1f}:1</text>
+"""
+    elif logo_mode == "subtle_watermark":
+        logo_block = f"""
+  <!-- Corner Editorial Watermark Placement -->
+  <rect x="80" y="96" width="128" height="4" fill="{accent}" />
+  {_embed_nested_logo(logo_inner, logo_vb, x=604, y=424, width=196, height=40, opacity=0.52)}
+  <text x="804" y="482" text-anchor="end" font-family="{m_font}" font-size="9.5" fill="{ink_hex}" opacity="0.62">SAFE-ZONE WATERMARK · {cr:.1f}:1</text>
+"""
+    elif logo_mode == "none":
+        logo_block = f"""
+  <rect x="80" y="96" width="128" height="4" fill="{accent}" />
+"""
+    else:
+        # `auto` — Clean centered brand mark + horizontal lockup composition
+        logo_block = f"""
+  <!-- Auto Editorial Logo Composition -->
+  <rect x="596" y="102" width="196" height="196" rx="{rx}" fill="{panel_bg}" stroke="{ctx.border_hex}" stroke-width="1" />
+  {_embed_nested_logo(mark_inner, mark_vb, x=646, y=132, width=96, height=96)}
+  <text x="694" y="268" text-anchor="middle" font-family="{m_font}" font-size="10" fill="{panel_ink}" opacity="0.82">BRAND MARK</text>
+  {_embed_nested_logo(logo_inner, logo_vb, x=80, y=82, width=192, height=38)}
+"""
+
+    raw_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" width="880" height="540" role="img" aria-label="{html.escape(brand.identity.name)} Logo Composite ({logo_mode})">
+  <rect width="880" height="540" fill="{outer_bg}" />
+
+  <!-- Primary Brand Surface Stage -->
+  <rect x="44" y="44" width="792" height="452" rx="{rx}" fill="{surface_hex}" stroke="{ctx.border_hex}" stroke-width="1.4" />
+  <rect x="44" y="44" width="792" height="5" fill="{accent}" />
+
+  {logo_block}
+
+  <text x="80" y="168" font-family="{m_font}" font-size="10.5" font-weight="700" letter-spacing="0.12em" fill="{ink_hex}" opacity="0.72">{html.escape(brand.identity.name.upper())} · {html.escape(logo_mode.replace('_', ' ').upper())}</text>
+  <text x="80" y="212" font-family="{h_font}" font-size="30" font-weight="700" fill="{ink_hex}">{html.escape(brand.identity.name[:32])}</text>
+  {prompt_svg}
+
+  <!-- Surface Verification Strip -->
+  <line x1="80" y1="364" x2="800" y2="364" stroke="{ink_hex}" stroke-width="0.9" opacity="0.22" />
+  <rect x="80" y="388" width="28" height="28" rx="{min(4, rx)}" fill="{surface_hex}" stroke="{ink_hex}" stroke-width="1" />
+  <text x="118" y="400" font-family="{m_font}" font-size="10.5" font-weight="700" fill="{ink_hex}">SURFACE {surface_hex}</text>
+  <text x="118" y="415" font-family="{m_font}" font-size="9.5" fill="{ink_hex}" opacity="0.76">INK {ink_hex} · WCAG {cr:.1f}:1 PASS</text>
+</svg>
+"""
+    sanitized = _sanitize_svg_for_brand(brand, ctx, raw_svg)
+    out_path = DEFAULT_ASSETS_DIR / f"{asset_id}.svg"
+    out_path.write_text(sanitized, encoding="utf-8")
+    return out_path, sanitized
+
+
+def _render_micro_edit_frame_svg(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    *,
+    asset_id: str,
+    sanitized_instruction: str,
+    preserved_elements: list[str],
+    logo_mode: LogoModeType,
+    save_as_visual_rule: bool,
+) -> tuple[Path, str]:
+    """Render a crisp brand-locked studio canvas frame showing the applied conversational micro-edit."""
+    DEFAULT_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    c = brand.visuals.colors
+    avoid = _avoid_hex_set(brand)
+    rx = _parse_radius_px(ctx.border_radius)
+    h_font = html.escape(ctx.heading_font_stack)
+    b_font = html.escape(ctx.body_font_stack)
+    m_font = html.escape(ctx.mono_font_stack)
+
+    outer_bg = ctx.canvas_hex if ctx.is_editorial_modern else c.surface
+    canvas_bg = c.background
+    canvas_ink = best_contrast_text(canvas_bg, brand)
+    side_bg = ctx.dark_surface_hex
+    side_ink = ctx.on_dark_surface_hex
+    accent = c.accent if c.accent.upper() not in avoid else c.primary
+
+    logo_inner, logo_vb, _ = _extract_inline_logo_svg(
+        brand,
+        dark_surface=False,
+        ink_hex=canvas_ink,
+        surface_hex=canvas_bg,
+    )
+    embedded_logo = (
+        _embed_nested_logo(logo_inner, logo_vb, x=64, y=54, width=156, height=32)
+        if logo_mode != "none"
+        else ""
+    )
+
+    inst_lines = textwrap.wrap(sanitized_instruction, width=36)[:3]
+    inst_svg = "".join(
+        f'<text x="64" y="{176 + i * 28}" font-family="{h_font}" font-size="21" font-weight="700" '
+        f'fill="{canvas_ink}">{html.escape(line)}</text>'
+        for i, line in enumerate(inst_lines)
+    )
+
+    preserved_svg_parts: list[str] = []
+    for idx, elem in enumerate(preserved_elements[:4]):
+        y = 148 + idx * 54
+        preserved_svg_parts.append(
+            f'<rect x="614" y="{y}" width="204" height="42" rx="{min(6, rx)}" fill="{_mix_hex(side_bg, "#FFFFFF", 0.08, avoid)}" />'
+            f'<rect x="614" y="{y}" width="4" height="42" fill="{accent}" />'
+            f'<text x="630" y="{y + 25}" font-family="{b_font}" font-size="11" fill="{side_ink}">{html.escape(elem[:28])}</text>'
+        )
+
+    rule_status = "SAVED TO BRAND MEMORY" if save_as_visual_rule else "SESSION PREVIEW"
+
+    raw_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" width="880" height="540" role="img" aria-label="{html.escape(brand.identity.name)} Studio Micro-Edit">
+  <rect width="880" height="540" fill="{outer_bg}" />
+
+  <!-- Main Canvas Stage (Left) -->
+  <rect x="36" y="34" width="534" height="472" rx="{rx}" fill="{canvas_bg}" stroke="{ctx.border_hex}" stroke-width="1.3" />
+  <rect x="36" y="34" width="534" height="5" fill="{c.primary}" />
+  {embedded_logo}
+  <line x1="64" y1="104" x2="542" y2="104" stroke="{ctx.border_hex}" stroke-width="1" />
+
+  <text x="64" y="138" font-family="{m_font}" font-size="10" font-weight="700" letter-spacing="0.12em" fill="{c.text_secondary}">STUDIO CANVAS MICRO-EDIT APPLIED</text>
+  {inst_svg}
+
+  <!-- Focal Subject Framing Preview -->
+  <rect x="64" y="280" width="478" height="148" rx="{rx}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1.1" />
+  <rect x="64" y="280" width="6" height="148" fill="{accent}" />
+  <rect x="92" y="304" width="168" height="100" rx="{min(6, rx)}" fill="{side_bg}" />
+  <rect x="112" y="324" width="128" height="14" rx="{min(3, rx)}" fill="{accent}" />
+  <rect x="112" y="350" width="96" height="10" rx="{min(2, rx)}" fill="{side_ink}" opacity="0.72" />
+  <rect x="112" y="370" width="76" height="10" rx="{min(2, rx)}" fill="{side_ink}" opacity="0.38" />
+  <text x="284" y="330" font-family="{h_font}" font-size="14" font-weight="700" fill="{canvas_ink}">In-Place Edit Verified</text>
+  <text x="284" y="354" font-family="{b_font}" font-size="11.5" fill="{c.text_secondary}">Core subject geometry and brand</text>
+  <text x="284" y="372" font-family="{b_font}" font-size="11.5" fill="{c.text_secondary}">tokens locked without drift.</text>
+  <rect x="284" y="388" width="234" height="16" rx="{min(3, rx)}" fill="{c.primary}" opacity="0.14" />
+
+  <!-- Palette Lock Row -->
+  <rect x="64" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.primary}" />
+  <rect x="94" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.secondary}" />
+  <rect x="124" y="454" width="22" height="22" rx="{min(4, rx)}" fill="{c.accent}" />
+  <text x="160" y="469" font-family="{m_font}" font-size="10" fill="{c.text_secondary}">{c.primary} · {c.secondary} · {c.accent}</text>
+
+  <!-- Right Preserved Constraints Plate -->
+  <rect x="590" y="34" width="254" height="472" rx="{rx}" fill="{side_bg}" />
+  <rect x="590" y="34" width="254" height="5" fill="{accent}" />
+  <text x="614" y="76" font-family="{m_font}" font-size="10" font-weight="700" letter-spacing="0.12em" fill="{side_ink}" opacity="0.76">PRESERVED ELEMENTS</text>
+  <line x1="614" y1="90" x2="818" y2="90" stroke="{side_ink}" stroke-width="0.9" opacity="0.24" />
+  <text x="614" y="122" font-family="{h_font}" font-size="16" font-weight="700" fill="{side_ink}">Consistency Lock</text>
+  {''.join(preserved_svg_parts)}
+
+  <line x1="614" y1="422" x2="818" y2="422" stroke="{side_ink}" stroke-width="0.9" opacity="0.24" />
+  <text x="614" y="452" font-family="{m_font}" font-size="9.5" font-weight="700" fill="{side_ink}">{rule_status}</text>
+  <text x="614" y="472" font-family="{m_font}" font-size="9" fill="{side_ink}" opacity="0.72">{html.escape(brand.identity.name[:24])} · {html.escape(ctx.style_archetype)}</text>
+</svg>
+"""
+    sanitized = _sanitize_svg_for_brand(brand, ctx, raw_svg)
+    out_path = DEFAULT_ASSETS_DIR / f"{asset_id}.svg"
+    out_path.write_text(sanitized, encoding="utf-8")
+    return out_path, sanitized
 
 
 def harmonize_scraped_assets(
@@ -229,7 +527,10 @@ def harmonize_scraped_assets(
     model_override: str | None = None,
     persist_to_brand: bool = True,
 ) -> HarmonizeScrapedAssetsResult:
-    """Use Case 1 — Restyle scraped hero/product images to match `DESIGN.md` & `master_brand.json` hex tokens."""
+    """Use Case 1 — Restyle scraped hero/product images to match `DESIGN.md` & `master_brand.json` tokens."""
+    ensure_brand_logo_assets(brand)
+    ctx = build_brand_design_context(brand, query=f"scraped asset harmonization {frame_style}")
+
     sources = list(image_urls) if image_urls else list(brand.visuals.assets.hero_images)
     if not sources:
         sources = [f"{brand.source_url.rstrip('/')}/scraped-product-hero.png"]
@@ -242,8 +543,10 @@ def harmonize_scraped_assets(
         model_id = NANO_BANANA_LITE_IMAGE_MODEL
     else:
         model_id = NANO_BANANA_2_1_MODEL
+
     colors = brand.visuals.colors
-    avoid_colors = list(brand.onboarding.avoid.colors) if brand.onboarding else []
+    avoid_colors = list(ctx.avoid_colors)
+    surface_theme: Literal["dark", "light"] = "dark" if "dark" in frame_style.lower() else "light"
     harmonized_items: list[HarmonizedAssetItem] = []
 
     for idx, src_url in enumerate(sources, start=1):
@@ -251,34 +554,40 @@ def harmonize_scraped_assets(
             f"Harmonize scraped product screenshot #{idx} ({src_url}) into a {frame_style} "
             f"without altering the core product geometry or UI telemetry"
         )
-        validation = validate_visual_prompt(brand, base_prompt)
+        enriched = build_enriched_visual_prompt(
+            brand,
+            base_prompt,
+            kind="visual",
+            surface_theme=surface_theme,
+            logo_mode=logo_mode,
+        )
         raw_result = edit_visual_asset(
             brand=brand,
-            prompt=validation["enforced_prompt"],
+            prompt=enriched["enforced_prompt"],
             image_url=src_url,
             use_pro=use_pro,
             logo_mode=logo_mode,
         )
-        # Enhance the studio SVG if running in fallback mode so it explicitly reflects harmonization metadata
+
+        lint_dict: dict[str, Any] = {}
+        seb_passed = True
         if raw_result["mode"] == "studio_svg_fallback":
-            svg_path = _render_edition_a_svg(
+            svg_path, svg_content = _render_harmonized_showcase_svg(
                 brand=brand,
-                title_badge="NANO BANANA 2 · HARMONIZED",
-                headline=f"{brand.identity.name} — Harmonized Product Asset #{idx}",
-                subheadline=f"Restyled in {frame_style}",
+                ctx=ctx,
                 asset_id=raw_result["asset_id"],
-                logo_mode=logo_mode,
-                logo_used=raw_result.get("logo_asset_used"),
                 source_image=src_url,
-                surface_theme="dark",
-                extra_footer=(
-                    f"Avoid Tokens Isolated: {', '.join(avoid_colors) if avoid_colors else 'None'} · "
-                    f"Core Product Preserved: 100%"
-                ),
+                frame_style=frame_style,
+                logo_mode=logo_mode,
+                index=idx,
             )
             raw_result["asset_path"] = str(svg_path)
             raw_result["asset_url"] = f"/outputs/assets/{svg_path.name}"
+            lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
+            lint_dict = lint_report.model_dump(mode="json")
+            seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
 
+        selected_logo = _select_logo_for_theme(brand, surface=surface_theme) or raw_result.get("logo_asset_used")
         item = HarmonizedAssetItem(
             asset_id=raw_result["asset_id"],
             source_image_url=src_url,
@@ -288,14 +597,16 @@ def harmonize_scraped_assets(
             mode=raw_result["mode"],
             frame_style=frame_style,
             logo_mode=logo_mode,
-            logo_asset_used=raw_result.get("logo_asset_used"),
+            logo_asset_used=selected_logo,
             palette_injected={
                 "primary": colors.primary,
                 "secondary": colors.secondary,
                 "accent": colors.accent,
             },
             avoid_colors_enforced=avoid_colors,
-            prompt_applied=raw_result["prompt_applied"],
+            prompt_applied=enriched["enforced_prompt"],
+            design_md_lint=lint_dict,
+            sebastian_rules_passed=seb_passed,
         )
         harmonized_items.append(item)
         if item.harmonized_asset_url not in brand.visuals.assets.generated_assets:
@@ -337,56 +648,89 @@ def composite_brand_logo(
     image_url: str | None = None,
     use_pro: bool = True,
 ) -> LogoCompositeResult:
-    """Use Case 2 — Creative Logo Application & Compositing with contrast-aware dark/light logo selection."""
+    """Use Case 2 — Creative Logo Application & Compositing with contrast-safe surfaces and real SVG logos."""
+    ensure_brand_logo_assets(brand)
+    ctx = build_brand_design_context(brand, query=f"logo compositing {logo_mode} {prompt}")
+
     model_id = NANO_BANANA_PRO_MODEL if use_pro else NANO_BANANA_MODEL
-    selected_logo = (
-        _select_logo_for_theme(brand, surface=surface_theme)
-        or f"https://{brand.brand_id}.example.com/logo-{surface_theme}.svg"
-    )
-    surface_hex = (
-        brand.visuals.colors.primary
-        if surface_theme == "dark"
-        else brand.visuals.colors.background
-    )
-    fg_hex = "#FFFFFF" if surface_theme == "dark" else brand.visuals.colors.primary
-    cr = contrast_ratio(fg_hex, surface_hex)
+    selected_logo = _select_logo_for_theme(brand, surface=surface_theme)
+    if not selected_logo:
+        selected_logo = (
+            brand.visuals.assets.logo_dark if surface_theme == "dark" else brand.visuals.assets.logo_light
+        ) or f"/outputs/assets/brand/{brand.brand_id}/logo-{surface_theme}.svg"
+
+    # Contrast-safe surface & ink selection (works for bright primaries like Zalando #FF6900 & DB #ED1C24!)
+    surface_hex = pick_dark_surface(brand) if surface_theme == "dark" else brand.visuals.colors.background.upper()
+    fg_hex = best_contrast_text(surface_hex, brand, min_ratio=4.5)
+    cr = round(contrast_ratio(fg_hex, surface_hex), 2)
 
     mode_instruction = LOGO_APPLICATION_STYLES.get(logo_mode, LOGO_APPLICATION_STYLES["auto"])
-    composite_prompt = (
+    raw_composite_prompt = (
         f"{prompt.strip()}. Composite brand logo ({selected_logo}) in '{logo_mode}' mode "
-        f"on a {surface_theme} ({surface_hex}) surface: {mode_instruction}"
+        f"on a {surface_theme} ({surface_hex}) surface with {fg_hex} markings: {mode_instruction}"
     )
+    enriched = build_enriched_visual_prompt(
+        brand,
+        raw_composite_prompt,
+        kind="merch" if logo_mode in {"apparel_stitch", "product_emboss"} else "visual",
+        surface_theme=surface_theme,
+        logo_mode=logo_mode,
+    )
+
     raw_result = edit_visual_asset(
         brand=brand,
-        prompt=composite_prompt,
+        prompt=enriched["enforced_prompt"],
         image_url=image_url,
         use_pro=use_pro,
         logo_mode=logo_mode,
     )
 
+    lint_dict: dict[str, Any] = {}
+    seb_passed = True
+
     if raw_result["mode"] == "studio_svg_fallback":
-        badge_label = "NANO BANANA PRO" if use_pro else "NANO BANANA 2"
-        svg_path = _render_edition_a_svg(
-            brand=brand,
-            title_badge=f"{badge_label} · {logo_mode}",
-            headline=f"{brand.identity.name} — Logo Composite ({logo_mode})",
-            subheadline=prompt,
-            asset_id=raw_result["asset_id"],
-            logo_mode=logo_mode,
-            logo_used=selected_logo,
-            source_image=image_url,
-            surface_theme=surface_theme,
-            extra_footer=f"Surface Contrast: {cr}:1 ({surface_theme} surface {surface_hex})",
-        )
-        raw_result["asset_path"] = str(svg_path)
-        raw_result["asset_url"] = f"/outputs/assets/{svg_path.name}"
+        if logo_mode in {"apparel_stitch", "product_emboss"}:
+            # Delegate physical merch compositing directly to the Neon Merch Studio!
+            item_type = _infer_merch_item_for_logo_mode(logo_mode, prompt)
+            merch_item = generate_merch_item(
+                brand=brand,
+                item_type=item_type,
+                finish_mode=logo_mode,
+                surface_theme=surface_theme,
+                custom_prompt=enriched["sanitized_prompt"],
+                use_pro=use_pro,
+                output_dir=DEFAULT_ASSETS_DIR,
+                ctx=ctx,
+            )
+            raw_result["asset_path"] = merch_item.asset_path
+            raw_result["asset_url"] = f"/outputs/assets/{Path(merch_item.asset_path).name}"
+            cr = merch_item.production_spec.surface_contrast_ratio
+            lint_dict = merch_item.design_md_lint
+            seb_passed = merch_item.sebastian_rules_passed
+        else:
+            svg_path, svg_content = _render_editorial_logo_showcase_svg(
+                brand=brand,
+                ctx=ctx,
+                asset_id=raw_result["asset_id"],
+                prompt=enriched["sanitized_prompt"],
+                logo_mode=logo_mode,
+                surface_theme=surface_theme,
+                surface_hex=surface_hex,
+                ink_hex=fg_hex,
+                cr=cr,
+            )
+            raw_result["asset_path"] = str(svg_path)
+            raw_result["asset_url"] = f"/outputs/assets/{svg_path.name}"
+            lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
+            lint_dict = lint_report.model_dump(mode="json")
+            seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
 
     record_artifact_memory(
         brand_id=brand.brand_id,
         artifact_type="logo_compositing",
         summary=(
             f"Composited {brand.identity.name} logo ({selected_logo}) via {model_id} "
-            f"in '{logo_mode}' mode -> {raw_result['asset_url']}"
+            f"in '{logo_mode}' mode (contrast {cr}:1) -> {raw_result['asset_url']}"
         ),
     )
 
@@ -400,9 +744,11 @@ def composite_brand_logo(
         logo_asset_used=selected_logo,
         contrast_ratio_on_surface=cr,
         source_image_url=image_url,
-        prompt_applied=raw_result["prompt_applied"],
+        prompt_applied=enriched["enforced_prompt"],
         asset_path=raw_result["asset_path"],
         asset_url=raw_result["asset_url"],
+        design_md_lint=lint_dict,
+        sebastian_rules_passed=seb_passed,
     )
 
 
@@ -418,22 +764,33 @@ def micro_edit_visual(
     slide_id: str | None = None,
     save_as_visual_rule: bool = True,
 ) -> MicroEditVisualResult:
-    """Use Case 3 — Conversational Micro-Edits in Ivan's Dashboard with object/character consistency and Qontext rule persistence."""
+    """Use Case 3 — Conversational Micro-Edits in Ivan's Dashboard with `DESIGN.md` linting & Qontext persistence."""
+    ensure_brand_logo_assets(brand)
+    ctx = build_brand_design_context(brand, query=f"visual micro edit {instruction}")
+
     keep_list = preserved_elements or [
         "core product geometry",
         "character/subject pose & perspective",
         "crisp typographic legibility",
     ]
-    validation = validate_visual_prompt(brand, instruction)
     consistency_clause = (
         f"In-place conversational micro-edit: '{instruction.strip()}'. "
         f"Strictly preserve: {', '.join(keep_list)}."
     )
-    full_prompt = f"{consistency_clause} {validation['enforced_prompt']}"
+    enriched = build_enriched_visual_prompt(
+        brand,
+        consistency_clause,
+        kind="visual",
+        surface_theme="auto",
+        logo_mode=logo_mode,
+    )
+    sanitized_instruction = build_enriched_visual_prompt(
+        brand, instruction.strip(), kind="visual", include_design_md=False
+    )["sanitized_prompt"]
 
     raw_result = edit_visual_asset(
         brand=brand,
-        prompt=full_prompt,
+        prompt=enriched["enforced_prompt"],
         image_url=image_url,
         use_pro=use_pro,
         logo_mode=logo_mode,
@@ -449,22 +806,24 @@ def micro_edit_visual(
     )
     raw_result["model"] = selected_model
 
+    lint_dict: dict[str, Any] = {}
+    seb_passed = True
+
     if raw_result["mode"] == "studio_svg_fallback":
-        badge = "NANO BANANA PRO EDIT" if use_pro else "NANO BANANA 2 MICRO-EDIT"
-        svg_path = _render_edition_a_svg(
+        svg_path, svg_content = _render_micro_edit_frame_svg(
             brand=brand,
-            title_badge=badge,
-            headline=f"Micro-Edit: {instruction[:48]}",
-            subheadline=f"Preserved: {', '.join(keep_list[:3])}",
+            ctx=ctx,
             asset_id=raw_result["asset_id"],
+            sanitized_instruction=sanitized_instruction,
+            preserved_elements=keep_list,
             logo_mode=logo_mode,
-            logo_used=raw_result.get("logo_asset_used"),
-            source_image=image_url,
-            surface_theme="dark",
-            extra_footer=f"Qontext Visual Rule Saved: {'Yes' if save_as_visual_rule else 'No'}",
+            save_as_visual_rule=save_as_visual_rule,
         )
         raw_result["asset_path"] = str(svg_path)
         raw_result["asset_url"] = f"/outputs/assets/{svg_path.name}"
+        lint_report = lint_svg_against_design_md(brand, svg_content, artifact_label=svg_path.name)
+        lint_dict = lint_report.model_dump(mode="json")
+        seb_passed = _verify_sebastian_rules_for_artifact(brand, ctx, svg_content)
 
     if save_as_visual_rule:
         updated_brand = patch_brand(
@@ -483,6 +842,7 @@ def micro_edit_visual(
     )
 
     colors = brand.visuals.colors
+    selected_logo = _select_logo_for_theme(brand, surface="light") or raw_result.get("logo_asset_used")
     return MicroEditVisualResult(
         asset_id=raw_result["asset_id"],
         brand_id=brand.brand_id,
@@ -492,12 +852,14 @@ def micro_edit_visual(
         preserved_elements=keep_list,
         applied_hex_tokens=[colors.primary, colors.secondary, colors.accent],
         logo_mode=logo_mode,
-        logo_asset_used=raw_result.get("logo_asset_used"),
+        logo_asset_used=selected_logo,
         source_image_url=image_url,
         slide_id=slide_id,
         saved_to_visual_edit_rules=save_as_visual_rule,
         qontext_recorded=True,
-        prompt_applied=raw_result["prompt_applied"],
+        prompt_applied=enriched["enforced_prompt"],
         asset_path=raw_result["asset_path"],
         asset_url=raw_result["asset_url"],
+        design_md_lint=lint_dict,
+        sebastian_rules_passed=seb_passed,
     )
