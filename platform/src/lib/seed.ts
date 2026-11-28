@@ -256,28 +256,44 @@ async function seedBrandDirectory(masterFile: string): Promise<void> {
   }
   if (dsRows.length > 0) await chInsert("design_systems", dsRows);
 
-  // 3. Sources rows
+  // 3. Sources rows (+ store any bundled example PDFs directly into ClickHouse `files`)
   const docsDir = path.resolve(/*turbopackIgnore: true*/ brandRoot, "documents");
   const sourceRows: Record<string, unknown>[] = [];
+  const fileRows: Record<string, unknown>[] = [];
   for (const src of brand.onboarding.sources) {
     const safeBase = path.basename(src.name);
     const localHit = safeBase === src.name ? await findLocalDocument(docsDir, safeBase) : null;
-    const relLocal =
-      localHit && path.resolve(localHit).startsWith(docsDir + path.sep)
-        ? path.relative(seedExamplesDir(), localHit)
-        : "";
+    const validLocal = localHit && path.resolve(localHit).startsWith(docsDir + path.sep) ? path.resolve(localHit) : null;
+    const sourceKey = src.sha256 || src.name;
+    if (validLocal) {
+      const bytes = await fs.readFile(/*turbopackIgnore: true*/ validLocal).catch(() => null);
+      if (bytes) {
+        const ext = path.extname(validLocal).toLowerCase();
+        const contentType = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : "application/octet-stream";
+        fileRows.push({
+          scope: "source",
+          file_key: `${brand.brand_id}/${sourceKey}`,
+          content_type: contentType,
+          size_bytes: bytes.byteLength,
+          updated_at: nowIso,
+          updated_ms: nowMs,
+          is_deleted: 0,
+          data_base64: bytes.toString("base64"),
+        });
+      }
+    }
     const meta = await readExampleMeta(brandRoot, src.name);
     const preview = buildSourcePayload(src, brandFileObj, meta);
     sourceRows.push({
       brand_id: brand.brand_id,
-      source_key: src.sha256 || src.name,
+      source_key: sourceKey,
       name: src.name,
       kind: src.kind || "other",
       url: src.url ?? "",
       labelled_as: src.labelled_as || "other",
       pages: src.pages || 0,
       total_evidence: preview.totalEvidence,
-      local_path: relLocal,
+      local_path: "",
       updated_at: nowIso,
       updated_ms: nowMs,
       is_deleted: 0,
@@ -285,6 +301,7 @@ async function seedBrandDirectory(masterFile: string): Promise<void> {
     });
   }
   if (sourceRows.length > 0) await chInsert("sources", sourceRows);
+  if (fileRows.length > 0) await chInsert("files", fileRows);
 
   // 4. Starter artifacts (so every seeded company has interactive decks/docs immediately)
   const artifactRows = ARTIFACTS.map((a, idx) => ({
@@ -321,11 +338,6 @@ async function seedBrandDirectory(masterFile: string): Promise<void> {
 }
 
 async function discoverSeedFiles(): Promise<string[]> {
-  const cwd = process.cwd();
-  if (process.env.MASTER_BRAND_PATH) {
-    const p = path.resolve(/*turbopackIgnore: true*/ cwd, process.env.MASTER_BRAND_PATH);
-    if (await fs.stat(p).then(() => true, () => false)) return [p];
-  }
   const dir = seedExamplesDir();
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   const out: string[] = [];

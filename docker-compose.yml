@@ -44,8 +44,6 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
       SEED_EXAMPLES_DIR: /app/seed-examples
-      ONBOARDING_DATA_DIR: /data
-      GENERATED_ASSETS_DIR: /app/data/generated
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
       GEMINI_AUDIO_MODEL: ${GEMINI_AUDIO_MODEL:-}
@@ -55,8 +53,6 @@ services:
       GRADIUM_LANGUAGE: ${GRADIUM_LANGUAGE:-en}
     volumes:
       - ./onboarding/local-examples:/app/seed-examples:ro
-      - onboarding_data:/data:ro
-      - generated_assets:/app/data/generated
 
   onboarding:
     build:
@@ -78,8 +74,9 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-markedown}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
-      ONBOARDING_DATA_DIR: /data
       CHROME_PATH: /usr/bin/chromium
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-spark}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       SPARK_OLLAMA_URL: ${SPARK_OLLAMA_URL:-http://host.docker.internal:11434}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       GRADIUM_API_KEY: ${GRADIUM_API_KEY:-}
@@ -87,10 +84,6 @@ services:
       GRADIUM_LANGUAGE: ${GRADIUM_LANGUAGE:-en}
       QUESTION_BUDGET: ${QUESTION_BUDGET:-10}
       EXAMPLE_SET: ${EXAMPLE_SET:-telli}
-    volumes:
-      - onboarding_data:/data
 
 volumes:
   clickhouse_data:
-  onboarding_data:
-  generated_assets:

@@ -12,8 +12,6 @@
 //   - One extra top-level key, `onboarding`, says how sure each value is and carries what the
 //     contract has no place for (palette, sector, document plan, rejected values). Pass strict to leave it out.
 
-import fs from "node:fs/promises";
-import path from "node:path";
 import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { config } from "./config";
 import type { CssFacts, Measurement } from "./measure";
@@ -469,28 +467,14 @@ function measuredScale(loaded: Loaded[], heading: string | undefined, body: stri
   return { h1: fmt(h1), h2: fmt(h2), body: fmt(bodySize) };
 }
 
-/**
- * Keeps the team's file up to date while onboarding runs, if MASTER_BRAND_PATH is set
- * (for example ../data/master_brand.json). Off by default, so a real company's data
- * never lands in the shared repo folder by accident.
- */
-export async function writeMasterBrandFile(session: Session): Promise<string | null> {
-  if (!config.masterBrandPath || !session.company) return null;
-  const file = path.resolve(config.projectDir, config.masterBrandPath);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const payload = await buildMasterBrand(session);
-  const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(payload, null, 2) + "\n");
-  await fs.rename(tmp, file);
-
-  if (config.agentEngineUrl) {
-    fetch(`${config.agentEngineUrl}/api/brand/sync`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).catch(() => {
-      // Agentic Engine server may not be running yet; local master_brand.json is still saved.
-    });
-  }
-  return file;
+/** Optional live push to the Agentic Engine server (no local disk writes). */
+export function notifyAgentEngine(payload: Awaited<ReturnType<typeof buildMasterBrand>>): void {
+  if (!config.agentEngineUrl) return;
+  fetch(`${config.agentEngineUrl}/api/brand/sync`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    // Agentic Engine server may not be running yet; ClickHouse already has the latest brand.
+  });
 }

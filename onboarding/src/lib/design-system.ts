@@ -9,8 +9,6 @@
 //   - what the uploaded examples of this document do wrong   measured ("drift")
 // No model writes a value. A model is asked only which format an unfamiliar document type takes.
 
-import fs from "node:fs/promises";
-import path from "node:path";
 import archetypesFile from "../../data/document-archetypes.json";
 import { sameName } from "./analyze";
 import { contrast, deltaE00, isNeutral } from "./color";
@@ -453,24 +451,4 @@ export async function buildDesignSystems(session: Session) {
     }),
   };
   return { index, documents };
-}
-
-/** Writes index.json and one file per document into <designSystemsPath>/<brand_id>/. */
-export async function writeDesignSystemFiles(session: Session): Promise<string | null> {
-  if (!config.designSystemsPath || !session.company || !session.tokens.length) return null;
-  const { index, documents } = await buildDesignSystems(session);
-  const dir = path.resolve(config.projectDir, config.designSystemsPath, index.brand_id);
-  await fs.mkdir(dir, { recursive: true });
-  // drop the files of documents that have left the plan (only files this app listed before)
-  try {
-    const previous = JSON.parse(await fs.readFile(path.join(dir, "index.json"), "utf8")) as { documents?: { file?: string }[] };
-    for (const d of previous.documents ?? []) {
-      if (d.file && /^[a-z0-9-]+\.json$/.test(d.file) && !index.documents.some((x) => x.file === d.file)) await fs.rm(path.join(dir, d.file), { force: true });
-    }
-  } catch {
-    /* first run */
-  }
-  for (const [id, doc] of Object.entries(documents)) await fs.writeFile(path.join(dir, `${id}.json`), JSON.stringify(doc, null, 2) + "\n");
-  await fs.writeFile(path.join(dir, "index.json"), JSON.stringify(index, null, 2) + "\n");
-  return dir;
 }

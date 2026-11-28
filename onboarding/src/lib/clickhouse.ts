@@ -109,6 +109,17 @@ const SCHEMA_STATEMENTS = [
     payload String CODEC(ZSTD(3))
   ) ENGINE = ReplacingMergeTree(updated_ms)
   ORDER BY (session_id)`,
+  `CREATE TABLE IF NOT EXISTS ${CH_DB}.files (
+    scope LowCardinality(String),
+    file_key String,
+    content_type LowCardinality(String),
+    size_bytes UInt64,
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    is_deleted UInt8 DEFAULT 0,
+    data_base64 String CODEC(ZSTD(3))
+  ) ENGINE = ReplacingMergeTree(updated_ms)
+  ORDER BY (scope, file_key)`,
 ];
 
 export async function ensureSchema(): Promise<void> {
@@ -251,6 +262,66 @@ export async function chLoadModelCalls(sessionId: string): Promise<ModelCall[]> 
   } catch {
     return [];
   }
+}
+
+export async function chListSessionIds(): Promise<string[]> {
+  const rows = await chQuery<{ session_id: string }>(
+    `SELECT session_id FROM ${CH_DB}.onboarding_sessions FINAL ORDER BY updated_ms DESC`,
+  );
+  return rows.map((r) => r.session_id);
+}
+
+export async function chSaveFile(
+  scope: string,
+  fileKey: string,
+  data: Uint8Array | Buffer | string,
+  contentType = "application/octet-stream",
+): Promise<void> {
+  const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data);
+  const nowMs = Date.now();
+  await chInsert("files", [
+    {
+      scope,
+      file_key: fileKey,
+      content_type: contentType,
+      size_bytes: buf.byteLength,
+      updated_at: new Date(nowMs).toISOString(),
+      updated_ms: nowMs,
+      is_deleted: 0,
+      data_base64: buf.toString("base64"),
+    },
+  ]);
+}
+
+export async function chReadFile(
+  scope: string,
+  fileKey: string,
+): Promise<{ data: Buffer; contentType: string } | null> {
+  const rows = await chQuery<{ data_base64: string; content_type: string }>(
+    `SELECT data_base64, content_type FROM ${CH_DB}.files FINAL
+     WHERE scope = {scope: String} AND file_key = {fileKey: String} AND is_deleted = 0
+     LIMIT 1`,
+    { scope, fileKey },
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { data: Buffer.from(r.data_base64, "base64"), contentType: r.content_type || "application/octet-stream" };
+}
+
+export async function chDeleteFile(scope: string, fileKey: string): Promise<void> {
+  const nowMs = Date.now();
+  await chInsert("files", [
+    {
+      scope,
+      file_key: fileKey,
+      content_type: "",
+      size_bytes: 0,
+      updated_at: new Date(nowMs).toISOString(),
+      updated_ms: nowMs,
+      is_deleted: 1,
+      data_base64: "",
+    },
+  ]);
 }
 
 export async function chSyncBrandOutputs(opts: {

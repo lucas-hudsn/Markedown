@@ -130,6 +130,17 @@ const SCHEMA_STATEMENTS = [
     payload String CODEC(ZSTD(3))
   ) ENGINE = ReplacingMergeTree(updated_ms)
   ORDER BY (session_id)`,
+  `CREATE TABLE IF NOT EXISTS ${CH_DB}.files (
+    scope LowCardinality(String),
+    file_key String,
+    content_type LowCardinality(String),
+    size_bytes UInt64,
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    is_deleted UInt8 DEFAULT 0,
+    data_base64 String CODEC(ZSTD(3))
+  ) ENGINE = ReplacingMergeTree(updated_ms)
+  ORDER BY (scope, file_key)`,
 ];
 
 export async function ensureSchema(): Promise<void> {

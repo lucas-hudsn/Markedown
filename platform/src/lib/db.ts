@@ -476,3 +476,55 @@ export async function dbLogEvent(opts: {
     console.error("[clickhouse] failed to log event:", err instanceof Error ? err.message : err);
   }
 }
+
+// --------------------------------------------------------------------------- Binary Files
+
+export async function dbSaveFile(
+  scope: string,
+  fileKey: string,
+  data: Uint8Array | Buffer | string,
+  contentType = "application/octet-stream",
+): Promise<void> {
+  await ensureSeeded();
+  const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data);
+  const nowMs = Date.now();
+  await chInsert("files", [
+    {
+      scope,
+      file_key: fileKey,
+      content_type: contentType,
+      size_bytes: buf.byteLength,
+      updated_at: new Date(nowMs).toISOString(),
+      updated_ms: nowMs,
+      is_deleted: 0,
+      data_base64: buf.toString("base64"),
+    },
+  ]);
+}
+
+export async function dbReadFile(
+  scope: string,
+  fileKey: string,
+): Promise<{ data: Buffer; contentType: string } | null> {
+  await ensureSeeded();
+  const rows = await chQuery<{ data_base64: string; content_type: string }>(
+    `SELECT data_base64, content_type FROM ${CH_DB}.files FINAL
+     WHERE scope = {scope: String} AND file_key = {fileKey: String} AND is_deleted = 0
+     LIMIT 1`,
+    { scope, fileKey },
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { data: Buffer.from(r.data_base64, "base64"), contentType: r.content_type || "application/octet-stream" };
+}
+
+export async function dbHasFile(scope: string, fileKey: string): Promise<boolean> {
+  await ensureSeeded();
+  const rows = await chQuery<{ ok: number }>(
+    `SELECT 1 AS ok FROM ${CH_DB}.files FINAL
+     WHERE scope = {scope: String} AND file_key = {fileKey: String} AND is_deleted = 0
+     LIMIT 1`,
+    { scope, fileKey },
+  );
+  return rows.length > 0;
+}

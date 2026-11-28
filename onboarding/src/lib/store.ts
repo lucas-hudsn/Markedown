@@ -1,13 +1,9 @@
-// Session persistence backed by ClickHouse (with local JSON/JSONL fallback for offline tests & binary uploads).
-//   ClickHouse: onboarding_sessions, chat_messages (onboarding transcript), events (model calls)
-//   Disk:       .data/uploads/<id>/<file>            the uploaded file, its page images and its measurement
-//               .data/uploads/<id>/model-calls.jsonl local fallback log of every model call
+// Session and upload persistence backed by ClickHouse (zero local disk storage).
+//   ClickHouse: onboarding_sessions, chat_messages, events (model calls), files (uploads/thumbnails/logos/measurements)
+//   Offline unit tests set ONBOARDING_MEMORY_FALLBACK=1 to use an in-process Map with no network or disk I/O.
 
 import { randomBytes } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { chLoadModelCalls, chLoadSession, chSaveSession } from "./clickhouse";
-import { config } from "./config";
+import { chLoadModelCalls, chLoadSession, chReadFile, chSaveFile, chSaveSession } from "./clickhouse";
 import type { Measurement } from "./measure";
 import { slug } from "./taxonomy";
 import type { ModelCall, Session } from "./types";
@@ -15,23 +11,31 @@ import type { ModelCall, Session } from "./types";
 const ID = /^[a-z0-9]{8,32}$/;
 const FILE = /^[A-Za-z0-9._-]{1,120}$/;
 
+const useMemoryFallback = () => process.env.ONBOARDING_MEMORY_FALLBACK === "1";
+
+const memSessions = new Map<string, Session>();
+const memModelCalls = new Map<string, ModelCall[]>();
+const memFiles = new Map<string, Buffer>();
+
 export function newId(prefix = ""): string {
   return prefix + randomBytes(8).toString("hex");
 }
 
-function sessionPath(id: string): string {
-  if (!ID.test(id)) throw new Error("invalid session id");
-  return path.join(config.dataDir, "sessions", `${id}.json`);
-}
-
-export function uploadDir(id: string): string {
-  if (!ID.test(id)) throw new Error("invalid session id");
-  return path.join(config.dataDir, "uploads", id);
-}
-
-export function uploadPath(id: string, name: string): string {
+function fileKey(sessionId: string, name: string): string {
+  if (!ID.test(sessionId)) throw new Error("invalid session id");
   if (!FILE.test(name) || name.includes("..")) throw new Error("invalid file name");
-  return path.join(uploadDir(id), name);
+  return `${sessionId}/${name}`;
+}
+
+function contentTypeFor(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".pdf")) return "application/pdf";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  if (lower.endsWith(".json")) return "application/json";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".webp")) return "image/webp";
+  return "application/octet-stream";
 }
 
 export function createSession(): Session {
@@ -57,59 +61,63 @@ export function createSession(): Session {
 
 export async function loadSession(id: string): Promise<Session | null> {
   if (!ID.test(id)) return null;
-  const fromDb = await chLoadSession(id);
-  if (fromDb) return fromDb;
-  try {
-    return JSON.parse(await fs.readFile(sessionPath(id), "utf8")) as Session;
-  } catch {
-    return null;
+  if (useMemoryFallback()) {
+    const hit = memSessions.get(id);
+    return hit ? structuredClone(hit) : null;
   }
-}
-
-/** Keeps every model call of a session on disk as fallback in addition to ClickHouse `events`. */
-async function logModelCalls(session: Session): Promise<void> {
-  const fresh = session.model_calls.filter((c) => !c.logged);
-  if (!fresh.length) return;
-  await fs.mkdir(uploadDir(session.id), { recursive: true });
-  await fs.appendFile(path.join(uploadDir(session.id), "model-calls.jsonl"), fresh.map((c) => JSON.stringify(c)).join("\n") + "\n");
-  for (const c of fresh) c.logged = true;
+  return chLoadSession(id);
 }
 
 export async function loadModelCalls(sessionId: string): Promise<ModelCall[]> {
-  const fromDb = await chLoadModelCalls(sessionId);
-  if (fromDb.length > 0) return fromDb;
-  try {
-    const text = await fs.readFile(path.join(uploadDir(sessionId), "model-calls.jsonl"), "utf8");
-    return text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as ModelCall);
-  } catch {
-    return [];
+  if (!ID.test(sessionId)) return [];
+  if (useMemoryFallback()) {
+    return structuredClone(memModelCalls.get(sessionId) ?? []);
   }
+  return chLoadModelCalls(sessionId);
 }
 
 export async function saveSession(session: Session): Promise<void> {
   session.updated_at = new Date().toISOString();
   const brandId = session.company?.name ? slug(session.company.name) : "";
 
-  await chSaveSession(session, brandId).catch((err) => {
-    console.error("[store] ClickHouse saveSession failed:", err instanceof Error ? err.message : err);
-  });
+  if (useMemoryFallback()) {
+    const fresh = session.model_calls.filter((c) => !c.logged);
+    if (fresh.length) {
+      const list = memModelCalls.get(session.id) ?? [];
+      list.push(...fresh.map((c) => structuredClone(c)));
+      memModelCalls.set(session.id, list);
+      for (const c of fresh) c.logged = true;
+    }
+    if (session.model_calls.length > 60) session.model_calls = session.model_calls.slice(-60);
+    memSessions.set(session.id, structuredClone(session));
+    return;
+  }
 
-  await logModelCalls(session).catch((err) => console.error("[store] could not log model calls:", err instanceof Error ? err.message : err));
+  await chSaveSession(session, brandId);
+  for (const c of session.model_calls) c.logged = true;
   if (session.model_calls.length > 60) session.model_calls = session.model_calls.slice(-60);
-  const file = sessionPath(session.id);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(session, null, 2));
-  await fs.rename(tmp, file);
 }
 
 export async function saveUpload(sessionId: string, name: string, data: Uint8Array | string): Promise<void> {
-  await fs.mkdir(uploadDir(sessionId), { recursive: true });
-  await fs.writeFile(uploadPath(sessionId, name), data);
+  const key = fileKey(sessionId, name);
+  const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data);
+  if (useMemoryFallback()) {
+    memFiles.set(key, buf);
+    return;
+  }
+  await chSaveFile("upload", key, buf, contentTypeFor(name));
 }
 
 export async function readUpload(sessionId: string, name: string): Promise<Buffer> {
-  return fs.readFile(uploadPath(sessionId, name));
+  const key = fileKey(sessionId, name);
+  if (useMemoryFallback()) {
+    const hit = memFiles.get(key);
+    if (!hit) throw new Error("upload not found");
+    return hit;
+  }
+  const hit = await chReadFile("upload", key);
+  if (!hit) throw new Error("upload not found");
+  return hit.data;
 }
 
 export async function loadMeasurement(sessionId: string, fileId: string): Promise<Measurement | null> {

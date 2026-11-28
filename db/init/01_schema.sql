@@ -105,3 +105,16 @@ CREATE TABLE IF NOT EXISTS markedown.onboarding_sessions (
     payload String CODEC(ZSTD(3))
 ) ENGINE = ReplacingMergeTree(updated_ms)
 ORDER BY (session_id);
+
+-- 8. Binary files, uploads, generated assets, caches, and runtime settings
+CREATE TABLE IF NOT EXISTS markedown.files (
+    scope LowCardinality(String),
+    file_key String,
+    content_type LowCardinality(String),
+    size_bytes UInt64,
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    is_deleted UInt8 DEFAULT 0,
+    data_base64 String CODEC(ZSTD(3))
+) ENGINE = ReplacingMergeTree(updated_ms)
+ORDER BY (scope, file_key);

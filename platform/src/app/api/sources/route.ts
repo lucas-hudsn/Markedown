@@ -1,52 +1,19 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { dbGetSource } from "@/lib/db";
+import { dbGetSource, dbHasFile, dbReadFile } from "@/lib/db";
 import { findBrandRecord, loadBrandEvidenceFile } from "@/lib/load-brand";
-import { buildSourcePayload, seedExamplesDir } from "@/lib/seed";
+import { buildSourcePayload } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
-async function findLocalDocument(docsDir: string, targetName: string, depth = 0): Promise<string | null> {
-  if (depth > 3) return null;
-  const entries = await fs.readdir(docsDir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    const full = path.join(/*turbopackIgnore: true*/ docsDir, entry.name);
-    if (entry.isFile() && entry.name === targetName) return full;
-    if (entry.isDirectory()) {
-      const nested = await findLocalDocument(full, targetName, depth + 1);
-      if (nested) return nested;
-    }
+async function findBinaryKey(brandId: string, sourceKey: string, localPath: string): Promise<{ scope: string; key: string } | null> {
+  if (localPath && (await dbHasFile("upload", localPath).catch(() => false))) {
+    return { scope: "upload", key: localPath };
   }
-  return null;
-}
-
-function onboardingUploadsRoot(): string {
-  const base = process.env.ONBOARDING_DATA_DIR
-    ? path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.ONBOARDING_DATA_DIR)
-    : path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../onboarding/.data");
-  return path.join(base, "uploads");
-}
-
-async function resolveLocalBinary(localPath: string, brandDir: string, sourceName: string): Promise<string | null> {
-  // 1. Explicit relative path stored in ClickHouse `sources.local_path`
-  if (localPath) {
-    const roots = [seedExamplesDir(), onboardingUploadsRoot()];
-    for (const root of roots) {
-      const resolvedRoot = path.resolve(/*turbopackIgnore: true*/ root);
-      const candidate = path.resolve(/*turbopackIgnore: true*/ resolvedRoot, localPath);
-      if (candidate.startsWith(resolvedRoot + path.sep) && (await fs.stat(/*turbopackIgnore: true*/ candidate).then(() => true, () => false))) {
-        return candidate;
-      }
-    }
+  const seedKey = `${brandId}/${sourceKey}`;
+  if (await dbHasFile("source", seedKey).catch(() => false)) {
+    return { scope: "source", key: seedKey };
   }
-
-  // 2. Fallback: look inside seed example's `documents/` folder
-  const brandRoot = path.dirname(brandDir);
-  const docsDir = path.resolve(/*turbopackIgnore: true*/ brandRoot, "documents");
-  const safeBase = path.basename(sourceName);
-  const hit = safeBase === sourceName ? await findLocalDocument(docsDir, safeBase) : null;
-  if (hit && path.resolve(hit).startsWith(docsDir + path.sep)) return path.resolve(hit);
   return null;
 }
 
@@ -72,36 +39,28 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Source not found in brand file" }, { status: 404 });
   }
 
-  const resolvedLocal = await resolveLocalBinary(stored?.local_path ?? "", record.dir, source.name);
+  const sourceKey = stored?.source_key || source.sha256 || source.name;
+  const binaryRef = await findBinaryKey(record.brand.brand_id, sourceKey, stored?.local_path ?? "");
 
   if (rawMode) {
-    if (!resolvedLocal) {
-      return NextResponse.json({ error: "Local file not available on disk" }, { status: 404 });
+    if (!binaryRef) {
+      return NextResponse.json({ error: "Source file binary not stored in database" }, { status: 404 });
     }
-    const bytes = await fs.readFile(/*turbopackIgnore: true*/ resolvedLocal);
-    const ext = path.extname(resolvedLocal).toLowerCase();
+    const blob = await dbReadFile(binaryRef.scope, binaryRef.key).catch(() => null);
+    if (!blob) {
+      return NextResponse.json({ error: "Source file binary not found" }, { status: 404 });
+    }
     const safeBase = path.basename(source.name);
-    const contentType =
-      ext === ".pdf"
-        ? "application/pdf"
-        : ext === ".png"
-          ? "image/png"
-          : ext === ".jpg" || ext === ".jpeg"
-            ? "image/jpeg"
-            : ext === ".svg"
-              ? "image/svg+xml"
-              : "application/octet-stream";
-
-    return new Response(bytes, {
+    return new Response(new Uint8Array(blob.data), {
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": blob.contentType || "application/pdf",
         "Content-Disposition": `inline; filename="${safeBase.replace(/"/g, "")}"`,
         "Cache-Control": "private, max-age=300",
       },
     });
   }
 
-  const fileUrl = resolvedLocal
+  const fileUrl = binaryRef
     ? `/api/sources?brandId=${encodeURIComponent(record.brand.brand_id)}&sha256=${encodeURIComponent(source.sha256)}&raw=1`
     : null;
 
@@ -112,7 +71,6 @@ export async function GET(req: Request) {
     });
   }
 
-  // Fallback if ClickHouse was offline or source wasn't indexed yet
   const brandFile = await loadBrandEvidenceFile(record.brand.brand_id);
   const computed = buildSourcePayload(source, brandFile);
   return NextResponse.json({

@@ -1,20 +1,12 @@
 // Server-only: generates on-brand visuals and logos using Google's Gemini Image / Imagen models
-// and saves the generated image to platform/public/generated/<brand_id>/<filename>.
+// and stores them in ClickHouse `files` (scope: "generated", served via /generated/<brand_id>/<filename>).
 
-import fs from "node:fs/promises";
-import path from "node:path";
 import crypto from "node:crypto";
+import { dbSaveFile } from "./db";
 import { getGeminiApiKey } from "./llm";
 import type { MasterBrand } from "./types";
 
 export type AssetKind = "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
-
-export function generatedAssetsDir(): string {
-  if (process.env.GENERATED_ASSETS_DIR) {
-    return path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.GENERATED_ASSETS_DIR);
-  }
-  return path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "generated");
-}
 
 const GEMINI_IMAGE_MODELS = [
   process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-nano-banana-2.1",
@@ -227,9 +219,7 @@ export async function generateBrandAssetImage(options: {
   const ext = image.mimeType.includes("jpeg") ? "jpg" : image.mimeType.includes("webp") ? "webp" : "png";
   const safeBrand = options.brand.brand_id.replace(/[^a-z0-9_-]/gi, "") || "brand";
   const fileName = `${kind}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}.${ext}`;
-  const outDir = path.join(/*turbopackIgnore: true*/ generatedAssetsDir(), safeBrand);
-  await fs.mkdir(/*turbopackIgnore: true*/ outDir, { recursive: true });
-  await fs.writeFile(path.join(/*turbopackIgnore: true*/ outDir, fileName), image.data);
+  await dbSaveFile("generated", `${safeBrand}/${fileName}`, image.data, image.mimeType);
 
   return {
     url: `/generated/${safeBrand}/${fileName}`,

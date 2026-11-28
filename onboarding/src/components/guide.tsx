@@ -171,15 +171,17 @@ function MicIcon({ off }: { off?: boolean }) {
 export function Inspector({ session, health }: { session: Session; health: Health | null }) {
   const calls = [...session.model_calls].reverse();
   const total = calls.reduce((s, c) => s + c.ms, 0);
+  const hostSummary =
+    health?.provider === "gemini" ? "via Gemini" : `on the Spark${health ? ` (${health.spark.url})` : ""}`;
   return (
     <section className="inspector">
       <header>
         <h2>Model calls</h2>
         <span>
-          {calls.length} on the Spark{health ? ` (${health.spark.url})` : ""} · {(total / 1000).toFixed(1)} s
+          {calls.length} {hostSummary} · {(total / 1000).toFixed(1)} s
         </span>
       </header>
-      {calls.length === 0 && <p className="hint">Every call to a local model shows up here: which model, how long, the prompt and the raw answer.</p>}
+      {calls.length === 0 && <p className="hint">Every model call shows up here: which model, how long, the prompt and the raw answer.</p>}
       {calls.map((c) => (
         <Call key={c.id} c={c} />
       ))}
