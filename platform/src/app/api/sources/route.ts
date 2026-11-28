@@ -1,79 +1,20 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { dbGetSource, dbHasFile, dbReadFile } from "@/lib/db";
 import { findBrandRecord, loadBrandEvidenceFile } from "@/lib/load-brand";
+import { buildSourcePayload } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
-interface RawSourceLabel {
-  page?: number;
-  doc_type?: string;
-  confidence?: number;
-  note?: string;
-}
-
-interface RawBrandSource {
-  id?: string;
-  name?: string;
-  sha256?: string;
-  pages?: number;
-  uploaded_at?: string;
-  labels?: RawSourceLabel[];
-}
-
-interface RawEvidence {
-  source_ref?: string;
-  source_name?: string;
-  page?: number;
-  location?: string;
-  kind?: string;
-  role?: string;
-  salience?: number;
-  raw_value?: string;
-  sample?: string;
-  detail?: string;
-}
-
-interface RawDocumentPlan {
-  id?: string;
-  label?: string;
-  covered_by?: string[];
-}
-
-interface RawExampleEntry {
-  file?: string;
-  url?: string;
-  get_it_from?: string;
-}
-
-async function findLocalDocument(docsDir: string, targetName: string, depth = 0): Promise<string | null> {
-  if (depth > 3) return null;
-  const entries = await fs.readdir(docsDir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    const full = path.join(/*turbopackIgnore: true*/ docsDir, entry.name);
-    if (entry.isFile() && entry.name === targetName) return full;
-    if (entry.isDirectory()) {
-      const nested = await findLocalDocument(full, targetName, depth + 1);
-      if (nested) return nested;
-    }
+async function findBinaryKey(brandId: string, sourceKey: string, localPath: string): Promise<{ scope: string; key: string } | null> {
+  if (localPath && (await dbHasFile("upload", localPath).catch(() => false))) {
+    return { scope: "upload", key: localPath };
+  }
+  const seedKey = `${brandId}/${sourceKey}`;
+  if (await dbHasFile("source", seedKey).catch(() => false)) {
+    return { scope: "source", key: seedKey };
   }
   return null;
-}
-
-async function readExampleMeta(brandRoot: string, fileName: string): Promise<{ remoteUrl: string | null; originNote: string | null }> {
-  const file = path.join(/*turbopackIgnore: true*/ brandRoot, "example.json");
-  const raw = await fs
-    .readFile(/*turbopackIgnore: true*/ file, "utf8")
-    .then((txt) => JSON.parse(txt) as { sources?: RawExampleEntry[]; extras?: { files?: RawExampleEntry[] } })
-    .catch(() => null);
-  if (!raw) return { remoteUrl: null, originNote: null };
-
-  const entries = [...(raw.sources ?? []), ...(raw.extras?.files ?? [])];
-  const hit = entries.find((e) => e.file && path.basename(e.file) === fileName);
-  const from = hit?.get_it_from?.trim();
-  if (!from) return { remoteUrl: null, originNote: null };
-  if (/^https?:\/\/\S+$/i.test(from)) return { remoteUrl: from, originNote: null };
-  return { remoteUrl: null, originNote: from };
 }
 
 export async function GET(req: Request) {
@@ -88,127 +29,52 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: `Brand "${brandId ?? ""}" not found` }, { status: 404 });
   }
 
-  const source = record.brand.onboarding.sources.find(
-    (s) => (sha256 && s.sha256 === sha256) || (name && s.name === name),
-  );
+  const stored = await dbGetSource(record.brand.brand_id, sha256, name).catch(() => null);
+  const source =
+    stored?.preview.source ??
+    record.brand.onboarding.sources.find(
+      (s) => (sha256 && s.sha256 === sha256) || (name && s.name === name),
+    );
   if (!source) {
     return NextResponse.json({ error: "Source not found in brand file" }, { status: 404 });
   }
 
-  const brandRoot = path.dirname(record.dir);
-  const docsDir = path.resolve(/*turbopackIgnore: true*/ brandRoot, "documents");
-  const safeBase = path.basename(source.name);
-  const localHit = safeBase === source.name ? await findLocalDocument(docsDir, safeBase) : null;
-  const resolvedLocal =
-    localHit && path.resolve(localHit).startsWith(docsDir + path.sep) ? path.resolve(localHit) : null;
+  const sourceKey = stored?.source_key || source.sha256 || source.name;
+  const binaryRef = await findBinaryKey(record.brand.brand_id, sourceKey, stored?.local_path ?? "");
 
   if (rawMode) {
-    if (!resolvedLocal) {
-      return NextResponse.json({ error: "Local file not available on disk" }, { status: 404 });
+    if (!binaryRef) {
+      return NextResponse.json({ error: "Source file binary not stored in database" }, { status: 404 });
     }
-    const bytes = await fs.readFile(/*turbopackIgnore: true*/ resolvedLocal);
-    const ext = path.extname(resolvedLocal).toLowerCase();
-    const contentType =
-      ext === ".pdf"
-        ? "application/pdf"
-        : ext === ".png"
-          ? "image/png"
-          : ext === ".jpg" || ext === ".jpeg"
-            ? "image/jpeg"
-            : ext === ".svg"
-              ? "image/svg+xml"
-              : "application/octet-stream";
-
-    return new Response(bytes, {
+    const blob = await dbReadFile(binaryRef.scope, binaryRef.key).catch(() => null);
+    if (!blob) {
+      return NextResponse.json({ error: "Source file binary not found" }, { status: 404 });
+    }
+    const safeBase = path.basename(source.name);
+    return new Response(new Uint8Array(blob.data), {
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": blob.contentType || "application/pdf",
         "Content-Disposition": `inline; filename="${safeBase.replace(/"/g, "")}"`,
         "Cache-Control": "private, max-age=300",
       },
     });
   }
 
-  const [brandFile, exampleMeta] = await Promise.all([
-    loadBrandEvidenceFile(record.brand.brand_id),
-    readExampleMeta(brandRoot, source.name),
-  ]);
-
-  const rawSources = Array.isArray(brandFile?.sources) ? (brandFile.sources as RawBrandSource[]) : [];
-  const rawSource = rawSources.find((s) => s.sha256 === source.sha256 || s.name === source.name);
-
-  const rawEvidence = Array.isArray(brandFile?.evidence) ? (brandFile.evidence as RawEvidence[]) : [];
-  const matched = rawEvidence.filter(
-    (ev) => (rawSource?.id && ev.source_ref === rawSource.id) || ev.source_name === source.name,
-  );
-
-  const colorMap = new Map<string, { value: string; role: string; count: number; salience: number }>();
-  const fontMap = new Map<string, { value: string; role: string; count: number; salience: number }>();
-
-  for (const ev of matched) {
-    const val = ev.raw_value?.trim();
-    if (!val) continue;
-    const sal = typeof ev.salience === "number" ? ev.salience : 0;
-    const target = ev.kind === "color" ? colorMap : ev.kind === "font" ? fontMap : null;
-    if (!target) continue;
-    const key = ev.kind === "color" ? val.toUpperCase() : val;
-    const prev = target.get(key);
-    if (prev) {
-      prev.count += 1;
-      prev.salience += sal;
-    } else {
-      target.set(key, { value: key, role: ev.role || ev.kind || "", count: 1, salience: sal });
-    }
-  }
-
-  const colors = [...colorMap.values()].sort((a, b) => b.salience - a.salience).slice(0, 16);
-  const fonts = [...fontMap.values()].sort((a, b) => b.salience - a.salience).slice(0, 12);
-
-  const seenSamples = new Set<string>();
-  const samples = [...matched]
-    .sort((a, b) => (a.page ?? 0) - (b.page ?? 0) || (b.salience ?? 0) - (a.salience ?? 0))
-    .filter((ev) => {
-      if (!ev.sample && !ev.detail) return false;
-      const key = `${ev.page ?? 0}|${ev.kind}|${ev.raw_value}|${ev.sample ?? ""}`;
-      if (seenSamples.has(key)) return false;
-      seenSamples.add(key);
-      return true;
-    })
-    .slice(0, 24)
-    .map((ev) => ({
-      page: ev.page ?? 1,
-      location: ev.location || `p.${ev.page ?? 1}`,
-      kind: ev.kind || "other",
-      role: ev.role || "",
-      value: ev.raw_value || "",
-      sample: ev.sample || null,
-      detail: ev.detail || null,
-    }));
-
-  const rawPlan = Array.isArray(brandFile?.document_plan) ? (brandFile.document_plan as RawDocumentPlan[]) : [];
-  const coveredDocs = rawSource?.id
-    ? rawPlan.filter((d) => d.covered_by?.includes(rawSource.id!)).map((d) => d.label || d.id || "")
-    : [];
-
-  const fileUrl = resolvedLocal
+  const fileUrl = binaryRef
     ? `/api/sources?brandId=${encodeURIComponent(record.brand.brand_id)}&sha256=${encodeURIComponent(source.sha256)}&raw=1`
     : null;
 
+  if (stored) {
+    return NextResponse.json({
+      ...stored.preview,
+      fileUrl,
+    });
+  }
+
+  const brandFile = await loadBrandEvidenceFile(record.brand.brand_id);
+  const computed = buildSourcePayload(source, brandFile);
   return NextResponse.json({
-    source,
+    ...computed,
     fileUrl,
-    remoteUrl: source.url || exampleMeta.remoteUrl,
-    originNote: exampleMeta.originNote,
-    uploadedAt: rawSource?.uploaded_at ?? null,
-    labels: (rawSource?.labels ?? []).map((l) => ({
-      page: l.page ?? 1,
-      doc_type: l.doc_type ?? source.labelled_as,
-      confidence: typeof l.confidence === "number" ? l.confidence : null,
-      note: l.note ?? "",
-    })),
-    colors,
-    fonts,
-    samples,
-    coveredDocs: coveredDocs.filter(Boolean),
-    totalEvidence: matched.length,
   });
 }

@@ -164,13 +164,40 @@ Start **all three tracks** (`onboarding/` on `:3100`, `platform/` on `:3200`, an
 Then open **`http://localhost:8000`** for the unified **Markedown Command Hub** connecting:
 1. **Track 1 · Voice Onboarding** (`onboarding/` embedded live + 1-click Sync to Engine)
 2. **Track 2 · Brand Platform & Copilot** (`platform/` embedded live with route tabs)
-3. **Track 3 · Creation Studio** (LangGraph SSE Slide Decks, Business Documents, A4 Collateral, Landing Pages, Merch Lookbooks, Neon SVG Studio, Nano Banana Visuals)
+3. **Track 3 · Creation Studio** (LangGraph SSE Slide Decks, Business Documents, A4 Collateral, Landing Pages, Merch Lookbooks, Neon SVG Studio, Nano Banana Visuals, Motion Reels)
 4. **Artifacts Gallery** (live preview modal with per-slide AI regeneration & Market Appeal Critic)
 5. **Governance & Memory** (5-Pillar Brand Audit with 1-click patches, `DESIGN.md` Workbench, 4-Gate Compliance Firewall, and Qontext Memory)
 
 ---
 
-## Quickstart (Manual / Per-Track Development)
+## Quickstart — Local Docker + ClickHouse Setup
+
+Everything (brands, design systems, sources, artifacts, chatbot history, onboarding sessions, activity & LLM telemetry) runs locally with free **ClickHouse** and auto-seeds the example brands on first boot:
+
+```bash
+# Optional: copy .env.example to .env and add GEMINI_API_KEY / GRADIUM_API_KEY / TAVILY_API_KEY
+cp .env.example .env
+
+# Build & start ClickHouse, Platform Dashboard, and Onboarding Guide in one command
+docker compose up --build
+```
+
+| Service | URL | Notes |
+| :--- | :--- | :--- |
+| **Platform Dashboard** | `http://localhost:4320` | Brand kit, design systems, artifacts, assets, memory & Copilot |
+| **Onboarding Guide** | `http://localhost:4310` | Voice/file/web brand intake — syncs straight into ClickHouse |
+| **ClickHouse SQL Playground** | `http://localhost:8123/play` | User: `markedown` · Password: `markedown` · DB: `markedown` |
+
+**Local dev with hot reload (only ClickHouse in Docker):**
+```bash
+docker compose up -d clickhouse
+cd platform && npm install && npm run dev      # http://localhost:3200
+cd onboarding && npm install && npm run dev    # http://localhost:3100
+```
+
+---
+
+## Quickstart (Agentic Python Track)
 
 1. **Create virtual environment & install dependencies:**
    ```bash

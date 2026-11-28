@@ -8,15 +8,17 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
 import { brandScanSource } from "./brandImport/source";
+import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
-import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
-import { writeMasterBrandFile } from "./master-brand";
+import { assignArchetypes, buildDesignSystems } from "./design-system";
+import { buildMasterBrand, notifyAgentEngine } from "./master-brand";
+import { buildProfile } from "./profile";
 import { CUES_FOR_UNLABELLED, guideReadingReason, isHomePage, type GuideReading } from "./guide-reading";
 import { proposeGuideRules, ruleCues, segment, toCandidateRule, type GuideSentence, type QuotedVoice } from "./guide-rules";
 import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
 import { measurePdf, samePages, type Measurement } from "./measure";
 import { isOfficeFile, measureOffice } from "./office";
-import { sparkChat } from "./spark";
+import { geminiModels, getModelProvider, sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { researchCompany } from "./tavily";
@@ -41,12 +43,31 @@ function finish(session: Session, say: string[]): EngineResult {
   return { session, say: lines };
 }
 
-/** Save the session and, if MASTER_BRAND_PATH is set, the team's master_brand.json. */
+/** Save the session and sync all brand outputs to ClickHouse (zero local disk storage). */
 async function persist(session: Session) {
   if (session.plan.length) await assignArchetypes(session); // every planned document gets a format
   await saveSession(session);
-  await writeMasterBrandFile(session).catch((err) => console.error("[engine] could not write master_brand.json:", err));
-  await writeDesignSystemFiles(session).catch((err) => console.error("[engine] could not write the design system files:", err));
+  if (session.company) {
+    try {
+      const [masterBrand, designSystems] = await Promise.all([
+        buildMasterBrand(session),
+        session.plan.length ? buildDesignSystems(session) : Promise.resolve(null),
+      ]);
+      notifyAgentEngine(masterBrand);
+      const profile = buildProfile(session);
+      await chSyncBrandOutputs({
+        session,
+        masterBrand: masterBrand as unknown as Record<string, unknown>,
+        profile: profile as unknown as Record<string, unknown>,
+        designSystems: designSystems as unknown as {
+          index: Record<string, unknown>;
+          documents: Record<string, Record<string, unknown>>;
+        } | null,
+      });
+    } catch (err) {
+      console.error("[engine] could not sync brand to ClickHouse:", err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 function heard(session: Session, text: string, via: Via) {
@@ -704,8 +725,12 @@ async function labelPage(session: Session, png: Uint8Array, page: number, fileNa
     ...planned,
     { id: "other", label: "Something else" },
   ];
-  // Two vision models: if the first fails or runs away, the second one labels the page.
-  const models = [...new Set([config.spark.models.vision, config.spark.models.visionFallback].filter(Boolean))];
+  // Two local vision models: if the first fails or runs away, the second one labels the page.
+  // Gemini handles model alias fallbacks inside sparkChat.
+  const models =
+    getModelProvider() === "gemini"
+      ? [geminiModels().vision]
+      : [...new Set([config.spark.models.vision, config.spark.models.visionFallback].filter(Boolean))];
   for (const model of models) {
     try {
       const { json } = await sparkChat<{ doc_type: string; confidence: number; note: string }>({

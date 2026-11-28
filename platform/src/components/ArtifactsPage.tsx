@@ -1,22 +1,32 @@
 import { useState } from "react";
-import { ARTIFACTS, artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
+import { artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
 
 const FILTERS: ("All" | ArtifactCategory)[] = ["All", "Decks", "Documents", "Visuals"];
 
-export function ArtifactsPage({ brand, onAsk }: { brand: MasterBrand; onAsk: (q: string) => void }) {
+export function ArtifactsPage({
+  brand,
+  artifacts,
+  onAsk,
+}: {
+  brand: MasterBrand;
+  artifacts: Artifact[];
+  onAsk: (q: string) => void;
+}) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [selected, setSelected] = useState<Artifact | null>(null);
-  const list = ARTIFACTS.filter((a) => filter === "All" || artifactCategory(a) === filter);
-  const avg = Math.round(ARTIFACTS.reduce((s, a) => s + a.score, 0) / ARTIFACTS.length);
+  const list = artifacts.filter((a) => filter === "All" || (a.category ?? artifactCategory(a)) === filter);
+  const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
 
   return (
     <div className="page" data-screen-label="Artifacts">
       <section className="page-head">
         <div>
-          <div className="sync-line">{ARTIFACTS.length} artifacts · avg. critic score {avg}</div>
+          <div className="sync-line">
+            {artifacts.length} artifacts{artifacts.length ? ` · avg. critic score ${avg}` : ""}
+          </div>
           <h1>Artifacts</h1>
         </div>
         <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={() => onAsk("Start a new artifact")}>New artifact</button>

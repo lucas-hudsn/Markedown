@@ -2,15 +2,12 @@
 // analysis every other source goes through. No key, no network (tests/setup.mjs blocks fetch).
 
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { test } from "node:test";
 import { analyze } from "@/lib/analyze";
 import { recordedAnswer } from "@/lib/brandImport/firecrawlClient";
 import { brandScanSource, scanToMeasurement, type BrandScanSource } from "@/lib/brandImport/source";
-import { readCache } from "@/lib/brandImport/store";
+import { readCache, readCachedScreenshot } from "@/lib/brandImport/store";
 import type { RawBranding } from "@/lib/brandImport/types";
-import { config } from "@/lib/config";
 import type { SourceFile } from "@/lib/types";
 
 const asFile = (s: BrandScanSource, id = "f_scan"): SourceFile => ({
@@ -189,7 +186,7 @@ test("real mode: one call per domain, the answer and its screenshot are kept for
   assert.deepEqual(calls, ["https://api.firecrawl.dev/v2/scrape", "https://storage.example/shot.png?Signature=abc"]);
   assert.deepEqual([...first.pngs[0]], [...PNG]); // the thumbnail in the list of sources
   assert.equal(first.measurement.runs[0].sample, "Scan me");
-  await fs.access(path.join(config.dataDir, "brand-import", "cache", "scanned-brand.example.png"));
+  assert.ok(await readCachedScreenshot("scanned-brand.example"));
 
   // the next onboarding for the same company: no call at all, same source (same hash, so it is not listed twice)
   const again = await brandScanSource("scanned-brand.example", live);

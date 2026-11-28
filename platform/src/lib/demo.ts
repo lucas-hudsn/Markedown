@@ -11,6 +11,7 @@ export interface Artifact {
   id: string;
   name: string;
   type: string;
+  category?: ArtifactCategory;
   designSystemId?: string;
   score: number;
   updated: string;
@@ -21,6 +22,14 @@ export interface Artifact {
     colors?: string[];
     fonts?: string[];
   };
+  /** Optional rendered HTML or slide HTML array persisted directly in ClickHouse. */
+  html?: string;
+  slides?: string[];
+  /** Optional generated visual asset metadata persisted directly in ClickHouse. */
+  imageUrl?: string;
+  prompt?: string;
+  model?: string;
+  createdAt?: string;
 }
 
 export const ARTIFACTS: Artifact[] = [

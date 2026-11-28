@@ -112,7 +112,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">Generate with Google Image AI</div>
-          <span className="tag tag-neutral">Nano Banana · Gemini Image</span>
+          <span className="tag tag-neutral">Nano Banana Pro · Gemini 3 Pro Image</span>
         </div>
 
         <div className="chips" style={{ gap: 6 }}>

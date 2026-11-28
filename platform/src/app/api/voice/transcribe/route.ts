@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 const TRANSCRIBE_MODELS = [
   process.env.GEMINI_AUDIO_MODEL?.trim() || "gemini-4-hydrogen",
   "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
   "gemini-4-neon",
 ].filter((m, i, a) => a.indexOf(m) === i);
 
@@ -28,10 +27,13 @@ export async function POST(req: Request) {
 
   let lastError = "Transcription failed";
   for (const model of TRANSCRIBE_MODELS) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       body: JSON.stringify({
         contents: [
           {

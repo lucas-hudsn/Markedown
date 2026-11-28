@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { publishPending, type Pending } from "@/lib/brand";
+import { dbListActivity, dbListArtifacts } from "@/lib/db";
 import { findBrandRecord, loadDesignSystemFile, saveBrand } from "@/lib/load-brand";
 import type { MasterBrand } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/brand?brandId=telli — returns the active master_brand.json + design-systems index. */
+/** GET /api/brand?brandId=telli — returns active brand, design-systems index, artifacts, and activity from ClickHouse. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const brandId = url.searchParams.get("brandId");
@@ -13,19 +14,28 @@ export async function GET(req: Request) {
   if (!record) {
     return NextResponse.json({ error: "Brand not found" }, { status: 404 });
   }
-  const designSystems = await loadDesignSystemFile(record.brand.brand_id);
+  const id = record.brand.brand_id;
+  const [designSystems, artifacts, activity] = await Promise.all([
+    loadDesignSystemFile(id).catch(() => null),
+    dbListArtifacts(id).catch(() => []),
+    dbListActivity(id, 40).catch(() => []),
+  ]);
   return NextResponse.json({
     brand: record.brand,
     designSystems,
+    artifacts,
+    activity,
   });
 }
 
-/** PATCH /api/brand — applies pending drafts (or a full MasterBrand) and writes master_brand.json to disk. */
+/** PATCH /api/brand — applies pending drafts (or a full MasterBrand) and persists to ClickHouse. */
 export async function PATCH(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     brandId?: string;
     pending?: Pending;
     brand?: MasterBrand;
+    actor?: string;
+    summary?: string;
   } | null;
 
   if (!body) {
@@ -34,8 +44,12 @@ export async function PATCH(req: Request) {
 
   try {
     if (body.brand && body.brand.brand_id) {
-      const saved = await saveBrand(body.brand);
-      return NextResponse.json({ status: "saved", brand: saved.brand });
+      const saved = await saveBrand(body.brand, {
+        actor: body.actor ?? "You",
+        summary: body.summary,
+      });
+      const activity = await dbListActivity(saved.brand.brand_id, 40).catch(() => []);
+      return NextResponse.json({ status: "saved", brand: saved.brand, activity });
     }
 
     const record = await findBrandRecord(body.brandId);
@@ -44,14 +58,24 @@ export async function PATCH(req: Request) {
     }
 
     const pending = body.pending ?? {};
-    const count = Object.keys(pending).length;
-    if (count === 0) {
+    const entries = Object.entries(pending);
+    if (entries.length === 0) {
       return NextResponse.json({ status: "noop", brand: record.brand });
     }
 
     const next = publishPending(record.brand, pending);
-    const saved = await saveBrand(next);
-    return NextResponse.json({ status: "published", count, brand: saved.brand });
+    const summary =
+      body.summary ??
+      (entries.length === 1
+        ? `saved ${entries[0][1].label.toLowerCase()} (v${next.onboarding.rule_set_version}).`
+        : `saved ${entries.length} changes (v${next.onboarding.rule_set_version}).`);
+    const saved = await saveBrand(next, {
+      actor: body.actor ?? "You",
+      summary,
+      patch: pending,
+    });
+    const activity = await dbListActivity(saved.brand.brand_id, 40).catch(() => []);
+    return NextResponse.json({ status: "published", count: entries.length, brand: saved.brand, activity });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to save brand" },

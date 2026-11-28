@@ -242,7 +242,9 @@ export type Session = {
 export type EngineResult = { session: Session; say: string[] };
 
 export type Health = {
+  provider: "spark" | "gemini";
   spark: { url: string; reachable: boolean; version?: string; models: Record<string, { name: string; present: boolean }>; error?: string };
+  gemini: { configured: boolean; reachable: boolean; models: Record<string, { name: string; present: boolean }>; error?: string };
   gradium: { configured: boolean; voice_id: string; language: string };
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
@@ -251,6 +253,7 @@ export type Health = {
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
   examples: ExampleInfo[]; // every set in local-examples/, for the one-click buttons
+  clickhouse?: { url: string; reachable: boolean; database: string };
 };
 
 /** An example set as the page sees it: what its manifest lists and which of its files are on this laptop. */

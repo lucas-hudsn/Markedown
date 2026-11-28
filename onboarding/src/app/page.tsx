@@ -23,6 +23,7 @@ export default function Page() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [switchingProvider, setSwitchingProvider] = useState(false);
   const engine = useMemo(() => new VoiceEngine(), []);
   const [voice, setVoice] = useState<VoiceState>(engine.state);
   const sessionRef = useRef<Session | null>(null);
@@ -126,17 +127,41 @@ export default function Page() {
     setError(null);
   };
 
+  const changeProvider = async (provider: "spark" | "gemini") => {
+    if (switchingProvider || health?.provider === provider) return;
+    setSwitchingProvider(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/health", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      setHealth(data as Health);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSwitchingProvider(false);
+    }
+  };
+
+  const activeModels = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+  const providerPlace = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
+
   const sayToGuide = useCallback(
     (text: string, via: "voice" | "text") => {
       const s = sessionRef.current;
       if (!s || !text.trim()) return;
-      const m = health?.spark.models;
+      const m = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+      const where = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
       const label =
         s.step === "company"
-          ? `Looking up your company · Tavily, then ${m?.reason.name ?? "the model"} on the Spark`
+          ? `Looking up your company · Tavily, then ${m?.reason.name ?? "the model"} ${where}`
           : /\b(example|sample|demo)\b/i.test(text) && (s.step === "upload" || s.step === "done")
-            ? `Measuring the example · MuPDF, then ${m?.vision.name ?? "the vision model"} on the Spark`
-            : `Understanding your answer · ${m?.fast.name ?? "the model"} on the Spark`;
+            ? `Measuring the example · MuPDF, then ${m?.vision.name ?? "the vision model"} ${where}`
+            : `Understanding your answer · ${m?.fast.name ?? "the model"} ${where}`;
       void run(label, post("/api/agent", { sessionId: s.id, text, via }));
     },
     [health, run],
@@ -149,7 +174,7 @@ export default function Page() {
     company: (name: string, website?: string, description?: string) =>
       session &&
       run(
-        `Looking up ${name} · Tavily, then ${health?.spark.models.reason.name ?? "the model"} on the Spark`,
+        `Looking up ${name} · Tavily, then ${activeModels?.reason.name ?? "the model"} ${providerPlace}`,
         post("/api/company", { sessionId: session.id, name, website, description }),
       ),
     togglePlan: (id: string, selected: boolean) => {
@@ -167,7 +192,7 @@ export default function Page() {
         form.set("sessionId", session.id);
         form.set("file", file);
         const nth = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
-        await run(`Measuring ${file.name}${nth} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
+        await run(`Measuring ${file.name}${nth} · MuPDF, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`, () =>
           fetch("/api/upload", { method: "POST", body: form }),
         );
       }
@@ -175,17 +200,17 @@ export default function Page() {
     url: (url: string) =>
       session &&
       run(
-        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
         post("/api/upload", { sessionId: session.id, url }),
       ),
     urls: (urls: string[]) =>
-      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model on the Spark`, post("/api/upload", { sessionId: session.id, urls })),
+      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model ${providerPlace}`, post("/api/upload", { sessionId: session.id, urls })),
     example: () =>
       session &&
       run(
         health?.example && health.example.name !== "specimen"
-          ? `Reading the ${health.example.name} sources · headless Chrome and MuPDF, then ${health.spark.models.vision.name} on the Spark`
-          : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+          ? `Reading the ${health.example.name} sources · headless Chrome and MuPDF, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`
+          : `Measuring the example · MuPDF, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
         post("/api/upload", { sessionId: session.id, example: true }),
       ),
     // One click for a whole set of documents on this laptop. The server reads them from local-examples/, one
@@ -195,10 +220,10 @@ export default function Page() {
       if (!session || !set) return;
       const have = new Set(session.files.map((f) => f.name));
       const todo = set.files.filter((f) => f.present && !have.has(f.name));
-      const vision = health?.spark.models.vision.name ?? "the vision model";
+      const vision = activeModels?.vision.name ?? "the vision model";
       for (const [i, file] of todo.entries()) {
         const ok = await run(
-          `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} on the Spark`,
+          `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} ${providerPlace}`,
           post("/api/upload", { sessionId: session.id, example: id, file: file.path, more: true }),
         );
         if (!ok) return;
@@ -211,7 +236,7 @@ export default function Page() {
         session &&
         set &&
         run(
-          `Reading ${set.urls.length} ${set.name} ${set.urls.length === 1 ? "page" : "pages"} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+          `Reading ${set.urls.length} ${set.name} ${set.urls.length === 1 ? "page" : "pages"} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
           post("/api/upload", { sessionId: session.id, example: id, only: "web" }),
         )
       );
@@ -236,7 +261,7 @@ export default function Page() {
           <span className="tag">Onboarding · draft</span>
         </div>
         <div className="chips">
-          <StatusChips health={health} voice={voice} />
+          <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
           {session && (
             <button className="link" onClick={restart}>
               Start over
@@ -246,7 +271,16 @@ export default function Page() {
       </header>
 
       {!session ? (
-        <Welcome health={health} voiceOn={voiceOn} setVoiceOn={changeVoice} onStart={begin} busy={!!busy} error={error} />
+        <Welcome
+          health={health}
+          voiceOn={voiceOn}
+          setVoiceOn={changeVoice}
+          onStart={begin}
+          busy={!!busy}
+          error={error}
+          switching={switchingProvider}
+          onProvider={changeProvider}
+        />
       ) : (
         <div className="grid">
           <main className="stage">
@@ -306,22 +340,81 @@ export default function Page() {
   );
 }
 
-function StatusChips({ health, voice }: { health: Health | null; voice: VoiceState }) {
+function ProviderToggle({
+  provider,
+  disabled,
+  onChange,
+}: {
+  provider: "spark" | "gemini";
+  disabled: boolean;
+  onChange: (p: "spark" | "gemini") => void;
+}) {
+  return (
+    <div className="provider-toggle" role="radiogroup" aria-label="Model provider">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={provider === "spark"}
+        disabled={disabled}
+        onClick={() => onChange("spark")}
+      >
+        Local (Spark)
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={provider === "gemini"}
+        disabled={disabled}
+        onClick={() => onChange("gemini")}
+      >
+        Gemini
+      </button>
+    </div>
+  );
+}
+
+function StatusChips({
+  health,
+  voice,
+  switching,
+  onProvider,
+}: {
+  health: Health | null;
+  voice: VoiceState;
+  switching: boolean;
+  onProvider: (p: "spark" | "gemini") => void;
+}) {
   if (!health) return <span className="chip">Checking setup …</span>;
+  const isGemini = health.provider === "gemini";
   const missing = Object.values(health.spark.models).filter((m) => !m.present);
   const sparkOk = health.spark.reachable && !missing.length;
+  const geminiOk = health.gemini.configured && health.gemini.reachable;
+  const modelOk = isGemini ? geminiOk : sparkOk;
+  const modelTitle = isGemini
+    ? health.gemini.reachable
+      ? Object.entries(health.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join("\n")
+      : health.gemini.error
+    : health.spark.reachable
+      ? Object.entries(health.spark.models).map(([role, m]) => `${role}: ${m.name}${m.present ? "" : " (missing)"}`).join("\n")
+      : health.spark.error;
+  const modelLabel = isGemini
+    ? geminiOk
+      ? `Models · Gemini`
+      : health.gemini.configured
+        ? "Gemini unreachable"
+        : "Gemini · no API key"
+    : health.spark.reachable
+      ? missing.length
+        ? `Spark · ${missing.length} model missing`
+        : "Models · on the Spark"
+      : "Spark unreachable";
+
   return (
     <>
-      <span
-        className={`chip ${sparkOk ? "ok" : "bad"}`}
-        title={
-          health.spark.reachable
-            ? Object.entries(health.spark.models).map(([role, m]) => `${role}: ${m.name}${m.present ? "" : " (missing)"}`).join("\n")
-            : health.spark.error
-        }
-      >
+      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
+      <span className={`chip ${modelOk ? "ok" : "bad"}`} title={modelTitle}>
         <i />
-        {health.spark.reachable ? (missing.length ? `Spark · ${missing.length} model missing` : "Models · on the Spark") : "Spark unreachable"}
+        {modelLabel}
       </span>
       <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
@@ -351,8 +444,19 @@ function StatusChips({ health, voice }: { health: Health | null; voice: VoiceSta
   );
 }
 
-function Welcome(props: { health: Health | null; voiceOn: boolean; setVoiceOn: (v: boolean) => void; onStart: () => void; busy: boolean; error: string | null }) {
+function Welcome(props: {
+  health: Health | null;
+  voiceOn: boolean;
+  setVoiceOn: (v: boolean) => void;
+  onStart: () => void;
+  busy: boolean;
+  error: string | null;
+  switching: boolean;
+  onProvider: (p: "spark" | "gemini") => void;
+}) {
   const h = props.health;
+  const isGemini = h?.provider === "gemini";
+  const modelReady = h ? (isGemini ? h.gemini.configured && h.gemini.reachable : h.spark.reachable) : false;
   return (
     <section className="welcome">
       <p className="eyebrow">Brand onboarding</p>
@@ -377,16 +481,29 @@ function Welcome(props: { health: Health | null; voiceOn: boolean; setVoiceOn: (
       {props.error && <div className="alert">{props.error}</div>}
       {h && (
         <ul className="setup">
-          <li className={h.spark.reachable ? "ok" : "bad"}>
-            <b>Local models</b>
-            {h.spark.reachable ? (
-              <span>
-                Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
-                {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
-              </span>
-            ) : (
-              <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local.</span>
-            )}
+          <li className={modelReady ? "ok" : "bad"}>
+            <b>Models</b>
+            <div className="setup-models">
+              <ProviderToggle provider={h.provider} disabled={props.switching} onChange={props.onProvider} />
+              {isGemini ? (
+                h.gemini.configured && h.gemini.reachable ? (
+                  <span>
+                    Google Gemini API ({Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}).
+                  </span>
+                ) : (
+                  <span>
+                    {h.gemini.error || "Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or .env) and restart.
+                  </span>
+                )
+              ) : h.spark.reachable ? (
+                <span>
+                  Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
+                  {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
+                </span>
+              ) : (
+                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local, or switch to Gemini.</span>
+              )}
+            </div>
           </li>
           <li className={h.gradium.configured ? "ok" : "warn"}>
             <b>Voice</b>

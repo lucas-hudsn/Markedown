@@ -1,23 +1,26 @@
 import { brandImportEnabled, firecrawlApiKey, firecrawlMock } from "@/lib/brandImport/config";
-import { config } from "@/lib/config";
+import { chPing } from "@/lib/clickhouse";
+import { config, type ModelProvider } from "@/lib/config";
 import { listExampleSets, loadExampleSet } from "@/lib/engine";
-import { json } from "@/lib/http";
-import { sparkHealth } from "@/lib/spark";
+import { bad, json } from "@/lib/http";
+import { geminiHealth, loadModelProvider, setModelProvider, sparkHealth } from "@/lib/spark";
 import type { Health } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const spark = await sparkHealth();
+async function buildHealth(): Promise<Health> {
+  const [provider, spark, gemini, chReachable] = await Promise.all([loadModelProvider(), sparkHealth(), geminiHealth(), chPing()]);
   const models: Health["spark"]["models"] = {};
   for (const [role, name] of Object.entries(config.spark.models)) models[role] = { name, present: spark.models.includes(name) };
   const set = await loadExampleSet();
-  const health: Health = {
+  return {
+    provider,
     spark: { url: config.spark.baseUrl.replace(/^https?:\/\//, ""), reachable: spark.reachable, version: spark.version, models, error: spark.error },
+    gemini,
     gradium: { configured: !!config.gradium.apiKey, voice_id: config.gradium.voiceId, language: config.gradium.language },
     tavily: { mode: config.tavily.apiKey ? "key" : "keyless" },
-    master_brand_path: config.masterBrandPath || null,
-    design_systems_path: config.designSystemsPath || null,
+    master_brand_path: null,
+    design_systems_path: null,
     brand_import: { enabled: brandImportEnabled(), mode: firecrawlMock() ? "mock" : "live", key: !!firecrawlApiKey() },
     example: set
       ? {
@@ -28,6 +31,20 @@ export async function GET() {
         }
       : { name: "specimen", company: null, web: 0, pdf: 1 },
     examples: await listExampleSets(),
+    clickhouse: { url: config.clickhouse.url, reachable: chReachable, database: config.clickhouse.database },
   };
-  return json(health);
+}
+
+export async function GET() {
+  return json(await buildHealth());
+}
+
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => null)) as { provider?: string } | null;
+  const provider = body?.provider;
+  if (provider !== "spark" && provider !== "gemini") {
+    return bad('provider must be "spark" or "gemini"', 400);
+  }
+  await setModelProvider(provider as ModelProvider);
+  return json(await buildHealth());
 }
