@@ -26,13 +26,13 @@ export interface GeminiGenerateResult {
   parts: GeminiPart[];
 }
 
-// Cheapest Gemini 4 tier first, with graceful fallback if a model alias is unavailable on the API key.
-export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-4-neon";
+// Cheapest & fastest Gemini 4 tier first, with graceful fallback if a model alias is unavailable on the API key.
+export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-4-hydrogen";
 
 const MODEL_FALLBACKS = [
   DEFAULT_GEMINI_MODEL,
-  "gemini-4-argon",
   "gemini-2.5-flash-lite",
+  "gemini-4-neon",
   "gemini-2.5-flash",
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
@@ -57,6 +57,7 @@ export async function generateWithTools(options: {
   contents: GeminiContent[];
   tools: GeminiFunctionDeclaration[];
   temperature?: number;
+  fast?: boolean;
 }): Promise<GeminiGenerateResult> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
@@ -67,15 +68,20 @@ export async function generateWithTools(options: {
 
   for (const model of MODEL_FALLBACKS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const generationConfig: Record<string, unknown> = {
+      temperature: options.temperature ?? 0.3,
+    };
+    // Disable thinking tokens in fast/voice mode on flash models for lowest latency
+    if (options.fast && /flash|hydrogen/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
     const body = {
       systemInstruction: {
         parts: [{ text: options.systemInstruction }],
       },
       contents: options.contents,
       tools: options.tools.length > 0 ? [{ functionDeclarations: options.tools }] : undefined,
-      generationConfig: {
-        temperature: options.temperature ?? 0.3,
-      },
+      generationConfig,
     };
 
     const res = await fetch(url, {

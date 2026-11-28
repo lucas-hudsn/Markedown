@@ -356,6 +356,20 @@ textarea.input { min-height: 110px; resize: vertical; border-radius: var(--radiu
   animation: spin .75s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.bubble-partial { opacity: .65; font-style: italic; }
+.voice-msg { font-size: 11.5px; color: var(--color-neutral-700); padding: 0 6px; }
+.voice-msg-err { color: var(--color-accent-800); font-weight: 600; }
+.mic-btn {
+  width: 34px; height: 34px; border-radius: 999px; flex: none;
+  display: grid; place-items: center; color: var(--color-neutral-700);
+  background: var(--color-neutral-200); transition: background .15s, color .15s, box-shadow .1s;
+}
+.mic-btn:hover { background: var(--color-neutral-300); color: var(--color-text); }
+.mic-btn[data-active="true"] { background: var(--color-accent); color: var(--color-neutral-100); }
+.mic-btn[data-listening="true"] {
+  box-shadow: 0 0 0 calc(3px + var(--level, 0) * 7px) color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+.mic-btn[data-speaking="true"] { background: var(--color-accent-2-600); color: var(--color-neutral-100); }
 .suggest { font-size: 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-divider); }
 .suggest:hover { background: var(--color-neutral-200); }
 .composer { display: flex; gap: 6px; align-items: center; border: 1px solid var(--color-divider); border-radius: 999px; padding: 4px 4px 4px 6px; }

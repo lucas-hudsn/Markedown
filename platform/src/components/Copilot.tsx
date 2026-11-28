@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
+import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
 
@@ -8,6 +9,16 @@ const SUGGESTIONS: Partial<Record<Page, string[]>> = {
   "Brand kit": ["What’s missing from our brand file?", "Draft a tone of voice and target audience", "Is our accent color accessible?"],
   Memory: ["What’s missing from our brand file?", "Add a rule to cap bullets at 4 per slide", "Show our presentation design system"],
 };
+
+function MicIcon({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
 
 function ActivityDropdown({
   tools,
@@ -85,29 +96,69 @@ interface Props {
   onDraft: (v: string) => void;
   onAsk: (q: string) => void;
   onClear: () => void;
+  voice: VoiceState;
+  voiceOn: boolean;
+  onToggleVoice: () => void;
+  onMic: () => void;
   onCollapse: () => void;
   overlay: boolean;
 }
 
-export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggleScope, draft, onDraft, onAsk, onClear, onCollapse, overlay }: Props) {
+export function Copilot({
+  page,
+  messages,
+  thinking,
+  modelLabel,
+  scopes,
+  onToggleScope,
+  draft,
+  onDraft,
+  onAsk,
+  onClear,
+  voice,
+  voiceOn,
+  onToggleVoice,
+  onMic,
+  onCollapse,
+  overlay,
+}: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const busy = thinking !== null;
+  const hasVoice = voice.mode !== "text";
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [messages, thinking]);
+  }, [messages, thinking, voice.partial]);
 
   const keys = Object.keys(scopes);
   const on = keys.filter((k) => scopes[k]).length;
+
+  const voiceStatus = voice.speaking
+    ? "Speaking — click mic to interrupt"
+    : voice.listening
+      ? "Listening… just talk"
+      : voice.micOn
+        ? "Mic ready"
+        : null;
 
   return (
     <aside className="side" data-overlay={overlay} data-screen-label="Copilot">
       <div className="side-head" style={{ alignItems: "center", padding: "14px 16px" }}>
         <div className="logo-mark logo-mark-dark">m</div>
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
-          <div className="muted" style={{ fontSize: 11 }}>Brand Advisor · {modelLabel}</div>
+          <div className="muted" style={{ fontSize: 11 }}>
+            {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
+          </div>
         </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title={voiceOn ? "Turn voice off" : "Turn voice on"}
+          onClick={onToggleVoice}
+        >
+          {voiceOn ? "Voice on" : "Voice off"}
+        </button>
         {messages.length > 1 && (
           <button className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
         )}
@@ -132,6 +183,11 @@ export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggle
             {m.from === "agent" && <ActivityDropdown tools={m.tools} refs={m.refs} />}
           </div>
         ))}
+        {voice.partial && (
+          <div className="msg" data-from="user">
+            <div className="bubble bubble-partial">{voice.partial} …</div>
+          </div>
+        )}
         {thinking && (
           <div className="msg" data-from="agent">
             <ActivityDropdown
@@ -154,14 +210,39 @@ export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggle
 
       <form
         className="side-foot"
-        style={{ display: "block" }}
+        style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}
         onSubmit={(ev) => {
           ev.preventDefault();
           onAsk(draft);
         }}
       >
+        {voice.error && <div className="voice-msg voice-msg-err">{voice.error}</div>}
+        {voiceStatus && !voice.error && <div className="voice-msg">{voiceStatus}</div>}
         <div className="composer">
-          <input className="input" value={draft} disabled={busy} onChange={(ev) => onDraft(ev.target.value)} placeholder="Ask about your brand, files, or request edits…" aria-label="Message Copilot" />
+          {hasVoice && (
+            <button
+              type="button"
+              className="plain mic-btn"
+              data-active={voice.micOn}
+              data-speaking={voice.speaking}
+              data-listening={voice.listening}
+              style={{ ["--level" as string]: voice.level }}
+              aria-pressed={voice.micOn}
+              aria-label={voice.speaking ? "Interrupt Copilot" : voice.micOn ? "Mute microphone" : "Start voice"}
+              title={voice.speaking ? "Interrupt Copilot" : voice.micOn ? "Mute microphone" : "Talk to Copilot"}
+              onClick={onMic}
+            >
+              <MicIcon off={!voice.micOn && !voice.speaking} />
+            </button>
+          )}
+          <input
+            className="input"
+            value={draft}
+            disabled={busy}
+            onChange={(ev) => onDraft(ev.target.value)}
+            placeholder={voice.listening ? "Listening… or type here" : "Ask about your brand, files, or request edits…"}
+            aria-label="Message Copilot"
+          />
           <button type="submit" className="btn btn-dark" disabled={busy || !draft.trim()}>Send</button>
         </div>
       </form>

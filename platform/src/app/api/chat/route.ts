@@ -27,9 +27,10 @@ interface ChatRequestBody {
   pending?: Pending;
   page?: PageName;
   scopes?: Record<string, boolean>;
+  via?: "text" | "voice";
 }
 
-function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<string, boolean>): string {
+function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<string, boolean>, isVoice: boolean): string {
   const view = applyPending(ctx.brand, ctx.pending);
   const health = fileHealth(ctx.brand, ctx.pending);
   const enabledScopes = Object.entries(scopes)
@@ -41,7 +42,9 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
     `Active dashboard page: ${page}. Enabled context scopes: ${enabledScopes.join(", ") || "all"}.`,
     "",
     "Rules:",
-    "- Be concise, grounded in the actual JSON data, and direct.",
+    isVoice
+      ? "- The user spoke via voice: reply in 1-2 short, natural spoken sentences (no markdown tables or long lists) so your answer is fast and easy to listen to."
+      : "- Be concise, grounded in the actual JSON data, and direct.",
     "- When the user asks to edit a brand field (color, font, tagline, mission, vision, audience, tone_of_voice, keywords, rules, avoid list), call `stage_brand_edit` or `manage_brand_rule` so changes appear as live drafts in the Review & publish bar.",
     "- NEVER call `publish_pending_edits` unless the user explicitly asks to publish or save changes to disk.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
@@ -103,6 +106,8 @@ export async function POST(req: Request) {
       let usedModel = "";
       let finalText = "";
 
+      const isVoice = body.via === "voice";
+
       try {
         emit({ type: "status", text: "Reading brand context…" });
 
@@ -110,9 +115,10 @@ export async function POST(req: Request) {
           if (step > 0) emit({ type: "status", text: "Synthesizing answer…" });
 
           const result = await generateWithTools({
-            systemInstruction: buildSystemInstruction(ctx, body.page ?? "Overview", body.scopes ?? {}),
+            systemInstruction: buildSystemInstruction(ctx, body.page ?? "Overview", body.scopes ?? {}, isVoice),
             contents,
             tools: BRAND_TOOL_DECLARATIONS,
+            fast: isVoice,
           });
 
           usedModel = result.model;

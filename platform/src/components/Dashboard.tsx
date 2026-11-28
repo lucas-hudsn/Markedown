@@ -7,6 +7,7 @@ import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, t
 import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
+import { VoiceEngine, type VoiceState } from "@/lib/voice";
 import { Copilot } from "./Copilot";
 import { JsonDialog, ReviewDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
@@ -181,11 +182,57 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [generated, setGenerated] = useState<GeneratedVisual[]>([]);
   const [fileRuleCount] = useState(brand.learned_preferences.presentation_rules.length);
 
+  const voiceRef = useRef<VoiceEngine | null>(null);
+  const [voice, setVoice] = useState<VoiceState>({
+    mode: "text",
+    speaking: false,
+    micOn: false,
+    listening: false,
+    partial: "",
+    level: 0,
+    error: null,
+  });
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceCfg, setVoiceCfg] = useState({ gradium: false, voiceId: "Bla6SbVMczYnOhfK", language: "en" });
+
   const chatStorageKey = `markedown:chat:${brand.brand_id}`;
 
   useEffect(() => {
     if (window.innerWidth < 1100) setChatOpen(false);
   }, []);
+
+  useEffect(() => {
+    const engine = new VoiceEngine();
+    voiceRef.current = engine;
+    const unsub = engine.subscribe(setVoice);
+    fetch("/api/voice/token?check=1", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { gradium?: boolean; voice_id?: string; language?: string }) => {
+        setVoiceCfg({
+          gradium: Boolean(d.gradium),
+          voiceId: d.voice_id || "Bla6SbVMczYnOhfK",
+          language: d.language || "en",
+        });
+      })
+      .catch(() => {});
+    return () => {
+      unsub();
+      engine.stopSpeaking();
+      engine.stopMic();
+    };
+  }, []);
+
+  useEffect(() => {
+    voiceRef.current?.configure({ ...voiceCfg, enabled: voiceOn });
+    if (!voiceOn) {
+      voiceRef.current?.stopSpeaking();
+      voiceRef.current?.stopMic();
+    }
+  }, [voiceCfg, voiceOn]);
+
+  useEffect(() => {
+    voiceRef.current?.setMuted(thinking !== null);
+  }, [thinking]);
 
   useEffect(() => {
     try {
@@ -316,9 +363,10 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   );
 
   const ask = useCallback(
-    async (q: string) => {
+    async (q: string, via: "text" | "voice" = "text") => {
       const trimmed = q.trim();
       if (!trimmed || latest.current.thinking) return;
+      voiceRef.current?.stopSpeaking();
       setChatOpen(true);
       setEditing(null);
       setDraft("");
@@ -338,6 +386,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             pending: latest.current.pending,
             page: latest.current.page,
             scopes: latest.current.scopes,
+            via,
           }),
         });
 
@@ -374,6 +423,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               ...m,
               { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools },
             ]);
+            if (via === "voice" && voiceRef.current && voiceRef.current.state.mode !== "text") {
+              void voiceRef.current.speak([ev.text]);
+            }
           } else if (ev.type === "error") {
             setMessages((m) => [...m, { from: "agent", text: `Error: ${ev.error}` }]);
           }
@@ -404,6 +456,25 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     },
     [applyClientActions],
   );
+
+  useEffect(() => {
+    if (!voiceRef.current) return;
+    voiceRef.current.onUtterance = (text) => {
+      void ask(text, "voice");
+    };
+  }, [ask]);
+
+  const toggleMic = async () => {
+    const engine = voiceRef.current;
+    if (!engine) return;
+    await engine.unlock();
+    if (engine.state.speaking) {
+      engine.stopSpeaking();
+      if (!engine.state.micOn) await engine.toggleMic();
+      return;
+    }
+    await engine.toggleMic();
+  };
 
   // Simulated until the image agent is connected: a palette-coloured placeholder that turns into a draft.
   const generateVisual = useCallback(
@@ -511,8 +582,12 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
             draft={draft}
             onDraft={setDraft}
-            onAsk={ask}
+            onAsk={(q) => void ask(q, "text")}
             onClear={clearChat}
+            voice={voice}
+            voiceOn={voiceOn}
+            onToggleVoice={() => setVoiceOn((v) => !v)}
+            onMic={() => void toggleMic()}
             onCollapse={() => setChatOpen(false)}
             overlay={narrow}
           />
