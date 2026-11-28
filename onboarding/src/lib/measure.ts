@@ -433,7 +433,34 @@ function brightnessGrid(pix: Pixmap): number[] {
   return sum.map((s, i) => Math.round(s / Math.max(1, count[i])));
 }
 
-/** Do two measurements show the same pages? Same page count and format, and the first pages look alike. */
+// Two documents from one template (two invoices, two letters) look alike in an 8 × 8 grid: mostly white,
+// with the letterhead in the same place. Measured on real files, 28 Nov: two different BahnCard invoices
+// differ by 1.9 per cell, a document and a picture-only copy of itself by 0.6 to 4.6. So the grid alone
+// cannot tell them apart, and what the pages say has to decide wherever it can be read.
+const SAME_LOOK_MAX_DIFF = 5; // average brightness difference per cell
+const SAME_TEXT_MIN_SHARE = 0.9; // share of text lines two copies of one document have in common
+const TEXT_LAYER_MIN_LINES = 5; // fewer lines than this and the file is treated as pictures
+const PICTURE_MATCH_MIN_COSINE = 0.98; // different invoices reach 0.96; a copy of the same document 0.986 and more
+const PICTURE_MATCH_MIN_INK = 10; // average darkness per cell (0..255); a letter has about 6, and that says too little
+
+/** The distinct lines of a measurement's text, without case and spacing. */
+function textLines(m: Measurement): Set<string> {
+  const lines = new Set<string>();
+  for (const page of m.text ?? [])
+    for (const l of page.split("\n")) {
+      const line = l.replace(/\s+/g, " ").trim().toLowerCase();
+      if (line.length > 2) lines.add(line);
+    }
+  return lines;
+}
+
+/**
+ * Are two files the same document saved twice (an export and a scan of it, say)? Same page count and
+ * format, and the first pages look alike. On top of that:
+ * - if both have a text layer, the text decides: two invoices from one template are two documents;
+ * - if one of them is pictures only, the look has to carry it alone, so the pages must match closely
+ *   and must not be nearly empty.
+ */
 export function samePages(a: Measurement, b: Measurement): boolean {
   if (!a.fingerprint?.length || !b.fingerprint?.length || a.pages !== b.pages) return false;
   const ratio = (m: Measurement) => (m.page_size ? m.page_size[0] / Math.max(1, m.page_size[1]) : 0);
@@ -441,12 +468,34 @@ export function samePages(a: Measurement, b: Measurement): boolean {
   const n = Math.min(a.fingerprint.length, b.fingerprint.length);
   let diff = 0;
   let cells = 0;
+  let inkA = 0;
+  let inkB = 0;
+  let dot = 0;
+  let sqA = 0;
+  let sqB = 0;
   for (let p = 0; p < n; p++)
     for (let i = 0; i < a.fingerprint[p].length; i++) {
-      diff += Math.abs(a.fingerprint[p][i] - (b.fingerprint[p][i] ?? 0));
+      const x = 255 - a.fingerprint[p][i];
+      const y = 255 - (b.fingerprint[p][i] ?? 255);
+      diff += Math.abs(x - y);
+      inkA += x;
+      inkB += y;
+      dot += x * y;
+      sqA += x * x;
+      sqB += y * y;
       cells++;
     }
-  return cells > 0 && diff / cells < 5;
+  if (!cells || diff / cells >= SAME_LOOK_MAX_DIFF) return false;
+
+  const linesA = textLines(a);
+  const linesB = textLines(b);
+  if (linesA.size >= TEXT_LAYER_MIN_LINES && linesB.size >= TEXT_LAYER_MIN_LINES) {
+    let shared = 0;
+    for (const l of linesA) if (linesB.has(l)) shared++;
+    return shared / (linesA.size + linesB.size - shared) >= SAME_TEXT_MIN_SHARE;
+  }
+  const cosine = sqA && sqB ? dot / Math.sqrt(sqA * sqB) : 0;
+  return cosine >= PICTURE_MATCH_MIN_COSINE && Math.min(inkA, inkB) / cells >= PICTURE_MATCH_MIN_INK;
 }
 
 const round4 = (v: number) => Math.round(v * 10000) / 10000;
