@@ -243,6 +243,8 @@ function merge(into: Cluster, c: Cluster) {
   into.variants.add(c.value);
   c.variants.forEach((v) => into.variants.add(v));
   if (c.shown) into.shown = true;
+  // what a stylesheet or a button says about the folded colour holds for the colour it is folded into
+  if (c.role_hint && !into.role_hint) [into.role_hint, into.hinted] = [c.role_hint, c.hinted];
 }
 
 const toCandidate = (c: Cluster, total: number): Candidate => ({
@@ -358,12 +360,28 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
   };
   const chromatic = colorRows.filter((e) => !plain(e.raw_value));
   const neutral = colorRows.filter((e) => plain(e.raw_value));
-  // Which way round is the page? Large backgrounds decide; a PDF's paper is not in the evidence and counts as light.
-  const paperWeight = (isDark: boolean) =>
+  // Which way round is the page? Large backgrounds decide. Two corrections, both measured on telli (28 Nov),
+  // whose brand portal is dark while its website is cream and its contracts are on white paper:
+  //  - a brand guide's own page is the guide's styling, like its fonts: a dark documentation portal is not
+  //    the brand's page. Unless the guide names that colour, its page only decides when no website and no
+  //    document shows a page at all;
+  //  - a paper document's white page is not a shape in the file, so it counted for nothing. Every page of a
+  //    PDF or office file that paints no large background now counts as one light page.
+  const largeBackground = (e: Evidence) => !e.declared && (e.role === "background" || (e.role === "fill" && e.salience >= 0.5));
+  const paperWeight = (isDark: boolean, guideStyling: boolean) =>
     neutral
-      .filter((e) => !e.declared && (e.role === "background" || (e.role === "fill" && e.salience >= 0.5)) && (isDark ? hexToOklch(e.raw_value).L < 0.4 : hexToOklch(e.raw_value).L > 0.8))
+      .filter((e) => largeBackground(e) && !!e.noise === guideStyling && (isDark ? hexToOklch(e.raw_value).L < 0.4 : hexToOklch(e.raw_value).L > 0.8))
       .reduce((s, e) => s + (e.salience * e.authority) / (e.source_pages ?? 1), 0);
-  const darkPage = paperWeight(true) > paperWeight(false);
+  let barePaper = 0;
+  for (const { file, m } of files) {
+    if ((m.source ?? file.kind) === "web") continue;
+    const pages = Math.max(1, m.page_area.length);
+    const painted = new Set(colorRows.filter((e) => e.source_ref === file.id && largeBackground(e)).map((e) => e.page)).size;
+    barePaper += ((AUTHORITY[labelOf(file.labels, 1)?.doc_type ?? ""] ?? AUTHORITY_DOCUMENT) * Math.max(0, pages - painted)) / pages;
+  }
+  const lightSide = paperWeight(false, false) + barePaper;
+  const darkSide = paperWeight(true, false);
+  const darkPage = lightSide + darkSide > 0 ? darkSide > lightSide : paperWeight(true, true) > paperWeight(false, true);
   const context: Token["context"] = darkPage ? "screen-dark" : "screen-light";
 
   // merge at ΔE00 < 2; a declared hex is the representative of its cluster
@@ -396,9 +414,13 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
   const usedRoles = new Set<string>();
 
   for (const fam of families) {
-    // fold near variants (ΔE00 < 5) into the stronger neighbour
+    // fold near variants (ΔE00 < 5) into the stronger neighbour. A colour the site's stylesheet names or its
+    // main button is filled with is the stronger one, whatever its area: before, Deutsche Bahn's #EC0016
+    // (every button on its sites) was folded into the #ED1C24 of older PDFs, lost that mark, and a pale pink
+    // form background led the reds.
+    const hintedFirst = (c: Cluster) => Number(!!c.role_hint && c.hinted);
     const cands: Cluster[] = [];
-    for (const c of [...fam].sort((a, b) => Number(b.declared) - Number(a.declared) || b.score - a.score)) {
+    for (const c of [...fam].sort((a, b) => Number(b.declared) - Number(a.declared) || hintedFirst(b) - hintedFirst(a) || b.score - a.score)) {
       const near = cands.find((k) => deltaE00(k.value, c.value) < 5 && !(k.declared && c.declared));
       if (near) merge(near, c);
       else cands.push(c);

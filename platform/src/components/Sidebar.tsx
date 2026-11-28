@@ -3,6 +3,7 @@ import {
   ChevronsUpDown,
   FileText,
   Images,
+  Layers,
   LayoutDashboard,
   Palette,
   PanelLeftClose,
@@ -15,11 +16,12 @@ import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
 import { isImageRef } from "./ImagePreview";
 
-const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Artifacts", "Assets", "Memory"];
+const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
 
 const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Overview: LayoutDashboard,
   "Brand kit": Palette,
+  "Design systems": Layers,
   Artifacts: FileText,
   Assets: Images,
   Memory: Brain,

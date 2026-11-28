@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { syncedLabel, type Health } from "@/lib/brand";
-import { ARTIFACTS, type ActivityEntry, type Tone } from "@/lib/demo";
+import { ARTIFACTS, type ActivityEntry, type Artifact, type Tone } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
+import { ArtifactViewer } from "./ArtifactViewer";
 import { HealthBar } from "./HealthBar";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
@@ -16,6 +18,7 @@ interface Props {
 }
 
 export function Overview({ brand, health, activity, onOpenBrand, onAsk }: Props) {
+  const [selected, setSelected] = useState<Artifact | null>(null);
   const ob = brand.onboarding;
   const missing = health.missing.length;
   const web = ob.sources.filter((s) => s.kind === "web").length;
@@ -113,8 +116,17 @@ export function Overview({ brand, health, activity, onOpenBrand, onAsk }: Props)
           <div className="panel-title">Recent artifacts</div>
           <span className="end muted" style={{ fontSize: 12 }}>Scored by Brand Critic</span>
         </div>
-        <ArtifactsTable artifacts={ARTIFACTS.slice(0, 5)} onAsk={onAsk} />
+        <ArtifactsTable artifacts={ARTIFACTS.slice(0, 5)} onOpen={setSelected} onAsk={onAsk} />
       </section>
+
+      {selected && (
+        <ArtifactViewer
+          artifact={selected}
+          brand={brand}
+          onClose={() => setSelected(null)}
+          onFixWithCopilot={onAsk}
+        />
+      )}
     </div>
   );
 }

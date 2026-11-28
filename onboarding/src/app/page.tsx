@@ -58,9 +58,9 @@ export default function Page() {
     }
   }, [health, voiceOn, engine]);
 
-  /** Every state change goes through here: call the server, take the new session, let the guide speak. */
+  /** Every state change goes through here: call the server, take the new session, let the guide speak. True if it worked. */
   const run = useCallback(
-    async (label: string | null, request: () => Promise<Response>) => {
+    async (label: string | null, request: () => Promise<Response>): Promise<boolean> => {
       engine.stopSpeaking();
       if (label) {
         setBusy(label);
@@ -78,9 +78,11 @@ export default function Page() {
         } catch {}
         engine.setMuted(false);
         void engine.speak(result.say);
+        return true;
       } catch (err) {
         engine.setMuted(false);
         setError(err instanceof Error ? err.message : String(err));
+        return false;
       } finally {
         setBusy(null);
       }
@@ -186,6 +188,34 @@ export default function Page() {
           : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
         post("/api/upload", { sessionId: session.id, example: true }),
       ),
+    // One click for a whole set of documents on this laptop. The server reads them from local-examples/, one
+    // request per file so the page shows each one as it comes in; the guide speaks once, at the end.
+    exampleSet: async (id: string) => {
+      const set = health?.examples.find((e) => e.id === id);
+      if (!session || !set) return;
+      const have = new Set(session.files.map((f) => f.name));
+      const todo = set.files.filter((f) => f.present && !have.has(f.name));
+      const vision = health?.spark.models.vision.name ?? "the vision model";
+      for (const [i, file] of todo.entries()) {
+        const ok = await run(
+          `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} on the Spark`,
+          post("/api/upload", { sessionId: session.id, example: id, file: file.path, more: true }),
+        );
+        if (!ok) return;
+      }
+      await run(`Comparing the ${set.name} documents`, post("/api/upload", { sessionId: session.id, example: id, only: "files", summary: true }));
+    },
+    examplePages: (id: string) => {
+      const set = health?.examples.find((e) => e.id === id);
+      return (
+        session &&
+        set &&
+        run(
+          `Reading ${set.urls.length} ${set.name} ${set.urls.length === 1 ? "page" : "pages"} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+          post("/api/upload", { sessionId: session.id, example: id, only: "web" }),
+        )
+      );
+    },
     rules: (ids: string[] | "all", action: "confirm" | "drop") =>
       session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
@@ -233,9 +263,20 @@ export default function Page() {
                 {error}
               </div>
             )}
-            <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
+            <CompanyCard session={session} busy={!!busy} sets={health?.examples ?? []} onSubmit={actions.company} />
             {session.company && session.step !== "company" && (
-              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onUrls={actions.urls} onExample={actions.example} />
+              <UploadCard
+                session={session}
+                busy={!!busy}
+                example={health?.example}
+                sets={health?.examples ?? []}
+                onUpload={actions.upload}
+                onUrl={actions.url}
+                onUrls={actions.urls}
+                onExample={actions.example}
+                onSet={actions.exampleSet}
+                onSetPages={actions.examplePages}
+              />
             )}
             {session.company && session.files.length > 0 && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />

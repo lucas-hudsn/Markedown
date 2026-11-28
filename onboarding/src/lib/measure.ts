@@ -562,7 +562,13 @@ export function roleHints(label: string, kind: "color" | "font"): string[] {
 }
 
 const STYLE_WORDS = /\b(regular|bold|italic|medium|light|semibold|black|book|roman|oblique|thin|heavy)\b/gi;
-const STATEMENTS = /^(mission|vision|tagline|claim|slogan|purpose|our mission|our vision)\s*:?$/i;
+const STATEMENTS = /^(?:(?:our|unsere?) )?(mission|vision|tagline|claim|slogan|purpose|values|werte|zweck)\s*:?$/i;
+/** "Our Values:" → values; German headings land on the same labels. */
+const statementKind = (heading: string) => {
+  const k = heading.toLowerCase().replace(/^(?:our|unsere?) /, "").replace(/\s*:$/, "");
+  return k === "werte" ? "values" : k === "zweck" ? "purpose" : k;
+};
+const ENDS_SENTENCE = /[.!?…]["”»’')\]]*$/u;
 const wholeWord = (haystack: string, needle: string) =>
   new RegExp(`(^|[^a-z0-9])${needle.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(haystack.toLowerCase());
 
@@ -599,12 +605,32 @@ export function findDeclared(lines: Line[], families: string[], opts: { colors?:
           out.push({ page: l.page, kind: "color", value, label: label.slice(0, 60), role_hint: roleHints(label, "color")[0] ?? "" });
       }
 
-    // ---- statements: the line under "Mission", "Vision", "Tagline" ...
+    // ---- statements: what stands under "Mission", "Vision", "Values", "Tagline" …
+    // Not only the first line: a mission that wraps over three lines is one sentence, and values are a list.
+    // The lines are joined until the sentence ends, a gap opens, or the next heading comes.
     if (STATEMENTS.test(t)) {
-      const next = below(l, 90)?.text.trim() ?? "";
-      const kind = t.toLowerCase().replace(/^our /, "").replace(/\s*:$/, "");
-      if (next.length >= 12 && next.length <= 240 && !out.some((d) => d.kind === "statement" && d.label === kind))
-        out.push({ page: l.page, kind: "statement", value: next, label: kind, role_hint: "" });
+      const kind = statementKind(t);
+      const parts: string[] = [];
+      let prev = l;
+      for (let i = 0; i < 8; i++) {
+        const height = Math.max(6, prev.bbox[3] - prev.bbox[1]);
+        const next = below(prev, i === 0 ? 90 : height * 1.1);
+        const text = next?.text.trim() ?? "";
+        if (!next || !text || STATEMENTS.test(text)) break;
+        const short = text.split(/\s+/).length <= 4 && !ENDS_SENTENCE.test(text);
+        // after a finished sentence, a short line without a full stop is the next heading, not more of this statement
+        if (i > 0 && kind !== "values" && short && ENDS_SENTENCE.test(parts[parts.length - 1])) break;
+        parts.push(text);
+        prev = next;
+        const soFar = parts.join(" ");
+        if (soFar.length >= 400) break;
+        if (kind !== "values" && ENDS_SENTENCE.test(text) && soFar.length >= 40) break;
+      }
+      // a list of short lines ("Curious", "Direct", "Kind") is joined with commas, running text with spaces
+      const list = parts.length > 1 && parts.every((p) => p.split(/\s+/).length <= 4 && !ENDS_SENTENCE.test(p));
+      const value = (list ? parts.join(", ") : parts.join(" ").replace(/(\p{L})- (\p{Ll})/gu, "$1$2")).slice(0, 400);
+      if (value.length >= (kind === "values" ? 6 : 12) && !out.some((d) => d.kind === "statement" && d.label === kind))
+        out.push({ page: l.page, kind: "statement", value, label: kind, role_hint: "" });
     }
 
     // ---- typefaces: a family that is used in the source, named next to "Headings", "Body text" ...

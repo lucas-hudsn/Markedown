@@ -1,7 +1,7 @@
 {
   "brand_id": "deutsche-bahn",
   "source_url": "https://www.deutschebahn.com",
-  "updated_at": "2026-11-28T18:08:01.841Z",
+  "updated_at": "2026-11-28T19:23:17.852Z",
   "identity": {
     "name": "Deutsche Bahn",
     "tagline": null,
@@ -12,7 +12,7 @@
   },
   "visuals": {
     "colors": {
-      "primary": "#ED1C24",
+      "primary": "#FBD9C9",
       "secondary": "#5D6E2B",
       "accent": "#E3000F",
       "background": "#FFFFFF",
@@ -21,18 +21,18 @@
       "text_secondary": "#706D6E"
     },
     "typography": {
-      "heading_font": "DB Neo Sans",
-      "body_font": "DB Neo Sans",
+      "heading_font": "DB Sans",
+      "body_font": "DB Sans",
       "mono_font": null,
       "scale": {
-        "h1": "17.5pt",
+        "h1": "18pt",
         "h2": "10.5pt",
-        "body": "7.5pt"
+        "body": "6.5pt"
       }
     },
     "assets": {
-      "logo_light": "/api/file?sessionId=f59557bc47e9a2a0&name=f_c044221bfa0ab65b-logo.png",
-      "logo_dark": "/api/file?sessionId=f59557bc47e9a2a0&name=f_bcd8b72667d65618-logo.png",
+      "logo_light": "/api/file?sessionId=1f86d515924e175d&name=f_8aaa3dd56a6cbaaf-logo.png",
+      "logo_dark": "/api/file?sessionId=1f86d515924e175d&name=f_ab0b7df9ee1a6189-logo.png",
       "favicon": null,
       "hero_images": [],
       "generated_assets": []
@@ -45,32 +45,35 @@
   },
   "learned_preferences": {
     "presentation_rules": [
-      "Set headings in DB Neo Sans; avoid DB Sans.",
-      "Use #ED1C24 for the primary colour; avoid #FBD9C9.",
-      "Set body text in DB Neo Sans; avoid DB Sans.",
+      "Set headings in DB Sans; avoid DB Neo Sans.",
+      "Use #FBD9C9 for the primary colour; avoid #ED1C24.",
+      "Set body text in DB Sans; avoid DB Neo Sans.",
       "Use #231F20 for the text colour; avoid #000000."
     ],
     "visual_edit_rules": []
   },
   "onboarding": {
     "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
-    "summary": "Deutsche Bahn provides passenger and freight rail transportation services across Germany and Europe.",
+    "summary": "Deutsche Bahn provides passenger and freight rail transportation, logistics, and railway infrastructure services across Europe.",
     "vision": null,
+    "values": null,
+    "purpose": null,
+    "tagline_candidates": [],
+    "voice_candidates": [],
+    "voice_hints": [],
+    "spacing_hints": [],
     "sector": {
       "sector": "Transportation and logistics",
       "family": "Freight and warehousing",
       "category": "Rail freight service",
-      "confidence": 0.95
+      "confidence": 1
     },
     "palette": [
       {
         "token": "color.primary",
         "name": null,
-        "value": "#ED1C24",
-        "status": "confirmed",
-        "print": {
-          "spot_ink": "Pantone 485"
-        }
+        "value": "#FBD9C9",
+        "status": "confirmed"
       },
       {
         "token": "color.accent",
@@ -229,7 +232,7 @@
       {
         "id": "offer",
         "label": "Offer / quote",
-        "has_example": false
+        "has_example": true
       },
       {
         "id": "invoice",
@@ -293,6 +296,8 @@
       "visuals.typography.mono_font": "not_found",
       "identity.tagline": "not_found",
       "identity.mission": "not_found",
+      "onboarding.values": "not_found",
+      "onboarding.purpose": "not_found",
       "identity.target_audience": "not_found",
       "identity.tone_of_voice": "not_found",
       "identity.keywords": "not_found",
@@ -309,8 +314,8 @@
     },
     "companions": {
       "on_primary": {
-        "value": "#000000",
-        "ratio": 4.79,
+        "value": "#231F20",
+        "ratio": 12.32,
         "passes_aa": true
       },
       "on_secondary": {
@@ -345,7 +350,7 @@
         },
         {
           "pair": "primary on background",
-          "ratio": 4.38,
+          "ratio": 1.32,
           "passes_aa": false
         }
       ]
@@ -355,12 +360,12 @@
     "dark": null,
     "avoid": {
       "colors": [
-        "#FBD9C9",
+        "#ED1C24",
         "#000000"
       ],
       "fonts": [
-        "DB Sans",
-        "DB Sans"
+        "DB Neo Sans",
+        "DB Neo Sans"
       ]
     },
     "open_questions": 0,
@@ -406,7 +411,7 @@
         "kind": "pdf",
         "url": null,
         "pages": 1,
-        "labelled_as": "other",
+        "labelled_as": "offer",
         "sha256": "9450d38e17ef446045a7b1b39a398b659197a66e735a987a6408e5686aa6c28e"
       },
       {
@@ -430,7 +435,7 @@
         "kind": "pdf",
         "url": null,
         "pages": 1,
-        "labelled_as": "other",
+        "labelled_as": "brochure",
         "sha256": "bed40747c5c45da0c1050f9863b431e089cce3915c72c1c2943ded57aae17f14"
       },
       {

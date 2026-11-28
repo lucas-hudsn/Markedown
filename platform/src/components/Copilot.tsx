@@ -109,14 +109,16 @@ interface Props {
   overlay: boolean;
 }
 
-function imageStatusFor(url: string, brand: MasterBrand, pending: Pending): "Draft" | "Published" | undefined {
-  for (const entry of Object.values(pending)) {
-    if (entry.to === url) return "Draft";
-    if (Array.isArray(entry.to) && entry.to.includes(url)) return "Draft";
-  }
+function imageStatusFor(url: string, brand: MasterBrand): "Saved" | undefined {
   const a = brand.visuals.assets;
-  if (a.logo_light === url || a.logo_dark === url || a.favicon === url || a.generated_assets.includes(url)) {
-    return "Published";
+  if (
+    a.logo_light === url ||
+    a.logo_dark === url ||
+    a.favicon === url ||
+    a.hero_images.includes(url) ||
+    a.generated_assets.includes(url)
+  ) {
+    return "Saved";
   }
   return undefined;
 }
@@ -210,7 +212,7 @@ export function Copilot({
                       src={img.url}
                       alt={img.label}
                       caption={img.label}
-                      badge={imageStatusFor(img.url, brand, pending)}
+                      badge={imageStatusFor(img.url, brand)}
                       darkBg={img.kind === "logo_dark"}
                     />
                   ))}

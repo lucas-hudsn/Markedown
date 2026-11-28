@@ -74,15 +74,15 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
         <div className="panel" style={{ gap: 10 }}>
           <div className="panel-title">Avoid</div>
           <div className="divided">
-            {ob.avoid.colors.map((c) => (
-              <div className="avoid-row" key={c}>
+            {[...new Set(ob.avoid.colors)].map((c, i) => (
+              <div className="avoid-row" key={`${c}-${i}`}>
                 <span className="dot" style={{ width: 18, height: 18, background: c }} />
                 <b>{c}</b>
                 <span className="muted" style={{ marginLeft: "auto" }}>Color{text ? ` · use ${paletteName(brand, text) ?? "text color"} ${text}` : ""}</span>
               </div>
             ))}
-            {ob.avoid.fonts.map((f) => (
-              <div className="avoid-row" key={f}>
+            {[...new Set(ob.avoid.fonts)].map((f, i) => (
+              <div className="avoid-row" key={`${f}-${i}`}>
                 <b>{f}</b>
                 <span className="muted" style={{ marginLeft: "auto" }}>Font{body ? ` · use ${body}` : ""}</span>
               </div>

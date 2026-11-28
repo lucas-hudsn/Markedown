@@ -4,7 +4,7 @@ import { findBrandRecord } from "@/lib/load-brand";
 
 export const dynamic = "force-dynamic";
 
-const VALID_KINDS: AssetKind[] = ["visual", "logo_light", "logo_dark", "favicon"];
+const VALID_KINDS: AssetKind[] = ["visual", "hero_image", "logo_light", "logo_dark", "favicon"];
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {

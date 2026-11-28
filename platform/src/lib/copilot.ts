@@ -3,19 +3,17 @@
 import { fileHealth } from "./brand";
 import type { MasterBrand } from "./types";
 
-export type PageName = "Brands" | "Overview" | "Brand kit" | "Artifacts" | "Assets" | "Memory";
+export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory";
 
 export interface ChatImageAttachment {
   url: string;
   label: string;
-  kind?: "visual" | "logo_light" | "logo_dark" | "favicon";
+  kind?: "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
   model?: string;
 }
 
 export type ClientAction =
-  | { type: "stage_edit"; path: string; label: string; from: string; to: unknown }
-  | { type: "discard_edits"; path?: string }
-  | { type: "brand_published"; brand: MasterBrand; count: number }
+  | { type: "brand_published"; brand: MasterBrand; count: number; summary?: string }
   | { type: "open_editor"; path: string; label?: string; preset?: string | string[] }
   | { type: "navigate"; page: PageName }
   | { type: "image_generated"; image: ChatImageAttachment; prompt: string };

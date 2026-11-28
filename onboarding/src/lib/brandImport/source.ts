@@ -160,6 +160,8 @@ export type BrandScanSource = {
   labels: PageLabel[];
   mock: boolean;
   fromCache: boolean;
+  /** Firecrawl's reading in our own terms, for the preview under the source. */
+  draft: BrandDraft;
 };
 
 /**
@@ -197,6 +199,7 @@ export async function brandScanSource(website: unknown, opts: FetchBrandingOptio
       labels: [{ page: 1, doc_type: "website", doc_type_label: "Website", confidence: 0, note: noteOf(draft) }],
       mock: raw.mock,
       fromCache: !!cached,
+      draft,
     };
   })().catch((err: unknown) => {
     // the code and Firecrawl's status only: never the key, never the response body

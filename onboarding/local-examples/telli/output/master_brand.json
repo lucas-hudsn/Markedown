@@ -1,7 +1,7 @@
 {
   "brand_id": "telli",
   "source_url": "https://www.telli.com",
-  "updated_at": "2026-11-28T15:42:11.245Z",
+  "updated_at": "2026-11-28T19:21:52.396Z",
   "identity": {
     "name": "telli",
     "tagline": "Every customer call, handled by AI.",
@@ -15,13 +15,13 @@
       "primary": "#004FE1",
       "secondary": "#2C72F5",
       "accent": "#FF480B",
-      "background": "#FCFAF5",
-      "surface": "#FFFFFF",
-      "text_primary": "#252525",
-      "text_secondary": null
+      "background": "#101010",
+      "surface": "#252525",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#858585"
     },
     "typography": {
-      "heading_font": "ABC Diatype",
+      "heading_font": "Tiempos Text",
       "body_font": "ABC Diatype",
       "mono_font": null,
       "scale": {
@@ -31,33 +31,49 @@
       }
     },
     "assets": {
-      "logo_light": null,
-      "logo_dark": null,
-      "favicon": null,
+      "logo_light": "https://www.telli.com/images/telli-logo-black.svg",
+      "logo_dark": "https://www.telli.com/images/telli-logo-white.svg",
+      "favicon": "https://www.telli.com/apple-touch-icon.png",
       "hero_images": [],
       "generated_assets": []
     },
     "layout_preferences": {
-      "border_radius": null,
+      "border_radius": "6px",
       "style_archetype": null,
       "density": null
     }
   },
   "learned_preferences": {
     "presentation_rules": [
-      "Use #252525 for the text colour (Brand black); avoid #000000.",
       "Set body text in ABC Diatype; avoid Arial."
     ],
     "visual_edit_rules": []
   },
   "onboarding": {
-    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
-    "summary": "Telli provides AI-powered voice agents and SaaS platforms to automate sales and customer service for B2C businesses.",
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "telli provides AI voice agents to automate sales and customer service calls for B2C companies.",
     "vision": "A world where every interaction is worth having.",
+    "values": null,
+    "purpose": null,
+    "tagline_candidates": [],
+    "voice_candidates": [
+      {
+        "kind": "tone",
+        "words": [
+          "thoughtful",
+          "relevant",
+          "meaningful"
+        ],
+        "quote": "It’s whether we manage to make every interaction thoughtful, relevant, and meaningful.",
+        "source": "brand.telli.com/story"
+      }
+    ],
+    "voice_hints": [],
+    "spacing_hints": [],
     "sector": {
       "sector": "Technology, media and communications",
       "family": "Software and digital products",
-      "category": "AI company",
+      "category": "SaaS company",
       "confidence": 0.98
     },
     "palette": [
@@ -135,20 +151,20 @@
       },
       {
         "token": "color.text",
-        "name": "Brand black",
-        "value": "#252525",
-        "status": "confirmed"
+        "name": "White",
+        "value": "#FFFFFF",
+        "status": "question"
       },
       {
         "token": "color.background",
-        "name": "Offwhite",
-        "value": "#FCFAF5",
-        "status": "declared"
+        "name": null,
+        "value": "#101010",
+        "status": "measured"
       },
       {
         "token": "color.surface",
-        "name": "White",
-        "value": "#FFFFFF",
+        "name": "Brand black",
+        "value": "#252525",
         "status": "declared"
       },
       {
@@ -158,78 +174,263 @@
         "status": "declared"
       }
     ],
+    "logo": [
+      {
+        "source": "telli.com",
+        "how": "image inside the home link in the header",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#FFFFF4",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "telli.com/brand-kit",
+        "how": "image inside the home link in the footer",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "light",
+        "background_seen": "#242424",
+        "clear_space_in_mark_heights": null,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      },
+      {
+        "source": "telli-terms-of-service-en.pdf",
+        "how": "repeats top right on 12 of the first 12 pages, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 0.4,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "telli-data-processing-agreement-en.pdf",
+        "how": "repeats top left on 12 of 12 pages, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.11,
+        "vector_copy": false,
+        "candidates_looked_at": 1
+      },
+      {
+        "source": "telli-candidate-guide.pdf",
+        "how": "repeats top left on 10 of the first 12 pages, vector shapes",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "dark",
+        "background_seen": "#F4ECEC",
+        "clear_space_in_mark_heights": 1.19,
+        "vector_copy": true,
+        "candidates_looked_at": 2
+      }
+    ],
+    "rule_candidates": [
+      {
+        "statement": "It’s important to maintain clearspace around the logo so that objects, text, and images do not make the logo feel crowded or unreadable.",
+        "about": "logo",
+        "kind": "prefer",
+        "source": "telli.com/brand-kit"
+      },
+      {
+        "statement": "Always use clearspace on all sides that is equivalent to at least double the size of the space between the logomark and wordmark.",
+        "about": "logo",
+        "kind": "do",
+        "source": "telli.com/brand-kit"
+      },
+      {
+        "statement": "Hero blue is our single point of emphasis, used with purpose for key information, interaction, and moments of energy rather than as a fill.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "telli.com/brand-kit"
+      },
+      {
+        "statement": "Always write telli in lowercase, including at the start of a sentence.",
+        "about": "voice",
+        "kind": "do",
+        "source": "telli.com/brand-kit"
+      },
+      {
+        "statement": "Accents: Used sparingly, for contrast, energy and distinction.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "brand.telli.com/colors"
+      },
+      {
+        "statement": "Led by neutrals, with the blues for emphasis and accents in small doses.",
+        "about": "colour",
+        "kind": "prefer",
+        "source": "brand.telli.com/colors"
+      },
+      {
+        "statement": "Radial blooms of one approved hue over offwhite.",
+        "about": "colour",
+        "kind": "do",
+        "source": "brand.telli.com/colors"
+      },
+      {
+        "statement": "Tiempos Text: The headline and pull quotes, regular weight only",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "One serif per composition.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Tiempos is for the headline or a pull quote, never both, and never for body copy.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Regular weight for large text.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Headings 1 to 3 are set at 400; weight comes in at heading 4 and below.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Tight tracking scales with size. Minus 3% at the largest sizes, easing to zero at body size.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Don't synthesise a bold; emphasise with italic or with Diatype Medium.",
+        "about": "typography",
+        "kind": "dont",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Sentence case everywhere.",
+        "about": "voice",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "Only the eyebrow is set in capitals, with wide tracking.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      },
+      {
+        "statement": "The telli app runs on Inter, not Diatype; keep screenshots as they are.",
+        "about": "typography",
+        "kind": "do",
+        "source": "brand.telli.com/typography"
+      }
+    ],
+    "source_notes": [],
     "type_scale": [
       {
         "role": "Heading 1",
-        "font": "Tiempos",
+        "font": "Tiempos Text",
         "weight": 400,
         "size": "52px",
         "line_height": "55px"
       },
       {
         "role": "Heading serif",
-        "font": "Tiempos",
+        "font": "Tiempos Text",
         "weight": 400,
         "size": "40px",
         "line_height": "44px"
       },
       {
         "role": "Heading 2",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 400,
         "size": "36px",
         "line_height": "40px"
       },
       {
         "role": "Heading 3",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 400,
         "size": "32px",
         "line_height": "35px"
       },
       {
         "role": "Heading 4",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 500,
         "size": "26px",
         "line_height": "31px"
       },
       {
         "role": "Heading 5",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 500,
         "size": "20px",
         "line_height": "25px"
       },
       {
         "role": "Heading 6",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 500,
         "size": "18px",
         "line_height": "22px"
       },
       {
         "role": "Body large",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 400,
         "size": "18px",
         "line_height": "25px"
       },
       {
         "role": "Body",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 400,
         "size": "16px",
         "line_height": "22px"
       },
       {
         "role": "Eyebrow",
-        "font": "Diatype",
+        "font": "ABC Diatype",
         "weight": 500,
         "size": "12px",
         "line_height": "17px"
       }
     ],
+    "typography_roles": {
+      "h1": {
+        "role": "Heading 1",
+        "font": "Tiempos Text",
+        "weight": 400,
+        "size": "52px",
+        "line_height": 1.06
+      },
+      "h2": {
+        "role": "Heading 2",
+        "font": "ABC Diatype",
+        "weight": 400,
+        "size": "36px",
+        "line_height": 1.11
+      },
+      "body": {
+        "role": "Body",
+        "font": "ABC Diatype",
+        "weight": 400,
+        "size": "16px",
+        "line_height": 1.38
+      }
+    },
     "document_plan": [
       {
         "id": "offer",
@@ -286,34 +487,164 @@
       "visuals.colors.primary": "declared",
       "visuals.colors.secondary": "palette_order",
       "visuals.colors.accent": "declared",
-      "visuals.colors.background": "declared",
+      "visuals.colors.background": "measured",
       "visuals.colors.surface": "declared",
-      "visuals.colors.text_primary": "confirmed",
-      "visuals.colors.text_secondary": "not_found",
+      "visuals.colors.text_primary": "open_question",
+      "visuals.colors.text_secondary": "css_variable",
       "visuals.typography.scale.h1": "declared",
       "visuals.typography.scale.h2": "declared",
       "visuals.typography.scale.body": "declared",
-      "visuals.typography.heading_font": "flexible",
+      "visuals.typography.heading_font": "declared",
       "visuals.typography.body_font": "confirmed",
       "visuals.typography.mono_font": "not_found",
       "identity.tagline": "website_headline",
       "identity.mission": "declared",
+      "onboarding.values": "not_found",
+      "onboarding.purpose": "not_found",
       "identity.target_audience": "not_found",
       "identity.tone_of_voice": "not_found",
       "identity.keywords": "not_found",
-      "visuals.assets": "not_found",
-      "visuals.layout_preferences": "not_found"
+      "visuals.assets.logo_light": "picked_by_model",
+      "visuals.assets.logo_dark": "picked_by_model",
+      "visuals.assets.favicon": "declared",
+      "visuals.assets.hero_images": "not_found",
+      "visuals.layout_preferences.border_radius": "css_variable",
+      "visuals.layout_preferences.style_archetype": "not_found",
+      "visuals.layout_preferences.density": "not_found"
+    },
+    "derived": {},
+    "companions": {
+      "on_primary": {
+        "value": "#FFFFFF",
+        "ratio": 6.55,
+        "passes_aa": true
+      },
+      "on_secondary": {
+        "value": "#000000",
+        "ratio": 4.83,
+        "passes_aa": true
+      },
+      "on_accent": {
+        "value": "#101010",
+        "ratio": 5.6,
+        "passes_aa": true
+      },
+      "border": {
+        "value": "#252525",
+        "status": "measured"
+      },
+      "contrast": [
+        {
+          "pair": "text_primary on background",
+          "ratio": 19.03,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_secondary on background",
+          "ratio": 5.16,
+          "passes_aa": true
+        },
+        {
+          "pair": "text_primary on surface",
+          "ratio": 15.33,
+          "passes_aa": true
+        },
+        {
+          "pair": "primary on background",
+          "ratio": 2.9,
+          "passes_aa": false
+        }
+      ]
+    },
+    "shape": {
+      "box_radius": "6px",
+      "box_radii": [
+        {
+          "radius": "0px",
+          "boxes": 13
+        },
+        {
+          "radius": "6px",
+          "boxes": 3
+        },
+        {
+          "radius": "12px",
+          "boxes": 1
+        },
+        {
+          "radius": "8px",
+          "boxes": 1
+        }
+      ],
+      "button_radius": "40px",
+      "main_button": {
+        "fill": "#004FE1",
+        "text": "#FFFFFF",
+        "border": null,
+        "seen": 3
+      }
+    },
+    "web_fonts": [
+      {
+        "family": "ABC Diatype",
+        "weights": [
+          "400",
+          "500",
+          "700"
+        ]
+      },
+      {
+        "family": "Tiempos Text",
+        "weights": [
+          "400"
+        ]
+      },
+      {
+        "family": "Inter Variable",
+        "weights": [
+          "300",
+          "400",
+          "500",
+          "600",
+          "700",
+          "800"
+        ]
+      },
+      {
+        "family": "Instrument Serif",
+        "weights": [
+          "400"
+        ]
+      }
+    ],
+    "dark": {
+      "background": "#020618",
+      "text": "#F8FAFC",
+      "surface": "#0F172B",
+      "primary": "#E2E8F0",
+      "secondary": "#1D293D",
+      "text-secondary": "#90A1B9",
+      "accent": "#1D293D"
     },
     "avoid": {
-      "colors": [
-        "#000000"
-      ],
+      "colors": [],
       "fonts": [
         "Arial"
       ]
     },
     "open_questions": 0,
     "open_question_details": [],
+    "parked_questions": [
+      {
+        "token": "color.text",
+        "question": "Which text colour is right?",
+        "options": [
+          "#FFFFFF",
+          "#FCFAF5"
+        ],
+        "priority": 0.076
+      }
+    ],
     "sources": [
       {
         "name": "telli.com",
@@ -380,6 +711,6 @@
         "sha256": "f73c8b31cbc6f08c4159ed999f10ff0983e4c54369e4031853c8f85170b46501"
       }
     ],
-    "rule_set_version": 2
+    "rule_set_version": 1
   }
 }

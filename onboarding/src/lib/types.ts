@@ -1,6 +1,8 @@
 // Shared types for the onboarding draft.
 // Field names follow BUILD_PLAN §4 (Brand, Token, Rule, Exemplar, Evidence) where they exist.
 
+import type { BrandDraft } from "./brandImport/types";
+
 export type Step = "company" | "plan" | "upload" | "decide" | "done";
 
 export type ModelCall = {
@@ -18,6 +20,7 @@ export type ModelCall = {
   output: string;
   ok: boolean;
   error?: string;
+  logged?: boolean; // written to the session's model-calls.jsonl, which keeps every call (the session keeps the last 60)
 };
 
 export type ResearchSource = { title: string; url: string; snippet: string };
@@ -78,6 +81,12 @@ export type SourceFile = {
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
+  scan?: BrandDraft; // what that scan took from the page, in our own terms: shown as a preview under the source, never used as a value
+  // why this source's text was read for rules and voice (guide-reading.ts); missing: it was not read
+  guide_text?: "guide" | "guide-site" | "story" | "cues";
+  // web: the largest headline of the page and what kind of line a local model takes it for. Only a home page's
+  // headline that reads as a tagline is used as one; a news headline never is.
+  headline?: { text: string; home: boolean; kind: "tagline" | "news" | "offer" | "other" | "unknown" };
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {
@@ -223,7 +232,8 @@ export type Session = {
   exemplars: Exemplar[];
   rule_set_version: number;
   // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
-  voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[] };
+  // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
+  voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
   transcript: Turn[];
   model_calls: ModelCall[];
 };
@@ -240,4 +250,14 @@ export type Health = {
   // experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan as one more source. "mock": recorded answers only; key: FIRECRAWL_API_KEY is set
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
+  examples: ExampleInfo[]; // every set in local-examples/, for the one-click buttons
+};
+
+/** An example set as the page sees it: what its manifest lists and which of its files are on this laptop. */
+export type ExampleInfo = {
+  id: string; // folder name in local-examples/
+  name: string; // the company's name
+  company: { name: string; website?: string } | null;
+  urls: string[]; // web pages, read live
+  files: { path: string; name: string; present: boolean; bytes: number }[]; // path as in example.json
 };

@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import { getGeminiApiKey } from "./llm";
 import type { MasterBrand } from "./types";
 
-export type AssetKind = "visual" | "logo_light" | "logo_dark" | "favicon";
+export type AssetKind = "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
 
 const GEMINI_IMAGE_MODELS = [
   process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-nano-banana-2.1",
@@ -73,6 +73,17 @@ export function buildBrandImagePrompt(brand: MasterBrand, userPrompt: string, ki
   const rules = brand.learned_preferences.visual_edit_rules.length
     ? `Visual rules: ${brand.learned_preferences.visual_edit_rules.join("; ")}.`
     : "";
+
+  if (kind === "hero_image") {
+    return [
+      userPrompt.trim() || `Wide editorial hero banner representing "${brand.identity.name}" (${brandDesc}).`,
+      `Brand identity: ${brandDesc}.`,
+      `Strict color palette: ${paletteLine}. ${avoidLine} ${rules}`,
+      `Clean 16:9 widescreen hero composition with clear focal area and uncluttered space for headline overlay, no text or watermarks.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
 
   return [
     userPrompt.trim(),

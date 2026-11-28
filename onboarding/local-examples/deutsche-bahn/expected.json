@@ -1,0 +1,15 @@
+{
+  "note": "Known answers for this set, taken from README.md in this folder. npm run score checks a run against them.",
+  "not_equals": {
+    "visuals.colors.primary": "#EC0016"
+  },
+  "empty": [
+    "identity.tone_of_voice",
+    "onboarding.voice_candidates",
+    "identity.mission"
+  ],
+  "why": {
+    "primary": "The portal red #EC0016 is not in the 11 documents of the run: a run that reports it has taken it from somewhere else.",
+    "voice": "Documents only, no guide and no story page: nothing about the voice may appear."
+  }
+}

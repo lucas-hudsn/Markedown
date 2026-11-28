@@ -20,7 +20,7 @@ import type { CssFacts, Measurement } from "./measure";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
-import type { Session, SourceFile, Token } from "./types";
+import type { Session, SourceFile, Token, Rule } from "./types";
 
 /** How a value got into the file. */
 export type FieldStatus =
@@ -33,6 +33,7 @@ export type FieldStatus =
   | "open_question" // the sources disagree and the question is not answered; the value is the current leader
   | "picked_by_model" // code cropped the candidates and a local vision model said which one is the logo; nobody has confirmed it yet
   | "guide_text" // words copied from a brand guide's text by code; a local model only pointed at them; nobody has confirmed them yet
+  | "brand_scan" // read by Firecrawl's brand scan of the company's website and by nothing else; nobody has confirmed it yet
   | "css_variable" // the website's stylesheet names it (--radius, --font-mono, --muted-foreground) and the page uses it; a hint, not a brand statement
   | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
   | "not_found"; // onboarding has no evidence for it
@@ -105,6 +106,13 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     colors.text_secondary = mutedVar.value;
     status["visuals.colors.text_secondary"] = "css_variable";
   }
+  // experiment (FEATURE_BRAND_IMPORT): what Firecrawl's scan read and nothing else did fills a gap, marked as such
+  const scans = session.files.filter((f) => f.read_by === "firecrawl" && f.scan).map((f) => ({ file: f, scan: f.scan! }));
+  const scanMuted = scans.map((s) => s.scan.colors.textMuted).find((v): v is string => !!v);
+  if (!colors.text_secondary && scanMuted && scanMuted !== colors.text_primary && !asked.has(scanMuted)) {
+    colors.text_secondary = scanMuted;
+    status["visuals.colors.text_secondary"] = "brand_scan";
+  }
 
   // Gaps a fixed rule can close with the brand's own colours. Many brands have no secondary or accent
   // colour at all; repeating the primary keeps a stock blue or amber out of their documents.
@@ -152,10 +160,10 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const typography = {
     heading_font: pick("visuals.typography.heading_font", heading),
     body_font: pick("visuals.typography.body_font", body),
-    mono_font: cssVar("mono", "font")?.value ?? null,
+    mono_font: cssVar("mono", "font")?.value ?? scans.map((s) => s.scan.typography.monoFont).find((v): v is string => !!v) ?? null,
     scale,
   };
-  status["visuals.typography.mono_font"] = typography.mono_font ? "css_variable" : "not_found";
+  status["visuals.typography.mono_font"] = cssVar("mono", "font") ? "css_variable" : typography.mono_font ? "brand_scan" : "not_found";
   // heading_font and scale.h1 describe the same thing, the top heading. When the brand's own type scale
   // sets that level in another face than the heading token (a serif for the main headline only), the
   // stated face is exported, unless the owner chose the heading face in an A/B answer.
@@ -179,17 +187,34 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   };
   const mission = statement(/^mission$/);
   const vision = statement(/^vision$/);
+  const values = statement(/^values$/);
+  const purpose = statement(/^purpose$/);
   const declaredTagline = statement(/^(tagline|claim|slogan)$/);
-  const headline = websites.map((w) => w.m.headline).find(Boolean) ?? null;
+  // A website headline is a tagline only if it is the front page's and a local model read it as one.
+  // Any headline used to be taken: for Zalando that put a news item into the brand file.
+  const headlines = session.files.filter((f) => f.headline && typeOf(f) !== "brand-guideline" && f.read_by !== "firecrawl").map((f) => ({ ...f.headline!, source: f.name }));
+  const headline = headlines.find((h) => h.home && h.kind === "tagline")?.text ?? null;
   const tagline = declaredTagline ?? headline;
   status["identity.tagline"] = declaredTagline ? "declared" : headline ? "website_headline" : "not_found";
   status["identity.mission"] = mission ? "declared" : "not_found";
+  status["onboarding.values"] = values ? "declared" : "not_found";
+  status["onboarding.purpose"] = purpose ? "declared" : "not_found";
   const voice = session.voice;
-  status["identity.target_audience"] = voice?.target_audience ? "guide_text" : "not_found";
-  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? "guide_text" : "not_found";
+  const voiceStatus: FieldStatus = voice?.confirmed ? "confirmed" : "guide_text";
+  status["identity.target_audience"] = voice?.target_audience ? voiceStatus : "not_found";
+  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? voiceStatus : "not_found";
   status["identity.keywords"] = voice?.keywords.length ? "guide_text" : "not_found";
+  // voice a model pointed at in the guide's own text: counted only after the owner's yes (they sit with the rules)
+  const isVoiceFact = (r: Rule) => typeof r.check_spec.voice === "object" && r.check_spec.voice !== null;
+  const voiceCandidates = session.rules
+    .filter((r) => r.status === "candidate" && isVoiceFact(r))
+    .map((r) => {
+      const fact = r.check_spec.voice as { kind: string; words?: string[] };
+      return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? "") };
+    });
   // ---- assets: the logo found in the sources, by the background it is for; the website's own icon
-  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3);
+  // a crop taken behind a cookie banner is dimmed: any clean mark goes before it (seen with deutschebahn.com)
+  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0);
   const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
   const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
   // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds
@@ -310,7 +335,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     },
     learned_preferences: {
       // Brand-wide rules the owner confirmed in onboarding. They apply to slides as to any other document.
-      presentation_rules: session.rules.filter((r) => r.status === "confirmed").map((r) => r.statement),
+      presentation_rules: session.rules.filter((r) => r.status === "confirmed" && !isVoiceFact(r)).map((r) => r.statement),
       visual_edit_rules: [] as string[],
     },
   };
@@ -325,6 +350,19 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         "A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
       summary: c?.summary ?? null,
       vision,
+      // what the sources state under "Values" and "Purpose", word for word; null when no source has such a heading
+      values,
+      purpose,
+      // website headlines that were not taken as the tagline, with what a local model read each one as
+      tagline_candidates: headlines.filter((h) => h.text !== tagline).map((h) => ({ text: h.text, source: h.source, front_page: h.home, read_as: h.kind })),
+      // tone words and the audience a model pointed at in the brand's own text; they wait for the owner's yes
+      voice_candidates: voiceCandidates,
+      // Firecrawl's reading of the voice from the front page: a model's guess, kept apart and used nowhere else
+      voice_hints: scans
+        .filter((s) => s.scan.voice.tone || s.scan.voice.energy || s.scan.voice.audience)
+        .map((s) => ({ source: s.file.name, tone: s.scan.voice.tone, energy: s.scan.voice.energy, audience: s.scan.voice.audience, note: "A scan's guess from the front page, not the brand's own words." })),
+      // the spacing unit the scan read from the website; nothing else measures spacing yet
+      spacing_hints: scans.filter((s) => s.scan.spacing.baseUnit !== null).map((s) => ({ source: s.file.name, base_unit: `${s.scan.spacing.baseUnit}px` })),
       sector: c ? { sector: c.sector, family: c.family, category: c.category, confidence: c.confidence } : null,
       // every colour onboarding knows, with the name the brand gives it
       palette: session.tokens
@@ -335,7 +373,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
         : null,
       // rules a brand guide states in words that the owner has not confirmed yet (confirmed ones are in learned_preferences)
-      rule_candidates: session.rules.filter((r) => r.status === "candidate").map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
+      rule_candidates: session.rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
       // where a source contradicts itself
       source_notes: sourceNotes,
       type_scale: declaredScale ? declaredScale.rows.map((r) => ({ role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale.unit}`, line_height: `${r.line}${declaredScale.unit}` })) : null,
