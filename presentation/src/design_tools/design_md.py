@@ -1241,36 +1241,55 @@ def lint_artifact_against_design_md(
                     )
                 )
 
-        # Verify editorial decks bind all JSON-driven `--slide-*` spacing & layout tokens consistently
-        if "editorial-deck-body" in html_content:
+        # Verify uniform canonical slide dimensions, stage wrapping, and overflow safety across ALL rendered decks
+        is_rendered_deck_html = any(
+            marker in html_content
+            for marker in ("slide-section", "slides-container", "editorial-deck-body", "swiss-deck-body")
+        )
+        if is_rendered_deck_html:
             from src.design_tools.slide_layout_extractor import (
                 audit_deck_layout_consistency,
+                audit_slide_dimensions_and_uniformity,
             )
 
-            layout_audit = audit_deck_layout_consistency(brand, html_content)
-            if not layout_audit["passed"]:
-                details: list[str] = []
-                if layout_audit["missing_root_vars"]:
-                    details.append(f"missing: {', '.join(layout_audit['missing_root_vars'][:4])}")
-                if layout_audit["mismatched_values"]:
-                    details.append(
-                        "mismatched: "
-                        + ", ".join(m["variable"] for m in layout_audit["mismatched_values"][:4])
-                    )
-                if layout_audit["unbound_vars"]:
-                    details.append(f"unbound: {', '.join(layout_audit['unbound_vars'][:4])}")
+            size_audit = audit_slide_dimensions_and_uniformity(brand, html_content, deck=deck)
+            for sz_iss in size_audit["issues"]:
                 issues.append(
                     DesignMdLintIssue(
-                        code="LAYOUT_TOKEN_DRIFT",
-                        severity="error",
-                        location="deck.html:style",
-                        message=(
-                            "Rendered editorial HTML drifted from JSON `presentation_layout` spacing tokens "
-                            f"({'; '.join(details)})."
-                        ),
-                        remediation="Bind slide margins, gaps, heights, and typography to `var(--slide-*)` exported from `master_brand.json`.",
+                        code=sz_iss["code"],
+                        severity=sz_iss["severity"],  # type: ignore[arg-type]
+                        location=sz_iss["location"],
+                        message=sz_iss["message"],
+                        remediation=sz_iss["remediation"],
                     )
                 )
+
+            # Verify editorial decks bind all JSON-driven `--slide-*` spacing & layout tokens consistently
+            if "editorial-deck-body" in html_content:
+                layout_audit = audit_deck_layout_consistency(brand, html_content)
+                if not layout_audit["passed"]:
+                    details: list[str] = []
+                    if layout_audit["missing_root_vars"]:
+                        details.append(f"missing: {', '.join(layout_audit['missing_root_vars'][:4])}")
+                    if layout_audit["mismatched_values"]:
+                        details.append(
+                            "mismatched: "
+                            + ", ".join(m["variable"] for m in layout_audit["mismatched_values"][:4])
+                        )
+                    if layout_audit["unbound_vars"]:
+                        details.append(f"unbound: {', '.join(layout_audit['unbound_vars'][:4])}")
+                    issues.append(
+                        DesignMdLintIssue(
+                            code="LAYOUT_TOKEN_DRIFT",
+                            severity="error",
+                            location="deck.html:style",
+                            message=(
+                                "Rendered editorial HTML drifted from JSON `presentation_layout` spacing tokens "
+                                f"({'; '.join(details)})."
+                            ),
+                            remediation="Bind slide margins, gaps, heights, and typography to `var(--slide-*)` exported from `master_brand.json`.",
+                        )
+                    )
 
         # Verify no broken local filesystem paths in `<img src="/Users/..."`
         if re.search(r'<img[^>]+src=["\']/(?:Users|home|var|tmp)/', html_content):

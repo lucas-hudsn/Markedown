@@ -44,6 +44,42 @@ from src.security import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs")
 
+CANONICAL_SLIDE_WIDTH = 1440
+CANONICAL_SLIDE_HEIGHT = 810
+MIN_SLIDE_ASPECT_RATIO = 1.30
+MAX_SLIDE_ASPECT_RATIO = 1.85
+
+
+def resolve_canonical_slide_dimensions(brand: BrandMaster) -> tuple[int, int]:
+    """Return validated, uniform `(width_px, height_px)` for every slide in a deck.
+
+    Ensures all slides share a single canonical presentation stage size (defaulting to
+    16:9 `1440x810` whenever brand tokens omit or supply distorted dimensions).
+    """
+    pres_layout = brand.get_effective_presentation_layout()
+    raw_w = int(getattr(pres_layout.canvas, "width_px", CANONICAL_SLIDE_WIDTH) or CANONICAL_SLIDE_WIDTH)
+    raw_h = int(getattr(pres_layout.canvas, "height_px", CANONICAL_SLIDE_HEIGHT) or CANONICAL_SLIDE_HEIGHT)
+    if not (640 <= raw_w <= 3840 and 360 <= raw_h <= 2160):
+        return CANONICAL_SLIDE_WIDTH, CANONICAL_SLIDE_HEIGHT
+    aspect = raw_w / raw_h
+    if aspect < MIN_SLIDE_ASPECT_RATIO or aspect > MAX_SLIDE_ASPECT_RATIO:
+        return CANONICAL_SLIDE_WIDTH, CANONICAL_SLIDE_HEIGHT
+    return raw_w, raw_h
+
+
+def format_slide_aspect_label(width_px: int, height_px: int) -> str:
+    """Return human-readable canonical aspect ratio label (e.g. `16:9` or `4:3`)."""
+    if height_px <= 0:
+        return "16:9"
+    ratio = width_px / height_px
+    if abs(ratio - (16.0 / 9.0)) <= 0.03:
+        return "16:9"
+    if abs(ratio - (16.0 / 10.0)) <= 0.03:
+        return "16:10"
+    if abs(ratio - (4.0 / 3.0)) <= 0.03:
+        return "4:3"
+    return f"{width_px}:{height_px}"
+
 SYSTEM_OR_COMMERCIAL_FONTS = {
     "helvetica",
     "helvetica neue",
@@ -419,9 +455,13 @@ def _wrap_editorial_section(
     extra_classes: str,
     theme: str,
     stage_inner: str,
+    *,
+    page_w: int = CANONICAL_SLIDE_WIDTH,
+    page_h: int = CANONICAL_SLIDE_HEIGHT,
 ) -> str:
-    """Wrap canonical 1440x810 editorial slide stage inside a responsive 16:9 viewport section."""
+    """Wrap canonical fixed-size editorial slide stage inside a uniform-aspect viewport section."""
     cls = f"slide-section ed-slide {extra_classes} theme-{_esc(theme)} archetype-{_esc(slide.layout_type)}".replace("  ", " ")
+    aspect_label = format_slide_aspect_label(page_w, page_h)
     return f"""
     <section
         id="{_esc(slide.slide_id)}"
@@ -429,6 +469,9 @@ def _wrap_editorial_section(
         data-slide-id="{_esc(slide.slide_id)}"
         data-layout="{_esc(slide.layout_type)}"
         data-theme="{_esc(theme)}"
+        data-slide-width="{page_w}"
+        data-slide-height="{page_h}"
+        data-slide-aspect="{aspect_label}"
     >
         <div class="ed-stage">
             {stage_inner}
@@ -438,10 +481,28 @@ def _wrap_editorial_section(
     """.strip()
 
 
-def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int, total: int) -> str:
-    """Render a single 16:9 slide in the studio-grade `editorial-modern` design grammar."""
+def _render_editorial_slide_section(
+    slide: Slide,
+    brand: BrandMaster,
+    index: int,
+    total: int,
+    *,
+    page_w: int = CANONICAL_SLIDE_WIDTH,
+    page_h: int = CANONICAL_SLIDE_HEIGHT,
+) -> str:
+    """Render a single fixed-aspect slide in the studio-grade `editorial-modern` design grammar."""
     layout = slide.layout_type
     pres_layout = brand.get_effective_presentation_layout()
+
+    def _wrap(extra_classes: str, theme: str, stage_inner: str) -> str:
+        return _wrap_editorial_section(
+            slide,
+            extra_classes,
+            theme,
+            stage_inner,
+            page_w=page_w,
+            page_h=page_h,
+        )
     eyebrow = _esc(slide.eyebrow)
     eyebrow_html = f'<div class="ed-eyebrow">{eyebrow}</div>' if eyebrow else ""
     headline_cls = "ed-headline ed-headline-serif" if slide.headline_serif else "ed-headline"
@@ -470,8 +531,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             if slide.metadata_line
             else ""
         )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "ed-cover-slide",
             slide.theme_variant,
             f"""
@@ -520,8 +580,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
 
         wm_px = int("".join(ch for ch in pres_layout.chrome.watermark_size if ch.isdigit()) or "420")
         watermark = _render_brand_mark_icon(brand, "#FFFFFF", wm_px)
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "ed-dark-slide",
             "dark",
             f"""
@@ -553,8 +612,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             """.strip()
             for m in slide.big_metrics[:3]
         )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -579,8 +637,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             right_panel = f'<div class="ed-white-card ed-media-card"><img src="{_esc(img_src)}" alt="{_esc(slide.headline)}" class="ed-card-photo" /></div>'
         else:
             right_panel = f'<div class="ed-white-card ed-media-card">{svg_raw}</div>'
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             slide.theme_variant,
             f"""
@@ -651,8 +708,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             footnotes_html = f'<div class="ed-foot-strip">{fcols}</div>'
 
         sub_3col_html = sub_html if pres_layout.archetypes.three_column_grid.show_subheadline else ""
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -704,8 +760,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             if (pres_layout.archetypes.contrast_split.show_subheadline or not slide.contrast_left_bullets)
             else ""
         )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -744,8 +799,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             """.strip()
             for r in slide.dark_panel_rows[:6]
         )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -791,8 +845,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             if slide.footer_note
             else ""
         )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -826,8 +879,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
             for row in slide.comparison_rows[:5]
         )
         sub_table_html = "" if len(slide.comparison_rows) >= 5 else sub_html
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -880,8 +932,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
                     </div>
                     """.strip()
                 )
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -901,8 +952,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
         clean_quote = _esc(slide.headline.strip().strip("“”\"'"))
         author = _esc(slide.quote_author or brand.identity.name)
         role = _esc(slide.quote_role or brand.identity.target_audience)
-        return _wrap_editorial_section(
-            slide,
+        return _wrap(
             "",
             "light",
             f"""
@@ -940,8 +990,7 @@ def _render_editorial_slide_section(slide: Slide, brand: BrandMaster, index: int
         if display_url
         else ""
     )
-    return _wrap_editorial_section(
-        slide,
+    return _wrap(
         "ed-closing-slide",
         "dark",
         f"""
@@ -1186,17 +1235,20 @@ def _render_swiss_slide_inner(slide: Slide, brand: BrandMaster, index: int, tota
 
 
 def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
-    """Compile a `SlideDeck` and `BrandMaster` into a studio-grade 16:9 HTML5 presentation."""
+    """Compile a `SlideDeck` and `BrandMaster` into a studio-grade uniform-size HTML5 presentation."""
+    page_w, page_h = resolve_canonical_slide_dimensions(brand)
+    aspect_label = format_slide_aspect_label(page_w, page_h)
     css_vars = brand.to_css_variables()
+    # Guarantee `:root` geometry tokens match canonical `(page_w, page_h)` across every slide
+    css_vars["--slide-width"] = f"{page_w}px"
+    css_vars["--slide-height"] = f"{page_h}px"
+    css_vars["--slide-aspect-ratio"] = f"{page_w} / {page_h}"
     deck.css_variables = css_vars
     css_vars_block = "\n        ".join(
         f"{k}: {sanitize_css_token(v)};" for k, v in css_vars.items()
     )
     google_fonts_block = _build_google_fonts_link(brand)
     editorial_mode = _is_editorial_modern(brand)
-    pres_layout = brand.get_effective_presentation_layout()
-    page_w = pres_layout.canvas.width_px
-    page_h = pres_layout.canvas.height_px
 
     subtitle = (
         brand.identity.tagline
@@ -1213,32 +1265,48 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
 
     for idx, slide in enumerate(deck.slides, start=1):
         if editorial_mode:
-            sections.append(_render_editorial_slide_section(slide, brand, idx, total))
+            sections.append(
+                _render_editorial_slide_section(
+                    slide,
+                    brand,
+                    idx,
+                    total,
+                    page_w=page_w,
+                    page_h=page_h,
+                )
+            )
         else:
             inner = _render_swiss_slide_inner(slide, brand, idx, total)
             sections.append(
                 f"""
                 <section
                     id="{_esc(slide.slide_id)}"
-                    class="slide-section theme-{_esc(slide.theme_variant)} archetype-{_esc(slide.layout_type)}"
+                    class="slide-section swiss-slide theme-{_esc(slide.theme_variant)} archetype-{_esc(slide.layout_type)}"
                     data-slide-id="{_esc(slide.slide_id)}"
                     data-layout="{_esc(slide.layout_type)}"
                     data-theme="{_esc(slide.theme_variant)}"
+                    data-slide-width="{page_w}"
+                    data-slide-height="{page_h}"
+                    data-slide-aspect="{aspect_label}"
                 >
-                    <div class="slide-frame">
-                        <header class="slide-topbar">
-                            {logo_lockup_html}
-                            <div class="specimen-meta">
-                                Slide {idx} of {total}
-                            </div>
-                        </header>
-                        <main class="slide-content">
-                            {inner}
-                        </main>
-                        <footer class="slide-footer">
-                            <span>{_esc(brand.identity.name)} · {_esc(brand.identity.target_audience or 'Technical & Commercial Presentation')}</span>
-                            <span class="slide-counter">{idx} / {total}</span>
-                        </footer>
+                    <div class="swiss-stage">
+                        <div class="slide-frame">
+                            <header class="slide-topbar">
+                                {logo_lockup_html}
+                                <div class="specimen-meta">
+                                    Slide {idx} of {total}
+                                </div>
+                            </header>
+                            <main class="slide-content">
+                                <div class="slide-content-inner">
+                                    {inner}
+                                </div>
+                            </main>
+                            <footer class="slide-footer">
+                                <span>{_esc(brand.identity.name)} · {_esc(brand.identity.target_audience or 'Technical & Commercial Presentation')}</span>
+                                <span class="slide-counter">{idx} / {total}</span>
+                            </footer>
+                        </div>
                     </div>
                     <aside class="notes">{_esc(slide.speaker_notes)}</aside>
                 </section>
@@ -1311,8 +1379,26 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             flex-direction: column;
             gap: 36px;
             padding: 36px 24px 96px;
-            max-width: 1440px;
+            max-width: calc(var(--slide-width, {page_w}px) + 48px);
             margin: 0 auto;
+        }}
+        .slide-section {{
+            flex: none;
+            width: 100%;
+            max-width: var(--slide-width, {page_w}px);
+            aspect-ratio: var(--slide-aspect-ratio, {page_w} / {page_h});
+            position: relative;
+            overflow: hidden;
+            margin: 0 auto;
+        }}
+        .deck-size-badge {{
+            font-family: var(--brand-font-mono);
+            font-size: 11px;
+            color: var(--brand-text-secondary);
+            padding: 3px 7px;
+            border: 1px solid rgba(37, 37, 37, 0.14);
+            border-radius: 5px;
+            font-variant-numeric: tabular-nums;
         }}
         body.presentation-mode {{
             background: #141414;
@@ -1329,22 +1415,15 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         }}
         body.presentation-mode .slide-section {{
             display: none;
-            width: 100vw;
-            height: 100vh;
+            width: min(100vw, calc(100vh * {page_w} / {page_h}));
+            height: min(100vh, calc(100vw * {page_h} / {page_w}));
             max-width: none;
+            aspect-ratio: var(--slide-aspect-ratio, {page_w} / {page_h});
             border-radius: 0;
             border: none;
             box-shadow: none;
         }}
         body.presentation-mode .slide-section.active-slide {{
-            display: flex;
-        }}
-        body.presentation-mode .ed-slide {{
-            width: min(100vw, calc(100vh * 16 / 9));
-            height: min(100vh, calc(100vw * 9 / 16));
-            aspect-ratio: 16 / 9;
-        }}
-        body.presentation-mode .ed-slide.active-slide {{
             display: block;
         }}
 
@@ -1352,16 +1431,17 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
            STUDIO EDITORIAL-MODERN 16:9 SLIDE SYSTEM (100% JSON TOKEN DRIVEN)
            All canvas, padding, chrome, surface, typography & archetype geometry
            tokens are bound to `--slide-*` emitted from `master_brand.json`.
-           `.ed-stage` preserves canonical 1440x810 geometry and scales smoothly
-           to any viewport size via `--slide-scale` so zero clipping occurs.
+           `.ed-stage` and `.swiss-stage` preserve exact canonical geometry and
+           scale uniformly to any viewport via `--slide-scale` so every slide
+           has identical aspect ratio and zero clipping occurs.
            ===================================================================== */
         .editorial-deck-body .slides-container {{
-            max-width: calc(var(--slide-width, 1440px) + 48px);
+            max-width: calc(var(--slide-width, {page_w}px) + 48px);
         }}
         .ed-slide {{
             width: 100%;
-            max-width: var(--slide-width, 1440px);
-            aspect-ratio: 16 / 9;
+            max-width: var(--slide-width, {page_w}px);
+            aspect-ratio: var(--slide-aspect-ratio, {page_w} / {page_h});
             background: var(--brand-canvas, var(--brand-background));
             color: var(--brand-text-primary);
             border-radius: 12px;
@@ -1370,12 +1450,13 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             overflow: hidden;
             margin: 0 auto;
         }}
-        .ed-stage {{
+        .ed-stage,
+        .swiss-stage {{
             position: absolute;
             top: 0;
             left: 0;
-            width: var(--slide-width, 1440px);
-            height: var(--slide-height, 810px);
+            width: var(--slide-width, {page_w}px);
+            height: var(--slide-height, {page_h}px);
             transform-origin: top left;
             transform: scale(var(--slide-scale, 1));
             display: flex;
@@ -2580,23 +2661,23 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
 
         /* =====================================================================
            SWISS EDITORIAL SPECIMEN SYSTEM (INDUSTRIAL / PRINT-MEASURED BRANDS)
+           Locked to exact canonical `--slide-width` x `--slide-height` via
+           `.swiss-stage` so every slide maintains identical 16:9 geometry.
            ===================================================================== */
         .swiss-deck-body {{
             background: #F3F0E8;
         }}
         .swiss-deck-body .slides-container {{
-            max-width: 1220px;
+            max-width: calc(var(--slide-width, {page_w}px) + 48px);
         }}
         .swiss-deck-body .slide-section {{
-            min-height: 680px;
+            width: 100%;
+            max-width: var(--slide-width, {page_w}px);
+            aspect-ratio: var(--slide-aspect-ratio, {page_w} / {page_h});
             background: var(--brand-background);
             color: var(--brand-text-primary);
             border: 1px solid #D5DAE0;
             border-radius: var(--brand-border-radius);
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 48px 64px 40px;
             box-shadow: 0 12px 32px rgba(22, 23, 26, 0.08);
             position: relative;
             overflow: hidden;
@@ -2615,13 +2696,16 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            height: 100%;
-            min-height: 580px;
             width: 100%;
-            max-width: 1120px;
-            margin: 0 auto;
+            height: 100%;
+            min-height: 0;
+            max-width: none;
+            padding: 44px 64px 36px;
+            margin: 0;
+            overflow: hidden;
         }}
         .slide-topbar {{
+            flex: none;
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
@@ -2670,8 +2754,17 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             padding-top: 4px;
         }}
         .slide-content {{
-            margin: auto 0;
-            padding: 28px 0;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 18px 0;
+            overflow: hidden;
+        }}
+        .slide-content-inner {{
+            width: 100%;
+            transform-origin: top left;
         }}
         .kicker-label {{
             font-family: var(--brand-font-heading);
@@ -2796,12 +2889,12 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         .svg-canvas svg {{
             width: 100%;
             height: auto;
-            max-height: 360px;
+            max-height: min(360px, calc(var(--slide-height, {page_h}px) * 0.44));
             display: block;
         }}
         .slide-image {{
             max-width: 100%;
-            max-height: 360px;
+            max-height: min(360px, calc(var(--slide-height, {page_h}px) * 0.44));
             object-fit: contain;
         }}
         .layout-quote-spotlight {{
@@ -2888,6 +2981,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             text-decoration: underline;
         }}
         .slide-footer {{
+            flex: none;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -2922,13 +3016,21 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             .slide-section {{
                 page-break-after: always;
                 break-after: page;
+                page-break-inside: avoid;
+                break-inside: avoid;
                 border-radius: 0 !important;
                 box-shadow: none !important;
                 width: var(--slide-width, {page_w}px) !important;
                 height: var(--slide-height, {page_h}px) !important;
                 max-width: none !important;
+                aspect-ratio: var(--slide-aspect-ratio, {page_w} / {page_h}) !important;
             }}
-            .ed-stage {{
+            .slide-section:last-child {{
+                page-break-after: auto;
+                break-after: auto;
+            }}
+            .ed-stage,
+            .swiss-stage {{
                 transform: none !important;
             }}
             .ed-white-card, .ed-logo-tile, .ed-product-card, .ed-duo-card {{
@@ -2936,39 +3038,125 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
                 border: 1px solid rgba(37, 37, 37, 0.055) !important;
             }}
         }}
-        @media screen and (max-width: 960px) {{
-            .swiss-deck-body .layout-hero-split,
-            .swiss-deck-body .layout-split-feature,
-            .swiss-deck-body .card-grid {{
-                grid-template-columns: 1fr;
-            }}
-        }}
     </style>
 </head>
 <body class="{body_class}">
     <div class="deck-toolbar">
         <span>{_esc(brand.identity.name)} (<span id="slideCounterLabel">1 / {total}</span>)</span>
+        <span class="deck-size-badge" title="Canonical locked slide dimensions">{aspect_label} · {page_w}×{page_h}</span>
         <button onclick="prevSlide()">← Prev</button>
         <button onclick="nextSlide()">Next →</button>
         <button class="accent-btn" onclick="togglePresentationMode()">Present (F)</button>
     </div>
-    <div class="slides-container" id="slidesContainer">
+    <div
+        class="slides-container"
+        id="slidesContainer"
+        data-canonical-width="{page_w}"
+        data-canonical-height="{page_h}"
+        data-slide-aspect="{aspect_label}"
+        data-slide-count="{total}"
+    >
 {slides_joined}
     </div>
     <script>
         const STAGE_WIDTH = {page_w};
+        const STAGE_HEIGHT = {page_h};
         let currentSlide = 0;
         const slides = Array.from(document.querySelectorAll('.slide-section'));
         const counterLabel = document.getElementById('slideCounterLabel');
 
-        function scaleEditorialSlides() {{
-            document.querySelectorAll('.ed-slide').forEach((slide) => {{
-                const w = slide.clientWidth;
-                if (w > 0) {{
-                    slide.style.setProperty('--slide-scale', String(w / STAGE_WIDTH));
+        function fitSlideContent() {{
+            slides.forEach((slide) => {{
+                const swissContent = slide.querySelector('.slide-content');
+                const swissInner = slide.querySelector('.slide-content-inner');
+                if (swissContent && swissInner) {{
+                    swissInner.style.transform = '';
+                    swissInner.style.width = '100%';
+                    const availH = swissContent.clientHeight;
+                    const naturalH = swissInner.scrollHeight;
+                    if (availH > 0 && naturalH > availH + 2) {{
+                        const fit = Math.max(0.76, availH / naturalH);
+                        swissInner.style.width = (100 / fit) + '%';
+                        swissInner.style.transform = 'scale(' + fit + ')';
+                        slide.dataset.overflowFitted = 'true';
+                    }} else {{
+                        slide.dataset.overflowFitted = 'false';
+                    }}
+                    return;
+                }}
+                const edInner = slide.querySelector('.ed-inner');
+                if (edInner) {{
+                    edInner.style.transform = '';
+                    edInner.style.width = '100%';
+                    edInner.style.height = '100%';
+                    const naturalH = edInner.scrollHeight;
+                    if (naturalH > STAGE_HEIGHT + 2) {{
+                        const fit = Math.max(0.80, STAGE_HEIGHT / naturalH);
+                        edInner.style.transformOrigin = 'top left';
+                        edInner.style.width = (100 / fit) + '%';
+                        edInner.style.height = (100 / fit) + '%';
+                        edInner.style.transform = 'scale(' + fit + ')';
+                        slide.dataset.overflowFitted = 'true';
+                    }} else {{
+                        slide.dataset.overflowFitted = 'false';
+                    }}
                 }}
             }});
         }}
+
+        function scaleAllSlides() {{
+            const isPresenting = document.body.classList.contains('presentation-mode');
+            slides.forEach((slide) => {{
+                const w = slide.clientWidth;
+                const h = slide.clientHeight;
+                if (w > 0) {{
+                    if (!isPresenting) {{
+                        const expectedH = w * (STAGE_HEIGHT / STAGE_WIDTH);
+                        if (Math.abs(h - expectedH) > 1.5) {{
+                            slide.style.height = expectedH.toFixed(2) + 'px';
+                        }} else {{
+                            slide.style.height = '';
+                        }}
+                    }} else {{
+                        slide.style.height = '';
+                    }}
+                    const effectiveH = slide.clientHeight || (w * STAGE_HEIGHT / STAGE_WIDTH);
+                    const scale = Math.min(w / STAGE_WIDTH, effectiveH / STAGE_HEIGHT);
+                    slide.style.setProperty('--slide-scale', String(scale));
+                }}
+            }});
+            fitSlideContent();
+        }}
+
+        function scaleEditorialSlides() {{
+            scaleAllSlides();
+        }}
+
+        window.__markedownSlideGeometry = function () {{
+            const metrics = slides.map((s) => {{
+                const rect = s.getBoundingClientRect();
+                return {{
+                    id: s.dataset.slideId || s.id,
+                    width: Math.round(rect.width * 100) / 100,
+                    height: Math.round(rect.height * 100) / 100,
+                    declaredWidth: Number(s.dataset.slideWidth || STAGE_WIDTH),
+                    declaredHeight: Number(s.dataset.slideHeight || STAGE_HEIGHT),
+                    overflowFitted: s.dataset.overflowFitted === 'true',
+                }};
+            }});
+            const visible = metrics.filter((m) => m.width > 0 && m.height > 0);
+            const uniform = visible.every(
+                (m) =>
+                    Math.abs(m.width - visible[0].width) <= 1.5 &&
+                    Math.abs(m.height - visible[0].height) <= 1.5
+            );
+            return {{
+                canonicalWidth: STAGE_WIDTH,
+                canonicalHeight: STAGE_HEIGHT,
+                uniform,
+                slides: metrics,
+            }};
+        }};
 
         function updateActiveSlide() {{
             slides.forEach((s, idx) => {{
@@ -2980,7 +3168,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
             if (!document.body.classList.contains('presentation-mode') && slides[currentSlide]) {{
                 slides[currentSlide].scrollIntoView({{ behavior: 'smooth', block: 'center' }});
             }}
-            scaleEditorialSlides();
+            scaleAllSlides();
         }}
 
         function nextSlide() {{
@@ -2996,7 +3184,7 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         function togglePresentationMode() {{
             document.body.classList.toggle('presentation-mode');
             updateActiveSlide();
-            requestAnimationFrame(scaleEditorialSlides);
+            requestAnimationFrame(scaleAllSlides);
         }}
 
         document.addEventListener('keydown', (e) => {{
@@ -3014,11 +3202,14 @@ def render_deck_to_html(deck: SlideDeck, brand: BrandMaster) -> str:
         if (slides.length > 0) {{
             slides[0].classList.add('active-slide');
         }}
-        scaleEditorialSlides();
-        window.addEventListener('resize', scaleEditorialSlides);
+        scaleAllSlides();
+        window.addEventListener('resize', scaleAllSlides);
+        if (document.fonts && document.fonts.ready) {{
+            document.fonts.ready.then(scaleAllSlides);
+        }}
         if (typeof ResizeObserver !== 'undefined') {{
-            const ro = new ResizeObserver(scaleEditorialSlides);
-            document.querySelectorAll('.ed-slide').forEach((s) => ro.observe(s));
+            const ro = new ResizeObserver(scaleAllSlides);
+            slides.forEach((s) => ro.observe(s));
         }}
     </script>
 </body>
@@ -3040,6 +3231,8 @@ def save_rendered_artifacts(
     deck_dir = resolve_contained_path(base_dir, safe_deck_id)
     deck_dir.mkdir(parents=True, exist_ok=True)
 
+    page_w, page_h = resolve_canonical_slide_dimensions(brand)
+    aspect_label = format_slide_aspect_label(page_w, page_h)
     html_content = render_deck_to_html(deck, brand)
     json_content = json.dumps(deck.model_dump(mode="json"), indent=2)
 
@@ -3059,4 +3252,7 @@ def save_rendered_artifacts(
         "json_path": str(json_path),
         "latest_html_path": str(latest_html),
         "latest_json_path": str(latest_json),
+        "slide_width_px": str(page_w),
+        "slide_height_px": str(page_h),
+        "slide_aspect_ratio": aspect_label,
     }

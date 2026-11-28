@@ -14,11 +14,15 @@ from src.design_tools.slide_layout_extractor import (
     REQUIRED_SLIDE_LAYOUT_CSS_VARS,
     apply_presentation_layout_to_brand,
     audit_deck_layout_consistency,
+    audit_slide_dimensions_and_uniformity,
     extract_presentation_layout_from_geometry,
 )
-from src.models.brand import BrandMaster
-from src.models.presentation import Slide, SlideCard, SlideDeck
-from src.renderers.html_deck import render_deck_to_html
+from src.models.brand import BrandMaster, SlideCanvasSpec
+from src.models.presentation import ComparisonRow, Slide, SlideCard, SlideDeck
+from src.renderers.html_deck import (
+    render_deck_to_html,
+    resolve_canonical_slide_dimensions,
+)
 
 
 def test_telli_json_contains_measured_presentation_layout_tokens() -> None:
@@ -231,3 +235,159 @@ def test_arbitrary_brand_geometry_extraction_roundtrip(tmp_path: Path) -> None:
     html_out = render_deck_to_html(deck, reloaded)
     assert audit_deck_layout_consistency(reloaded, html_out)["passed"] is True
     assert lint_artifact_against_design_md(brand=reloaded, deck=deck, html_content=html_out).passed is True
+
+
+def test_swiss_and_editorial_decks_enforce_uniform_canonical_slide_dimensions() -> None:
+    """Verify BOTH Swiss and Editorial decks lock every slide to identical canonical 16:9 dimensions."""
+    repo_root = Path(__file__).resolve().parents[2]
+    brand_paths = [
+        repo_root / "presentation" / "data" / "sample_master_brand.json",
+        repo_root / "presentation" / "data" / "telli_master_brand.json",
+        repo_root / "onboarding" / "data" / "examples" / "example-master_brand.json",
+        repo_root / "onboarding" / "local-examples" / "telli" / "output" / "master_brand.json",
+    ]
+
+    for path in brand_paths:
+        if not path.exists():
+            continue
+        brand = BrandMaster.model_validate_json(path.read_text(encoding="utf-8"))
+        exp_w, exp_h = resolve_canonical_slide_dimensions(brand)
+        assert 1.30 <= (exp_w / exp_h) <= 1.85
+
+        deck = SlideDeck(
+            deck_id=f"deck-{brand.brand_id}-uniform-test",
+            brand_id=brand.brand_id,
+            title=f"{brand.identity.name} Uniform Geometry Check",
+            slides=[
+                Slide(
+                    slide_id="slide-1",
+                    layout_type="hero_title",
+                    theme_variant="dark",
+                    headline=f"{brand.identity.name} Capabilities Overview",
+                    subheadline="Verified performance across every customer touchpoint.",
+                    body_blocks=["Precision engineering", "Verified tolerances", "On-time delivery"],
+                    cta_label="Explore Capabilities",
+                ),
+                Slide(
+                    slide_id="slide-2",
+                    layout_type="three_column_grid",
+                    theme_variant="light",
+                    headline="Three Core Pillars",
+                    cards=[
+                        SlideCard(metric="01", title="Quality", body="Strict metrology verification."),
+                        SlideCard(metric="02", title="Speed", body="Rapid prototyping to series."),
+                        SlideCard(metric="03", title="Traceability", body="Full documentation per lot."),
+                    ],
+                ),
+                Slide(
+                    slide_id="slide-3",
+                    layout_type="comparison_table",
+                    theme_variant="light",
+                    headline="Specification Comparison",
+                    comparison_rows=[
+                        ComparisonRow(dimension="Tolerance", brand_value="±0.01 mm", status_quo_value="±0.05 mm"),
+                        ComparisonRow(dimension="Inspection", brand_value="100% CMM", status_quo_value="Spot check"),
+                        ComparisonRow(dimension="Lead Time", brand_value="2 weeks", status_quo_value="6 weeks"),
+                    ],
+                ),
+                Slide(
+                    slide_id="slide-4",
+                    layout_type="closing_cta",
+                    theme_variant="dark",
+                    headline="Ready to start your next project?",
+                    body_blocks=["Contact our engineering desk for a rapid technical quote."],
+                    cta_label="Request Quote",
+                ),
+            ],
+        )
+        html = render_deck_to_html(deck, brand)
+        audit = audit_slide_dimensions_and_uniformity(brand, html, deck=deck)
+        assert audit["passed"] is True, f"{path.name}: {audit['issues']}"
+        assert audit["uniform"] is True
+        assert audit["slide_count"] == 4
+        assert audit["stage_count"] == 4
+        assert audit["distinct_sizes"] == [f"{exp_w}x{exp_h}"]
+        assert f"const STAGE_WIDTH = {exp_w};" in html
+        assert f"const STAGE_HEIGHT = {exp_h};" in html
+        assert "scaleAllSlides" in html
+        assert "fitSlideContent" in html
+        assert "__markedownSlideGeometry" in html
+        assert "min-height: 680px" not in html
+        assert "@media screen and (max-width: 960px)" not in html
+        lint_rep = lint_artifact_against_design_md(brand=brand, deck=deck, html_content=html)
+        assert lint_rep.passed is True, f"{path.name}: {lint_rep.issues}"
+
+
+def test_slide_canvas_spec_and_uniformity_audit_catch_size_drift_and_overflow() -> None:
+    """Verify distorted canvas aspect ratios auto-snap to 16:9 and uniformity audit flags drift/overrides/overflow."""
+    # Distorted square/portrait canvas snaps cleanly to canonical 16:9
+    square_canvas = SlideCanvasSpec(width_px=1000, height_px=1000)
+    assert square_canvas.width_px == 1000
+    assert square_canvas.height_px == 562  # round(1000 * 9 / 16)
+
+    portrait_canvas = SlideCanvasSpec(width_px=800, height_px=1400)
+    assert portrait_canvas.width_px == 800
+    assert portrait_canvas.height_px == 450
+
+    sample_path = Path(__file__).resolve().parents[1] / "data" / "sample_master_brand.json"
+    brand = BrandMaster.model_validate_json(sample_path.read_text(encoding="utf-8"))
+    _exp_w, exp_h = resolve_canonical_slide_dimensions(brand)
+    deck = SlideDeck(
+        deck_id="deck-drift-test",
+        brand_id=brand.brand_id,
+        title="Drift Audit Test",
+        slides=[
+            Slide(slide_id="slide-1", layout_type="hero_title", theme_variant="dark", headline="Slide One"),
+            Slide(slide_id="slide-2", layout_type="split_feature", theme_variant="light", headline="Slide Two"),
+        ],
+    )
+    good_html = render_deck_to_html(deck, brand)
+    assert audit_slide_dimensions_and_uniformity(brand, good_html, deck=deck)["passed"] is True
+
+    # 1. Tamper one slide's height attribute -> must catch SLIDE_SIZE_MISMATCH
+    mismatched_html = good_html.replace(
+        f'data-slide-height="{exp_h}"',
+        'data-slide-height="999"',
+        1,
+    )
+    mismatch_audit = audit_slide_dimensions_and_uniformity(brand, mismatched_html, deck=deck)
+    assert mismatch_audit["passed"] is False
+    assert mismatch_audit["uniform"] is False
+    assert "SLIDE_SIZE_MISMATCH" in {i["code"] for i in mismatch_audit["issues"]}
+    assert lint_artifact_against_design_md(brand=brand, deck=deck, html_content=mismatched_html).passed is False
+
+    # 2. Inject inline height override on one slide -> must catch SLIDE_INLINE_SIZE_OVERRIDE
+    inline_override_html = good_html.replace(
+        'data-slide-id="slide-2"',
+        'data-slide-id="slide-2" style="height: 1120px;"',
+        1,
+    )
+    override_audit = audit_slide_dimensions_and_uniformity(brand, inline_override_html, deck=deck)
+    assert override_audit["passed"] is False
+    assert "SLIDE_INLINE_SIZE_OVERRIDE" in {i["code"] for i in override_audit["issues"]}
+
+    # 3. Grossly overstuffed slide copy -> must catch SLIDE_CONTENT_OVERFLOW_RISK
+    bloated_deck = SlideDeck(
+        deck_id="deck-overflow-test",
+        brand_id=brand.brand_id,
+        title="Overflow Audit Test",
+        slides=[
+            Slide(slide_id="slide-1", layout_type="hero_title", theme_variant="dark", headline="Clean Cover"),
+            Slide(
+                slide_id="slide-2",
+                layout_type="split_feature",
+                theme_variant="light",
+                headline="Overloaded technical slide with excessive specification paragraphs",
+                subheadline="A very long subheadline that spans multiple lines across the slide header zone.",
+                body_blocks=[
+                    "Detailed multi-sentence engineering specification covering alloy certification, five-axis CNC routing, thermal stability, surface roughness targets, and batch traceability for every production lot."
+                    for _ in range(8)
+                ],
+            ),
+        ],
+    )
+    bloated_html = render_deck_to_html(bloated_deck, brand)
+    overflow_audit = audit_slide_dimensions_and_uniformity(brand, bloated_html, deck=bloated_deck)
+    assert overflow_audit["passed"] is False
+    assert "SLIDE_CONTENT_OVERFLOW_RISK" in {i["code"] for i in overflow_audit["issues"]}
+

@@ -493,6 +493,16 @@ class SlideCanvasSpec(BaseModel):
         default=None, description="Dark slide background hex (falls back to --brand-ink-dark)"
     )
 
+    @model_validator(mode="after")
+    def enforce_valid_slide_aspect_ratio(self) -> SlideCanvasSpec:
+        """Ensure slide canvas always conforms to standard widescreen/presentation aspect ratios (4:3..16:9)."""
+        ratio = (self.width_px / self.height_px) if self.height_px > 0 else 0.0
+        if ratio < 1.30 or ratio > 1.85:
+            # Snap out-of-range portrait, square, or ultra-wide dimensions to canonical 16:9
+            target_h = round(self.width_px * 9 / 16)
+            self.height_px = max(360, min(2160, target_h))
+        return self
+
 
 class SlideChromeSpec(BaseModel):
     """Brand mark sizing, vertical header rhythm, and chrome visibility rules."""
@@ -817,6 +827,7 @@ class PresentationLayoutSpec(BaseModel):
             # Canvas & Safe-Area Padding
             "--slide-width": f"{cv.width_px}px",
             "--slide-height": f"{cv.height_px}px",
+            "--slide-aspect-ratio": f"{cv.width_px} / {cv.height_px}",
             "--slide-pad-top": cv.padding_top,
             "--slide-pad-right": cv.padding_right,
             "--slide-pad-bottom": cv.padding_bottom,

@@ -182,6 +182,12 @@ def _build_draft_payload(
         "json_path": paths["json_path"],
         "html_preview_url": html_preview_url,
         "preview_url": html_preview_url,
+        "slide_geometry": {
+            "width_px": int(paths.get("slide_width_px") or 1440),
+            "height_px": int(paths.get("slide_height_px") or 810),
+            "aspect_ratio": str(paths.get("slide_aspect_ratio") or "16:9"),
+            "uniform": True,
+        },
         "slides": deck_dict["slides"],
         "deck": deck_dict,
         "rendered_artifacts": paths,
