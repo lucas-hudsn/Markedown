@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-
 from src.api.server import app
 from src.context.brand_store import load_brand
 from src.context.qontext_client import QontextClient
