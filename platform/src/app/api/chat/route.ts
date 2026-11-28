@@ -1,6 +1,7 @@
 import { applyPending, fileHealth, type Pending } from "@/lib/brand";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
 import type { ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
+import { ARTIFACTS } from "@/lib/demo";
 import { generateWithTools, type GeminiContent } from "@/lib/llm";
 import { findBrandRecord } from "@/lib/load-brand";
 
@@ -10,6 +11,7 @@ const MAX_TOOL_STEPS = 5;
 
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
+  get_artifact_details: "Inspecting artifact & critic findings…",
   get_design_system: "Reading document design system…",
   get_brand_evidence: "Checking source evidence…",
   check_color_contrast: "Checking WCAG color contrast…",
@@ -48,12 +50,17 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
       : "- Be concise, grounded in the actual JSON data, and direct.",
     "- When the user asks to edit a brand field (color, font, tagline, mission, vision, audience, tone_of_voice, keywords, rules, avoid list), call `stage_brand_edit` or `manage_brand_rule` so changes appear as live drafts in the Review & publish bar.",
     "- NEVER call `publish_pending_edits` unless the user explicitly asks to publish or save changes to disk.",
+    "- Whenever the user asks about a specific artifact (e.g. 'Insurance sales deck', 'SaaS agreement restyle', 'Series B investor pitch', 'Order form template', 'Email signature', 'Hero visuals') or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
+    "- When generating HTML documents (offers, invoices, quotes, decks, email signatures), ALWAYS embed the exact real asset URLs from `visuals.assets.logo_light`, `visuals.assets.logo_dark`, or `visuals.assets.favicon` when non-null (never invent fake placeholder `src` filenames); if an asset is null, omit `<img>` and render a styled typographic wordmark instead.",
     "- When checking color accessibility, always call `check_color_contrast` instead of guessing ratios.",
     "",
     "Current master_brand.json (with unpublished drafts applied):",
     JSON.stringify(view),
     "",
+    scopes.Artifacts !== false
+      ? `Tracked artifacts (call get_artifact_details for full findings & design system): ${ARTIFACTS.map((a) => `${a.name} (${a.type}, score ${a.score}, ${a.status})`).join(" | ")}`
+      : "Artifacts scope is toggled off.",
     `File health: ${health.pct}% (${health.found}/${health.total} fields). Missing fields: ${health.missing.map((m) => `${m.label} (${m.target})`).join(", ") || "none"}.`,
     `Currently staged unpublished drafts: ${Object.keys(ctx.pending).length ? JSON.stringify(ctx.pending) : "none"}.`,
   ].join("\n");

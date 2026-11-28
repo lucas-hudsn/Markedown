@@ -8,20 +8,113 @@ import type { MasterBrand } from "./types";
 export type ArtifactStatus = "Approved" | "In review" | "Draft" | "Needs fixes";
 
 export interface Artifact {
+  id: string;
   name: string;
   type: string;
+  designSystemId?: string;
   score: number;
   updated: string;
   status: ArtifactStatus;
+  summary: string;
+  criticFindings: string[];
+  usedTokens?: {
+    colors?: string[];
+    fonts?: string[];
+  };
 }
 
 export const ARTIFACTS: Artifact[] = [
-  { name: "Insurance sales deck", type: "Sales deck · 11 slides", score: 93, updated: "20 min ago", status: "Approved" },
-  { name: "Series B investor pitch", type: "Pitch deck · 14 slides", score: 90, updated: "Yesterday", status: "In review" },
-  { name: "Order form template", type: "Document · 2 pages", score: 86, updated: "2 days ago", status: "Draft" },
-  { name: "Email signature", type: "Template", score: 97, updated: "3 days ago", status: "Approved" },
-  { name: "SaaS agreement restyle", type: "Document · 16 pages", score: 78, updated: "Last week", status: "Needs fixes" },
-  { name: "Hero visuals", type: "Generated · 4 images", score: 94, updated: "4 days ago", status: "Approved" },
+  {
+    id: "insurance-sales-deck",
+    name: "Insurance sales deck",
+    type: "Sales deck · 11 slides",
+    designSystemId: "pitch-deck",
+    score: 93,
+    updated: "20 min ago",
+    status: "Approved",
+    summary: "11-slide outbound sales presentation for B2C insurance leaders pitching AI voice automation.",
+    usedTokens: { colors: ["#004FE1", "#FCFAF5", "#252525", "#FF480B"], fonts: ["Tiempos Text", "ABC Diatype"] },
+    criticFindings: [
+      "Slide 6 uses Orange (#FF480B) for small 14px table labels on Offwhite (#FCFAF5) — contrast is 3.2:1 (passes Large/UI only, below 4.5:1 AA normal text).",
+      "Slide 8 has 5 bullet points (exceeds the 4-bullet max guidance for content slides).",
+    ],
+  },
+  {
+    id: "series-b-investor-pitch",
+    name: "Series B investor pitch",
+    type: "Pitch deck · 14 slides",
+    designSystemId: "pitch-deck",
+    score: 90,
+    updated: "Yesterday",
+    status: "In review",
+    summary: "14-slide fundraising deck covering ARR growth, customer voice call volume, and roadmap.",
+    usedTokens: { colors: ["#004FE1", "#2C72F5", "#FFFFFF", "#252525"], fonts: ["Tiempos Text", "ABC Diatype"] },
+    criticFindings: [
+      "Cover and closing slides use different background fills (Hero blue #004FE1 vs White #FFFFFF); format guidance says title, divider, and closing slides should share one background.",
+      "Slide 11 KPI table lacks a defined mono font fallback because `visuals.typography.mono_font` is not set yet.",
+      "Copy tone varies between formal investor prose and casual marketing slogans because `identity.tone_of_voice` is still missing.",
+    ],
+  },
+  {
+    id: "order-form-template",
+    name: "Order form template",
+    type: "Document · 2 pages",
+    designSystemId: "order-form",
+    score: 86,
+    updated: "2 days ago",
+    status: "Draft",
+    summary: "2-page A4 commercial order form with pricing tiers, call volume commitments, and signature block.",
+    usedTokens: { colors: ["#004FE1", "#FFFFFF", "#252525", "#000000"], fonts: ["ABC Diatype"] },
+    criticFindings: [
+      "Table border rules and fine print use pure black (#000000), which is on the brand avoid list — replace with Off black (#252525).",
+      "Header logo slot is still empty until `visuals.assets.logo_light` is published.",
+      "Muted captions hardcode #666666 because `visuals.colors.text_secondary` is not yet defined.",
+    ],
+  },
+  {
+    id: "email-signature",
+    name: "Email signature",
+    type: "Template",
+    designSystemId: "email-signature",
+    score: 97,
+    updated: "3 days ago",
+    status: "Approved",
+    summary: "600px responsive HTML email signature with name, title, tagline, and brand mark.",
+    usedTokens: { colors: ["#004FE1", "#252525", "#FFFFFF"], fonts: ["ABC Diatype"] },
+    criticFindings: [
+      "Uses text-only brand name because `visuals.assets.logo_light` was missing when generated.",
+    ],
+  },
+  {
+    id: "saas-agreement-restyle",
+    name: "SaaS agreement restyle",
+    type: "Document · 16 pages",
+    designSystemId: "saas-agreement",
+    score: 78,
+    updated: "Last week",
+    status: "Needs fixes",
+    summary: "16-page A4 customer SaaS Terms of Service restyled from uploaded legal PDFs.",
+    usedTokens: { colors: ["#000000", "#004FE1", "#FFFFFF"], fonts: ["Arial", "ABC Diatype"] },
+    criticFindings: [
+      "Body text falls back to Arial (explicitly on the avoid list) instead of ABC Diatype.",
+      "Headings and clause text use pure black (#000000, on the avoid list) instead of Off black (#252525).",
+      "Measured 4 drift instances across uploaded agreement examples in `design-systems/saas-agreement.json`.",
+    ],
+  },
+  {
+    id: "hero-visuals",
+    name: "Hero visuals",
+    type: "Generated · 4 images",
+    designSystemId: "presentation",
+    score: 94,
+    updated: "4 days ago",
+    status: "Approved",
+    summary: "Set of 4 marketing hero graphics generated with Nano Banana using telli's Hero blue, Offwhite, and Orange accents.",
+    usedTokens: { colors: ["#004FE1", "#2C72F5", "#FF480B", "#FCFAF5"] },
+    criticFindings: [
+      "Image #3 uses slightly softer corner radius (16px) because `visuals.layout_preferences.border_radius` is unset.",
+    ],
+  },
 ];
 
 export type ArtifactCategory = "Decks" | "Documents" | "Visuals";

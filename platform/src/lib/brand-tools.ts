@@ -15,6 +15,7 @@ import {
   type Pending,
 } from "./brand";
 import type { ChatImageAttachment, ClientAction, PageName } from "./copilot";
+import { ARTIFACTS } from "./demo";
 import { generateBrandAssetImage, type AssetKind } from "./image-gen";
 import type { GeminiFunctionDeclaration } from "./llm";
 import { loadBrandEvidenceFile, loadDesignSystemFile, saveBrand } from "./load-brand";
@@ -50,6 +51,20 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
       },
       required: ["section"],
+    },
+  },
+  {
+    name: "get_artifact_details",
+    description:
+      "Inspect generated artifacts (slide decks, documents, templates, visuals), their Brand Critic scores, exact brand violation findings, used tokens, and linked design-system rules. Omit query to list all artifacts, or pass an artifact name/id like 'Insurance sales deck' or 'SaaS agreement restyle'.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        query: {
+          type: "STRING",
+          description: "Optional artifact name or id to inspect in detail. Omit to list all artifacts.",
+        },
+      },
     },
   },
   {
@@ -287,6 +302,58 @@ export async function executeBrandTool(
         return { sources: view.onboarding.sources, document_plan: view.onboarding.document_plan };
       }
       return { brand: view, health: fileHealth(ctx.brand, ctx.pending), pending: ctx.pending };
+    }
+
+    case "get_artifact_details": {
+      const q = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
+      ctx.refs.add("Artifacts");
+
+      if (!q) {
+        return {
+          count: ARTIFACTS.length,
+          artifacts: ARTIFACTS.map((a) => ({
+            id: a.id,
+            name: a.name,
+            type: a.type,
+            score: a.score,
+            status: a.status,
+            updated: a.updated,
+            findings_count: a.criticFindings.length,
+            design_system_id: a.designSystemId ?? null,
+          })),
+        };
+      }
+
+      const match =
+        ARTIFACTS.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q) ??
+        ARTIFACTS.find((a) => a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q));
+
+      if (!match) {
+        return {
+          error: `No artifact matching "${args.query}" found.`,
+          available: ARTIFACTS.map((a) => a.name),
+        };
+      }
+
+      ctx.refs.add(match.name);
+      const designSystem = match.designSystemId
+        ? await loadDesignSystemFile(ctx.brand.brand_id, match.designSystemId)
+        : null;
+      if (designSystem && match.designSystemId) {
+        ctx.refs.add(`design-systems/${match.designSystemId}.json`);
+      }
+
+      return {
+        artifact: match,
+        design_system_summary: designSystem
+          ? {
+              document: designSystem.document,
+              rules: designSystem.rules,
+              status: designSystem.status,
+              colors: designSystem.colors,
+            }
+          : null,
+      };
     }
 
     case "get_design_system": {
