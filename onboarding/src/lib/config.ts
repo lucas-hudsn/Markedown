@@ -1,0 +1,32 @@
+import path from "node:path";
+
+/** Server-side configuration. Secrets stay here and never reach the browser. */
+export const config = {
+  spark: {
+    /** Ollama on the DGX Spark. Set SPARK_OLLAMA_URL in .env.local. */
+    baseUrl: (process.env.SPARK_OLLAMA_URL ?? "http://localhost:11434").replace(/\/+$/, ""),
+    models: {
+      reason: process.env.SPARK_MODEL_REASON ?? "qwen3.8:27b",
+      fast: process.env.SPARK_MODEL_FAST ?? "qwen3.5:9b",
+      // gemma4:12b first: qwen3-vl:8b sometimes runs away under a JSON schema (seen 28 Nov on the Spark).
+      vision: process.env.SPARK_MODEL_VISION ?? "gemma4:12b",
+      visionFallback: process.env.SPARK_MODEL_VISION_FALLBACK ?? "qwen3-vl:8b",
+    },
+  },
+  gradium: {
+    apiKey: process.env.GRADIUM_API_KEY ?? "",
+    voiceId: process.env.GRADIUM_VOICE_ID ?? "Bla6SbVMczYnOhfK",
+    language: process.env.GRADIUM_LANGUAGE ?? "en",
+  },
+  tavily: {
+    apiKey: process.env.TAVILY_API_KEY ?? "",
+  },
+  dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
+  /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
+  masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
+  /** One design system JSON per planned document is written here, in <brand_id>/ (relative to onboarding/). */
+  designSystemsPath: process.env.DESIGN_SYSTEMS_PATH ?? ".data/design-systems",
+  /** Optional: an example set for a real brand in local-examples/<name>/example.json. */
+  exampleSet: process.env.EXAMPLE_SET ?? "",
+  projectDir: process.cwd(),
+};

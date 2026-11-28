@@ -1,0 +1,342 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CompanyCard, DecisionCards, DesignSystemsCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { GuidePanel, Inspector } from "@/components/guide";
+import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
+import type { EngineResult, Health, Session, Step } from "@/lib/types";
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: "company", label: "Company" },
+  { id: "upload", label: "Files" },
+  { id: "plan", label: "Documents" },
+  { id: "decide", label: "Decisions" },
+  { id: "done", label: "Brand file" },
+];
+const VOICE_KEY = "markedown.onboarding.voice";
+const STORE_KEY = "markedown.onboarding.session";
+
+export default function Page() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const engine = useMemo(() => new VoiceEngine(), []);
+  const [voice, setVoice] = useState<VoiceState>(engine.state);
+  const sessionRef = useRef<Session | null>(null);
+  sessionRef.current = session;
+
+  useEffect(() => engine.subscribe(setVoice), [engine]);
+  useEffect(() => () => engine.stopMic(), [engine]);
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then(setHealth)
+      .catch(() => setError("The onboarding server did not answer."));
+    // pick up where we left off after a reload
+    let id: string | null = null;
+    try {
+      id = localStorage.getItem(STORE_KEY);
+      if (localStorage.getItem(VOICE_KEY) === "off") setVoiceOn(false);
+    } catch {}
+    if (id)
+      fetch(`/api/session?id=${id}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: EngineResult | null) => d && setSession(d.session))
+        .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (health)
+      engine.configure({ gradium: health.gradium.configured, language: health.gradium.language, voiceId: health.gradium.voice_id, enabled: voiceOn });
+    if (!voiceOn) {
+      engine.stopSpeaking();
+      engine.stopMic();
+    }
+  }, [health, voiceOn, engine]);
+
+  /** Every state change goes through here: call the server, take the new session, let the guide speak. */
+  const run = useCallback(
+    async (label: string | null, request: () => Promise<Response>) => {
+      engine.stopSpeaking();
+      if (label) {
+        setBusy(label);
+        engine.setMuted(true);
+      }
+      setError(null);
+      try {
+        const res = await request();
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        const result = data as EngineResult;
+        setSession(result.session);
+        try {
+          localStorage.setItem(STORE_KEY, result.session.id);
+        } catch {}
+        engine.setMuted(false);
+        void engine.speak(result.say);
+      } catch (err) {
+        engine.setMuted(false);
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [engine],
+  );
+
+  const post = (path: string, body: unknown) => () =>
+    fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  /** Voice is the main way in: the microphone goes on with the first click and stays on. */
+  const changeVoice = (on: boolean) => {
+    setVoiceOn(on);
+    try {
+      localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+    } catch {}
+  };
+  const begin = async () => {
+    await engine.unlock();
+    if (voiceOn && engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
+    await run("Starting", () => fetch("/api/session", { method: "POST" }));
+  };
+  /** The one mic button: interrupt the guide, turn the microphone on, or mute it. */
+  const pressMic = async () => {
+    await engine.unlock();
+    if (engine.state.speaking) {
+      engine.stopSpeaking();
+      if (!engine.state.micOn) await engine.toggleMic();
+      return;
+    }
+    await engine.toggleMic();
+  };
+
+  const restart = () => {
+    engine.stopSpeaking();
+    engine.stopMic();
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {}
+    setSession(null);
+    setError(null);
+  };
+
+  const sayToGuide = useCallback(
+    (text: string, via: "voice" | "text") => {
+      const s = sessionRef.current;
+      if (!s || !text.trim()) return;
+      const m = health?.spark.models;
+      const label =
+        s.step === "company"
+          ? `Looking up your company · Tavily, then ${m?.reason.name ?? "the model"} on the Spark`
+          : /\b(example|sample|demo)\b/i.test(text) && (s.step === "upload" || s.step === "done")
+            ? `Measuring the example · MuPDF, then ${m?.vision.name ?? "the vision model"} on the Spark`
+            : `Understanding your answer · ${m?.fast.name ?? "the model"} on the Spark`;
+      void run(label, post("/api/agent", { sessionId: s.id, text, via }));
+    },
+    [health, run],
+  );
+  useEffect(() => {
+    engine.onUtterance = (text) => sayToGuide(text, "voice");
+  }, [engine, sayToGuide]);
+
+  const actions = {
+    company: (name: string, website?: string, description?: string) =>
+      session &&
+      run(
+        `Looking up ${name} · Tavily, then ${health?.spark.models.reason.name ?? "the model"} on the Spark`,
+        post("/api/company", { sessionId: session.id, name, website, description }),
+      ),
+    togglePlan: (id: string, selected: boolean) => {
+      if (!session) return;
+      setSession({ ...session, plan: session.plan.map((p) => (p.id === id ? { ...p, selected } : p)) });
+      void run(null, post("/api/plan", { sessionId: session.id, toggle: [{ id, selected }] }));
+    },
+    addPlan: (label: string) => session && run(null, post("/api/plan", { sessionId: session.id, add: [label] })),
+    confirmPlan: () => session && run("Saving the plan", post("/api/plan", { sessionId: session.id, confirm: true })),
+    upload: (file: File) => {
+      if (!session) return;
+      const form = new FormData();
+      form.set("sessionId", session.id);
+      form.set("file", file);
+      return run(`Measuring ${file.name} · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`, () =>
+        fetch("/api/upload", { method: "POST", body: form }),
+      );
+    },
+    url: (url: string) =>
+      session &&
+      run(
+        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+        post("/api/upload", { sessionId: session.id, url }),
+      ),
+    example: () =>
+      session &&
+      run(
+        health?.example && health.example.name !== "specimen"
+          ? `Reading the ${health.example.name} sources · headless Chrome and MuPDF, then ${health.spark.models.vision.name} on the Spark`
+          : `Measuring the example · MuPDF, then ${health?.spark.models.vision.name ?? "the vision model"} on the Spark`,
+        post("/api/upload", { sessionId: session.id, example: true }),
+      ),
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither") =>
+      session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+  };
+
+  const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
+
+  return (
+    <div className="shell">
+      <header className="top">
+        <div className="brand">
+          <span className="logo" aria-hidden>
+            M<i>↓</i>
+          </span>
+          <span className="wordmark">Markedown</span>
+          <span className="tag">Onboarding · draft</span>
+        </div>
+        <div className="chips">
+          <StatusChips health={health} voice={voice} />
+          {session && (
+            <button className="link" onClick={restart}>
+              Start over
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!session ? (
+        <Welcome health={health} voiceOn={voiceOn} setVoiceOn={changeVoice} onStart={begin} busy={!!busy} error={error} />
+      ) : (
+        <div className="grid">
+          <main className="stage">
+            <ol className="steps" aria-label="Progress">
+              {STEPS.map((s, i) => (
+                <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
+                  <span>{i + 1}</span>
+                  {s.label}
+                </li>
+              ))}
+            </ol>
+            {error && (
+              <div className="alert" role="alert">
+                {error}
+              </div>
+            )}
+            <CompanyCard session={session} busy={!!busy} example={health?.example} onSubmit={actions.company} />
+            {session.company && session.step !== "company" && (
+              <UploadCard session={session} busy={!!busy} example={health?.example} onUpload={actions.upload} onUrl={actions.url} onExample={actions.example} />
+            )}
+            {session.company && session.files.length > 0 && session.step !== "upload" && (
+              <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
+            )}
+            {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
+          </main>
+          <aside className="side">
+            <GuidePanel
+              session={session}
+              voice={voice}
+              busy={busy}
+              voiceOn={voiceOn}
+              setVoiceOn={changeVoice}
+              onSay={(t) => sayToGuide(t, "text")}
+              onMic={pressMic}
+              onReplay={(lines) => engine.unlock().then(() => engine.speak(lines))}
+            />
+            <Inspector session={session} health={health} />
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusChips({ health, voice }: { health: Health | null; voice: VoiceState }) {
+  if (!health) return <span className="chip">Checking setup …</span>;
+  const missing = Object.values(health.spark.models).filter((m) => !m.present);
+  const sparkOk = health.spark.reachable && !missing.length;
+  return (
+    <>
+      <span
+        className={`chip ${sparkOk ? "ok" : "bad"}`}
+        title={
+          health.spark.reachable
+            ? Object.entries(health.spark.models).map(([role, m]) => `${role}: ${m.name}${m.present ? "" : " (missing)"}`).join("\n")
+            : health.spark.error
+        }
+      >
+        <i />
+        {health.spark.reachable ? (missing.length ? `Spark · ${missing.length} model missing` : "Models · on the Spark") : "Spark unreachable"}
+      </span>
+      <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
+        <i />
+        {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
+      </span>
+      <span className={`chip ${health.tavily.mode === "key" ? "ok" : "warn"}`} title={health.tavily.mode === "key" ? "Tavily API key set" : "No TAVILY_API_KEY: keyless mode with a small daily cap"}>
+        <i />
+        {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
+      </span>
+    </>
+  );
+}
+
+function Welcome(props: { health: Health | null; voiceOn: boolean; setVoiceOn: (v: boolean) => void; onStart: () => void; busy: boolean; error: string | null }) {
+  const h = props.health;
+  return (
+    <section className="welcome">
+      <p className="eyebrow">Brand onboarding</p>
+      <h1>
+        Get your brand in.
+        <br />
+        <em>By talking, not by filling in forms.</em>
+      </h1>
+      <p className="lede">
+        Tell the guide your company name. It looks you up, works out which documents a company like yours needs, measures the files you drop in, and asks
+        only where they disagree. You leave with one brand file every agent can read.
+      </p>
+      <div className="start-row">
+        <button className="primary big" onClick={props.onStart} disabled={props.busy || !h}>
+          {props.busy ? "Starting …" : "Start onboarding"}
+        </button>
+        <label className="switch">
+          <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
+          <span>Talk with the guide (voice and microphone)</span>
+        </label>
+      </div>
+      {props.error && <div className="alert">{props.error}</div>}
+      {h && (
+        <ul className="setup">
+          <li className={h.spark.reachable ? "ok" : "bad"}>
+            <b>Local models</b>
+            {h.spark.reachable ? (
+              <span>
+                Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
+                {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
+              </span>
+            ) : (
+              <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local.</span>
+            )}
+          </li>
+          <li className={h.gradium.configured ? "ok" : "warn"}>
+            <b>Voice</b>
+            {h.gradium.configured ? (
+              <span>Gradium realtime speech-to-text and text-to-speech.</span>
+            ) : (
+              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add GRADIUM_API_KEY to onboarding/.env.local and restart.</span>
+            )}
+          </li>
+          <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
+            <b>Web research</b>
+            {h.tavily.mode === "key" ? (
+              <span>Tavily search with your API key.</span>
+            ) : (
+              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
+            )}
+          </li>
+        </ul>
+      )}
+    </section>
+  );
+}

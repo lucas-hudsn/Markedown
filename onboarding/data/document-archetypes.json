@@ -1,0 +1,1427 @@
+{
+  "meta": {
+    "note": "Formats a document type can take. Onboarding writes one design system file per planned document: the archetype gives the page, the blocks and how large each text role may get; the brand's tokens give every colour, typeface and proportion. Sizes here are format conventions, not brand values. First draft.",
+    "version": "0.1.0",
+    "updated": "2026-11-28",
+    "type_roles": {
+      "title": "the one largest line: cover title, hero headline, subject of a letter",
+      "h1": "section heading",
+      "h2": "sub-heading",
+      "lead": "intro paragraph",
+      "body": "running text",
+      "small": "secondary text: table cells, meta lines",
+      "caption": "footers, labels, legal lines"
+    },
+    "color_roles": {
+      "text": "color.text",
+      "background": "color.background",
+      "surface": "color.surface, else the background",
+      "primary": "color.primary",
+      "secondary": "color.secondary, else the primary",
+      "accent": "color.accent, else the primary",
+      "on-primary": "whichever of background, white or text reads best on the primary; computed",
+      "on-accent": "whichever of background, white or text reads best on the accent; computed"
+    }
+  },
+  "archetypes": {
+    "letter": {
+      "label": "Letter-style document",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 27,
+          "right": 20,
+          "bottom": 25,
+          "left": 25
+        },
+        "columns": 12
+      },
+      "body_size": 10,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 2.0,
+        "h1": 1.4,
+        "h2": 1.15,
+        "lead": 1.1,
+        "small": 0.9,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "letterhead",
+          "label": "Letterhead",
+          "required": true,
+          "holds": [
+            "logo",
+            "company name"
+          ],
+          "type": "small",
+          "text": "text"
+        },
+        {
+          "id": "recipient",
+          "label": "Recipient address",
+          "required": true,
+          "holds": [
+            "address window, 85 × 45 mm"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "reference",
+          "label": "Reference block",
+          "required": true,
+          "holds": [
+            "date",
+            "document number",
+            "contact"
+          ],
+          "type": "small",
+          "text": "text"
+        },
+        {
+          "id": "subject",
+          "label": "Subject line",
+          "required": true,
+          "holds": [
+            "what the document is"
+          ],
+          "type": "title",
+          "text": "primary"
+        },
+        {
+          "id": "body",
+          "label": "Body text",
+          "required": true,
+          "holds": [
+            "salutation",
+            "paragraphs"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "items-table",
+          "label": "Items table",
+          "required": false,
+          "priced_only": true,
+          "holds": [
+            "position",
+            "description",
+            "quantity",
+            "unit price",
+            "total"
+          ],
+          "type": "small",
+          "text": "text",
+          "header": {
+            "fill": "primary",
+            "text": "on-primary"
+          },
+          "rule": "surface"
+        },
+        {
+          "id": "totals",
+          "label": "Totals",
+          "required": false,
+          "priced_only": true,
+          "holds": [
+            "net",
+            "tax",
+            "gross"
+          ],
+          "type": "body",
+          "text": "text",
+          "rule": "primary"
+        },
+        {
+          "id": "notice",
+          "label": "Notice",
+          "required": false,
+          "holds": [
+            "one deadline, warning or condition"
+          ],
+          "type": "small",
+          "fill": "accent",
+          "text": "on-accent"
+        },
+        {
+          "id": "closing",
+          "label": "Closing",
+          "required": true,
+          "holds": [
+            "sign-off",
+            "name",
+            "signature"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "register",
+            "bank details",
+            "contact"
+          ],
+          "type": "caption",
+          "text": "text",
+          "rule": "surface"
+        }
+      ],
+      "guidance": [
+        "One page if the content allows.",
+        "The primary colour marks the subject line, rules and the table header; body text stays in the text colour.",
+        "At most one notice per page."
+      ]
+    },
+    "agreement": {
+      "label": "Agreement or terms",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 25,
+          "right": 25,
+          "bottom": 25,
+          "left": 25
+        },
+        "columns": 1
+      },
+      "body_size": 10,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 2.2,
+        "h1": 1.4,
+        "h2": 1.15,
+        "lead": 1.1,
+        "small": 0.9,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "header",
+          "label": "Header",
+          "required": true,
+          "holds": [
+            "logo",
+            "document name"
+          ],
+          "type": "small",
+          "text": "text"
+        },
+        {
+          "id": "title",
+          "label": "Title",
+          "required": true,
+          "holds": [
+            "name of the agreement",
+            "version or date"
+          ],
+          "type": "title",
+          "text": "text"
+        },
+        {
+          "id": "parties",
+          "label": "Parties",
+          "required": false,
+          "holds": [
+            "who agrees with whom"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "clause-heading",
+          "label": "Clause heading",
+          "required": true,
+          "holds": [
+            "number",
+            "heading"
+          ],
+          "type": "h2",
+          "text": "text"
+        },
+        {
+          "id": "clause",
+          "label": "Clause text",
+          "required": true,
+          "holds": [
+            "numbered paragraphs"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "definition",
+          "label": "Definitions and tables",
+          "required": false,
+          "holds": [
+            "term",
+            "meaning"
+          ],
+          "type": "small",
+          "text": "text",
+          "rule": "surface"
+        },
+        {
+          "id": "signature",
+          "label": "Signature block",
+          "required": false,
+          "holds": [
+            "place",
+            "date",
+            "name",
+            "signature line"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "version",
+            "page x of y",
+            "legal entity"
+          ],
+          "type": "caption",
+          "text": "text",
+          "rule": "surface"
+        }
+      ],
+      "guidance": [
+        "Text colour only; the primary colour appears in the logo and at most in links.",
+        "Clause headings differ from clause text by weight, not by colour.",
+        "Every page carries the version and the page number."
+      ]
+    },
+    "report": {
+      "label": "Report or proposal",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 25,
+          "right": 22,
+          "bottom": 25,
+          "left": 22
+        },
+        "columns": 12
+      },
+      "body_size": 10.5,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 3.4,
+        "h1": 2.0,
+        "h2": 1.4,
+        "lead": 1.25,
+        "small": 0.9,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "cover",
+          "label": "Cover",
+          "required": true,
+          "holds": [
+            "title",
+            "who it is for",
+            "date",
+            "logo"
+          ],
+          "type": "title",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "contents",
+          "label": "Contents",
+          "required": false,
+          "holds": [
+            "sections with page numbers"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "section-heading",
+          "label": "Section heading",
+          "required": true,
+          "holds": [
+            "one line"
+          ],
+          "type": "h1",
+          "text": "text"
+        },
+        {
+          "id": "sub-heading",
+          "label": "Sub-heading",
+          "required": false,
+          "holds": [
+            "one line"
+          ],
+          "type": "h2",
+          "text": "text"
+        },
+        {
+          "id": "lead",
+          "label": "Lead paragraph",
+          "required": false,
+          "holds": [
+            "the section in two sentences"
+          ],
+          "type": "lead",
+          "text": "text"
+        },
+        {
+          "id": "body",
+          "label": "Body text",
+          "required": true,
+          "holds": [
+            "paragraphs",
+            "lists"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "figure",
+          "label": "Figure or table",
+          "required": false,
+          "holds": [
+            "chart, image or table",
+            "caption"
+          ],
+          "type": "caption",
+          "text": "text",
+          "header": {
+            "fill": "primary",
+            "text": "on-primary"
+          },
+          "rule": "surface"
+        },
+        {
+          "id": "callout",
+          "label": "Callout",
+          "required": false,
+          "holds": [
+            "one key number or quote"
+          ],
+          "type": "lead",
+          "fill": "surface",
+          "text": "text",
+          "rule": "accent"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "document title",
+            "page number"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "The cover is the only full-colour page.",
+        "One callout per spread at most.",
+        "Charts use the brand palette in the order it is declared."
+      ]
+    },
+    "one-pager": {
+      "label": "One-pager",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 18,
+          "right": 18,
+          "bottom": 18,
+          "left": 18
+        },
+        "columns": 12
+      },
+      "body_size": 10,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 3.6,
+        "h1": 1.8,
+        "h2": 1.3,
+        "lead": 1.3,
+        "small": 0.9,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "hero",
+          "label": "Hero",
+          "required": true,
+          "holds": [
+            "headline",
+            "logo"
+          ],
+          "type": "title",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "lead",
+          "label": "Lead paragraph",
+          "required": true,
+          "holds": [
+            "what it is and for whom, in two sentences"
+          ],
+          "type": "lead",
+          "text": "text"
+        },
+        {
+          "id": "key-facts",
+          "label": "Key facts",
+          "required": false,
+          "holds": [
+            "three numbers with a label each"
+          ],
+          "type": "h1",
+          "text": "primary"
+        },
+        {
+          "id": "features",
+          "label": "Feature grid",
+          "required": true,
+          "holds": [
+            "three to six items: heading and two lines"
+          ],
+          "type": "body",
+          "text": "text",
+          "fill": "surface"
+        },
+        {
+          "id": "proof",
+          "label": "Proof",
+          "required": false,
+          "holds": [
+            "customer quote or logos"
+          ],
+          "type": "lead",
+          "text": "text"
+        },
+        {
+          "id": "call-to-action",
+          "label": "Call to action",
+          "required": true,
+          "holds": [
+            "one action",
+            "contact"
+          ],
+          "type": "body",
+          "fill": "accent",
+          "text": "on-accent"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "web address"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "One side of one page.",
+        "One call to action.",
+        "The accent colour appears once."
+      ]
+    },
+    "slides": {
+      "label": "Slide deck",
+      "medium": "screen",
+      "page": {
+        "format": "16:9",
+        "width": 1920,
+        "height": 1080,
+        "unit": "px",
+        "orientation": "landscape",
+        "margins": {
+          "top": 96,
+          "right": 120,
+          "bottom": 96,
+          "left": 120
+        },
+        "columns": 12
+      },
+      "body_size": 28,
+      "size_unit": "px",
+      "max_ratio": {
+        "title": 4.0,
+        "h1": 2.4,
+        "h2": 1.5,
+        "lead": 1.3,
+        "small": 0.8,
+        "caption": 0.65
+      },
+      "blocks": [
+        {
+          "id": "title-slide",
+          "label": "Title slide",
+          "required": true,
+          "holds": [
+            "title",
+            "subtitle",
+            "logo"
+          ],
+          "type": "title",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "section-divider",
+          "label": "Section divider",
+          "required": false,
+          "holds": [
+            "section name"
+          ],
+          "type": "h1",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "content-slide",
+          "label": "Content slide",
+          "required": true,
+          "holds": [
+            "headline",
+            "up to four points"
+          ],
+          "type": "body",
+          "fill": "background",
+          "text": "text"
+        },
+        {
+          "id": "slide-headline",
+          "label": "Slide headline",
+          "required": true,
+          "holds": [
+            "one statement"
+          ],
+          "type": "h1",
+          "text": "text"
+        },
+        {
+          "id": "big-number",
+          "label": "Big number",
+          "required": false,
+          "holds": [
+            "one number",
+            "what it measures"
+          ],
+          "type": "title",
+          "text": "primary"
+        },
+        {
+          "id": "quote-slide",
+          "label": "Quote slide",
+          "required": false,
+          "holds": [
+            "quote",
+            "who said it"
+          ],
+          "type": "lead",
+          "fill": "surface",
+          "text": "text"
+        },
+        {
+          "id": "closing-slide",
+          "label": "Closing slide",
+          "required": true,
+          "holds": [
+            "next step",
+            "contact"
+          ],
+          "type": "h1",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "footer-strip",
+          "label": "Footer strip",
+          "required": true,
+          "holds": [
+            "logo",
+            "page number"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "One statement per slide.",
+        "At most four points on a content slide.",
+        "Title, divider and closing slides share one background."
+      ]
+    },
+    "social": {
+      "label": "Social media post",
+      "medium": "screen",
+      "page": {
+        "format": "1:1",
+        "width": 1200,
+        "height": 1200,
+        "unit": "px",
+        "orientation": "square",
+        "margins": {
+          "top": 96,
+          "right": 96,
+          "bottom": 96,
+          "left": 96
+        },
+        "columns": 6,
+        "also": [
+          {
+            "format": "1.91:1",
+            "width": 1200,
+            "height": 627
+          },
+          {
+            "format": "9:16",
+            "width": 1080,
+            "height": 1920
+          }
+        ]
+      },
+      "body_size": 36,
+      "size_unit": "px",
+      "max_ratio": {
+        "title": 2.6,
+        "h1": 1.8,
+        "h2": 1.3,
+        "lead": 1.2,
+        "small": 0.75,
+        "caption": 0.6
+      },
+      "blocks": [
+        {
+          "id": "background",
+          "label": "Background",
+          "required": true,
+          "holds": [
+            "brand colour, pattern or image"
+          ],
+          "type": "body",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "headline",
+          "label": "Headline",
+          "required": true,
+          "holds": [
+            "at most eight words"
+          ],
+          "type": "title",
+          "text": "on-primary"
+        },
+        {
+          "id": "sub-line",
+          "label": "Sub-line",
+          "required": false,
+          "holds": [
+            "one line"
+          ],
+          "type": "body",
+          "text": "on-primary"
+        },
+        {
+          "id": "logo",
+          "label": "Logo",
+          "required": true,
+          "holds": [
+            "logo in a corner, inside the margin"
+          ],
+          "type": "caption",
+          "text": "on-primary"
+        }
+      ],
+      "guidance": [
+        "Text and logo stay inside the margins: platforms crop and overlay the edges.",
+        "At most eight words in the headline."
+      ]
+    },
+    "email": {
+      "label": "Email",
+      "medium": "screen",
+      "page": {
+        "format": "600 px column",
+        "width": 600,
+        "height": null,
+        "unit": "px",
+        "orientation": "portrait",
+        "margins": {
+          "top": 24,
+          "right": 24,
+          "bottom": 24,
+          "left": 24
+        },
+        "columns": 1
+      },
+      "body_size": 15,
+      "size_unit": "px",
+      "max_ratio": {
+        "title": 2.0,
+        "h1": 1.5,
+        "h2": 1.2,
+        "lead": 1.15,
+        "small": 0.87,
+        "caption": 0.8
+      },
+      "blocks": [
+        {
+          "id": "header",
+          "label": "Header",
+          "required": false,
+          "holds": [
+            "logo"
+          ],
+          "type": "small",
+          "text": "text"
+        },
+        {
+          "id": "headline",
+          "label": "Headline",
+          "required": false,
+          "holds": [
+            "one line"
+          ],
+          "type": "title",
+          "text": "text"
+        },
+        {
+          "id": "body",
+          "label": "Body text",
+          "required": true,
+          "holds": [
+            "short paragraphs"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "button",
+          "label": "Button",
+          "required": false,
+          "holds": [
+            "one action"
+          ],
+          "type": "body",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "signature",
+          "label": "Signature",
+          "required": true,
+          "holds": [
+            "name",
+            "role",
+            "company",
+            "phone",
+            "web address",
+            "logo up to 120 px wide"
+          ],
+          "type": "small",
+          "text": "text",
+          "rule": "surface"
+        },
+        {
+          "id": "legal",
+          "label": "Legal line",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "register",
+            "managing directors"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "Web fonts often do not load in mail clients: name a system fallback.",
+        "One button per email."
+      ]
+    },
+    "small-print": {
+      "label": "Small print",
+      "medium": "print",
+      "page": {
+        "format": "85 × 55 mm",
+        "width": 85,
+        "height": 55,
+        "unit": "mm",
+        "orientation": "landscape",
+        "margins": {
+          "top": 5,
+          "right": 5,
+          "bottom": 5,
+          "left": 5
+        },
+        "columns": 2
+      },
+      "body_size": 8,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 1.8,
+        "h1": 1.4,
+        "h2": 1.15,
+        "lead": 1.1,
+        "small": 0.9,
+        "caption": 0.8
+      },
+      "blocks": [
+        {
+          "id": "front",
+          "label": "Front",
+          "required": true,
+          "holds": [
+            "logo"
+          ],
+          "type": "title",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "name",
+          "label": "Main line",
+          "required": true,
+          "holds": [
+            "name, product or value"
+          ],
+          "type": "title",
+          "text": "text"
+        },
+        {
+          "id": "details",
+          "label": "Details",
+          "required": true,
+          "holds": [
+            "role, contact or conditions"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "fine-print",
+          "label": "Fine print",
+          "required": false,
+          "holds": [
+            "validity, legal line"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "Nothing below 6 pt.",
+        "Keep 3 mm bleed on a filled side."
+      ]
+    },
+    "form": {
+      "label": "Form or protocol",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 20,
+          "right": 18,
+          "bottom": 20,
+          "left": 22
+        },
+        "columns": 12
+      },
+      "body_size": 9.5,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 1.9,
+        "h1": 1.35,
+        "h2": 1.15,
+        "lead": 1.1,
+        "small": 0.9,
+        "caption": 0.8
+      },
+      "blocks": [
+        {
+          "id": "header",
+          "label": "Header",
+          "required": true,
+          "holds": [
+            "logo",
+            "form name",
+            "number"
+          ],
+          "type": "title",
+          "text": "text"
+        },
+        {
+          "id": "meta",
+          "label": "Meta fields",
+          "required": true,
+          "holds": [
+            "date",
+            "customer",
+            "site or order"
+          ],
+          "type": "small",
+          "text": "text",
+          "rule": "surface"
+        },
+        {
+          "id": "section",
+          "label": "Section heading",
+          "required": true,
+          "holds": [
+            "one line"
+          ],
+          "type": "h2",
+          "fill": "surface",
+          "text": "text"
+        },
+        {
+          "id": "field",
+          "label": "Field",
+          "required": true,
+          "holds": [
+            "label above a line or box"
+          ],
+          "type": "caption",
+          "text": "text",
+          "rule": "text"
+        },
+        {
+          "id": "grid",
+          "label": "Table grid",
+          "required": false,
+          "holds": [
+            "rows to fill in"
+          ],
+          "type": "small",
+          "text": "text",
+          "header": {
+            "fill": "primary",
+            "text": "on-primary"
+          },
+          "rule": "surface"
+        },
+        {
+          "id": "signatures",
+          "label": "Signatures",
+          "required": true,
+          "holds": [
+            "place and date",
+            "two signature lines"
+          ],
+          "type": "small",
+          "text": "text"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "form version"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "Labels sit above their fields.",
+        "Fields are at least 7 mm high so they can be filled in by hand."
+      ]
+    },
+    "list": {
+      "label": "List or catalogue",
+      "medium": "print",
+      "page": {
+        "format": "A4",
+        "width": 210,
+        "height": 297,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 22,
+          "right": 20,
+          "bottom": 22,
+          "left": 20
+        },
+        "columns": 2
+      },
+      "body_size": 10,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 2.8,
+        "h1": 1.6,
+        "h2": 1.2,
+        "lead": 1.15,
+        "small": 0.9,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "title",
+          "label": "Title",
+          "required": true,
+          "holds": [
+            "what the list is",
+            "valid from",
+            "logo"
+          ],
+          "type": "title",
+          "text": "primary"
+        },
+        {
+          "id": "group-heading",
+          "label": "Group heading",
+          "required": true,
+          "holds": [
+            "one line"
+          ],
+          "type": "h1",
+          "text": "text",
+          "rule": "primary"
+        },
+        {
+          "id": "item",
+          "label": "Item row",
+          "required": true,
+          "holds": [
+            "name",
+            "short description",
+            "price or time, right-aligned"
+          ],
+          "type": "body",
+          "text": "text",
+          "rule": "surface"
+        },
+        {
+          "id": "note",
+          "label": "Note",
+          "required": false,
+          "holds": [
+            "conditions, allergens, validity"
+          ],
+          "type": "caption",
+          "text": "text"
+        },
+        {
+          "id": "highlight",
+          "label": "Highlight",
+          "required": false,
+          "holds": [
+            "one offer or new item"
+          ],
+          "type": "small",
+          "fill": "accent",
+          "text": "on-accent"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "contact",
+            "page number"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "Prices and times align on the right edge.",
+        "One highlight per page."
+      ]
+    },
+    "large-format": {
+      "label": "Large format",
+      "medium": "print",
+      "page": {
+        "format": "A1",
+        "width": 594,
+        "height": 841,
+        "unit": "mm",
+        "orientation": "portrait",
+        "margins": {
+          "top": 50,
+          "right": 50,
+          "bottom": 50,
+          "left": 50
+        },
+        "columns": 6
+      },
+      "body_size": 32,
+      "size_unit": "pt",
+      "max_ratio": {
+        "title": 6.0,
+        "h1": 2.5,
+        "h2": 1.5,
+        "lead": 1.4,
+        "small": 0.8,
+        "caption": 0.6
+      },
+      "blocks": [
+        {
+          "id": "visual",
+          "label": "Visual",
+          "required": true,
+          "holds": [
+            "brand colour, pattern or image, edge to edge"
+          ],
+          "type": "body",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "headline",
+          "label": "Headline",
+          "required": true,
+          "holds": [
+            "at most seven words, readable from five metres"
+          ],
+          "type": "title",
+          "text": "on-primary"
+        },
+        {
+          "id": "details",
+          "label": "Details",
+          "required": false,
+          "holds": [
+            "date, place or one message"
+          ],
+          "type": "h1",
+          "text": "on-primary"
+        },
+        {
+          "id": "logo",
+          "label": "Logo",
+          "required": true,
+          "holds": [
+            "logo with its clear space"
+          ],
+          "type": "caption",
+          "text": "on-primary"
+        }
+      ],
+      "guidance": [
+        "One message.",
+        "Check the printer's bleed and the viewing distance before fixing sizes."
+      ]
+    },
+    "screen-doc": {
+      "label": "On-screen document",
+      "medium": "screen",
+      "page": {
+        "format": "720 px column",
+        "width": 1200,
+        "height": null,
+        "unit": "px",
+        "orientation": "portrait",
+        "margins": {
+          "top": 64,
+          "right": 240,
+          "bottom": 64,
+          "left": 240
+        },
+        "columns": 12
+      },
+      "body_size": 16,
+      "size_unit": "px",
+      "max_ratio": {
+        "title": 3.25,
+        "h1": 2.25,
+        "h2": 1.625,
+        "lead": 1.125,
+        "small": 0.875,
+        "caption": 0.75
+      },
+      "blocks": [
+        {
+          "id": "header",
+          "label": "Header",
+          "required": true,
+          "holds": [
+            "logo",
+            "document kind"
+          ],
+          "type": "caption",
+          "text": "text"
+        },
+        {
+          "id": "title",
+          "label": "Title",
+          "required": true,
+          "holds": [
+            "one line",
+            "date or version"
+          ],
+          "type": "title",
+          "text": "text"
+        },
+        {
+          "id": "lead",
+          "label": "Lead paragraph",
+          "required": false,
+          "holds": [
+            "the point in two sentences"
+          ],
+          "type": "lead",
+          "text": "text"
+        },
+        {
+          "id": "section-heading",
+          "label": "Section heading",
+          "required": true,
+          "holds": [
+            "one line"
+          ],
+          "type": "h1",
+          "text": "text"
+        },
+        {
+          "id": "body",
+          "label": "Body text",
+          "required": true,
+          "holds": [
+            "paragraphs",
+            "lists"
+          ],
+          "type": "body",
+          "text": "text"
+        },
+        {
+          "id": "card",
+          "label": "Card",
+          "required": false,
+          "holds": [
+            "a result, a metric or a tag list"
+          ],
+          "type": "small",
+          "fill": "surface",
+          "text": "text"
+        },
+        {
+          "id": "link",
+          "label": "Link or button",
+          "required": false,
+          "holds": [
+            "one action"
+          ],
+          "type": "body",
+          "fill": "primary",
+          "text": "on-primary"
+        },
+        {
+          "id": "footer",
+          "label": "Footer",
+          "required": true,
+          "holds": [
+            "legal entity",
+            "contact"
+          ],
+          "type": "caption",
+          "text": "text"
+        }
+      ],
+      "guidance": [
+        "Lines stay under 75 characters.",
+        "One primary action per screen."
+      ]
+    }
+  },
+  "match": [
+    {
+      "archetype": "small-print",
+      "pattern": "appointment card|business card"
+    },
+    {
+      "archetype": "slides",
+      "pattern": "presentation|\\bdeck\\b|slides|pitch"
+    },
+    {
+      "archetype": "social",
+      "pattern": "social|linkedin|instagram|\\bpost\\b"
+    },
+    {
+      "archetype": "email",
+      "pattern": "e-?mail|newsletter"
+    },
+    {
+      "archetype": "letter",
+      "pattern": "offer|quote|invoice|business letter|parent letter|order confirmation|order form|cost estimate|kostenvoranschlag|reminder|mahnung|delivery note|lieferschein|booking confirmation|donation receipt|fee statement|service charge statement|waybill|cost plan|returns slip"
+    },
+    {
+      "archetype": "agreement",
+      "pattern": "agreement|contract|vertrag|\\bterms\\b|policy document|engagement letter|mandate|waiver|consent|declaration|addendum|nda\\b"
+    },
+    {
+      "archetype": "form",
+      "pattern": "\\bform\\b|protocol|protokoll|timesheet|checklist|self-disclosure|intake|measurement|aufma|diary|tagebuch|inventory|run sheet|work order|certificate|report card|worksheet|membership"
+    },
+    {
+      "archetype": "list",
+      "pattern": "price list|menu|schedule|timetable|tariff|programme|catalogue|rate card|allergen|itinerary|guest directory"
+    },
+    {
+      "archetype": "small-print",
+      "pattern": "business card|appointment card|label|ticket|voucher|price tag|\\btag\\b|packaging"
+    },
+    {
+      "archetype": "large-format",
+      "pattern": "poster|signage|banner|lettering|livery|trade fair|wall text|window card"
+    },
+    {
+      "archetype": "screen-doc",
+      "pattern": "release notes|changelog|whitepaper|press release|media kit|web page|landing page|blog|knowledge base"
+    },
+    {
+      "archetype": "one-pager",
+      "pattern": "one-pager|datasheet|data sheet|fact ?sheet|flyer|expos|product sheet|listing|brochure|leaflet|visitor guide|venue|invitation|patient info|safety data|order of service"
+    },
+    {
+      "archetype": "report",
+      "pattern": "report|case study|proposal|statement of work|\\bsow\\b|\\bplan\\b|\\bbrief\\b|manual|guide|opinion|memo|study|drawing|survey|grant|prospectus"
+    }
+  ],
+  "priced": "offer|quote|invoice|order confirmation|order form|cost estimate|kostenvoranschlag|delivery note|lieferschein|reminder|mahnung|freight|fee statement|cost plan|booking confirmation|service charge"
+}

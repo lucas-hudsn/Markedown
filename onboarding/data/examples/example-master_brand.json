@@ -1,0 +1,191 @@
+{
+  "brand_id": "mustermann-prazisionstechnik",
+  "source_url": null,
+  "updated_at": "2026-11-28T14:24:40.680Z",
+  "identity": {
+    "name": "Mustermann Präzisionstechnik",
+    "tagline": null,
+    "mission": null,
+    "target_audience": null,
+    "tone_of_voice": [],
+    "keywords": []
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#0050D8",
+      "secondary": null,
+      "accent": "#FFB000",
+      "background": "#FFFFFF",
+      "surface": null,
+      "text_primary": "#1F2933",
+      "text_secondary": null
+    },
+    "typography": {
+      "heading_font": "Helvetica Neue",
+      "body_font": "Georgia",
+      "mono_font": null,
+      "scale": {
+        "h1": "30pt",
+        "h2": null,
+        "body": "10.5pt"
+      }
+    },
+    "assets": {
+      "logo_light": null,
+      "logo_dark": null,
+      "favicon": null,
+      "hero_images": [],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": null,
+      "style_archetype": null,
+      "density": null
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
+      "Set headings in Helvetica Neue; avoid Arial."
+    ],
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders and mechanical engineering firms.",
+    "vision": null,
+    "sector": {
+      "sector": "Manufacturing, wholesale and industrial",
+      "family": "Manufacturing",
+      "category": "Machine shop",
+      "confidence": 0.95
+    },
+    "palette": [
+      {
+        "token": "color.primary",
+        "name": "Signal Blue",
+        "value": "#0050D8",
+        "status": "confirmed"
+      },
+      {
+        "token": "color.accent",
+        "name": "Amber",
+        "value": "#FFB000",
+        "status": "declared"
+      },
+      {
+        "token": "color.text",
+        "name": "Graphite",
+        "value": "#1F2933",
+        "status": "declared"
+      },
+      {
+        "token": "color.background",
+        "name": "Paper",
+        "value": "#FFFFFF",
+        "status": "declared"
+      }
+    ],
+    "type_scale": null,
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": true
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": false
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "datasheet",
+        "label": "Product datasheet",
+        "has_example": false
+      },
+      {
+        "id": "order-confirmation",
+        "label": "Order confirmation",
+        "has_example": false
+      },
+      {
+        "id": "delivery-note",
+        "label": "Delivery note (Lieferschein)",
+        "has_example": false
+      },
+      {
+        "id": "product-catalogue",
+        "label": "Product catalogue",
+        "has_example": false
+      },
+      {
+        "id": "technical-drawing",
+        "label": "Technical drawing",
+        "has_example": false
+      },
+      {
+        "id": "quality-plan",
+        "label": "Quality plan",
+        "has_example": false
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "confirmed",
+      "visuals.colors.secondary": "not_found",
+      "visuals.colors.accent": "declared",
+      "visuals.colors.background": "declared",
+      "visuals.colors.surface": "not_found",
+      "visuals.colors.text_primary": "declared",
+      "visuals.colors.text_secondary": "not_found",
+      "visuals.typography.scale.h1": "measured",
+      "visuals.typography.scale.h2": "not_found",
+      "visuals.typography.scale.body": "measured",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "declared",
+      "visuals.typography.mono_font": "not_found",
+      "identity.tagline": "not_found",
+      "identity.mission": "not_found",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.assets": "not_found",
+      "visuals.layout_preferences": "not_found"
+    },
+    "avoid": {
+      "colors": [
+        "#2F6BFF"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "open_questions": 0,
+    "open_question_details": [],
+    "sources": [
+      {
+        "name": "example-document.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "brand-guideline",
+        "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694"
+      }
+    ],
+    "rule_set_version": 2
+  }
+}

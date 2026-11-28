@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.data/
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+
+# Example sets for real brands: the manifest (links) and the generated output are shared.
+# Files downloaded from someone else's site stay local: the repo holds links, not copies.
+local-examples/*/documents/
