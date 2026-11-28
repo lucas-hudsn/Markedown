@@ -478,8 +478,19 @@ export async function writeMasterBrandFile(session: Session): Promise<string | n
   if (!config.masterBrandPath || !session.company) return null;
   const file = path.resolve(config.projectDir, config.masterBrandPath);
   await fs.mkdir(path.dirname(file), { recursive: true });
+  const payload = await buildMasterBrand(session);
   const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(await buildMasterBrand(session), null, 2) + "\n");
+  await fs.writeFile(tmp, JSON.stringify(payload, null, 2) + "\n");
   await fs.rename(tmp, file);
+
+  if (config.agentEngineUrl) {
+    fetch(`${config.agentEngineUrl}/api/brand/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => {
+      // Agentic Engine server may not be running yet; local master_brand.json is still saved.
+    });
+  }
   return file;
 }

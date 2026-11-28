@@ -3,7 +3,7 @@
 //   node logo.mjs file.pdf [outDir]
 import fs from "node:fs";
 import path from "node:path";
-import { mupdf, openPdf, toSrgb, describeSpace, hex, naiveRgb, pathInfo } from "./lib.mjs";
+import { mupdf, openPdf, safeOutputPath, safeResolveFile, toSrgb, describeSpace, hex, naiveRgb, pathInfo } from "./lib.mjs";
 
 const MAXP = Number(process.env.MAXP ?? 12);
 const q = (v, step = 1.5) => Math.round(v / step) * step;
@@ -157,10 +157,11 @@ if (isMain) {
   cands.slice(0, 6).forEach((c, i) => {
     console.log(` #${i + 1} score ${c.score} p${c.page} bbox [${c.bbox.join(", ")}] ${(c.bbox[2] - c.bbox[0]).toFixed(0)}x${(c.bbox[3] - c.bbox[1]).toFixed(0)} pt, on pages ${c.pages.join(",")}, ${c.paths} paths (${c.curves} curves), ${c.images} images, colours ${c.colors.join(" ")}, clear space ${c.clear_space_pt} pt = ${c.clear_space_in_heights} x height${c.corner ? ", in a corner" : ""}`);
     if (outDir) {
-      fs.mkdirSync(outDir, { recursive: true });
-      const base = path.join(outDir, `${path.basename(file, ".pdf")}-cand${i + 1}`);
-      if (c.paths) fs.writeFileSync(base + ".svg", toSvg(c));
-      fs.writeFileSync(base + ".png", toPng(doc, c));
+      const safeOutDir = safeResolveFile(outDir);
+      fs.mkdirSync(safeOutDir, { recursive: true });
+      const stem = path.basename(file, ".pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
+      if (c.paths) fs.writeFileSync(safeOutputPath(safeOutDir, `${stem}-cand${i + 1}.svg`), toSvg(c));
+      fs.writeFileSync(safeOutputPath(safeOutDir, `${stem}-cand${i + 1}.png`), toPng(doc, c));
     }
   });
 }

@@ -11,9 +11,7 @@ Usage: python probe_thinking.py --models qwen3-vl:8b gemma4:12b [--num-predict 3
 from __future__ import annotations
 
 import argparse
-import json
 import time
-import urllib.request
 
 import lab
 
@@ -30,9 +28,7 @@ def non_stream(model, think, schema, num_predict, user=QUESTION):
     if think is not None:
         payload["think"] = think
     t = time.time()
-    req = urllib.request.Request(lab.OLLAMA + "/api/chat", json.dumps(payload).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        d = json.loads(r.read())
+    d = lab.ollama_post_json("/api/chat", payload, timeout_s=180)
     m = d.get("message", {})
     return {"wall_s": round(time.time() - t, 2), "thinking_chars": len(m.get("thinking", "") or ""),
             "text": m.get("content", ""), "eval_tokens": d.get("eval_count"), "done_reason": d.get("done_reason")}

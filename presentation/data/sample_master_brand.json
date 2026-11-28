@@ -1,0 +1,1468 @@
+{
+  "brand_id": "mustermann-prazisionstechnik",
+  "source_url": "https://mustermann-praezision.example.de",
+  "updated_at": "2026-11-28T19:43:12Z",
+  "meta": {
+    "schema_version": "markedown.brand/v2.0",
+    "brand_version": "3.1.0",
+    "design_system_name": "Mustermann Swiss Engineering Design System",
+    "status": "active",
+    "maintainers": [
+      "Mustermann Brand & Engineering Office",
+      "Markedown Design Token Engine"
+    ],
+    "accessibility_standard": "WCAG_2.2_AA",
+    "source_authority": "Brand basics v3 (March 2026) + Verified DIN 5008 / ISO 2768-mK Engineering Standards"
+  },
+  "identity": {
+    "name": "Mustermann Pr\u00e4zisionstechnik",
+    "tagline": "CNC precision parts and assemblies for machine builders since 1987",
+    "mission": "Mustermann Pr\u00e4zisionstechnik manufactures drawing-true CNC turned and milled precision parts and ready-to-install assemblies for industrial machine builders, backed by 100% 3D CMM first-article inspection and binding delivery schedules.",
+    "target_audience": "Industrial machine builders (Maschinenbau), drive technology OEMs, and strategic technical procurement leads in DACH and Europe",
+    "tone_of_voice": [
+      "authoritative",
+      "concise",
+      "engineering-led",
+      "understated",
+      "verifiable"
+    ],
+    "keywords": [
+      "CNC precision machining",
+      "\u00b1 0.01 mm tolerances",
+      "3D CMM first-article inspection",
+      "42CrMo4 drive shafts",
+      "EN AW-6082 anodised housings",
+      "DIN ISO 2768-mK",
+      "EN 10204 3.1 traceability",
+      "EXW series manufacturing"
+    ],
+    "personas": [
+      {
+        "persona_id": "strategic-technical-buyer",
+        "role_title": "Head of Strategic Procurement (Einkaufsleitung Maschinenbau)",
+        "company_profile": "Mid-market DACH industrial drive & automation OEMs (200\u20132,000 employees, e.g. Beispiel Antriebstechnik AG)",
+        "pain_points": [
+          "Subcontractors quoting low unit prices but missing 6-week delivery dates and stalling final machine assembly",
+          "Fragmented vendors requiring separate sourcing for CNC turning, heat treatment, and hard anodising",
+          "Opaque offer sheets lacking drawing revision traceability, incoterms, and validity windows"
+        ],
+        "evaluation_metrics": [
+          "On-time delivery rate (OTD \u2265 98% against binding EXW dates)",
+          "Single-source turnkey responsibility (machining + surface treatment + FAI)",
+          "Total landed cost & zero line-stoppage rework across 250-unit lots"
+        ],
+        "objections": [
+          "Switching qualified C-parts/A-parts suppliers risks incoming QA disruption",
+          "Need documented EN 10204 3.1 material certificates for end-customer audits"
+        ]
+      },
+      {
+        "persona_id": "lead-mechanical-engineer",
+        "role_title": "Lead Design & Manufacturing Engineer (Konstruktionsleitung)",
+        "company_profile": "Precision gearbox, robotics, and industrial machinery engineering teams",
+        "pain_points": [
+          "Shaft/housing mating fits drifting past \u00b1 0.05 mm causing premature bearing wear or manual shimming",
+          "Suppliers skipping 3D coordinate inspection protocols on first articles",
+          "Slow DFM feedback when sending STEP AP214 / 2D DIN drawings"
+        ],
+        "evaluation_metrics": [
+          "Verified \u00b1 0.01 mm concentricity and bearing-seat repeatability",
+          "Surface finish Ra 0.8 \u00b5m verified by Perthometer",
+          "Full Zeiss 3D CMM inspection protocol delivered with first-article batch"
+        ],
+        "objections": [
+          "Can a single machine shop hold \u00b1 0.01 mm consistently after hard anodising?",
+          "Are measurement protocols archived if a field audit happens 5 years later?"
+        ]
+      }
+    ],
+    "messaging_pillars": [
+      {
+        "pillar_id": "micron-cnc-precision",
+        "title": "Micron-Level CNC Repeatability",
+        "value_claim": "Turned 42CrMo4 shafts and 5-axis milled EN AW-6082 housings machined to drawing-exact \u00b1 0.01 mm mating tolerances.",
+        "proof_points": [
+          "Bearing journals held to \u00d8 28.00 mm \u00b1 0.01 mm with Ra 0.8 \u00b5m finish",
+          "Axial runout verified \u2264 0.008 mm per DIN ISO 1101",
+          "Consistent repeatability from 1-piece prototypes to 250+ unit series lots"
+        ],
+        "example_metric": "\u00b1 0.01 mm"
+      },
+      {
+        "pillar_id": "documented-3d-cmm-qa",
+        "title": "100% 3D CMM Metrology Proof",
+        "value_claim": "Every order ships with a calibrated Zeiss Contura 3D first-article inspection protocol and EN 10204 3.1 material traceability.",
+        "proof_points": [
+          "DAkkS/DKD calibrated Zeiss Contura 3D CMM (MPE = 1.8 \u00b5m + L/350)",
+          "Full heat-number traceability via EN 10204 3.1 mill certificates",
+          "10-year archival of digital twin inspection protocols"
+        ],
+        "example_metric": "100% 3D FAI"
+      },
+      {
+        "pillar_id": "turnkey-exw-reliability",
+        "title": "Turnkey 6-Week EXW Delivery",
+        "value_claim": "Turning, 5-axis milling, heat treatment, hard anodising, and sub-assembly managed under one binding 6-week EXW schedule.",
+        "proof_points": [
+          "Fixed 6-week series lead time EXW Musterstadt",
+          "Clear 30-day net commercial terms and itemized DIN 5008 offers",
+          "Zero subcontractor coordination overhead for OEM procurement teams"
+        ],
+        "example_metric": "6 Weeks EXW"
+      }
+    ],
+    "competitor_positioning": [
+      {
+        "competitor_or_status_quo": "Conventional Job Shops (Lohnfertiger)",
+        "their_weakness": "Standard \u00b1 0.05 mm shop tolerances and manual caliper spot checks lead to assembly rework and incoming QA bottlenecks.",
+        "our_advantage": "Verified \u00b1 0.01 mm precision with full 3D CMM first-article inspection protocol included with every lot.",
+        "comparison_dimension": "Machining Tolerance & Metrology",
+        "avoid_visual_cues": [
+          "#2F6BFF",
+          "Arial",
+          "stock-photo sparks & neon blue glow"
+        ]
+      },
+      {
+        "competitor_or_status_quo": "Fragmented Multi-Vendor Sourcing",
+        "their_weakness": "Separate shops for turning, milling, and anodising stretch lead times to 10\u201314 weeks and diffuse quality accountability.",
+        "our_advantage": "Single-source turnkey assemblies (42CrMo4 + anodised EN AW-6082) delivered in a binding 6 weeks EXW Musterstadt.",
+        "comparison_dimension": "Turnkey Scope & Lead Time",
+        "avoid_visual_cues": [
+          "generic SaaS gradients",
+          "rounded consumer pill badges"
+        ]
+      },
+      {
+        "competitor_or_status_quo": "Low-Cost Offshore CNC Brokers",
+        "their_weakness": "Missing EN 10204 3.1 certificates, inconsistent material heat lots, and opaque transit risk.",
+        "our_advantage": "Owner-managed German manufacturing since 1987 with direct engineering hotline, EN 10204 3.1 certificates, and DIN 5008 documentation.",
+        "comparison_dimension": "Traceability & Direct Engineering Support",
+        "avoid_visual_cues": [
+          "hype marketing claims",
+          "exaggerated exclamation copy"
+        ]
+      }
+    ],
+    "voice_profile": {
+      "formality": 4,
+      "technicality": 5,
+      "boldness": 3,
+      "warmth": 2,
+      "preferred_vocabulary": [
+        "turned and milled",
+        "first-article inspection (FAI)",
+        "3D CMM measurement",
+        "drawing-true",
+        "repeatability",
+        "mating fit",
+        "series lead time",
+        "traceability",
+        "EXW Musterstadt",
+        "DIN ISO 2768-mK",
+        "EN 10204 3.1",
+        "anodised"
+      ],
+      "banned_phrases": [
+        "synergy",
+        "world-class",
+        "cutting-edge",
+        "seamlessly",
+        "game-changer",
+        "revolutionary",
+        "disruptive",
+        "10x your",
+        "supercharge",
+        "best-in-class"
+      ],
+      "grammar_and_mechanics": [
+        "Always write measurements with an explicit SI unit and tolerance separated by a space: e.g., `\u00d8 28.00 mm \u00b1 0.01 mm`, `Ra 0.8 \u00b5m`, `25 \u00b5m`.",
+        "Reference alloys using standard European designations: `42CrMo4 (1.7225)` and `EN AW-6082`.",
+        "Use crisp middot separators (`\u00b7`) for technical metadata rows and DIN 5008 document footers.",
+        "Avoid exclamation marks in technical offers, datasheets, and presentations; let measured proof points speak.",
+        "Prefer active, concrete manufacturing verbs (`turn`, `mill`, `grind`, `inspect`, `certify`, `dispatch`) over vague business verbs (`leverage`, `empower`, `unlock`)."
+      ],
+      "sample_rewrites": [
+        {
+          "context": "Slide headline",
+          "off_brand": "Supercharge Your Supply Chain With World-Class Cutting-Edge CNC Synergy!",
+          "on_brand": "Drawing-True CNC Parts Held to \u00b1 0.01 mm Repeatability",
+          "rationale": "Eliminates US-SaaS hype clich\u00e9s and anchors authority in measurable engineering tolerances."
+        },
+        {
+          "context": "Offer cover note",
+          "off_brand": "Hey Erika! We're super excited to seamlessly crush your manufacturing goals.",
+          "on_brand": "Dear Ms Beispiel, thank you for your enquiry. We offer the following parts, turned and milled from your drawings, including 3D CMM first-article inspection.",
+          "rationale": "Matches DACH formal salutation register (`formal_title_last_name`) and concrete technical scope."
+        },
+        {
+          "context": "Quality callout",
+          "off_brand": "Our amazing team checks parts carefully for top quality.",
+          "on_brand": "Every lot ships with a Zeiss Contura 3D CMM first-article inspection protocol and EN 10204 3.1 material certificates.",
+          "rationale": "Replaces subjective claims with verifiable instrumentation and DIN/EN standards."
+        }
+      ]
+    },
+    "locale_profile": {
+      "locale_code": "en-DE",
+      "region_archetype": "dach_industrial_b2b",
+      "document_layout_standard": "din_5008_form_b",
+      "measurement_system": "metric_si_strict",
+      "currency_symbol": "\u20ac",
+      "salutation_register": "formal_title_last_name",
+      "persuasion_style": "understated_engineering_proof",
+      "cultural_dont_phrases": [
+        "10x your",
+        "crush your goals",
+        "game-changer",
+        "supercharge",
+        "no-brainer"
+      ]
+    },
+    "company_profile": {
+      "legal_name": "Mustermann Pr\u00e4zisionstechnik GmbH",
+      "founded_year": 1987,
+      "headquarters": "Musterstadt, Baden-W\u00fcrttemberg, Germany",
+      "employee_band": "50\u2013150 CNC & metrology specialists",
+      "industry_codes": {
+        "wz2008": "25.62 \u2014 Mechanik a. n. g. (Precision Machining)",
+        "nace_rev2": "C25.62 \u2014 Machining",
+        "chatgpt_business_hub": "Manufacturing, wholesale and industrial > Manufacturing > Machine shop"
+      },
+      "brand_archetype": "The Master Craftsman & Metrology Engineer (Pr\u00e4zision \u00b7 Funktionalit\u00e4t \u00b7 Verl\u00e4sslichkeit)",
+      "brand_values": [
+        "Pr\u00e4zision: Every critical fit held to \u00b1 0.01 mm and verified on calibrated 3D CMM equipment.",
+        "Verl\u00e4sslichkeit: Binding 6-week series lead times EXW Musterstadt without hidden surcharges.",
+        "Transparenz: Full EN 10204 3.1 material certificates and 10-year archived digital twin inspection records.",
+        "Funktionalit\u00e4t: Clear Swiss editorial communication with zero marketing hype or decorative noise."
+      ],
+      "certifications": [
+        "ISO 9001:2015 Quality Management System",
+        "EN 10204 3.1 Manufacturer Inspection & Material Traceability Certificates",
+        "DIN ISO 2768-mK General Linear & Geometric Tolerances",
+        "DIN 876 Grade 00 Granite Metrology Surface Plate & DAkkS/DKD Calibrated Zeiss CMM"
+      ],
+      "flagship_offerings": [
+        {
+          "offering_id": "drive-shaft-7741b",
+          "name": "Precision Turned & Ground Drive Shaft",
+          "drawing_or_sku": "Drawing 7741-B",
+          "materials": [
+            "42CrMo4 (Material No. 1.7225, quenched & tempered alloy steel)"
+          ],
+          "key_specs": [
+            "Nominal bearing journal \u00d8 28.00 mm \u00b1 0.01 mm",
+            "Overall length L = 240.00 mm \u00b1 0.02 mm",
+            "Surface roughness Ra 0.8 \u00b5m on sealing and bearing seats",
+            "Axial runout \u2264 0.008 mm per DIN ISO 1101",
+            "DIN 6885 feather keyway milled in single clamping"
+          ],
+          "qa_standard": "100% 3D CMM First-Article Inspection (Zeiss Contura) + EN 10204 3.1",
+          "typical_lead_time": "6 weeks EXW Musterstadt (batches 1\u2013250+ pcs)",
+          "reference_unit_price": "\u20ac 38.40 net (lot of 250 pcs)"
+        },
+        {
+          "offering_id": "bearing-housing-7802a",
+          "name": "5-Axis Milled Anodised Bearing Housing",
+          "drawing_or_sku": "Drawing 7802-A",
+          "materials": [
+            "EN AW-6082 T6 (AlSi1MgMn structural aluminium alloy)"
+          ],
+          "key_specs": [
+            "Mating bore diameter \u00d8 62.00 mm \u00b1 0.01 mm",
+            "Hard anodised protective layer 25 \u00b5m \u00b1 3 \u00b5m",
+            "Concentricity & perpendicularity to ISO 2768-mK",
+            "Burr-free chamfered bolt circle ready for direct assembly"
+          ],
+          "qa_standard": "100% 3D CMM Bore Verification + Anodising Layer Thickness Protocol",
+          "typical_lead_time": "6 weeks EXW Musterstadt including surface finishing",
+          "reference_unit_price": "\u20ac 52.10 net (lot of 250 pcs)"
+        },
+        {
+          "offering_id": "fai-3d-cmm-package",
+          "name": "First-Article Inspection (FAI) & 3D CMM Metrology Package",
+          "drawing_or_sku": "Protocol QP-2026-FAI",
+          "materials": [
+            "All turned steel, stainless, and aluminium assemblies"
+          ],
+          "key_specs": [
+            "Zeiss Contura 3D coordinate measurement (MPE = 1.8 \u00b5m + L/350)",
+            "Mahr Perthometer surface roughness trace (Ra / Rz)",
+            "EN 10204 3.1 mill heat-number traceability",
+            "10-year digital measurement protocol archival"
+          ],
+          "qa_standard": "DAkkS / DKD calibrated cleanroom inspection lab (20 \u00b0C \u00b1 0.5 \u00b0C)",
+          "typical_lead_time": "Delivered concurrently with shipment in Lieferschein Pouch #1",
+          "reference_unit_price": "\u20ac 480.00 net flat per drawing revision"
+        }
+      ],
+      "boilerplate_short": "Mustermann Pr\u00e4zisionstechnik GmbH has manufactured CNC-turned and 5-axis milled precision parts and assemblies to \u00b1 0.01 mm tolerances for industrial machine builders since 1987.",
+      "boilerplate_long": "Founded in 1987 in Musterstadt, Mustermann Pr\u00e4zisionstechnik GmbH is an owner-managed German precision machine shop serving industrial drive, automation, and special-purpose machine builders. Combining multi-axis CNC turning, 5-axis simultaneous milling, certified surface finishing, and cleanroom 3D CMM first-article inspection under one roof, Mustermann eliminates tolerance drift and subcontractor handoff delays from prototype through 250+ unit series production."
+    },
+    "legal": {
+      "street_address": "Musterstra\u00dfe 1",
+      "postal_code": "12345",
+      "city": "Musterstadt",
+      "country": "Germany",
+      "commercial_register": "Amtsgericht Musterstadt HRB 00000",
+      "managing_directors": [
+        "Max Mustermann"
+      ],
+      "vat_id": "DE000000000",
+      "phone": "+49 (0) 1234 5678-0",
+      "email_sales": "angebot@mustermann-praezision.example.de",
+      "email_engineering": "konstruktion@mustermann-praezision.example.de",
+      "website_url": "https://mustermann-praezision.example.de",
+      "terms_url": "https://mustermann-praezision.example.de/terms",
+      "default_commercial_terms": {
+        "incoterms": "EXW Musterstadt (Incoterms 2020)",
+        "payment_terms": "30 days net without deduction",
+        "standard_lead_time": "6 weeks after order confirmation",
+        "vat_rate_percent": 19,
+        "quote_validity_days": 30,
+        "accepted_cad_formats": [
+          "STEP AP214",
+          "STEP AP242",
+          "IGES",
+          "PDF 2D technical drawing per DIN ISO 2768-mK"
+        ]
+      },
+      "trademark_notice": "Mustermann Pr\u00e4zisionstechnik\u00ae is a registered specimen mark of Mustermann Pr\u00e4zisionstechnik GmbH.",
+      "copyright_template": "\u00a9 {year} Mustermann Pr\u00e4zisionstechnik GmbH \u00b7 Musterstra\u00dfe 1 \u00b7 12345 Musterstadt \u00b7 Amtsgericht Musterstadt HRB 00000",
+      "social_links": {
+        "linkedin": "https://linkedin.com/company/mustermann-prazisionstechnik-specimen"
+      }
+    }
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#0050D8",
+      "secondary": "#003A9B",
+      "accent": "#FFB000",
+      "background": "#FFFFFF",
+      "surface": "#F4F6F9",
+      "text_primary": "#1F2933",
+      "text_secondary": "#5B6672"
+    },
+    "color_system": {
+      "swatches": [
+        {
+          "token_path": "color.primary",
+          "name": "Signal Blue",
+          "hex": "#0050D8",
+          "rgb": "rgb(0, 80, 216)",
+          "oklch": "oklch(0.487 0.218 261.6)",
+          "cmyk": "100 / 63 / 0 / 15",
+          "pantone": "Pantone 2728 C",
+          "ral": "RAL 5005 (Signalblau)",
+          "role": "primary",
+          "usage_ratio_target": "8%",
+          "allowed_contexts": [
+            "H1 and H2 headings",
+            "Logo geometric square mark",
+            "Table header fills (with #FFFFFF text)",
+            "Dark cover/divider architectural top rules or solid blueprint slides",
+            "Dimension lines and datum callouts on technical drawings"
+          ],
+          "forbidden_contexts": [
+            "Long-form running body paragraphs on light backgrounds",
+            "Large saturated fills behind dense tables",
+            "Gradient blends with rejected blue #2F6BFF"
+          ],
+          "provenance": "confirmed"
+        },
+        {
+          "token_path": "color.secondary",
+          "name": "Structural Navy",
+          "hex": "#003A9B",
+          "rgb": "rgb(0, 58, 155)",
+          "oklch": "oklch(0.387 0.167 261.0)",
+          "cmyk": "100 / 74 / 0 / 39",
+          "pantone": "Pantone 287 C",
+          "ral": "RAL 5002 (Ultramarinblau)",
+          "role": "secondary",
+          "usage_ratio_target": "3%",
+          "allowed_contexts": [
+            "Hover/active interactive states for Signal Blue buttons",
+            "Deep accent slide dividers and secondary data visualization series",
+            "High-contrast small link text on white (10.10:1 AAA)"
+          ],
+          "forbidden_contexts": [
+            "Replacing Signal Blue #0050D8 on the primary logo mark"
+          ],
+          "provenance": "oklch_derived"
+        },
+        {
+          "token_path": "color.accent",
+          "name": "Amber",
+          "hex": "#FFB000",
+          "rgb": "rgb(255, 176, 0)",
+          "oklch": "oklch(0.812 0.170 76.4)",
+          "cmyk": "0 / 31 / 100 / 0",
+          "pantone": "Pantone 130 C",
+          "ral": "RAL 1003 (Signalgelb)",
+          "role": "accent",
+          "usage_ratio_target": "\u2264 2% (strictly 1 focal element per page)",
+          "allowed_contexts": [
+            "Single focal .note callout box per page (delivery deadline, critical tolerance warning, or price validity)",
+            "Primary CTA button fill paired strictly with Graphite #1F2933 text (8.05:1 AAA)",
+            "8px tolerance calibration tick in the top-right corner of the logo mark"
+          ],
+          "forbidden_contexts": [
+            "Full-bleed slide or page backgrounds",
+            "Text color directly on white #FFFFFF background (fails WCAG at 1.83:1)",
+            "Repeated decorative pill badges or borders on multiple cards"
+          ],
+          "provenance": "measured"
+        },
+        {
+          "token_path": "color.background",
+          "name": "Paper",
+          "hex": "#FFFFFF",
+          "rgb": "rgb(255, 255, 255)",
+          "oklch": "oklch(1.000 0.000 89.9)",
+          "cmyk": "0 / 0 / 0 / 0",
+          "pantone": "Uncoated Paper White",
+          "ral": "RAL 9016 (Verkehrswei\u00df)",
+          "role": "background",
+          "usage_ratio_target": "70%",
+          "allowed_contexts": [
+            "Default A4 print sheet and 16:9 presentation slide canvas",
+            "Technical drawing and CAD schematic backdrop",
+            "High-contrast foreground text on Signal Blue #0050D8 surfaces (6.69:1 AA)"
+          ],
+          "forbidden_contexts": [],
+          "provenance": "measured"
+        },
+        {
+          "token_path": "color.surface",
+          "name": "Machined Surface",
+          "hex": "#F4F6F9",
+          "rgb": "rgb(244, 246, 249)",
+          "oklch": "oklch(0.973 0.004 258.3)",
+          "cmyk": "2 / 1 / 0 / 2",
+          "pantone": "Cool Gray 1 C (35% tint)",
+          "ral": "RAL 9003 (Signalwei\u00df / Pale Cool)",
+          "role": "surface",
+          "usage_ratio_target": "10%",
+          "allowed_contexts": [
+            "ISO 7200 engineering title blocks",
+            "Highlighted brand column in comparison tables",
+            "Elevated specification panels and studio photography backdrops"
+          ],
+          "forbidden_contexts": [
+            "Replacing pure #FFFFFF on primary DIN 5008 print letterheads"
+          ],
+          "provenance": "oklch_derived"
+        },
+        {
+          "token_path": "color.text",
+          "name": "Graphite",
+          "hex": "#1F2933",
+          "rgb": "rgb(31, 41, 51)",
+          "oklch": "oklch(0.276 0.023 248.7)",
+          "cmyk": "40 / 25 / 15 / 80",
+          "pantone": "Pantone 447 C",
+          "ral": "RAL 7016 (Anthrazitgrau)",
+          "role": "text_primary",
+          "usage_ratio_target": "12%",
+          "allowed_contexts": [
+            "All running Georgia body copy and table cell values (14.76:1 AAA on Paper)",
+            "Text inside Amber #FFB000 callout notes (8.05:1 AAA)",
+            "Primary CAD workpiece geometry outlines and monochrome logo printing"
+          ],
+          "forbidden_contexts": [],
+          "provenance": "measured"
+        },
+        {
+          "token_path": "color.text.secondary",
+          "name": "Muted Graphite",
+          "hex": "#5B6672",
+          "rgb": "rgb(91, 102, 114)",
+          "oklch": "oklch(0.505 0.023 250.6)",
+          "cmyk": "20 / 10 / 0 / 55",
+          "pantone": "Pantone 431 C",
+          "ral": "RAL 7040 (Fenstergrau)",
+          "role": "text_secondary",
+          "usage_ratio_target": "3%",
+          "allowed_contexts": [
+            "DIN 5008 document metadata, captions, section kickers, and footers (5.85:1 AA on Paper)",
+            "Secondary column values in comparison tables"
+          ],
+          "forbidden_contexts": [
+            "Small text on dark Signal Blue surfaces"
+          ],
+          "provenance": "measured"
+        },
+        {
+          "token_path": "color.border",
+          "name": "Hairline Rule",
+          "hex": "#D5DAE0",
+          "rgb": "rgb(213, 218, 224)",
+          "oklch": "oklch(0.886 0.010 252.8)",
+          "cmyk": "5 / 3 / 0 / 12",
+          "pantone": "Cool Gray 2 C",
+          "ral": "RAL 7035 (Lichtgrau)",
+          "role": "divider",
+          "usage_ratio_target": "2%",
+          "allowed_contexts": [
+            "1px / 0.2mm table row rules, card borders, and drafting grid lines"
+          ],
+          "forbidden_contexts": [
+            "Text or interactive icon foreground color"
+          ],
+          "provenance": "measured"
+        }
+      ],
+      "tonal_scales": {
+        "primary": {
+          "50": "#E8F2FF",
+          "100": "#CEE2FF",
+          "200": "#A6C8FF",
+          "300": "#77A7FD",
+          "400": "#4F88F2",
+          "500": "#295FC6",
+          "600": "#0050D8",
+          "700": "#003A9B",
+          "800": "#002776",
+          "900": "#001854",
+          "950": "#000A32"
+        },
+        "accent": {
+          "50": "#FFF3E4",
+          "100": "#FDE4C0",
+          "200": "#FDCF8C",
+          "300": "#FFC159",
+          "400": "#FFB733",
+          "500": "#FFB000",
+          "600": "#D38F00",
+          "700": "#A66D00",
+          "800": "#805300",
+          "900": "#5D3A00"
+        },
+        "neutral": {
+          "0": "#FFFFFF",
+          "50": "#F4F6F9",
+          "100": "#E9EDF2",
+          "200": "#D5DAE0",
+          "300": "#B5BEC8",
+          "400": "#8A94A0",
+          "500": "#5B6672",
+          "600": "#434E59",
+          "700": "#313B46",
+          "800": "#1F2933",
+          "900": "#131A21",
+          "950": "#0B1015"
+        }
+      },
+      "semantic_status": {
+        "success": "#1E7B4F",
+        "success_surface": "#E2F3EA",
+        "warning": "#FFB000",
+        "warning_text": "#8C5E00",
+        "warning_surface": "#FFF8E1",
+        "error": "#B3261E",
+        "error_surface": "#FBE4E1",
+        "info": "#0050D8",
+        "info_surface": "#E8F2FF",
+        "border_default": "#D5DAE0",
+        "border_strong": "#8A94A0",
+        "focus_ring": "#0050D8"
+      },
+      "dark_mode_tokens": {
+        "background": "#131A21",
+        "surface": "#1F2933",
+        "surface_elevated": "#313B46",
+        "border": "#434E59",
+        "text_primary": "#FFFFFF",
+        "text_secondary": "#B5BEC8",
+        "primary_on_dark": "#77A7FD",
+        "accent_on_dark": "#FFB000"
+      },
+      "data_visualization_palette": [
+        "#0050D8",
+        "#1F2933",
+        "#FFB000",
+        "#5B6672",
+        "#003A9B",
+        "#1E7B4F",
+        "#77A7FD"
+      ],
+      "approved_pairings": [
+        {
+          "pair_name": "Graphite Ink on Paper",
+          "foreground_token": "color.text",
+          "foreground_hex": "#1F2933",
+          "background_token": "color.background",
+          "background_hex": "#FFFFFF",
+          "contrast_ratio": 14.76,
+          "wcag_rating": "AAA",
+          "approved_usage": "All body copy, offer line items, technical specifications, and printed prose"
+        },
+        {
+          "pair_name": "Graphite Ink on Machined Surface",
+          "foreground_token": "color.text",
+          "foreground_hex": "#1F2933",
+          "background_token": "color.surface",
+          "background_hex": "#F4F6F9",
+          "contrast_ratio": 13.63,
+          "wcag_rating": "AAA",
+          "approved_usage": "ISO title blocks, highlighted comparison columns, and card surfaces"
+        },
+        {
+          "pair_name": "Signal Blue Headings on Paper",
+          "foreground_token": "color.primary",
+          "foreground_hex": "#0050D8",
+          "background_token": "color.background",
+          "background_hex": "#FFFFFF",
+          "contrast_ratio": 6.69,
+          "wcag_rating": "AA",
+          "approved_usage": "H1/H2 headings, KPI headline numerals, and CAD dimension callouts"
+        },
+        {
+          "pair_name": "Paper White on Signal Blue",
+          "foreground_token": "color.background",
+          "foreground_hex": "#FFFFFF",
+          "background_token": "color.primary",
+          "background_hex": "#0050D8",
+          "contrast_ratio": 6.69,
+          "wcag_rating": "AA",
+          "approved_usage": "Table headers, primary buttons, and dark blueprint divider slides"
+        },
+        {
+          "pair_name": "Graphite Ink on Amber Note",
+          "foreground_token": "color.text",
+          "foreground_hex": "#1F2933",
+          "background_token": "color.accent",
+          "background_hex": "#FFB000",
+          "contrast_ratio": 8.05,
+          "wcag_rating": "AAA",
+          "approved_usage": "Single per-page focal notice (.note), critical tolerance highlight, and accent CTA label"
+        },
+        {
+          "pair_name": "Muted Graphite on Paper",
+          "foreground_token": "color.text.secondary",
+          "foreground_hex": "#5B6672",
+          "background_token": "color.background",
+          "background_hex": "#FFFFFF",
+          "contrast_ratio": 5.85,
+          "wcag_rating": "AA",
+          "approved_usage": "Document metadata, DIN 5008 footers, captions, and section kickers"
+        },
+        {
+          "pair_name": "Amber Indicator on Graphite HMI",
+          "foreground_token": "color.accent",
+          "foreground_hex": "#FFB000",
+          "background_token": "neutral.800",
+          "background_hex": "#1F2933",
+          "contrast_ratio": 8.05,
+          "wcag_rating": "AAA",
+          "approved_usage": "Industrial dark-mode HMI warning indicators and high-salience telemetry callouts"
+        }
+      ],
+      "color_rationing_rules": [
+        "Paper (#FFFFFF) and Machined Surface (#F4F6F9) must occupy 75\u201380% of every slide and document.",
+        "Signal Blue (#0050D8) is reserved for headings, the logo mark, table headers, and datum rules (~8% area); never set dense body paragraphs in Signal Blue.",
+        "Amber (#FFB000) marks strictly ONE focal item per page or slide (\u2264 2% area): a delivery deadline, a critical \u00b1 0.01 mm tolerance warning, or a price validity notice.",
+        "Never use Amber (#FFB000) as text color on white (#FFFFFF); always place Graphite (#1F2933) text on an Amber fill (8.05:1 AAA) or use #8C5E00 on #FFF8E1 (5.32:1 AA).",
+        "Maintain \u2265 10.0 \u0394E00 distance from rejected blue #2F6BFF and isolate stray link blue #0000EE."
+      ]
+    },
+    "typography": {
+      "heading_font": "Helvetica Neue",
+      "body_font": "Georgia",
+      "editorial_font": null,
+      "mono_font": "JetBrains Mono",
+      "scale": {
+        "h1": "30pt",
+        "h2": "18pt",
+        "body": "10.5pt"
+      },
+      "font_stacks": {
+        "heading": {
+          "name": "Helvetica Neue",
+          "fallback_stack": "'Helvetica Neue', Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+          "source": "system",
+          "weights_available": [
+            400,
+            500,
+            700
+          ],
+          "license_note": "Standard macOS/print neo-grotesque; never fall back to Arial on primary specimens (explicitly banned in onboarding)."
+        },
+        "body": {
+          "name": "Georgia",
+          "fallback_stack": "Georgia, 'Times New Roman', serif",
+          "source": "system",
+          "weights_available": [
+            400,
+            700
+          ],
+          "license_note": "High-legibility editorial serif for long-form offers, terms, and executive narratives across print and screen."
+        },
+        "mono": {
+          "name": "JetBrains Mono",
+          "fallback_stack": "'JetBrains Mono', 'SFMono-Regular', Consolas, monospace",
+          "source": "google_fonts",
+          "weights_available": [
+            400,
+            600,
+            700
+          ],
+          "license_note": "SIL Open Font License 1.1; dedicated technical face for \u00d8 tolerances, part drawings, hex codes, and tabular prices."
+        }
+      },
+      "type_styles": {
+        "h1_print": {
+          "font_family": "Helvetica Neue",
+          "font_size": "30pt",
+          "font_weight": 700,
+          "line_height": 1.1,
+          "letter_spacing": "-0.015em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "Brand guidelines cover heading & A4 specimen title in Signal Blue (#0050D8)"
+        },
+        "h1_commercial_print": {
+          "font_family": "Helvetica Neue",
+          "font_size": "22pt",
+          "font_weight": 700,
+          "line_height": 1.15,
+          "letter_spacing": "-0.015em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "A4 Offer, Invoice, Delivery Note, and Datasheet primary document title"
+        },
+        "h1_slide": {
+          "font_family": "Helvetica Neue",
+          "font_size": "3.29rem",
+          "font_weight": 700,
+          "line_height": 1.1,
+          "letter_spacing": "-0.015em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "16:9 hero_title and closing_cta cover headlines (\u2264 10 words)"
+        },
+        "h2_print": {
+          "font_family": "Helvetica Neue",
+          "font_size": "14pt",
+          "font_weight": 700,
+          "line_height": 1.2,
+          "letter_spacing": "-0.01em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "A4 section headers (Items, Terms, Specifications)"
+        },
+        "h2_slide": {
+          "font_family": "Helvetica Neue",
+          "font_size": "1.85rem",
+          "font_weight": 700,
+          "line_height": 1.15,
+          "letter_spacing": "-0.01em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "16:9 content slide headlines (\u2264 12 words)"
+        },
+        "body_print": {
+          "font_family": "Georgia",
+          "font_size": "10.5pt",
+          "font_weight": 400,
+          "line_height": 1.5,
+          "letter_spacing": "0em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "Running A4 correspondence, commercial terms, and technical narrative copy"
+        },
+        "body_slide": {
+          "font_family": "Georgia",
+          "font_size": "1.12rem",
+          "font_weight": 400,
+          "line_height": 1.5,
+          "letter_spacing": "0em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "16:9 slide subheadlines, bullet specification rows, and card copy"
+        },
+        "kicker": {
+          "font_family": "Helvetica Neue",
+          "font_size": "7.5pt",
+          "font_weight": 700,
+          "line_height": 1.2,
+          "letter_spacing": "0.12em",
+          "text_transform": "uppercase",
+          "font_variant_numeric": "tabular-nums",
+          "usage": "Top-right specimen tags, numbered slide kickers (`01 \u00b7 OVERVIEW`), and CAD title block labels"
+        },
+        "table_header": {
+          "font_family": "Helvetica Neue",
+          "font_size": "9.5pt",
+          "font_weight": 700,
+          "line_height": 1.3,
+          "letter_spacing": "0em",
+          "text_transform": "none",
+          "font_variant_numeric": "normal",
+          "usage": "White text on Signal Blue (#0050D8) table header bars"
+        },
+        "mono_tolerance": {
+          "font_family": "JetBrains Mono",
+          "font_size": "9.5pt",
+          "font_weight": 600,
+          "line_height": 1.35,
+          "letter_spacing": "0em",
+          "text_transform": "none",
+          "font_variant_numeric": "tabular-nums",
+          "usage": "Machining tolerances (`\u00d8 28.00 mm \u00b1 0.01 mm`), drawing numbers (`7741-B`), lot IDs, and aligned pricing columns"
+        }
+      },
+      "typographic_rules": [
+        "Left-align all headings and body copy (Swiss/DIN Flucht alignment); never center-align multi-line body paragraphs.",
+        "Always enable `font-variant-numeric: tabular-nums` and right alignment on numeric pricing, quantity, and tolerance table columns.",
+        "Restrict running prose line length to \u2264 64 characters (`max-width: 64ch`) for crisp legibility.",
+        "Never use Arial in any heading, table header, or slide artifact (explicitly rejected in owner onboarding A/B decision)."
+      ]
+    },
+    "assets": {
+      "logo_light": "/outputs/assets/brand/mustermann-prazisionstechnik/logo-light.svg",
+      "logo_dark": "/outputs/assets/brand/mustermann-prazisionstechnik/logo-dark.svg",
+      "logo_stacked_light": "/outputs/assets/brand/mustermann-prazisionstechnik/logo-stacked-light.svg",
+      "logo_mark": "/outputs/assets/brand/mustermann-prazisionstechnik/logo-mark.svg",
+      "logo_mono_black": "/outputs/assets/brand/mustermann-prazisionstechnik/logo-mono-black.svg",
+      "favicon": "/outputs/assets/brand/mustermann-prazisionstechnik/favicon.svg",
+      "hero_images": [
+        "/outputs/assets/brand/mustermann-prazisionstechnik/hero-cnc-assembly.png",
+        "/outputs/assets/brand/mustermann-prazisionstechnik/product-cmm-metrology.png",
+        "/outputs/assets/brand/mustermann-prazisionstechnik/bg-shopfloor-5axis.png"
+      ],
+      "background_images": [
+        {
+          "asset_id": "hero-cnc-assembly",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/hero-cnc-assembly.png",
+          "category": "hero_photo",
+          "title": "42CrMo4 Drive Shaft & Anodised EN AW-6082 Bearing Housing Studio Hero",
+          "alt_text": "High-key studio product photograph of a CNC-turned hardened alloy steel drive shaft beside a matte anodized aluminum bearing housing on a pale cool-grey technical surface.",
+          "aspect_ratio": "1:1",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "hero_title right visual frame",
+            "web landing hero showcase",
+            "product catalogue cover",
+            "datasheet product photo"
+          ],
+          "overlay_scrim_rule": "No scrim needed when framed cleanly; if placing headline text over left edge, apply a solid #FFFFFF 90% architectural panel (never a blurred gradient).",
+          "provenance": "brand_studio_gemini_image"
+        },
+        {
+          "asset_id": "bg-shopfloor-5axis",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/bg-shopfloor-5axis.png",
+          "category": "background_photo",
+          "title": "5-Axis CNC Precision Manufacturing Hall Architectural Background",
+          "alt_text": "Clean wide-angle editorial photograph inside a modern German 5-axis CNC machining facility with stainless steel spindle on the right and bright uncluttered architectural space on the left.",
+          "aspect_ratio": "1:1",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "full-bleed hero section background with left-aligned typography",
+            "company overview slide backdrop",
+            "recruitment and trade-fair wall banner"
+          ],
+          "overlay_scrim_rule": "Place text strictly in the left 40% clean architectural zone over a crisp #FFFFFF / 92% panel with a 3px #0050D8 left accent rule.",
+          "provenance": "brand_studio_gemini_image"
+        },
+        {
+          "asset_id": "product-cmm-metrology",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/product-cmm-metrology.png",
+          "category": "metrology_photo",
+          "title": "Cleanroom 3D CMM Ruby Probe Metrology Inspection",
+          "alt_text": "Macro editorial photograph of a ruby-tipped 3D coordinate measuring machine stylus inspecting an anodized aluminum bearing housing on a dark granite metrology plate.",
+          "aspect_ratio": "1:1",
+          "dominant_surface": "neutral",
+          "recommended_contexts": [
+            "quality assurance & FAI slides",
+            "quality-plan datasheet header",
+            "split_feature metrology proof slot"
+          ],
+          "overlay_scrim_rule": "Display inside a hairline-bordered 0px specimen frame with an optional single #FFB000 caption bar below.",
+          "provenance": "brand_studio_gemini_image"
+        },
+        {
+          "asset_id": "bg-brushed-metal-texture",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/bg-brushed-metal-texture.png",
+          "category": "surface_texture",
+          "title": "Precision-Milled Brushed Aluminium Subtle Surface Texture",
+          "alt_text": "Minimalist overhead macro photograph of pale precision-milled brushed aluminum surface with fine parallel CNC finishing lines.",
+          "aspect_ratio": "1:1",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "subtle light web section texture at 12\u201318% opacity over #FFFFFF",
+            "packaging & presentation folder cover laminate reference"
+          ],
+          "overlay_scrim_rule": "Render at \u2264 15% opacity on #FFFFFF canvas to preserve \u2265 12:1 contrast with #1F2933 Graphite typography.",
+          "provenance": "brand_studio_gemini_image"
+        },
+        {
+          "asset_id": "bg-engineering-grid-light",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/bg-engineering-grid-light.svg",
+          "category": "background_pattern",
+          "title": "Swiss Millimeter Engineering Drafting Grid (Light)",
+          "alt_text": "Architectural vector drafting grid on white paper with hairline #D5DAE0 millimeter rules, Signal Blue top bar, and datum registration crosshairs.",
+          "aspect_ratio": "16:9",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "technical slide backgrounds",
+            "CAD datasheet headers",
+            "interactive portal canvas backdrop"
+          ],
+          "overlay_scrim_rule": "Safe directly behind #1F2933 and #0050D8 typography with zero contrast loss.",
+          "provenance": "brand_vector_system"
+        },
+        {
+          "asset_id": "bg-blueprint-dark",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/bg-blueprint-dark.svg",
+          "category": "background_pattern",
+          "title": "Signal Blue Orthographic Blueprint Canvas (Dark)",
+          "alt_text": "Flat Signal Blue #0050D8 orthographic drafting grid with crisp white architectural hairline rules and a single top-left Amber registration square.",
+          "aspect_ratio": "16:9",
+          "dominant_surface": "dark",
+          "recommended_contexts": [
+            "dark cover/divider slide background",
+            "closing CTA keynote backdrop",
+            "dark-logo brand showcase"
+          ],
+          "overlay_scrim_rule": "Pair strictly with #FFFFFF typography and logo-dark.svg (6.69:1 AA contrast).",
+          "provenance": "brand_vector_system"
+        },
+        {
+          "asset_id": "hero-cad-assembly",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/hero-cad-assembly.svg",
+          "category": "technical_diagram",
+          "title": "Orthographic CAD Section Specimen \u2014 DWG 7741-B / 7802-A",
+          "alt_text": "ISO 7200 orthographic technical cross-section drawing of a 42CrMo4 drive shaft and EN AW-6082 bearing housing with \u00d8 28.00 mm \u00b1 0.01 mm Amber tolerance callout.",
+          "aspect_ratio": "16:9",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "split_feature technical engineering slide",
+            "product datasheet engineering drawing block",
+            "brand specimen workbench"
+          ],
+          "overlay_scrim_rule": "Standalone vector specimen; never crop the ISO 7200 title block.",
+          "provenance": "brand_vector_system"
+        },
+        {
+          "asset_id": "diagram-cmm-metrology",
+          "url": "/outputs/assets/brand/mustermann-prazisionstechnik/diagram-cmm-metrology.svg",
+          "category": "technical_diagram",
+          "title": "3D CMM First-Article Inspection Protocol Schematic",
+          "alt_text": "Orthographic vector diagram of a Zeiss Contura 3D coordinate measuring bridge paired with a live five-checkpoint FAI measurement release table.",
+          "aspect_ratio": "16:9",
+          "dominant_surface": "light",
+          "recommended_contexts": [
+            "quality-plan document",
+            "metrology proof slide",
+            "RFP compliance annex"
+          ],
+          "overlay_scrim_rule": "Standalone vector specimen on #FFFFFF canvas.",
+          "provenance": "brand_vector_system"
+        }
+      ],
+      "generated_assets": [
+        "/outputs/assets/brand/mustermann-prazisionstechnik/hero-cad-assembly.svg",
+        "/outputs/assets/brand/mustermann-prazisionstechnik/diagram-cmm-metrology.svg"
+      ],
+      "logo_guidelines": {
+        "mark_description": "A razor-sharp 1:1 Signal Blue (#0050D8) geometric square housing an architectural white precision 'M' counterform and a single top-right Amber (#FFB000) calibration tick.",
+        "clearspace_rule": "Maintain an unobstructed exclusion zone equal to 1.0x the height of the blue square mark (11 mm in A4 print / 34 px in digital headers) on all four sides.",
+        "minimum_size_print_mm": {
+          "mark_only": 8.0,
+          "full_lockup_width": 45.0
+        },
+        "minimum_size_digital_px": {
+          "mark_only": 24,
+          "full_lockup_width": 160
+        },
+        "allowed_backgrounds_light_logo": [
+          "#FFFFFF",
+          "#F4F6F9"
+        ],
+        "allowed_backgrounds_dark_logo": [
+          "#0050D8",
+          "#003A9B",
+          "#1F2933",
+          "#131A21"
+        ],
+        "misuse_rules": [
+          "Never recolor the geometric mark in drifted blue #2F6BFF or any gradient fill.",
+          "Never substitute Arial for Helvetica Neue Bold in the wordmark.",
+          "Never stretch, rotate, outline, or apply drop shadows / outer glows to the mark.",
+          "Never place logo-light.svg directly over busy photography without a solid #FFFFFF architectural backing panel.",
+          "Never separate or enlarge the Amber calibration tick beyond its 1:6 geometric proportion."
+        ]
+      }
+    },
+    "layout_preferences": {
+      "border_radius": "0px",
+      "style_archetype": "swiss-editorial-specimen",
+      "density": "balanced"
+    },
+    "spatial_and_surface": {
+      "base_unit_px": 8,
+      "spacing_scale": {
+        "0": "0px",
+        "1": "4px",
+        "2": "8px",
+        "3": "12px",
+        "4": "16px",
+        "5": "24px",
+        "6": "32px",
+        "8": "48px",
+        "10": "64px",
+        "12": "96px"
+      },
+      "radii": {
+        "none": "0px",
+        "card": "0px",
+        "button": "0px",
+        "table": "0px",
+        "note_callout": "0px"
+      },
+      "borders": {
+        "hairline": "1px solid #D5DAE0",
+        "hairline_print": "0.2mm solid #D5DAE0",
+        "footer_rule_print": "0.3mm solid #D5DAE0",
+        "card_top_accent": "2.5px solid #0050D8",
+        "table_total_rule": "2px solid #0050D8",
+        "cover_top_bar": "6px solid #0050D8"
+      },
+      "elevation": {
+        "flat": "none",
+        "paper_sheet_on_desk": "0 12px 32px rgba(22, 23, 26, 0.08)",
+        "floating_toolbar": "0 8px 24px rgba(22, 23, 26, 0.12)"
+      },
+      "grid_web": {
+        "columns": 12,
+        "max_width": "1220px",
+        "gutter": "24px",
+        "outer_margin": "32px"
+      },
+      "grid_slide_16x9": {
+        "viewport": "1280x720",
+        "padding": "48px 64px 40px",
+        "content_max_width": "1120px",
+        "gutter": "24px",
+        "max_bullets_per_slide": 4,
+        "max_words_per_headline": 12,
+        "max_words_per_bullet": 22
+      },
+      "presentation_layout": null,
+      "print_din_5008": {
+        "standard": "DIN 5008 Form B (ISO 216 A4)",
+        "page_width_mm": 210.0,
+        "page_height_mm": 297.0,
+        "margin_left_mm": 25.0,
+        "margin_right_mm": 20.0,
+        "margin_top_header_zone_mm": 45.0,
+        "margin_bottom_mm": 20.0,
+        "address_field_mm": {
+          "x": 20.0,
+          "y": 45.0,
+          "width": 85.0,
+          "height": 45.0
+        },
+        "info_block_mm": {
+          "x": 125.0,
+          "y": 50.0,
+          "max_width": 75.0
+        },
+        "fold_marks_from_top_mm": [
+          105.0,
+          210.0
+        ],
+        "punch_mark_from_top_mm": 148.5
+      },
+      "breakpoints": {
+        "mobile": "480px",
+        "tablet": "768px",
+        "desktop": "1024px",
+        "wide": "1280px"
+      },
+      "omitted_styles": [
+        {
+          "style": "linear-gradient / radial-gradient / mesh backgrounds",
+          "reason": "Swiss engineering specimen aesthetic demands flat, honest solid color planes."
+        },
+        {
+          "style": "border-radius: 999px pill badges",
+          "reason": "Consumer SaaS clich\u00e9 incompatible with 0px precision machined geometry; use uppercase tracked kickers or hairline tags."
+        },
+        {
+          "style": "glassmorphism / heavy drop shadows / neon glow",
+          "reason": "Obscures typographic legibility and contradicts German functionalist precision."
+        }
+      ]
+    },
+    "grammar": {
+      "photography": {
+        "lighting_style": "high-key-clinical-daylight",
+        "color_temperature": "neutral-5600k",
+        "subject_framing": "macro-precision-detail",
+        "background_treatment": "subtle-surface-gradient",
+        "surface_materials": [
+          "brushed CNC 42CrMo4 alloy steel",
+          "matte hard-anodised EN AW-6082 aluminium",
+          "black DIN 876 Grade 00 metrology granite",
+          "matte uncoated technical paper (#FFFFFF / #F4F6F9)"
+        ],
+        "aspect_ratios": {
+          "hero_slide": "16:9",
+          "datasheet_product": "4:3",
+          "square_catalog": "1:1"
+        },
+        "do_subjects": [
+          "Precision-ground bearing journals, chamfers, and stepped shafts in sharp focus",
+          "3D CMM ruby probe measurements on cleanroom granite plates",
+          "Immaculate 5-axis CNC spindles and modular zero-point fixtures",
+          "Clean technical hands holding calibrated micrometers in daylight"
+        ],
+        "dont_subjects": [
+          "Flying orange welding sparks or dark smoky foundry clich\u00e9s",
+          "Generic shaking-hands stock business photography",
+          "Neon blue/cyan cyberpunk glowing HUD overlays over machinery",
+          "Cluttered messy workbenches or unlabelled plastic bins"
+        ]
+      },
+      "iconography": {
+        "stroke_weight_px": "1.5px",
+        "corner_join": "miter",
+        "line_cap": "square",
+        "fill_mode": "monoline-stroke",
+        "grid_size_px": 24
+      },
+      "diagram": {
+        "archetype": "orthographic-cad-dimensioned",
+        "connector_style": "orthogonal-90deg",
+        "annotation_format": "monospace-callout-with-leader-line",
+        "show_grid_backdrop": true
+      }
+    },
+    "sonic_motion": {
+      "sonic": {
+        "voice_persona": "Charon",
+        "speaking_wpm": 138,
+        "clause_pause_ms": 280,
+        "metric_callout_pause_ms": 420,
+        "acoustic_environment": "dry-studio-close-mic",
+        "sonic_chime_frequencies_hz": [
+          293.66,
+          440.0,
+          659.25
+        ],
+        "prosody_directive": "Read technical units and tolerances distinctly; pause 420ms before numerical proof points."
+      },
+      "motion": {
+        "easing_curve_css": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "easing_curve_dtcg": [
+          0.22,
+          1.0,
+          0.36,
+          1.0
+        ],
+        "micro_transition_ms": 240,
+        "slide_reveal_ms": 680,
+        "camera_movement_archetype": "orthographic-macro-dolly",
+        "genie_world_preset": "cleanroom-metrology-lab",
+        "allow_overshoot_spring": false,
+        "banned_motion_tropes": [
+          "elastic-spring-bounce",
+          "handheld-camera-shake",
+          "neon-cyberpunk-glitch"
+        ]
+      }
+    },
+    "component_tokens": {
+      "button_primary": {
+        "background": "{color.primary}",
+        "background_hover": "{color.secondary}",
+        "text": "{color.background}",
+        "font_family": "{font.heading}",
+        "font_weight": 700,
+        "border_radius": "{layout.borderRadius}",
+        "padding": "10px 20px"
+      },
+      "button_accent_cta": {
+        "background": "{color.accent}",
+        "text": "{color.text}",
+        "font_family": "{font.heading}",
+        "font_weight": 700,
+        "border_radius": "{layout.borderRadius}",
+        "padding": "12px 22px",
+        "constraint": "At most one accent CTA per slide or viewport"
+      },
+      "card_specimen": {
+        "background": "{color.background}",
+        "border": "1px solid {color.border}",
+        "border_top": "2.5px solid {color.primary}",
+        "border_radius": "{layout.borderRadius}",
+        "padding": "20px 22px",
+        "shadow": "none"
+      },
+      "table_technical": {
+        "header_background": "{color.primary}",
+        "header_text": "{color.background}",
+        "header_font": "{font.heading}",
+        "cell_border_bottom": "1px solid {color.border}",
+        "numeric_font": "{font.mono}",
+        "numeric_align": "right",
+        "total_border_top": "2px solid {color.primary}"
+      },
+      "callout_amber_note": {
+        "background": "{color.accent}",
+        "text": "{color.text}",
+        "font_family": "{font.body}",
+        "border_radius": "{layout.borderRadius}",
+        "padding": "12px 16px",
+        "max_instances_per_page": 1
+      }
+    },
+    "channel_guidelines": {
+      "presentations": {
+        "canvas": "16:9 Paper-first Swiss specimen sheet on #F3F0E8 desk framing",
+        "cover_rule": "Top 6px Signal Blue architectural rule (or dark blueprint canvas with logo-dark.svg)",
+        "logo_placement": "Top-left slide header using logo-light.svg (height 34px) with crisp hairline separator below",
+        "imagery_slots": "Use hero-cnc-assembly.png on Slide 1 hero_title, hero-cad-assembly.svg or product-cmm-metrology.png on split_feature slides"
+      },
+      "print_documents": {
+        "standard": "DIN 5008 Form B on ISO A4 (210mm \u00d7 297mm)",
+        "color_profile": "ISO Coated v2 CMYK (Signal Blue 100/63/0/15, Amber 0/31/100/0, Graphite 40/25/15/80)",
+        "mandatory_footer": "Legal company name, street address, Amtsgericht HRB, Managing Director, and VAT ID in 7.5pt Muted Graphite"
+      },
+      "web_and_portal": {
+        "theme_default": "Light paper-first editorial surface (#FFFFFF / #F4F6F9)",
+        "hmi_dark_mode": "Supported via dark_mode_tokens (#131A21 / #1F2933) for shopfloor tablet/kiosk views",
+        "hero_background": "bg-shopfloor-5axis.png with solid #FFFFFF left architectural panel or bg-engineering-grid-light.svg"
+      },
+      "email_signature": {
+        "layout": "Compact left-aligned HTML table (max width 480px), logo-mark.svg 28\u00d728px, Helvetica Neue Bold name in #1F2933, direct phone/email in #5B6672, mandatory GmbH/HRB/VAT legal line",
+        "rules": "Zero promotional banners; zero background images"
+      },
+      "merchandise_and_packaging": {
+        "shipping_cartons": "1-color print using logo-mono-black.svg (#1F2933) on natural kraft or white corrugated board + RAL 1003 Amber inspection seal sticker",
+        "workwear_and_hardware": "Embroidered logo-dark.svg on RAL 7016 Anthracite work jackets; laser-etched logo-mark.svg on machined test blocks"
+      }
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
+      "Set headings in Helvetica Neue; avoid Arial.",
+      "Reserve Signal Blue (#0050D8) for headings, the logo mark, table headers, and datum rules; never use it for running body paragraphs.",
+      "Ration Amber (#FFB000) to at most one focal element per page or slide (deadline, critical tolerance, or validity notice).",
+      "Write all engineering measurements with explicit SI units and tolerances (e.g., \u00d8 28.00 mm \u00b1 0.01 mm).",
+      "Never use CSS linear/radial gradients, glowing cards, or 999px pill badges."
+    ],
+    "visual_edit_rules": [
+      "Use high-key clinical 5600K studio daylight on matte #FFFFFF or #F4F6F9 technical surfaces.",
+      "Never composite text, UI holograms, or neon lighting onto CNC product photography.",
+      "Preserve crisp 0px architectural framing and unobstructed 1x logo clearspace."
+    ],
+    "document_rules": [
+      "Format all A4 commercial offers, invoices, and business letters to DIN 5008 Form B geometry.",
+      "Include drawing revision numbers (e.g., 7741-B), material grades (42CrMo4, EN AW-6082), and EN 10204 3.1 QA scope on every line item.",
+      "Always include complete GmbH legal footer (Musterstra\u00dfe 1, HRB 00000, Managing Director Max Mustermann, VAT ID DE000000000)."
+    ],
+    "copywriting_rules": [
+      "Address DACH buyers formally (Dear Ms Beispiel / Sehr geehrte Frau Beispiel) unless explicitly directed otherwise.",
+      "Eliminate marketing superlatives ('world-class', 'cutting-edge', 'synergy', '10x') and replace them with verifiable tolerances, lead times, and metrology certificates."
+    ]
+  },
+  "onboarding": {
+    "note": "Gold-standard complete brand profile combining MuPDF-measured tokens from example-document.pdf with curated company, visual asset, print, and governance specifications (used as target blueprint to reverse-engineer automated onboarding).",
+    "summary": "Mustermann Pr\u00e4zisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "vision": null,
+    "sector": {
+      "sector": "Manufacturing, wholesale and industrial",
+      "family": "Manufacturing",
+      "category": "Machine shop",
+      "confidence": 0.95
+    },
+    "palette": [],
+    "type_scale": [],
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": true
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": false
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "datasheet",
+        "label": "Product datasheet",
+        "has_example": false
+      },
+      {
+        "id": "order-confirmation",
+        "label": "Order confirmation",
+        "has_example": false
+      },
+      {
+        "id": "delivery-note",
+        "label": "Delivery note (Lieferschein)",
+        "has_example": false
+      },
+      {
+        "id": "product-catalogue",
+        "label": "Product catalogue",
+        "has_example": false
+      },
+      {
+        "id": "technical-drawing",
+        "label": "Technical drawing",
+        "has_example": false
+      },
+      {
+        "id": "quality-plan",
+        "label": "Quality plan",
+        "has_example": false
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "confirmed",
+      "visuals.colors.secondary": "derived",
+      "visuals.colors.accent": "measured",
+      "visuals.colors.background": "measured",
+      "visuals.colors.text_primary": "measured",
+      "visuals.colors.surface": "derived",
+      "visuals.colors.text_secondary": "measured",
+      "visuals.color_system": "curated_verified",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "measured",
+      "visuals.typography.mono_font": "curated_verified",
+      "visuals.typography.scale.h1": "measured",
+      "visuals.typography.scale.h2": "derived",
+      "visuals.typography.scale.body": "measured",
+      "visuals.assets.logos": "curated_verified",
+      "visuals.assets.hero_images": "curated_verified",
+      "visuals.assets.background_images": "curated_verified",
+      "visuals.layout_preferences": "confirmed",
+      "visuals.spatial_and_surface": "curated_verified",
+      "visuals.grammar": "curated_verified",
+      "visuals.sonic_motion": "curated_verified",
+      "identity.tagline": "confirmed",
+      "identity.mission": "confirmed",
+      "identity.target_audience": "confirmed",
+      "identity.tone_of_voice": "confirmed",
+      "identity.keywords": "confirmed",
+      "identity.company_profile": "curated_verified",
+      "identity.legal": "measured",
+      "identity.personas": "curated_verified",
+      "identity.messaging_pillars": "curated_verified",
+      "identity.competitor_positioning": "curated_verified"
+    },
+    "avoid": {
+      "colors": [
+        "#2F6BFF"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "open_questions": 0,
+    "sources": [
+      {
+        "name": "example-document.pdf",
+        "pages": 2,
+        "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694"
+      }
+    ],
+    "rule_set_version": 2,
+    "completeness": {
+      "overall_score": 98,
+      "market_ready": true,
+      "arrival_scenario": "D_complete_brand",
+      "pillars": [
+        {
+          "pillar_id": "core_identity",
+          "label": "Core Identity, Heritage & Legal Imprint",
+          "score": 100,
+          "weight": 0.2,
+          "status": "strong",
+          "missing_signals": [],
+          "recommended_questions": []
+        },
+        {
+          "pillar_id": "target_market_icp",
+          "label": "Target Market, Personas & Competitive Whitespace",
+          "score": 98,
+          "weight": 0.15,
+          "status": "strong",
+          "missing_signals": [],
+          "recommended_questions": []
+        },
+        {
+          "pillar_id": "visual_accessibility",
+          "label": "Color System, Print Codes, Assets & WCAG 2.2",
+          "score": 96,
+          "weight": 0.2,
+          "status": "strong",
+          "missing_signals": [
+            "Amber (#FFB000) must never be used directly as text on #FFFFFF (governed by explicit rationing rule)"
+          ],
+          "recommended_questions": []
+        },
+        {
+          "pillar_id": "typography_hierarchy",
+          "label": "Typography, Dual Print/Slide Scale & DIN 5008 Grid",
+          "score": 100,
+          "weight": 0.15,
+          "status": "strong",
+          "missing_signals": [],
+          "recommended_questions": []
+        },
+        {
+          "pillar_id": "voice_messaging_proofs",
+          "label": "Voice Profile, Rewrite Exemplars & Proof Pillars",
+          "score": 100,
+          "weight": 0.15,
+          "status": "strong",
+          "missing_signals": [],
+          "recommended_questions": []
+        },
+        {
+          "pillar_id": "guardrails_constraints",
+          "label": "Negative Constraints, Omitted Styles & CIEDE2000 Rules",
+          "score": 98,
+          "weight": 0.15,
+          "status": "strong",
+          "missing_signals": [],
+          "recommended_questions": []
+        }
+      ],
+      "blocking_gaps": [],
+      "auto_enriched_fields": [
+        "visuals.color_system.tonal_scales",
+        "visuals.color_system.swatches (CMYK/Pantone/RAL/OKLCH)",
+        "visuals.typography.type_styles",
+        "visuals.assets.logos & photography",
+        "visuals.spatial_and_surface.print_din_5008",
+        "identity.company_profile & legal",
+        "identity.personas & messaging_pillars"
+      ]
+    }
+  }
+}

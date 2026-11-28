@@ -5,7 +5,7 @@
 > - **Sebastian:** Onboarding & Brand Extraction Pipeline (`URL -> master_brand.json`)  
 > - **Ivan:** Interactive Web Dashboard, Live Artifact Canvas & Brand Controls
 
-**Markedown** is an agentic branding and marketing design platform built with **LangGraph**, **Qontext**, and the **Google Gemini Model Suite**. It ingests a company's website, extracts a canonical brand identity (`master_brand.json` + Qontext knowledge repository), and powers a fleet of context-aware agents that generate, visually edit, refine, and advise on brand-consistent artifacts—starting with **on-brand slide presentations** in the MVP and scaling to interactive web dashboards, merchandise, web templates, and document systems.
+**Markedown** is an agentic branding and marketing design platform built with **LangGraph**, **Qontext**, and the **Next-Gen Google Gemini Model Suite** (**Gemini 4 Argon**, **Gemini 3.1 Flash**, and **Nano Banana 2 / Pro**). It ingests a company's website, extracts a canonical brand identity (`master_brand.json` + Qontext knowledge repository), and powers a fleet of context-aware agents that generate, visually edit, refine, and advise on brand-consistent artifacts—starting with **on-brand slide presentations** in the MVP and scaling to interactive web dashboards, merchandise, web templates, and document systems.
 
 ---
 
@@ -24,10 +24,10 @@ flowchart LR
     end
 
     subgraph AgenticCore ["3. Agentic Generation Engine (Lucas - MVP)"]
-        BrandState --> Planner["Outline & Narrative Agent\n(Gemini 2.5 Pro)"]
-        Planner --> Designer["Slide Design & Layout Agent\n(Gemini 2.5 Flash)"]
-        Designer --> NanoBanana["Visual Asset & Product Editor\n(Nano Banana)"]
-        NanoBanana --> Critic["Multimodal Brand Critic\n(Gemini 2.5 Flash Vision)"]
+        BrandState --> Planner["Outline & Narrative Agent\n(Gemini 4 Argon)"]
+        Planner --> Designer["Slide Design & Layout Agent\n(Gemini 3.1 Flash)"]
+        Designer --> NanoBanana["Visual Asset & Product Editor\n(Nano Banana 2 / Pro)"]
+        NanoBanana --> Critic["Multimodal Brand Critic\n(Gemini 3.1 Flash Vision)"]
         Critic -->|Refinement Loop| Designer
         Critic -->|Approved| Renderer["Artifact Renderer\n(Reveal.js / Marp / PPTX / JSON)"]
     end
@@ -36,7 +36,7 @@ flowchart LR
         Renderer --> Dashboard["Interactive Artifact Canvas"]
         Dashboard -->|User Edits & Tweaks| Qontext
         Dashboard -->|Visual Micro-Edits| NanoBanana
-        BrandState --> Advisor["Brand Strategy Advisor Agent"]
+        BrandState --> Advisor["Brand Strategy Advisor Agent\n(Gemini 4 Argon)"]
         BrandState --> MultiOut["Merch · Web Design · Docs"]
     end
 ```
@@ -48,30 +48,30 @@ flowchart LR
 | Area | Owner | Responsibilities | Key Handoff / Contract |
 | :--- | :--- | :--- | :--- |
 | **Onboarding & Brand Extraction** | **Sebastian** | Scrape target URL, extract colors, typography, logos, tone of voice, value propositions, and imagery into the local master JSON. | Produces `data/master_brand.json` matching the agreed JSON Schema. |
-| **Agentic Generation & Memory** | **Lucas** | Sync `master_brand.json` with **Qontext**; build the **LangGraph** + **Gemini** presentation generator workflow, Nano Banana visual asset editor, Brand Critic loop, and Brand Advisor agent. | Consumes `master_brand.json` + user prompt; outputs structured slide deck JSON + rendered HTML/PPTX/Markdown deck & edited visual assets. |
+| **Agentic Generation & Memory** | **Lucas** | Sync `master_brand.json` with **Qontext**; build the **LangGraph** + **Gemini** presentation generator workflow, Nano Banana 2 visual asset editor, Brand Critic loop, and Brand Advisor agent. | Consumes `master_brand.json` + user prompt; outputs structured slide deck JSON + rendered HTML/PPTX/Markdown deck & edited visual assets. |
 | **Interactive Dashboard & Platform UI** | **Ivan** | Render generated artifacts in an interactive canvas; allow live tweaking of brand tokens, slide components, and natural-language image/product edits. | Sends patch updates back to `master_brand.json` / Qontext so subsequent generations stay consistent. |
 
 ---
 
 ## Gemini Model Suite Architecture (Core + Optional Editions)
 
-We use a single **Google Gemini API Key** (`GEMINI_API_KEY`) via `google-genai` and `langchain-google-genai`, routing each task in the LangGraph workflow to the specialized Gemini model best suited for latency, reasoning, or multimodal editing:
+We use a single **Google Gemini API Key** (`GEMINI_API_KEY`) via `google-genai` and `langchain-google-genai`, routing each task in the LangGraph workflow to the latest-generation Gemini model best suited for reasoning efficiency, latency, or multimodal image editing:
 
 ### Core MVP Models
 | Model | Role in Markedown | Why It Fits |
 | :--- | :--- | :--- |
-| **Gemini 2.5 Pro** (`gemini-2.5-pro`) | **Narrative Planner & Brand Advisor** | Deep reasoning over `master_brand.json` + Qontext memory to structure persuasive pitch decks, audit brand positioning, and resolve complex multi-slide consistency constraints. |
-| **Gemini 2.5 Flash** (`gemini-2.5-flash`) | **Fast Slide Designer & Multimodal Critic** | High-speed structured JSON output (`SlideDeck` AST) and vision-based inspection of rendered slide screenshots to verify color contrast, text density, and brand alignment. |
-| **Gemini 2.5 Flash-Lite** (`gemini-2.5-flash-lite`) | **Real-Time Micro-Copy & Dashboard Autocomplete** | Sub-second latency for Ivan's interactive dashboard when users click *"Make headline punchier"*, *"Shorten bullets"*, or translate slide copy on the fly. |
+| **Gemini 4 Argon** (`gemini-4-argon`) | **Narrative Planner & Brand Advisor** | Frontier agentic reasoning over `master_brand.json` + Qontext memory to structure persuasive pitch decks, audit brand positioning, and resolve complex multi-slide consistency constraints with high token efficiency. |
+| **Gemini 3.1 Flash** (`gemini-3.1-flash`) | **Fast Slide Designer & Multimodal Critic** | High-speed structured JSON output (`SlideDeck` AST) and vision-based inspection of rendered slide screenshots to verify color contrast, text density, and brand alignment. |
+| **Gemini 3.1 Flash-Lite** (`gemini-3.1-flash-lite`) | **Real-Time Micro-Copy & Dashboard Autocomplete** | Sub-second latency for Ivan's interactive dashboard when users click *"Make headline punchier"*, *"Shorten bullets"*, or translate slide copy on the fly. |
 
 ### Optional & Multi-Modal Editions (Visuals, Merch & Interactive Polish)
 | Gemini Capability | Codename / Model ID | Use Cases in Markedown |
 | :--- | :--- | :--- |
-| **Nano Banana** (Gemini Native Image Editing & Generation) | `gemini-2.5-flash-image` / Nano Banana | **1. Minor Product & Asset Edits:** Take a scraped product photo or slide graphic and make conversational micro-edits (*"Remove background, place product on a `#0F172A` slate pedestal, add subtle `#F59E0B` rim lighting"*).<br>**2. On-Brand Slide Visuals:** Generate cohesive illustrations or restyle existing hero images to match the brand's exact hex palette while preserving subject consistency.<br>**3. Instant Merch & Swag Mockups:** Composite the brand's extracted logo and tagline onto t-shirts, tote bags, coffee mugs, and event booths with realistic fabric/lighting physics. |
-| **Imagen 3 / 4** | `imagen-3.0-generate-002` | **High-Res Brand Photography & Hero Backgrounds:** Generate clean, studio-grade background textures and abstract brand patterns when a scraped website lacks high-res assets. |
-| **Gemini Multimodal Vision Critic** | `gemini-2.5-flash` (Vision input) | **Visual QA Loop:** Passes a headless browser screenshot of the generated presentation or landing page back to Gemini Vision to catch overlapping text, broken logos, or off-brand color clashes automatically. |
-| **Veo (Optional Stretch)** | `veo-2.0-generate-001` | **Animated Title Slides & Social Reels:** Turn a static Nano Banana hero image or product mockup into a subtle 5-second looping video background for the presentation cover slide or social ad output. |
-| **Gemini Live / Audio (Optional Stretch)** | `gemini-2.5-flash-native-audio` | **Voice-Driven Brand Creative Director:** Talk directly to the Brand Advisor on Ivan's dashboard (*"Hey Markedown, make slide 3 more technical and swap the hero graphic"*). |
+| **Nano Banana 2 & Pro** (Gemini Native Image Editing & Generation) | `gemini-3.1-flash-image` (Nano Banana 2) / `gemini-3-pro-image` (Nano Banana Pro) | **1. Minor Product & Asset Edits:** Take a scraped product photo or slide graphic and make conversational micro-edits (*"Remove background, place product on a `#0F172A` slate pedestal, add subtle `#F59E0B` rim lighting"*).<br>**2. On-Brand Slide Visuals:** Generate cohesive illustrations or restyle existing hero images to match the brand's exact hex palette while preserving subject consistency.<br>**3. Instant Merch & Swag Mockups:** Composite the brand's extracted logo and tagline onto t-shirts, tote bags, coffee mugs, and event booths with realistic fabric/lighting physics and studio-grade typography. |
+| **Imagen 4** | `imagen-4.0-generate-001` | **High-Res Brand Photography & Hero Backgrounds:** Generate clean, studio-grade background textures and abstract brand patterns when a scraped website lacks high-res assets. |
+| **Gemini Multimodal Vision Critic** | `gemini-3.1-flash` (Vision input) | **Visual QA Loop:** Passes a headless browser screenshot of the generated presentation or landing page back to Gemini Vision to catch overlapping text, broken logos, or off-brand color clashes automatically. |
+| **Veo 3 (Optional Stretch)** | `veo-3.0-generate-001` | **Animated Title Slides & Social Reels:** Turn a static Nano Banana 2 hero image or product mockup into a subtle 5-second looping video background for the presentation cover slide or social ad output. |
+| **Gemini Live / Audio (Optional Stretch)** | `gemini-3.1-flash-native-audio` | **Voice-Driven Brand Creative Director:** Talk directly to the Brand Advisor on Ivan's dashboard (*"Hey Markedown, make slide 3 more technical and swap the hero graphic"*). |
 
 ---
 
@@ -141,7 +141,7 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 ## Core Tech Stack (Agentic Track)
 
-- **LLM & Multimodal Suite:** **Google Gemini API** (`google-genai`, `langchain-google-genai`) — Gemini 2.5 Pro, Gemini 2.5 Flash, Gemini 2.5 Flash-Lite, and **Nano Banana** (`gemini-2.5-flash-image`) for conversational image/product editing.
+- **LLM & Multimodal Suite:** **Google Gemini API** (`google-genai`, `langchain-google-genai`) — **Gemini 4 Argon** (`gemini-4-argon`), **Gemini 3.1 Flash** (`gemini-3.1-flash`), **Gemini 3.1 Flash-Lite** (`gemini-3.1-flash-lite`), and **Nano Banana 2 / Pro** (`gemini-3.1-flash-image` / `gemini-3-pro-image`) for conversational image/product editing.
 - **Orchestration:** [LangGraph](https://github.com/langchain-ai/langgraph) (Stateful multi-agent graph, cyclic critique loops, checkpointing)
 - **Shared Context & Long-Term Memory:** [Qontext](https://qontext.ai) (Centralized brand context repository, hybrid retrieval, MCP / API integration so every agent & product generator shares live brand memory)
 - **Structured Outputs & Validation:** `Pydantic` v2
@@ -152,64 +152,35 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 ---
 
-## Planned Repository Structure (Agentic Branch)
-
-```text
-Markedown/
-├── README.md
-├── PLAN.md
-├── pyproject.toml / requirements.txt
-├── .env.example
-├── data/
-│   ├── master_brand.schema.json    # JSON Schema contract with Sebastian & Ivan
-│   └── sample_master_brand.json    # Mock brand data for immediate agent testing
-└── src/
-    ├── api/
-    │   └── server.py               # FastAPI endpoints (/generate/presentation, /edit/visual, /brand/sync, /advisor)
-    ├── context/
-    │   ├── brand_store.py          # Local master_brand.json loader & watcher
-    │   └── qontext_client.py       # Qontext SDK/MCP adapter for shared cross-agent memory
-    ├── models/
-    │   ├── brand.py                # Pydantic models for master_brand.json
-    │   └── presentation.py         # Pydantic models for SlideDeck, Slide, Layout, ThemeTokens
-    ├── agents/
-    │   ├── graph.py                # Main LangGraph state machine
-    │   ├── nodes/
-    │   │   ├── context_loader.py   # Pulls brand JSON + Qontext historical preferences
-    │   │   ├── planner.py          # Gemini 2.5 Pro narrative arc & slide-by-slide outline
-    │   │   ├── slide_designer.py   # Gemini 2.5 Flash content, layout archetype & styling per slide
-    │   │   ├── visual_editor.py    # Optional Nano Banana node for on-brand image generation & minor product edits
-    │   │   └── brand_critic.py     # Audits slides against tone, color contrast & brand rules
-    │   └── advisor/
-    │       └── brand_advisor.py    # Conversational Gemini agent for branding advice & live edits
-    └── renderers/
-        ├── html_deck.py            # Generates self-contained themed HTML/Reveal.js deck
-        └── pptx_exporter.py        # Optional PPTX export
-```
-
----
-
 ## Quickstart (Local Development)
 
 1. **Create virtual environment & install dependencies:**
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install langgraph langchain-core langchain-google-genai google-genai Pillow pydantic fastapi uvicorn python-dotenv httpx
+   pip install langgraph langchain-core langchain-google-genai google-genai Pillow pydantic fastapi uvicorn sse-starlette python-dotenv httpx
    ```
 
 2. **Configure environment variables:**
    ```bash
    cp .env.example .env
-   # Add GEMINI_API_KEY (and QONTEXT_API_KEY)
+   # Add GEMINI_API_KEY (and optional QONTEXT_API_KEY)
    ```
 
-3. **Run with mock `master_brand.json` (before Sebastian's scraper is wired up):**
+3. **Run with mock `master_brand.json` or Sebastian's onboarding output:**
    ```bash
+   # Using sample brand
    python -m src.agents.graph --brand data/sample_master_brand.json --prompt "Pitch deck for Series A investors"
+
+   # Using Sebastian's onboarding specimen (Mustermann Präzisionstechnik)
+   python -m src.agents.graph --brand onboarding/data/examples/example-master_brand.json --prompt "Precision CNC capabilities pitch deck for machine builders"
    ```
 
-4. **Start the API server for Ivan's Frontend Dashboard:**
+4. **Start the API server & Sebastian's Onboarding App:**
    ```bash
+   # Terminal 1: Agentic Generation Engine & Qontext API (port 8000)
    uvicorn src.api.server:app --reload --port 8000
+
+   # Terminal 2: Sebastian's Voice-Guided Onboarding App (port 3100)
+   cd onboarding && npm install && npm run dev
    ```

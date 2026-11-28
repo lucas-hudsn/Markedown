@@ -1,5 +1,6 @@
 """Shared helpers for the utility_* experiments (code only, no dataset content)."""
-import collections, json, math, re
+import collections, json, math, os, re
+from pathlib import Path
 
 M3_ROLES = {
     "primary", "on-primary", "primary-container", "on-primary-container", "secondary", "on-secondary", "secondary-container",
@@ -24,9 +25,37 @@ FRAMEWORK_PRIMARIES = {
 }
 
 
+def safe_dir_file(base_dir, filename):
+    """Resolve a filename strictly inside `base_dir` to prevent path traversal."""
+    base = Path(base_dir).resolve()
+    name = os.path.basename(filename)
+    if not name or name in (".", ".."):
+        raise ValueError(f"Invalid filename: {filename!r}")
+    target = (base / name).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {filename!r}")
+    return target
+
+
+def safe_file_path(raw_path):
+    """Validate and resolve a CLI-supplied file path without traversal segments."""
+    if not raw_path or "\x00" in str(raw_path):
+        raise ValueError("Invalid file path")
+    p = Path(raw_path)
+    if ".." in p.parts:
+        raise ValueError(f"Parent traversal not allowed in path: {raw_path!r}")
+    resolved = p.resolve()
+    parent = resolved.parent.resolve()
+    checked = (parent / os.path.basename(resolved.name)).resolve()
+    if not checked.is_relative_to(parent):
+        raise ValueError(f"Invalid resolved path: {raw_path!r}")
+    return checked
+
+
 def load(cache_dir):
-    for line in open(f"{cache_dir}/tokens.jsonl"):
-        yield json.loads(line)
+    with safe_dir_file(cache_dir, "tokens.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            yield json.loads(line)
 
 
 HEX = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")

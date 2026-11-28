@@ -74,7 +74,8 @@ res = {
     "m3_role_value_profiles_light_theme": canon_prof,
     "authored_colour_name_profiles": auth,
 }
-json.dump(res, open(out_path, "w"), indent=1)
+from utility_common import safe_file_path as _safe_file_path
+_safe_file_path(out_path).write_text(json.dumps(res, indent=1), encoding="utf-8")
 print(json.dumps(res["_setup"])); print("colours/file", res["colours_per_file_p25_50_75"], "components/file", res["components_per_file_p25_50_75"], res["files_with_components_pct"])
 for g in names:
     for s in ("m3", "authored"):

@@ -13,16 +13,34 @@ Needs: pymupdf, pillow.  Python 3.11+.
 from __future__ import annotations
 
 import base64
+import http.client
 import io
 import json
 import socket
 import statistics
 import time
-import urllib.error
-import urllib.request
 
-OLLAMA = "http://localhost:11434"
+OLLAMA_HOST = "localhost"
+OLLAMA_PORT = 11434
+OLLAMA = f"http://{OLLAMA_HOST}:{OLLAMA_PORT}"
 NO_THINK_PREFILL = "<think>\n\n</think>\n\n"
+
+
+def ollama_post_json(endpoint_path: str, payload: dict, *, timeout_s: float = 180) -> dict:
+    """Send a JSON POST to the fixed local Ollama daemon without dynamic URL construction."""
+    if endpoint_path not in ("/api/chat", "/api/generate", "/api/embed"):
+        raise ValueError(f"Unsupported Ollama endpoint: {endpoint_path}")
+    body = json.dumps(payload).encode("utf-8")
+    conn = http.client.HTTPConnection(OLLAMA_HOST, OLLAMA_PORT, timeout=timeout_s)
+    try:
+        conn.request("POST", endpoint_path, body=body, headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        raw = resp.read()
+        if resp.status >= 400:
+            raise RuntimeError(f"HTTP {resp.status}: {raw.decode(errors='replace')[:300]}")
+        return json.loads(raw)
+    finally:
+        conn.close()
 
 # ----------------------------------------------------------------------------- Ollama client
 
@@ -57,37 +75,45 @@ def ollama_chat(model, user, *, system=None, images=None, schema=None, think=Fal
     first = None
     last = {}
     try:
-        req = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(payload).encode(),
-                                     {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=min(timeout_s, 180)) as r:
-            for line in r:
-                if not line.strip():
-                    continue
-                part = json.loads(line)
-                m = part.get("message", {})
-                chunk = m.get("content", "") or ""
-                out["thinking_chars"] += len(m.get("thinking", "") or "")
-                if (chunk or m.get("thinking")) and first is None:
-                    first = time.time() - t0
-                out["text"] += chunk
-                if part.get("done"):
-                    last = part
-                    break
-                tail = out["text"][-runaway_ws:]
-                if len(tail) >= runaway_ws and not tail.strip():
-                    out["failure"] = "runaway"
-                    break
-                if time.time() > deadline:
-                    out["failure"] = "timeout"
-                    break
-    except urllib.error.HTTPError as e:
-        body = e.read().decode(errors="replace")[:300]
-        if think is not None and "think" in body.lower():
-            # model has no thinking switch: retry once without the field
-            return ollama_chat(model, user, system=system, images=images, schema=schema, think=None,
-                               num_predict=num_predict, num_ctx=num_ctx, timeout_s=timeout_s,
-                               keep_alive=keep_alive, runaway_ws=runaway_ws, temperature=temperature, prefill=prefill)
-        out.update(failure="http", error=f"HTTP {e.code}: {body}")
+        conn = http.client.HTTPConnection(OLLAMA_HOST, OLLAMA_PORT, timeout=min(timeout_s, 180))
+        try:
+            conn.request(
+                "POST",
+                "/api/chat",
+                body=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            r = conn.getresponse()
+            if r.status >= 400:
+                body = r.read().decode(errors="replace")[:300]
+                if think is not None and "think" in body.lower():
+                    return ollama_chat(model, user, system=system, images=images, schema=schema, think=None,
+                                       num_predict=num_predict, num_ctx=num_ctx, timeout_s=timeout_s,
+                                       keep_alive=keep_alive, runaway_ws=runaway_ws, temperature=temperature, prefill=prefill)
+                out.update(failure="http", error=f"HTTP {r.status}: {body}")
+            else:
+                for line in r:
+                    if not line.strip():
+                        continue
+                    part = json.loads(line)
+                    m = part.get("message", {})
+                    chunk = m.get("content", "") or ""
+                    out["thinking_chars"] += len(m.get("thinking", "") or "")
+                    if (chunk or m.get("thinking")) and first is None:
+                        first = time.time() - t0
+                    out["text"] += chunk
+                    if part.get("done"):
+                        last = part
+                        break
+                    tail = out["text"][-runaway_ws:]
+                    if len(tail) >= runaway_ws and not tail.strip():
+                        out["failure"] = "runaway"
+                        break
+                    if time.time() > deadline:
+                        out["failure"] = "timeout"
+                        break
+        finally:
+            conn.close()
     except (socket.timeout, TimeoutError):
         out["failure"] = "timeout"
     except Exception as e:  # connection reset etc.
@@ -113,16 +139,19 @@ def ollama_chat(model, user, *, system=None, images=None, schema=None, think=Fal
 def unload(model):
     """Ask Ollama to drop a model from memory (for cold-start timing)."""
     try:
-        req = urllib.request.Request(OLLAMA + "/api/generate", json.dumps({"model": model, "keep_alive": 0}).encode(),
-                                     {"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=60).read()
+        ollama_post_json("/api/generate", {"model": model, "keep_alive": 0}, timeout_s=60)
     except Exception:
-        pass
+        return None
 
 
 def loaded_models():
-    with urllib.request.urlopen(OLLAMA + "/api/ps", timeout=10) as r:
-        return [(m["name"], round(m.get("size", 0) / 1e9, 1)) for m in json.loads(r.read()).get("models", [])]
+    conn = http.client.HTTPConnection(OLLAMA_HOST, OLLAMA_PORT, timeout=10)
+    try:
+        conn.request("GET", "/api/ps")
+        resp = conn.getresponse()
+        return [(m["name"], round(m.get("size", 0) / 1e9, 1)) for m in json.loads(resp.read()).get("models", [])]
+    finally:
+        conn.close()
 
 
 def p50(xs):

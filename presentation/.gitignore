@@ -1,0 +1,19 @@
+# Virtual environment and Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# macOS Finder metadata
+.DS_Store
+
+# Generated artifacts and local memory caches
+outputs/
+data/qontext_memory/

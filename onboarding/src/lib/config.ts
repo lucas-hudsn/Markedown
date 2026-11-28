@@ -32,8 +32,10 @@ export const config = {
    */
   questionBudget: Math.max(0, Number(process.env.QUESTION_BUDGET ?? 10) || 0),
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
-  /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
-  masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
+  /** Keep the team's master_brand.json up to date at this path (relative to onboarding/). */
+  masterBrandPath: process.env.MASTER_BRAND_PATH ?? "../data/master_brand.json",
+  /** Agentic Generation Engine API (Lucas's FastAPI + LangGraph + Qontext server). */
+  agentEngineUrl: (process.env.AGENT_ENGINE_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
   /** One design system JSON per planned document is written here, in <brand_id>/ (relative to onboarding/). */
   designSystemsPath: process.env.DESIGN_SYSTEMS_PATH ?? ".data/design-systems",
   /** Optional: an example set for a real brand in local-examples/<name>/example.json. */

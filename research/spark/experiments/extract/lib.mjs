@@ -3,18 +3,54 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const candidates = [
-  process.env.MUPDF_JS,
-  path.join(here, "../../../../onboarding/node_modules/mupdf/dist/mupdf.js"),
-].filter(Boolean);
-const found = candidates.find((p) => fs.existsSync(p));
-if (!found) throw new Error("mupdf not found: run `npm install` in onboarding/ or set MUPDF_JS");
-export const mupdf = await import(pathToFileURL(found).href);
+const mupdfPath = path.resolve(here, "../../../../onboarding/node_modules/mupdf/dist/mupdf.js");
+if (!fs.existsSync(mupdfPath)) throw new Error("mupdf not found: run `npm install` in onboarding/");
+export const mupdf = await import(pathToFileURL(mupdfPath).href);
+
+export function safeResolveFile(rawPath) {
+  if (typeof rawPath !== "string" || !rawPath || rawPath.includes("\0")) {
+    throw new Error("Invalid file path");
+  }
+  if (rawPath.split(/[\\/]/).includes("..")) {
+    throw new Error(`Parent traversal not allowed: ${rawPath}`);
+  }
+  const abs = path.resolve(rawPath);
+  const dir = path.dirname(abs);
+  const name = path.basename(abs);
+  const target = path.resolve(dir, name);
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  if (target !== dir && !target.startsWith(prefix)) {
+    throw new Error(`Resolved path escapes directory: ${rawPath}`);
+  }
+  return target;
+}
+
+export function safeOutputPath(baseDir, rawName) {
+  const root = safeResolveFile(baseDir);
+  const name = path.basename(String(rawName));
+  if (!name || name === "." || name === "..") {
+    throw new Error(`Invalid output filename: ${rawName}`);
+  }
+  const target = path.resolve(root, name);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!target.startsWith(prefix)) {
+    throw new Error(`Output path escapes base directory: ${target}`);
+  }
+  return target;
+}
 
 export const hex = ([r, g, b]) => "#" + [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
 export const naiveRgb = (c) => (c.length === 1 ? [c[0], c[0], c[0]] : c.length === 3 ? c : c.length === 4 ? [(1 - c[0]) * (1 - c[3]), (1 - c[1]) * (1 - c[3]), (1 - c[2]) * (1 - c[3])] : [0, 0, 0]);
 export const apply = (m, x, y) => [x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]];
-export const openPdf = (file) => mupdf.Document.openDocument(new Uint8Array(fs.readFileSync(file)), "application/pdf");
+export const openPdf = (file) => {
+  const safeFile = safeResolveFile(file);
+  const dir = path.dirname(safeFile);
+  const target = path.resolve(dir, path.basename(safeFile));
+  if (!target.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep)) {
+    throw new Error("Invalid PDF path");
+  }
+  return mupdf.Document.openDocument(new Uint8Array(fs.readFileSync(target)), "application/pdf");
+};
 export const top = (map, n = 12, fmt = (k, v) => `${k}:${Math.round(v)}`) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => fmt(k, v)).join("  ");
 export const bump = (map, k, v = 1) => map.set(k, (map.get(k) ?? 0) + v);
 
