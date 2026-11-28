@@ -20,6 +20,7 @@ export type ModelCall = {
   output: string;
   ok: boolean;
   error?: string;
+  logged?: boolean; // written to the session's model-calls.jsonl, which keeps every call (the session keeps the last 60)
 };
 
 export type ResearchSource = { title: string; url: string; snippet: string };
@@ -81,6 +82,11 @@ export type SourceFile = {
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
   scan?: BrandDraft; // what that scan took from the page, in our own terms: shown as a preview under the source, never used as a value
+  // why this source's text was read for rules and voice (guide-reading.ts); missing: it was not read
+  guide_text?: "guide" | "guide-site" | "story" | "cues";
+  // web: the largest headline of the page and what kind of line a local model takes it for. Only a home page's
+  // headline that reads as a tagline is used as one; a news headline never is.
+  headline?: { text: string; home: boolean; kind: "tagline" | "news" | "offer" | "other" | "unknown" };
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {
@@ -226,7 +232,8 @@ export type Session = {
   exemplars: Exemplar[];
   rule_set_version: number;
   // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
-  voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[] };
+  // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
+  voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
   transcript: Turn[];
   model_calls: ModelCall[];
 };

@@ -344,7 +344,7 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
     typography: { unit: a.size_unit, body_size: `${a.body_size}${a.size_unit}`, roles: type },
     blocks,
     rules: {
-      brand: session.rules.filter((r) => r.status === "confirmed").map((r) => ({ id: r.id, statement: r.statement, check_kind: r.check_kind, check_spec: r.check_spec })),
+      brand: session.rules.filter((r) => r.status === "confirmed" && !r.check_spec.voice).map((r) => ({ id: r.id, statement: r.statement, check_kind: r.check_kind, check_spec: r.check_spec })),
       avoid: {
         colors: session.questions.filter((q) => q.kind === "color" && q.status === "answered" && (q.answer?.choice === "A" || q.answer?.choice === "B")).map((q) => q.options.find((o) => o.key !== q.answer!.choice)!.value),
         fonts: session.questions.filter((q) => q.kind === "font" && q.status === "answered" && (q.answer?.choice === "A" || q.answer?.choice === "B")).map((q) => q.options.find((o) => o.key !== q.answer!.choice)!.value),

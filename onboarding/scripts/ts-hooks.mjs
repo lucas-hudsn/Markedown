@@ -18,6 +18,11 @@ const exists = (file) => {
 };
 
 registerHooks({
+  // The app imports its data files the bundler way (import x from "./data.json"); Node wants the type spelled out.
+  load(url, context, nextLoad) {
+    if (url.endsWith(".json") && !context.importAttributes?.type) return nextLoad(url, { ...context, importAttributes: { ...context.importAttributes, type: "json" } });
+    return nextLoad(url, context);
+  },
   resolve(specifier, context, nextResolve) {
     const parent = context.parentURL?.startsWith("file:") ? fileURLToPath(context.parentURL) : null;
     const ours = parent && !parent.includes(`${path.sep}node_modules${path.sep}`);

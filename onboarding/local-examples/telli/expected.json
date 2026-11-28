@@ -1,0 +1,23 @@
+{
+  "note": "Known answers for this set, taken from README.md in this folder. npm run score checks a run against them.",
+  "equals": {
+    "visuals.colors.primary": "#004FE1",
+    "visuals.colors.text_primary": "#252525",
+    "visuals.typography.body_font": "ABC Diatype"
+  },
+  "filled": [
+    "identity.mission"
+  ],
+  "filled_any": [
+    [
+      "identity.tone_of_voice",
+      "onboarding.voice_candidates"
+    ]
+  ],
+  "why": {
+    "colours": "The brand kit states Hero blue #004FE1 and Brand black #252525.",
+    "body_font": "The Brand Hub declares ABC Diatype.",
+    "mission": "The Brand Hub's story page states the mission.",
+    "voice": "The story page describes how the brand wants to come across (measured before: thoughtful, relevant, meaningful)."
+  }
+}

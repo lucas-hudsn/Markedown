@@ -23,6 +23,11 @@ type MasterBrand = {
   onboarding?: {
     summary?: string | null;
     vision?: string | null;
+    values?: string | null;
+    purpose?: string | null;
+    tagline_candidates?: { text: string; source: string; front_page: boolean; read_as: string }[];
+    voice_candidates?: { kind: string; words: string[]; quote: string; source: string }[];
+    voice_hints?: { source: string; tone: string | null; energy: string | null; audience: string | null }[];
     sector?: { sector: string; family: string; category: string; confidence: number } | null;
     palette?: Palette[];
     field_status?: Record<string, string>;
@@ -45,7 +50,9 @@ const WHERE: Record<string, string> = {
   measured: "measured in your files and pages",
   css_variable: "named in your website's stylesheet",
   picked_by_model: "picked by a local model, not yet confirmed",
-  website_headline: "taken from a headline on your website, not yet confirmed",
+  guide_text: "in the words of your brand guide, not yet confirmed",
+  brand_scan: "read by Firecrawl's brand scan only, not yet confirmed",
+  website_headline: "the headline of your front page, not yet confirmed",
   open_question: "waiting for your answer",
   derived: "worked out from your other values",
   palette_order: "the colour listed right after your primary",
@@ -103,7 +110,12 @@ export function BrandSheet({ session }: { session: Session }) {
     ["Mission", id.mission, status["identity.mission"], "Why the company exists."],
     ["Who you speak to", id.target_audience, status["identity.target_audience"], "The people your documents are written for."],
     ["Vision", o.vision ?? null, undefined, "Where the company wants to be."],
+    ["Purpose", o.purpose ?? null, status["onboarding.purpose"], "What the company is there for."],
+    ["Values", o.values ?? null, status["onboarding.values"], "What the company holds itself to."],
   ];
+  const waitingVoice = o.voice_candidates ?? [];
+  const otherHeadlines = (o.tagline_candidates ?? []).filter((h) => h.front_page);
+  const hints = o.voice_hints ?? [];
 
   return (
     <div className="sheet">
@@ -229,7 +241,24 @@ export function BrandSheet({ session }: { session: Session }) {
             <dd>{id.keywords.length ? id.keywords.map((x) => <span className="sheet-chip" key={x}>{x}</span>) : <em>not found yet · the words that belong to your brand</em>}</dd>
           </div>
         </dl>
-        <p className="hint">These come from what a brand guide says in its own words. A guide that describes your voice, or you telling the guide, fills what is empty.</p>
+        {waitingVoice.length > 0 && (
+          <p className="note">
+            <b>Waiting for your yes:</b>{" "}
+            {waitingVoice.map((v) => (v.kind === "tone" ? `the tone ${v.words.map((w) => `“${w}”`).join(", ")}` : "a sentence about who you speak to")).join(" · ")}. Found in {[...new Set(waitingVoice.map((v) => v.source))].join(", ")}; confirm them
+            under &ldquo;Rules your guide states&rdquo;.
+          </p>
+        )}
+        {!id.tagline && otherHeadlines.length > 0 && (
+          <p className="hint">
+            Not taken as your tagline: {otherHeadlines.map((h) => `“${h.text}” (${h.read_as === "unknown" ? "not checked" : `reads as ${h.read_as === "news" ? "news" : h.read_as === "offer" ? "an offer" : "something else"}`})`).join(" · ")}.
+          </p>
+        )}
+        {hints.length > 0 && (
+          <p className="hint">
+            Firecrawl&rsquo;s guess from your front page, used nowhere: {hints.map((h) => [h.tone && `tone ${h.tone}`, h.energy && `energy ${h.energy}`, h.audience && `audience ${h.audience}`].filter(Boolean).join(", ")).join(" · ")}.
+          </p>
+        )}
+        <p className="hint">These come from what your own sources say in their own words. A guide or a story page that describes your voice, or you telling the guide, fills what is empty.</p>
       </section>
 
       <section>

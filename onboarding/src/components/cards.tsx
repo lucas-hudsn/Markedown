@@ -545,18 +545,28 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
   return (
     <Card n={5} title="Rules your guide states" state={open.length ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to confirm` : `${rules.length} confirmed`}</span>}>
       <p className="reason">
-        Copied word for word from your brand guide. A local model only marked which sentences are rules; you decide which ones count.
+        Copied word for word from your brand guide. A local model only marked which sentences are rules, and which words describe your voice; you decide which ones count.
       </p>
-      {rules.map((r) => (
+      {rules.map((r) => {
+        const voice = r.check_spec.voice as { kind: "tone" | "audience"; words?: string[] } | undefined;
+        return (
         <div className={`q ${r.status === "candidate" ? "current" : "done"}`} key={r.id}>
-          <p>
-            <b>{String(r.check_spec.topic ?? "rule")}</b> · {r.statement}
-          </p>
+          {voice ? (
+            <p>
+              <b>{voice.kind === "tone" ? "your tone of voice" : "who you speak to"}</b> ·{" "}
+              {voice.kind === "tone" && (voice.words ?? []).map((w) => <span className="sheet-chip" key={w}>{w}</span>)}
+              <span className="reason">from: “{r.statement}”</span>
+            </p>
+          ) : (
+            <p>
+              <b>{String(r.check_spec.topic ?? "rule")}</b> · {r.statement}
+            </p>
+          )}
           <p className="reason">{String(r.check_spec.source_name ?? "")}</p>
           {r.status === "candidate" ? (
             <div className="row end">
               <button disabled={props.busy} onClick={() => props.onDecide([r.id], "drop")}>
-                Not a rule
+                {voice ? "Not us" : "Not a rule"}
               </button>
               <button disabled={props.busy} onClick={() => props.onDecide([r.id], "confirm")}>
                 Confirm
@@ -566,7 +576,8 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
             <p className="reason">confirmed</p>
           )}
         </div>
-      ))}
+        );
+      })}
       {open.length > 1 && (
         <div className="row end">
           <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
