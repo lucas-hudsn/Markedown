@@ -1,0 +1,2972 @@
+{
+  "meta": {
+    "source": "chatgpt.com/cdn/assets/async/411347.a270a0397b.js",
+    "extracted": "2026-11-27",
+    "sectors": 21,
+    "families": 136,
+    "categories": 848,
+    "note": "Sector display names are reconstructed from IDs; some sector IDs are cut off at 32 characters in the source."
+  },
+  "taxonomy": {
+    "Agriculture, animals and environment": {
+      "Agricultural services": [
+        {
+          "category": "Agricultural cooperative"
+        },
+        {
+          "category": "Agricultural service"
+        },
+        {
+          "category": "Farm equipment supplier"
+        },
+        {
+          "category": "Feed store"
+        },
+        {
+          "category": "Irrigation equipment supplier"
+        }
+      ],
+      "Environmental and conservation": [
+        {
+          "category": "Conservation organization"
+        },
+        {
+          "category": "Environmental consultant"
+        },
+        {
+          "category": "Water testing service"
+        },
+        {
+          "category": "Wildlife rescue service"
+        }
+      ],
+      "Equestrian and livestock services": [
+        {
+          "category": "Horse boarding stable"
+        },
+        {
+          "category": "Horse trainer"
+        },
+        {
+          "category": "Livestock breeder"
+        },
+        {
+          "category": "Riding school"
+        }
+      ],
+      "Farming and agriculture": [
+        {
+          "category": "Farm"
+        },
+        {
+          "category": "Crop farm",
+          "parent_category": "Farm"
+        },
+        {
+          "category": "Dairy farm",
+          "parent_category": "Farm"
+        },
+        {
+          "category": "Livestock farm",
+          "parent_category": "Farm"
+        },
+        {
+          "category": "Organic farm",
+          "parent_category": "Farm"
+        },
+        {
+          "category": "Orchard"
+        },
+        {
+          "category": "Plant nursery"
+        },
+        {
+          "category": "Vineyard"
+        }
+      ],
+      "Forestry, fishing and aquaculture": [
+        {
+          "category": "Commercial fishing company"
+        },
+        {
+          "category": "Fish farm"
+        },
+        {
+          "category": "Forestry service"
+        },
+        {
+          "category": "Logging company"
+        }
+      ],
+      "Pet care and services": [
+        {
+          "category": "Animal shelter"
+        },
+        {
+          "category": "Dog day care center"
+        },
+        {
+          "category": "Dog trainer"
+        },
+        {
+          "category": "Pet boarding service"
+        },
+        {
+          "category": "Pet groomer"
+        },
+        {
+          "category": "Pet sitter"
+        }
+      ],
+      "Veterinary and animal health": [
+        {
+          "category": "Animal hospital"
+        },
+        {
+          "category": "Emergency veterinarian service"
+        },
+        {
+          "category": "Veterinarian"
+        },
+        {
+          "category": "Veterinary pharmacy"
+        }
+      ]
+    },
+    "Arts, culture and entertainment": {
+      "Attractions and amusement": [
+        {
+          "category": "Amusement park"
+        },
+        {
+          "category": "Aquarium"
+        },
+        {
+          "category": "Botanical garden"
+        },
+        {
+          "category": "Theme park"
+        },
+        {
+          "category": "Tourist attraction"
+        },
+        {
+          "category": "Water park"
+        },
+        {
+          "category": "Zoo"
+        }
+      ],
+      "Film, cinema and production": [
+        {
+          "category": "Drive-in movie theater"
+        },
+        {
+          "category": "Film studio"
+        },
+        {
+          "category": "Movie theater"
+        },
+        {
+          "category": "Production company"
+        }
+      ],
+      "Games and interactive entertainment": [
+        {
+          "category": "Arcade"
+        },
+        {
+          "category": "Betting agency"
+        },
+        {
+          "category": "Bowling alley"
+        },
+        {
+          "category": "Casino"
+        },
+        {
+          "category": "Escape room"
+        },
+        {
+          "category": "Indoor playground"
+        },
+        {
+          "category": "Laser tag center"
+        }
+      ],
+      "Museums and cultural institutions": [
+        {
+          "category": "Archive"
+        },
+        {
+          "category": "Art gallery"
+        },
+        {
+          "category": "Cultural center"
+        },
+        {
+          "category": "Museum"
+        },
+        {
+          "category": "Art museum",
+          "parent_category": "Museum"
+        },
+        {
+          "category": "Children's museum",
+          "parent_category": "Museum"
+        },
+        {
+          "category": "History museum",
+          "parent_category": "Museum"
+        },
+        {
+          "category": "Science museum",
+          "parent_category": "Museum"
+        }
+      ],
+      "Performing arts": [
+        {
+          "category": "Comedy club"
+        },
+        {
+          "category": "Concert hall"
+        },
+        {
+          "category": "Live music venue"
+        },
+        {
+          "category": "Opera house"
+        },
+        {
+          "category": "Performing arts center"
+        },
+        {
+          "category": "Theater"
+        }
+      ],
+      "Public art and landmarks": [
+        {
+          "category": "Historic landmark"
+        },
+        {
+          "category": "Public art"
+        }
+      ]
+    },
+    "Automotive and vehicle services": {
+      "Fuel, charging and roadside": [
+        {
+          "category": "E-bike charging station"
+        },
+        {
+          "category": "Electric vehicle charging station"
+        },
+        {
+          "category": "Gas station"
+        },
+        {
+          "category": "Roadside assistance"
+        },
+        {
+          "category": "Towing service"
+        }
+      ],
+      "Parking": [
+        {
+          "category": "Parking garage"
+        },
+        {
+          "category": "Parking lot"
+        },
+        {
+          "category": "Valet parking service"
+        }
+      ],
+      "Vehicle cleaning and appearance": [
+        {
+          "category": "Auto detailing service"
+        },
+        {
+          "category": "Car wash"
+        },
+        {
+          "category": "Vehicle wrap service"
+        }
+      ],
+      "Vehicle parts and accessories": [
+        {
+          "category": "Auto parts store"
+        },
+        {
+          "category": "Motorcycle parts store"
+        },
+        {
+          "category": "Trailer supply store"
+        }
+      ],
+      "Vehicle rental and sharing": [
+        {
+          "category": "Bicycle rental service"
+        },
+        {
+          "category": "Car rental agency"
+        },
+        {
+          "category": "Scooter rental service"
+        },
+        {
+          "category": "Truck rental agency"
+        },
+        {
+          "category": "Van rental agency"
+        }
+      ],
+      "Vehicle repair and maintenance": [
+        {
+          "category": "Auto body shop"
+        },
+        {
+          "category": "Auto glass shop"
+        },
+        {
+          "category": "Auto repair shop"
+        },
+        {
+          "category": "Brake shop"
+        },
+        {
+          "category": "Motorcycle repair shop"
+        },
+        {
+          "category": "Oil change service"
+        },
+        {
+          "category": "Tire shop"
+        },
+        {
+          "category": "Transmission shop"
+        }
+      ],
+      "Vehicle sales": [
+        {
+          "category": "Boat dealer"
+        },
+        {
+          "category": "Car dealer"
+        },
+        {
+          "category": "Luxury car dealer",
+          "parent_category": "Car dealer"
+        },
+        {
+          "category": "Used car dealer",
+          "parent_category": "Car dealer"
+        },
+        {
+          "category": "Motorcycle dealer"
+        },
+        {
+          "category": "RV dealer"
+        },
+        {
+          "category": "Truck dealer"
+        }
+      ]
+    },
+    "Beauty, fitness and wellness": {
+      "Beauty and grooming services": [
+        {
+          "category": "Barber shop"
+        },
+        {
+          "category": "Beauty salon"
+        },
+        {
+          "category": "Hair removal service"
+        },
+        {
+          "category": "Hair replacement service"
+        },
+        {
+          "category": "Hair salon"
+        },
+        {
+          "category": "Makeup artist"
+        },
+        {
+          "category": "Nail salon"
+        }
+      ],
+      "Body art": [
+        {
+          "category": "Body piercing shop"
+        },
+        {
+          "category": "Permanent makeup clinic"
+        },
+        {
+          "category": "Tattoo shop"
+        }
+      ],
+      "Fitness and movement": [
+        {
+          "category": "Dance fitness studio"
+        },
+        {
+          "category": "Gym"
+        },
+        {
+          "category": "Martial arts school"
+        },
+        {
+          "category": "Personal trainer"
+        },
+        {
+          "category": "Pilates studio"
+        },
+        {
+          "category": "Yoga studio"
+        }
+      ],
+      "Nutrition and weight management": [
+        {
+          "category": "Dietitian"
+        },
+        {
+          "category": "Nutritionist"
+        },
+        {
+          "category": "Weight loss service"
+        }
+      ],
+      "Spa and aesthetic care": [
+        {
+          "category": "Day spa"
+        },
+        {
+          "category": "Facial spa"
+        },
+        {
+          "category": "Massage therapist"
+        },
+        {
+          "category": "Medical spa"
+        },
+        {
+          "category": "Skin care clinic"
+        },
+        {
+          "category": "Tanning salon"
+        }
+      ],
+      "Wellness and holistic care": [
+        {
+          "category": "Acupuncturist"
+        },
+        {
+          "category": "Meditation center"
+        },
+        {
+          "category": "Naturopathic practitioner"
+        },
+        {
+          "category": "Reiki therapist"
+        },
+        {
+          "category": "Sauna"
+        },
+        {
+          "category": "Wellness center"
+        }
+      ]
+    },
+    "Community, religious and public services": {
+      "Emergency and public safety": [
+        {
+          "category": "Ambulance service"
+        },
+        {
+          "category": "Emergency management office"
+        },
+        {
+          "category": "Fire station"
+        },
+        {
+          "category": "Police station"
+        }
+      ],
+      "Government and civic administration": [
+        {
+          "category": "City hall"
+        },
+        {
+          "category": "County government office"
+        },
+        {
+          "category": "Courthouse"
+        },
+        {
+          "category": "Embassy"
+        },
+        {
+          "category": "Federal government office"
+        },
+        {
+          "category": "Government office"
+        },
+        {
+          "category": "State government office"
+        }
+      ],
+      "Labor and membership organizations": [
+        {
+          "category": "Business association"
+        },
+        {
+          "category": "Fraternal organization"
+        },
+        {
+          "category": "Labor union"
+        },
+        {
+          "category": "Professional association"
+        }
+      ],
+      "Nonprofit and advocacy": [
+        {
+          "category": "Advocacy organization"
+        },
+        {
+          "category": "Charity"
+        },
+        {
+          "category": "Community organization"
+        },
+        {
+          "category": "Foundation"
+        },
+        {
+          "category": "Nonprofit organization"
+        }
+      ],
+      "Postal, library and civic facilities": [
+        {
+          "category": "Community center"
+        },
+        {
+          "category": "Library"
+        },
+        {
+          "category": "Post office"
+        },
+        {
+          "category": "Public records office"
+        }
+      ],
+      "Religious organizations": [
+        {
+          "category": "Place of worship"
+        },
+        {
+          "category": "Buddhist temple",
+          "parent_category": "Place of worship"
+        },
+        {
+          "category": "Church",
+          "parent_category": "Place of worship"
+        },
+        {
+          "category": "Hindu temple",
+          "parent_category": "Place of worship"
+        },
+        {
+          "category": "Mosque",
+          "parent_category": "Place of worship"
+        },
+        {
+          "category": "Synagogue",
+          "parent_category": "Place of worship"
+        },
+        {
+          "category": "Religious organization"
+        },
+        {
+          "category": "Religious school"
+        }
+      ],
+      "Social and human services": [
+        {
+          "category": "Disability services organization"
+        },
+        {
+          "category": "Food bank"
+        },
+        {
+          "category": "Homeless shelter"
+        },
+        {
+          "category": "Refugee support organization"
+        },
+        {
+          "category": "Senior center"
+        },
+        {
+          "category": "Social services organization"
+        },
+        {
+          "category": "Youth organization"
+        }
+      ]
+    },
+    "Education and childcare": {
+      "Arts, language and enrichment": [
+        {
+          "category": "Art school"
+        },
+        {
+          "category": "Dance school"
+        },
+        {
+          "category": "Drama school"
+        },
+        {
+          "category": "Language school"
+        },
+        {
+          "category": "Music school"
+        }
+      ],
+      "Driving and safety education": [
+        {
+          "category": "Driving school"
+        },
+        {
+          "category": "First aid training service"
+        },
+        {
+          "category": "Motorcycle training school"
+        }
+      ],
+      "Early childhood and childcare": [
+        {
+          "category": "After-school program"
+        },
+        {
+          "category": "Childminder"
+        },
+        {
+          "category": "Day care center"
+        },
+        {
+          "category": "Nursery school"
+        },
+        {
+          "category": "Preschool"
+        }
+      ],
+      "Higher education": [
+        {
+          "category": "College"
+        },
+        {
+          "category": "Community college"
+        },
+        {
+          "category": "Graduate school"
+        },
+        {
+          "category": "University"
+        }
+      ],
+      "Primary and secondary education": [
+        {
+          "category": "Charter school"
+        },
+        {
+          "category": "Elementary school"
+        },
+        {
+          "category": "High school"
+        },
+        {
+          "category": "Middle school"
+        },
+        {
+          "category": "Private school"
+        },
+        {
+          "category": "Special education school"
+        }
+      ],
+      "Tutoring and test preparation": [
+        {
+          "category": "Educational consultant"
+        },
+        {
+          "category": "Learning center"
+        },
+        {
+          "category": "Test preparation center"
+        },
+        {
+          "category": "Tutoring service"
+        }
+      ],
+      "Vocational and professional training": [
+        {
+          "category": "Business school"
+        },
+        {
+          "category": "Coding school"
+        },
+        {
+          "category": "Culinary school"
+        },
+        {
+          "category": "Nursing school"
+        },
+        {
+          "category": "Technical school"
+        },
+        {
+          "category": "Trade school"
+        }
+      ]
+    },
+    "Events and celebrations": {
+      "Event creative services": [
+        {
+          "category": "DJ service"
+        },
+        {
+          "category": "Event photographer"
+        },
+        {
+          "category": "Photo booth service"
+        },
+        {
+          "category": "Videographer"
+        },
+        {
+          "category": "Wedding photographer"
+        }
+      ],
+      "Event production and rentals": [
+        {
+          "category": "Audio visual rental service"
+        },
+        {
+          "category": "Event production company"
+        },
+        {
+          "category": "Party equipment rental service"
+        },
+        {
+          "category": "Stage rental service"
+        },
+        {
+          "category": "Tent rental service"
+        }
+      ],
+      "Event support": [
+        {
+          "category": "Invitation printing service"
+        }
+      ],
+      "Event venues": [
+        {
+          "category": "Banquet hall"
+        },
+        {
+          "category": "Conference center"
+        },
+        {
+          "category": "Convention center"
+        },
+        {
+          "category": "Event venue"
+        },
+        {
+          "category": "Wedding venue"
+        }
+      ],
+      "Planning and coordination": [
+        {
+          "category": "Event planner"
+        },
+        {
+          "category": "Meeting planner"
+        },
+        {
+          "category": "Party planner"
+        },
+        {
+          "category": "Wedding planner"
+        }
+      ]
+    },
+    "Finance, insurance and legal": {
+      "Accounting and tax": [
+        {
+          "category": "Accountant"
+        },
+        {
+          "category": "Auditor"
+        },
+        {
+          "category": "Bookkeeping service"
+        },
+        {
+          "category": "Tax preparation service"
+        }
+      ],
+      "Banking and payments": [
+        {
+          "category": "ATM"
+        },
+        {
+          "category": "Bank"
+        },
+        {
+          "category": "Credit union"
+        },
+        {
+          "category": "Currency exchange service"
+        },
+        {
+          "category": "Money transfer service"
+        },
+        {
+          "category": "Payment processing service"
+        }
+      ],
+      "Insurance": [
+        {
+          "category": "Auto insurance agency"
+        },
+        {
+          "category": "Business insurance agency"
+        },
+        {
+          "category": "Health insurance agency"
+        },
+        {
+          "category": "Insurance agency"
+        },
+        {
+          "category": "Life insurance agency"
+        }
+      ],
+      "Investing and wealth": [
+        {
+          "category": "Financial advisor"
+        },
+        {
+          "category": "Investment service"
+        },
+        {
+          "category": "Retirement planning service"
+        },
+        {
+          "category": "Stock broker"
+        },
+        {
+          "category": "Wealth management firm"
+        }
+      ],
+      "Legal services": [
+        {
+          "category": "Attorney"
+        },
+        {
+          "category": "Business attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Criminal defense attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Family law attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Immigration attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Personal injury attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Real estate attorney",
+          "parent_category": "Attorney"
+        },
+        {
+          "category": "Law firm"
+        },
+        {
+          "category": "Legal aid service"
+        },
+        {
+          "category": "Mediation service"
+        },
+        {
+          "category": "Notary public"
+        }
+      ],
+      "Lending and credit": [
+        {
+          "category": "Auto lender"
+        },
+        {
+          "category": "Credit counseling service"
+        },
+        {
+          "category": "Lender"
+        },
+        {
+          "category": "Loan broker"
+        },
+        {
+          "category": "Mortgage lender"
+        },
+        {
+          "category": "Payday lender"
+        },
+        {
+          "category": "Small business lender"
+        }
+      ]
+    },
+    "Food and drink": {
+      "Bakery and prepared food": [
+        {
+          "category": "Bagel shop"
+        },
+        {
+          "category": "Bakery"
+        },
+        {
+          "category": "Bread bakery",
+          "parent_category": "Bakery"
+        },
+        {
+          "category": "Cake shop",
+          "parent_category": "Bakery"
+        },
+        {
+          "category": "Pastry shop",
+          "parent_category": "Bakery"
+        },
+        {
+          "category": "Caterer"
+        },
+        {
+          "category": "Commercial kitchen"
+        },
+        {
+          "category": "Ghost kitchen",
+          "parent_category": "Commercial kitchen"
+        },
+        {
+          "category": "Donut shop"
+        },
+        {
+          "category": "Meal delivery service"
+        },
+        {
+          "category": "Meal takeaway"
+        },
+        {
+          "category": "Personal chef"
+        }
+      ],
+      "Bars and nightlife": [
+        {
+          "category": "Adult entertainment venue"
+        },
+        {
+          "category": "Bar"
+        },
+        {
+          "category": "Cocktail bar",
+          "parent_category": "Bar"
+        },
+        {
+          "category": "Dive bar",
+          "parent_category": "Bar"
+        },
+        {
+          "category": "Pub",
+          "parent_category": "Bar"
+        },
+        {
+          "category": "Sports bar",
+          "parent_category": "Bar"
+        },
+        {
+          "category": "Wine bar",
+          "parent_category": "Bar"
+        },
+        {
+          "category": "Brewpub"
+        },
+        {
+          "category": "Hookah bar"
+        },
+        {
+          "category": "Nightclub"
+        }
+      ],
+      "Beverage production": [
+        {
+          "category": "Brewery"
+        },
+        {
+          "category": "Cidery"
+        },
+        {
+          "category": "Coffee roaster"
+        },
+        {
+          "category": "Distillery"
+        },
+        {
+          "category": "Tea manufacturer"
+        },
+        {
+          "category": "Winery"
+        },
+        {
+          "category": "Wine tasting room",
+          "parent_category": "Winery"
+        }
+      ],
+      "Cafe and quick service": [
+        {
+          "category": "Cafe"
+        },
+        {
+          "category": "Coffee shop",
+          "parent_category": "Cafe"
+        },
+        {
+          "category": "Internet cafe",
+          "parent_category": "Cafe"
+        },
+        {
+          "category": "Tea house",
+          "parent_category": "Cafe"
+        },
+        {
+          "category": "Deli"
+        },
+        {
+          "category": "Dessert shop"
+        },
+        {
+          "category": "Fast food restaurant"
+        },
+        {
+          "category": "Ice cream shop"
+        },
+        {
+          "category": "Juice shop"
+        },
+        {
+          "category": "Smoothie shop",
+          "parent_category": "Juice shop"
+        },
+        {
+          "category": "Salad shop"
+        },
+        {
+          "category": "Sandwich shop"
+        },
+        {
+          "category": "Soup restaurant"
+        }
+      ],
+      "Restaurant": [
+        {
+          "category": "African restaurant"
+        },
+        {
+          "category": "Ethiopian restaurant",
+          "parent_category": "African restaurant"
+        },
+        {
+          "category": "Nigerian restaurant",
+          "parent_category": "African restaurant"
+        },
+        {
+          "category": "North African restaurant",
+          "parent_category": "African restaurant"
+        },
+        {
+          "category": "South African restaurant",
+          "parent_category": "African restaurant"
+        },
+        {
+          "category": "American restaurant"
+        },
+        {
+          "category": "Diner",
+          "parent_category": "American restaurant"
+        },
+        {
+          "category": "New American restaurant",
+          "parent_category": "American restaurant"
+        },
+        {
+          "category": "Soul food restaurant",
+          "parent_category": "American restaurant"
+        },
+        {
+          "category": "Southern restaurant",
+          "parent_category": "American restaurant"
+        },
+        {
+          "category": "Argentine restaurant"
+        },
+        {
+          "category": "Asian restaurant"
+        },
+        {
+          "category": "Chinese restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Filipino restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Indian restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Japanese restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Korean restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Thai restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Vietnamese restaurant",
+          "parent_category": "Asian restaurant"
+        },
+        {
+          "category": "Australian restaurant"
+        },
+        {
+          "category": "Bangladeshi restaurant"
+        },
+        {
+          "category": "Barbecue restaurant"
+        },
+        {
+          "category": "Breakfast restaurant"
+        },
+        {
+          "category": "Brunch restaurant",
+          "parent_category": "Breakfast restaurant"
+        },
+        {
+          "category": "British restaurant"
+        },
+        {
+          "category": "Buffet restaurant"
+        },
+        {
+          "category": "Burmese restaurant"
+        },
+        {
+          "category": "Cambodian restaurant"
+        },
+        {
+          "category": "Colombian restaurant"
+        },
+        {
+          "category": "Cuban restaurant"
+        },
+        {
+          "category": "Egyptian restaurant"
+        },
+        {
+          "category": "Eritrean restaurant"
+        },
+        {
+          "category": "European restaurant"
+        },
+        {
+          "category": "Eastern European restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "French restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "German restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "Greek restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "Italian restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "Spanish restaurant",
+          "parent_category": "European restaurant"
+        },
+        {
+          "category": "Family restaurant"
+        },
+        {
+          "category": "Fine dining restaurant"
+        },
+        {
+          "category": "Food court"
+        },
+        {
+          "category": "Food truck"
+        },
+        {
+          "category": "Hamburger restaurant"
+        },
+        {
+          "category": "Indonesian restaurant"
+        },
+        {
+          "category": "Irish restaurant"
+        },
+        {
+          "category": "Jamaican restaurant"
+        },
+        {
+          "category": "Laotian restaurant"
+        },
+        {
+          "category": "Latin American restaurant"
+        },
+        {
+          "category": "Brazilian restaurant",
+          "parent_category": "Latin American restaurant"
+        },
+        {
+          "category": "Caribbean restaurant",
+          "parent_category": "Latin American restaurant"
+        },
+        {
+          "category": "Central American restaurant",
+          "parent_category": "Latin American restaurant"
+        },
+        {
+          "category": "Mexican restaurant",
+          "parent_category": "Latin American restaurant"
+        },
+        {
+          "category": "Peruvian restaurant",
+          "parent_category": "Latin American restaurant"
+        },
+        {
+          "category": "Malaysian restaurant"
+        },
+        {
+          "category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Israeli restaurant",
+          "parent_category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Lebanese restaurant",
+          "parent_category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Mediterranean restaurant",
+          "parent_category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Persian restaurant",
+          "parent_category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Turkish restaurant",
+          "parent_category": "Middle Eastern restaurant"
+        },
+        {
+          "category": "Moroccan restaurant"
+        },
+        {
+          "category": "Pakistani restaurant"
+        },
+        {
+          "category": "Pizza restaurant"
+        },
+        {
+          "category": "Portuguese restaurant"
+        },
+        {
+          "category": "Ramen restaurant"
+        },
+        {
+          "category": "Salvadoran restaurant"
+        },
+        {
+          "category": "Seafood restaurant"
+        },
+        {
+          "category": "Senegalese restaurant"
+        },
+        {
+          "category": "Singaporean restaurant"
+        },
+        {
+          "category": "Somali restaurant"
+        },
+        {
+          "category": "Sri Lankan restaurant"
+        },
+        {
+          "category": "Steakhouse"
+        },
+        {
+          "category": "Sushi restaurant"
+        },
+        {
+          "category": "Taiwanese restaurant"
+        },
+        {
+          "category": "Vegetarian restaurant"
+        },
+        {
+          "category": "Vegan restaurant",
+          "parent_category": "Vegetarian restaurant"
+        },
+        {
+          "category": "Venezuelan restaurant"
+        }
+      ]
+    },
+    "Health and medical": {
+      "Dental care": [
+        {
+          "category": "Dental laboratory"
+        },
+        {
+          "category": "Dentist"
+        },
+        {
+          "category": "Cosmetic dentist",
+          "parent_category": "Dentist"
+        },
+        {
+          "category": "General dentist",
+          "parent_category": "Dentist"
+        },
+        {
+          "category": "Pediatric dentist",
+          "parent_category": "Dentist"
+        },
+        {
+          "category": "Endodontist"
+        },
+        {
+          "category": "Oral surgeon"
+        },
+        {
+          "category": "Orthodontist"
+        },
+        {
+          "category": "Periodontist"
+        }
+      ],
+      "Diagnostics and medical support": [
+        {
+          "category": "Blood bank"
+        },
+        {
+          "category": "Blood testing service"
+        },
+        {
+          "category": "Diagnostic imaging center"
+        },
+        {
+          "category": "Dialysis center"
+        },
+        {
+          "category": "Medical laboratory"
+        },
+        {
+          "category": "Sleep clinic"
+        }
+      ],
+      "Home and long-term care": [
+        {
+          "category": "Home care service"
+        },
+        {
+          "category": "Home health care service"
+        },
+        {
+          "category": "Hospice"
+        },
+        {
+          "category": "Nursing agency"
+        }
+      ],
+      "Hospital and urgent care": [
+        {
+          "category": "Emergency room"
+        },
+        {
+          "category": "Hospital"
+        },
+        {
+          "category": "Surgical center"
+        },
+        {
+          "category": "Urgent care center"
+        },
+        {
+          "category": "Walk-in clinic"
+        }
+      ],
+      "Mental and behavioral health": [
+        {
+          "category": "Addiction treatment center"
+        },
+        {
+          "category": "Counselor"
+        },
+        {
+          "category": "Mental health clinic"
+        },
+        {
+          "category": "Psychiatrist"
+        },
+        {
+          "category": "Psychologist"
+        },
+        {
+          "category": "Psychotherapist"
+        }
+      ],
+      "Primary and general care": [
+        {
+          "category": "Doctor"
+        },
+        {
+          "category": "Family practice physician"
+        },
+        {
+          "category": "Internal medicine physician"
+        },
+        {
+          "category": "Medical clinic"
+        },
+        {
+          "category": "Pediatrician"
+        },
+        {
+          "category": "Women's health clinic"
+        }
+      ],
+      "Specialist care": [
+        {
+          "category": "Allergist"
+        },
+        {
+          "category": "Medical specialist"
+        },
+        {
+          "category": "Cardiologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Dermatologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Endocrinologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Gastroenterologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Neurologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Oncologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Orthopedist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Urologist",
+          "parent_category": "Medical specialist"
+        },
+        {
+          "category": "Obstetrician-gynecologist"
+        },
+        {
+          "category": "Pain management physician"
+        },
+        {
+          "category": "Sports medicine physician"
+        }
+      ],
+      "Therapy and rehabilitation": [
+        {
+          "category": "Chiropractor"
+        },
+        {
+          "category": "Occupational therapist"
+        },
+        {
+          "category": "Physical therapist"
+        },
+        {
+          "category": "Rehabilitation center"
+        },
+        {
+          "category": "Speech therapist"
+        }
+      ],
+      "Vision and hearing care": [
+        {
+          "category": "Audiologist"
+        },
+        {
+          "category": "Eye care center"
+        },
+        {
+          "category": "Hearing clinic"
+        },
+        {
+          "category": "Ophthalmologist"
+        },
+        {
+          "category": "Optometrist"
+        }
+      ]
+    },
+    "Home, building and property services": {
+      "Cleaning and maintenance": [
+        {
+          "category": "Carpet cleaning service"
+        },
+        {
+          "category": "Chimney service"
+        },
+        {
+          "category": "Commercial cleaning service"
+        },
+        {
+          "category": "House cleaning service"
+        },
+        {
+          "category": "Pressure washing service"
+        },
+        {
+          "category": "Window cleaning service"
+        }
+      ],
+      "Construction and general contracting": [
+        {
+          "category": "Commercial builder"
+        },
+        {
+          "category": "Demolition contractor"
+        },
+        {
+          "category": "General contractor"
+        },
+        {
+          "category": "Home builder"
+        },
+        {
+          "category": "Remodeler"
+        }
+      ],
+      "Design and planning": [
+        {
+          "category": "Building designer"
+        },
+        {
+          "category": "Interior designer"
+        },
+        {
+          "category": "Kitchen remodeler"
+        },
+        {
+          "category": "Landscape architect"
+        }
+      ],
+      "Installation and repair": [
+        {
+          "category": "Appliance repair service"
+        },
+        {
+          "category": "Fence contractor"
+        },
+        {
+          "category": "Flooring contractor"
+        },
+        {
+          "category": "Garage door service"
+        },
+        {
+          "category": "Home automation service"
+        },
+        {
+          "category": "Solar energy installer"
+        }
+      ],
+      "Landscape and outdoor services": [
+        {
+          "category": "Irrigation service"
+        },
+        {
+          "category": "Landscaper"
+        },
+        {
+          "category": "Lawn care service"
+        },
+        {
+          "category": "Pool service"
+        },
+        {
+          "category": "Snow removal service"
+        },
+        {
+          "category": "Tree service"
+        }
+      ],
+      "Pest, waste and environmental services": [
+        {
+          "category": "Environmental testing service"
+        },
+        {
+          "category": "Junk removal service"
+        },
+        {
+          "category": "Mold remediation service"
+        },
+        {
+          "category": "Pest control service"
+        },
+        {
+          "category": "Septic service"
+        },
+        {
+          "category": "Waste management service"
+        }
+      ],
+      "Security and access": [
+        {
+          "category": "Access control service"
+        },
+        {
+          "category": "Fire protection service"
+        },
+        {
+          "category": "Safe and vault service"
+        },
+        {
+          "category": "Security system installer"
+        }
+      ],
+      "Skilled trades": [
+        {
+          "category": "Carpenter"
+        },
+        {
+          "category": "Electrician"
+        },
+        {
+          "category": "Elevator service"
+        },
+        {
+          "category": "Glazier"
+        },
+        {
+          "category": "HVAC contractor"
+        },
+        {
+          "category": "Locksmith"
+        },
+        {
+          "category": "Masonry contractor"
+        },
+        {
+          "category": "Painter"
+        },
+        {
+          "category": "Plumber"
+        },
+        {
+          "category": "Roofing contractor"
+        },
+        {
+          "category": "Welder"
+        }
+      ]
+    },
+    "Manufacturing, wholesale and industrial": {
+      "Energy and utilities": [
+        {
+          "category": "Electric utility company"
+        },
+        {
+          "category": "Gas utility company"
+        },
+        {
+          "category": "Oil and gas company"
+        },
+        {
+          "category": "Renewable energy company"
+        },
+        {
+          "category": "Water utility company"
+        }
+      ],
+      "Industrial facilities": [
+        {
+          "category": "Distribution center"
+        },
+        {
+          "category": "Factory"
+        },
+        {
+          "category": "Industrial park"
+        }
+      ],
+      "Industrial services": [
+        {
+          "category": "Contract manufacturer"
+        },
+        {
+          "category": "Fabrication service"
+        },
+        {
+          "category": "Industrial design company"
+        },
+        {
+          "category": "Industrial equipment repair service"
+        },
+        {
+          "category": "Quality control service"
+        }
+      ],
+      "Manufacturing": [
+        {
+          "category": "Automotive manufacturer"
+        },
+        {
+          "category": "Chemical manufacturer"
+        },
+        {
+          "category": "Furniture manufacturer"
+        },
+        {
+          "category": "Machine shop"
+        },
+        {
+          "category": "Manufacturer"
+        },
+        {
+          "category": "Beverage manufacturer",
+          "parent_category": "Manufacturer"
+        },
+        {
+          "category": "Electronics manufacturer",
+          "parent_category": "Manufacturer"
+        },
+        {
+          "category": "Food manufacturer",
+          "parent_category": "Manufacturer"
+        },
+        {
+          "category": "Medical device manufacturer",
+          "parent_category": "Manufacturer"
+        },
+        {
+          "category": "Textile manufacturer",
+          "parent_category": "Manufacturer"
+        },
+        {
+          "category": "Packaging manufacturer"
+        }
+      ],
+      "Mining and materials": [
+        {
+          "category": "Lumber supplier"
+        },
+        {
+          "category": "Metal supplier"
+        },
+        {
+          "category": "Mining company"
+        },
+        {
+          "category": "Quarry"
+        },
+        {
+          "category": "Recycling center"
+        }
+      ],
+      "Wholesale and distribution": [
+        {
+          "category": "Beverage distributor"
+        },
+        {
+          "category": "Building materials supplier"
+        },
+        {
+          "category": "Food wholesaler"
+        },
+        {
+          "category": "Industrial equipment supplier"
+        },
+        {
+          "category": "Medical equipment supplier"
+        },
+        {
+          "category": "Wholesaler"
+        }
+      ]
+    },
+    "Personal and household services": {
+      "Coaching and matchmaking": [
+        {
+          "category": "Career coach"
+        },
+        {
+          "category": "Dating service"
+        },
+        {
+          "category": "Life coach"
+        },
+        {
+          "category": "Matchmaking service"
+        }
+      ],
+      "Domestic and lifestyle support": [
+        {
+          "category": "Concierge service"
+        },
+        {
+          "category": "Errand service"
+        },
+        {
+          "category": "House sitter"
+        },
+        {
+          "category": "Personal assistant service"
+        }
+      ],
+      "Funeral and memorial services": [
+        {
+          "category": "Cremation service"
+        },
+        {
+          "category": "Funeral home"
+        },
+        {
+          "category": "Memorial service provider"
+        }
+      ],
+      "Laundry and garment care": [
+        {
+          "category": "Dry cleaner"
+        },
+        {
+          "category": "Laundromat"
+        },
+        {
+          "category": "Leather repair service"
+        },
+        {
+          "category": "Shoe repair shop"
+        },
+        {
+          "category": "Tailor"
+        }
+      ],
+      "Moving, storage and organization": [
+        {
+          "category": "Packing service"
+        },
+        {
+          "category": "Professional organizer"
+        },
+        {
+          "category": "Self-storage facility"
+        }
+      ],
+      "Personal repair services": [
+        {
+          "category": "Electronics repair shop"
+        },
+        {
+          "category": "Jewelry repair service"
+        },
+        {
+          "category": "Small appliance repair service"
+        },
+        {
+          "category": "Watch repair service"
+        }
+      ]
+    },
+    "Places, landmarks and infrastructure": {
+      "Built landmarks": [
+        {
+          "category": "Bridge"
+        },
+        {
+          "category": "Historic site"
+        },
+        {
+          "category": "Landmark"
+        },
+        {
+          "category": "Monument"
+        },
+        {
+          "category": "Observation deck"
+        },
+        {
+          "category": "Public square"
+        }
+      ],
+      "Civic and institutional places": [
+        {
+          "category": "Campus"
+        },
+        {
+          "category": "Cemetery"
+        },
+        {
+          "category": "Military base"
+        },
+        {
+          "category": "Prison"
+        },
+        {
+          "category": "Public hospital campus"
+        }
+      ],
+      "Geographic areas": [
+        {
+          "category": "City"
+        },
+        {
+          "category": "Country"
+        },
+        {
+          "category": "Neighborhood"
+        },
+        {
+          "category": "Postal area"
+        },
+        {
+          "category": "State or province"
+        }
+      ],
+      "Natural features": [
+        {
+          "category": "Beach"
+        },
+        {
+          "category": "Desert"
+        },
+        {
+          "category": "Forest"
+        },
+        {
+          "category": "Island"
+        },
+        {
+          "category": "Lake"
+        },
+        {
+          "category": "Mountain"
+        },
+        {
+          "category": "River"
+        },
+        {
+          "category": "Waterfall"
+        }
+      ],
+      "Public amenities": [
+        {
+          "category": "Drinking water point"
+        },
+        {
+          "category": "Public restroom"
+        },
+        {
+          "category": "Recycling drop-off point"
+        },
+        {
+          "category": "Rest stop"
+        },
+        {
+          "category": "Visitor parking"
+        }
+      ],
+      "Transport infrastructure": [
+        {
+          "category": "Border crossing"
+        },
+        {
+          "category": "Intersection"
+        },
+        {
+          "category": "Road"
+        },
+        {
+          "category": "Transit platform"
+        },
+        {
+          "category": "Tunnel"
+        }
+      ]
+    },
+    "Professional and business services": {
+      "Architecture, engineering and surveying": [
+        {
+          "category": "Architect"
+        },
+        {
+          "category": "Civil engineer"
+        },
+        {
+          "category": "Engineering consultant"
+        },
+        {
+          "category": "Land surveyor"
+        },
+        {
+          "category": "Structural engineer"
+        },
+        {
+          "category": "Urban planning consultant"
+        }
+      ],
+      "Consulting and advisory": [
+        {
+          "category": "Business consultant"
+        },
+        {
+          "category": "Management consultant"
+        },
+        {
+          "category": "Operations consultant"
+        },
+        {
+          "category": "Strategy consultant"
+        },
+        {
+          "category": "Sustainability consultant"
+        }
+      ],
+      "Human resources and employment": [
+        {
+          "category": "Background check service"
+        },
+        {
+          "category": "Employment agency"
+        },
+        {
+          "category": "Human resources consultant"
+        },
+        {
+          "category": "Payroll service"
+        },
+        {
+          "category": "Recruiter"
+        },
+        {
+          "category": "Staffing agency"
+        }
+      ],
+      "Marketing, design and creative": [
+        {
+          "category": "Advertising agency"
+        },
+        {
+          "category": "Branding agency"
+        },
+        {
+          "category": "Copywriting service"
+        },
+        {
+          "category": "Graphic designer"
+        },
+        {
+          "category": "Marketing agency"
+        },
+        {
+          "category": "Public relations firm"
+        },
+        {
+          "category": "Web designer"
+        }
+      ],
+      "Office and administrative services": [
+        {
+          "category": "Answering service"
+        },
+        {
+          "category": "Business center"
+        },
+        {
+          "category": "Corporate office"
+        },
+        {
+          "category": "Coworking space"
+        },
+        {
+          "category": "Document preparation service"
+        },
+        {
+          "category": "Translation service"
+        },
+        {
+          "category": "Virtual office"
+        }
+      ],
+      "Printing, signs and packaging": [
+        {
+          "category": "Copy shop"
+        },
+        {
+          "category": "Packaging service"
+        },
+        {
+          "category": "Print shop"
+        },
+        {
+          "category": "Sign shop"
+        }
+      ],
+      "Private security and investigation": [
+        {
+          "category": "Private investigator"
+        },
+        {
+          "category": "Process server"
+        },
+        {
+          "category": "Security guard service"
+        }
+      ],
+      "Research, testing and certification": [
+        {
+          "category": "Certification agency"
+        },
+        {
+          "category": "Inspection service"
+        },
+        {
+          "category": "Market research firm"
+        },
+        {
+          "category": "Research institute"
+        },
+        {
+          "category": "Testing laboratory"
+        }
+      ]
+    },
+    "Real estate and housing": {
+      "Commercial property": [
+        {
+          "category": "Business park"
+        },
+        {
+          "category": "Industrial property"
+        },
+        {
+          "category": "Office building"
+        },
+        {
+          "category": "Retail property"
+        }
+      ],
+      "Property management and leasing": [
+        {
+          "category": "Apartment rental agency"
+        },
+        {
+          "category": "Commercial leasing service"
+        },
+        {
+          "category": "Property management company"
+        },
+        {
+          "category": "Vacation rental management company"
+        }
+      ],
+      "Real estate sales and brokerage": [
+        {
+          "category": "Commercial real estate agency"
+        },
+        {
+          "category": "Land brokerage"
+        },
+        {
+          "category": "Real estate agency"
+        },
+        {
+          "category": "Real estate agent"
+        }
+      ],
+      "Real estate support": [
+        {
+          "category": "Escrow service"
+        },
+        {
+          "category": "Home inspector"
+        },
+        {
+          "category": "Real estate appraiser"
+        },
+        {
+          "category": "Real estate photographer"
+        },
+        {
+          "category": "Title company"
+        }
+      ],
+      "Residential housing": [
+        {
+          "category": "Apartment building"
+        },
+        {
+          "category": "Condominium complex"
+        },
+        {
+          "category": "Gated community"
+        },
+        {
+          "category": "Housing development"
+        },
+        {
+          "category": "Student housing center"
+        }
+      ],
+      "Senior and supported housing": [
+        {
+          "category": "Assisted living facility"
+        },
+        {
+          "category": "Group home"
+        },
+        {
+          "category": "Nursing home"
+        },
+        {
+          "category": "Retirement community"
+        }
+      ]
+    },
+    "Shopping and retail": {
+      "Apparel and accessories": [
+        {
+          "category": "Clothing store"
+        },
+        {
+          "category": "Children's clothing store",
+          "parent_category": "Clothing store"
+        },
+        {
+          "category": "Men's clothing store",
+          "parent_category": "Clothing store"
+        },
+        {
+          "category": "Vintage clothing store",
+          "parent_category": "Clothing store"
+        },
+        {
+          "category": "Women's clothing store",
+          "parent_category": "Clothing store"
+        },
+        {
+          "category": "Fashion accessories store"
+        },
+        {
+          "category": "Jewelry store"
+        },
+        {
+          "category": "Luggage store"
+        },
+        {
+          "category": "Shoe store"
+        },
+        {
+          "category": "Uniform store"
+        },
+        {
+          "category": "Watch store"
+        }
+      ],
+      "Books, media, gifts and hobbies": [
+        {
+          "category": "Bicycle store"
+        },
+        {
+          "category": "Bookstore"
+        },
+        {
+          "category": "Comic book store",
+          "parent_category": "Bookstore"
+        },
+        {
+          "category": "Used bookstore",
+          "parent_category": "Bookstore"
+        },
+        {
+          "category": "Craft store"
+        },
+        {
+          "category": "Gift shop"
+        },
+        {
+          "category": "Hobby store"
+        },
+        {
+          "category": "Musical instrument store"
+        },
+        {
+          "category": "Record store"
+        },
+        {
+          "category": "Sporting goods store"
+        },
+        {
+          "category": "Toy store"
+        },
+        {
+          "category": "Video game store"
+        }
+      ],
+      "Electronics, appliances and office retail": [
+        {
+          "category": "Appliance store"
+        },
+        {
+          "category": "Camera store"
+        },
+        {
+          "category": "Computer store"
+        },
+        {
+          "category": "Electronics store"
+        },
+        {
+          "category": "Mobile phone store"
+        },
+        {
+          "category": "Office supply store"
+        },
+        {
+          "category": "Printer supply store"
+        }
+      ],
+      "Floral and occasion retail": [
+        {
+          "category": "Bridal shop"
+        },
+        {
+          "category": "Costume store"
+        },
+        {
+          "category": "Florist"
+        },
+        {
+          "category": "Party store"
+        }
+      ],
+      "General retail": [
+        {
+          "category": "Department store"
+        },
+        {
+          "category": "Discount store"
+        },
+        {
+          "category": "Outlet store"
+        },
+        {
+          "category": "Shopping mall"
+        },
+        {
+          "category": "Thrift store"
+        },
+        {
+          "category": "Variety store"
+        },
+        {
+          "category": "Warehouse club"
+        }
+      ],
+      "Grocery and food retail": [
+        {
+          "category": "Butcher shop"
+        },
+        {
+          "category": "Candy store"
+        },
+        {
+          "category": "Cheese shop"
+        },
+        {
+          "category": "Convenience store"
+        },
+        {
+          "category": "Farmers market"
+        },
+        {
+          "category": "Fish market"
+        },
+        {
+          "category": "Grocery store"
+        },
+        {
+          "category": "Specialty grocery store",
+          "parent_category": "Grocery store"
+        },
+        {
+          "category": "Supermarket",
+          "parent_category": "Grocery store"
+        },
+        {
+          "category": "Liquor store"
+        },
+        {
+          "category": "Produce market"
+        },
+        {
+          "category": "Wine store"
+        }
+      ],
+      "Health, beauty and specialty retail": [
+        {
+          "category": "Beauty supply store"
+        },
+        {
+          "category": "Cannabis store"
+        },
+        {
+          "category": "Cosmetics store"
+        },
+        {
+          "category": "Firearms store"
+        },
+        {
+          "category": "Hearing aid store"
+        },
+        {
+          "category": "Medical supply store"
+        },
+        {
+          "category": "Optical store"
+        },
+        {
+          "category": "Pawn shop"
+        },
+        {
+          "category": "Pet store"
+        },
+        {
+          "category": "Pharmacy"
+        },
+        {
+          "category": "Tobacco shop"
+        },
+        {
+          "category": "Vitamin and supplement store"
+        }
+      ],
+      "Home, furniture and garden retail": [
+        {
+          "category": "Flooring store"
+        },
+        {
+          "category": "Furniture store"
+        },
+        {
+          "category": "Mattress store",
+          "parent_category": "Furniture store"
+        },
+        {
+          "category": "Office furniture store",
+          "parent_category": "Furniture store"
+        },
+        {
+          "category": "Outdoor furniture store",
+          "parent_category": "Furniture store"
+        },
+        {
+          "category": "Garden center"
+        },
+        {
+          "category": "Hardware store"
+        },
+        {
+          "category": "Home goods store"
+        },
+        {
+          "category": "Home improvement store"
+        },
+        {
+          "category": "Kitchen supply store"
+        },
+        {
+          "category": "Lighting store"
+        }
+      ]
+    },
+    "Sports, recreation and outdoors": {
+      "Outdoor recreation": [
+        {
+          "category": "Adventure sports center"
+        },
+        {
+          "category": "Hiking area"
+        },
+        {
+          "category": "Picnic ground"
+        },
+        {
+          "category": "Shooting range"
+        },
+        {
+          "category": "Trailhead"
+        }
+      ],
+      "Parks and nature": [
+        {
+          "category": "Dog park"
+        },
+        {
+          "category": "Nature preserve"
+        },
+        {
+          "category": "Park"
+        },
+        {
+          "category": "City park",
+          "parent_category": "Park"
+        },
+        {
+          "category": "National park",
+          "parent_category": "Park"
+        },
+        {
+          "category": "State park",
+          "parent_category": "Park"
+        }
+      ],
+      "Sports clubs and instruction": [
+        {
+          "category": "Climbing gym"
+        },
+        {
+          "category": "Golf club"
+        },
+        {
+          "category": "Sports club"
+        },
+        {
+          "category": "Sports coaching service"
+        },
+        {
+          "category": "Swimming club"
+        },
+        {
+          "category": "Tennis club"
+        },
+        {
+          "category": "Youth sports club"
+        }
+      ],
+      "Sports facilities": [
+        {
+          "category": "Arena"
+        },
+        {
+          "category": "Athletic field"
+        },
+        {
+          "category": "Basketball court"
+        },
+        {
+          "category": "Golf course"
+        },
+        {
+          "category": "Skate park"
+        },
+        {
+          "category": "Sports complex"
+        },
+        {
+          "category": "Stadium"
+        },
+        {
+          "category": "Tennis court"
+        }
+      ],
+      "Water recreation": [
+        {
+          "category": "Boat rental service"
+        },
+        {
+          "category": "Diving center"
+        },
+        {
+          "category": "Fishing charter"
+        },
+        {
+          "category": "Surf school"
+        },
+        {
+          "category": "Swimming pool"
+        }
+      ],
+      "Winter recreation": [
+        {
+          "category": "Ice skating rink"
+        },
+        {
+          "category": "Ski resort"
+        },
+        {
+          "category": "Ski school"
+        },
+        {
+          "category": "Snowmobile rental service"
+        }
+      ]
+    },
+    "Technology, media and communications": {
+      "Broadcast and production": [
+        {
+          "category": "Photography studio"
+        },
+        {
+          "category": "Radio station"
+        },
+        {
+          "category": "Recording studio"
+        },
+        {
+          "category": "Television station"
+        },
+        {
+          "category": "Video production service"
+        }
+      ],
+      "Data and information services": [
+        {
+          "category": "Analytics company"
+        },
+        {
+          "category": "Data provider"
+        },
+        {
+          "category": "Information service"
+        },
+        {
+          "category": "Mapping service"
+        }
+      ],
+      "IT and computer services": [
+        {
+          "category": "Cloud service provider"
+        },
+        {
+          "category": "Computer repair service"
+        },
+        {
+          "category": "Cybersecurity service"
+        },
+        {
+          "category": "Data recovery service"
+        },
+        {
+          "category": "IT consultant"
+        },
+        {
+          "category": "Managed IT service"
+        }
+      ],
+      "Media and publishing": [
+        {
+          "category": "Book publisher"
+        },
+        {
+          "category": "Magazine publisher"
+        },
+        {
+          "category": "News service"
+        },
+        {
+          "category": "Newspaper publisher"
+        },
+        {
+          "category": "Online media company"
+        },
+        {
+          "category": "Podcast network"
+        }
+      ],
+      "Software and digital products": [
+        {
+          "category": "AI company"
+        },
+        {
+          "category": "Game developer"
+        },
+        {
+          "category": "Mobile app developer"
+        },
+        {
+          "category": "SaaS company"
+        },
+        {
+          "category": "Software company"
+        }
+      ],
+      "Telecommunications and connectivity": [
+        {
+          "category": "Internet service provider"
+        },
+        {
+          "category": "Mobile network operator"
+        },
+        {
+          "category": "Satellite communication service"
+        },
+        {
+          "category": "Telecommunications service provider"
+        }
+      ]
+    },
+    "Transportation and logistics": {
+      "Air and sea transportation": [
+        {
+          "category": "Airline"
+        },
+        {
+          "category": "Airport"
+        },
+        {
+          "category": "Cruise terminal"
+        },
+        {
+          "category": "Heliport"
+        },
+        {
+          "category": "Marina"
+        },
+        {
+          "category": "Seaport"
+        }
+      ],
+      "Courier and delivery": [
+        {
+          "category": "Courier service"
+        },
+        {
+          "category": "Delivery service"
+        },
+        {
+          "category": "Postal service"
+        },
+        {
+          "category": "Same-day delivery service"
+        }
+      ],
+      "Freight and warehousing": [
+        {
+          "category": "Cold storage facility"
+        },
+        {
+          "category": "Freight forwarding service"
+        },
+        {
+          "category": "Logistics service"
+        },
+        {
+          "category": "Rail freight service"
+        },
+        {
+          "category": "Trucking company"
+        },
+        {
+          "category": "Warehouse"
+        }
+      ],
+      "Moving and relocation": [
+        {
+          "category": "Moving company"
+        },
+        {
+          "category": "Relocation service"
+        },
+        {
+          "category": "Vehicle shipping service"
+        }
+      ],
+      "Passenger transportation": [
+        {
+          "category": "Charter bus service"
+        },
+        {
+          "category": "Limousine service"
+        },
+        {
+          "category": "Non-emergency medical transportation"
+        },
+        {
+          "category": "Rideshare service"
+        },
+        {
+          "category": "Shuttle service"
+        },
+        {
+          "category": "Taxi service"
+        }
+      ],
+      "Public transit": [
+        {
+          "category": "Bus station"
+        },
+        {
+          "category": "Ferry terminal"
+        },
+        {
+          "category": "Light rail station"
+        },
+        {
+          "category": "Subway station"
+        },
+        {
+          "category": "Train station"
+        },
+        {
+          "category": "Transit station"
+        }
+      ]
+    },
+    "Travel, lodging and tourism": {
+      "Alternative lodging": [
+        {
+          "category": "Cabin rental"
+        },
+        {
+          "category": "Farm stay"
+        },
+        {
+          "category": "Guest house"
+        },
+        {
+          "category": "Hostel"
+        },
+        {
+          "category": "Lodge"
+        },
+        {
+          "category": "Vacation rental"
+        }
+      ],
+      "Camping and RV lodging": [
+        {
+          "category": "Campground"
+        },
+        {
+          "category": "Glamping site"
+        },
+        {
+          "category": "RV park"
+        }
+      ],
+      "Hotels and motels": [
+        {
+          "category": "Bed and breakfast"
+        },
+        {
+          "category": "Hotel"
+        },
+        {
+          "category": "Boutique hotel",
+          "parent_category": "Hotel"
+        },
+        {
+          "category": "Extended stay hotel",
+          "parent_category": "Hotel"
+        },
+        {
+          "category": "Luxury hotel",
+          "parent_category": "Hotel"
+        },
+        {
+          "category": "Resort hotel",
+          "parent_category": "Hotel"
+        },
+        {
+          "category": "Motel"
+        }
+      ],
+      "Tours and visitor services": [
+        {
+          "category": "Sightseeing tour agency"
+        },
+        {
+          "category": "Tour guide"
+        },
+        {
+          "category": "Tourist information center"
+        },
+        {
+          "category": "Visitor center"
+        }
+      ],
+      "Travel planning and booking": [
+        {
+          "category": "Cruise agency"
+        },
+        {
+          "category": "Destination management company"
+        },
+        {
+          "category": "Tour operator"
+        },
+        {
+          "category": "Travel agency"
+        }
+      ]
+    }
+  }
+}

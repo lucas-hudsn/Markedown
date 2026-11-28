@@ -1,0 +1,1275 @@
+{
+  "schema": "markedown.onboarding/v0.1",
+  "generated_at": "2026-11-28T12:32:37.375Z",
+  "brand": {
+    "slug": "mustermann-prazisionstechnik",
+    "name": "Mustermann Präzisionstechnik",
+    "default_locale": "en-GB",
+    "summary": "Mustermann Präzisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "sector": {
+      "taxonomy": "ChatGPT Business Hub categories, extracted 2026-11-27",
+      "sector": "Manufacturing, wholesale and industrial",
+      "family": "Manufacturing",
+      "category": "Machine shop",
+      "confidence": 0.95,
+      "reason": "Explicitly states production of CNC precision parts for machine builders."
+    },
+    "research": {
+      "provider": "tavily",
+      "mode": "unavailable",
+      "sources": [],
+      "error": "Tavily's keyless daily limit is used up on this network. Add TAVILY_API_KEY to .env.local."
+    },
+    "rule_set_version": 2
+  },
+  "document_plan": [
+    {
+      "id": "offer",
+      "label": "Offer / quote",
+      "origin": "core",
+      "why": "Almost every company sends priced offers.",
+      "status": "example uploaded",
+      "covered_by": [
+        "f_3106ff5b1cb576cf"
+      ]
+    },
+    {
+      "id": "invoice",
+      "label": "Invoice",
+      "origin": "core",
+      "why": "Legally required fields; the most-sent document.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "business-letter",
+      "label": "Business letter",
+      "origin": "core",
+      "why": "Letterhead and footer set the base layout for everything else.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation deck",
+      "origin": "core",
+      "why": "Sales and internal slides.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "email-signature",
+      "label": "Email signature",
+      "origin": "core",
+      "why": "Seen more often than any other brand touchpoint.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "datasheet",
+      "label": "Product datasheet",
+      "origin": "sector",
+      "why": "Engineers decide from specifications.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "order-confirmation",
+      "label": "Order confirmation",
+      "origin": "sector",
+      "why": "Fixes quantities, price and delivery date.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "delivery-note",
+      "label": "Delivery note (Lieferschein)",
+      "origin": "sector",
+      "why": "Travels with every shipment.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "product-catalogue",
+      "label": "Product catalogue",
+      "origin": "sector",
+      "why": "The range in one place for buyers.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "technical-drawing",
+      "label": "Technical drawing",
+      "origin": "suggested",
+      "why": "Essential for defining CNC machining tolerances and assembly specifications.",
+      "status": "no example yet",
+      "covered_by": []
+    },
+    {
+      "id": "quality-plan",
+      "label": "Quality plan",
+      "origin": "suggested",
+      "why": "Documents inspection points and acceptance criteria for precision parts.",
+      "status": "no example yet",
+      "covered_by": []
+    }
+  ],
+  "sources": [
+    {
+      "id": "f_3106ff5b1cb576cf",
+      "name": "example-document.pdf",
+      "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694",
+      "pages": 2,
+      "uploaded_at": "2026-11-28T12:32:37.351Z",
+      "labels": [
+        {
+          "page": 1,
+          "doc_type": "brand-guideline",
+          "confidence": 1,
+          "note": "Brand guidelines explaining colors, typography, and rules"
+        },
+        {
+          "page": 2,
+          "doc_type": "offer",
+          "confidence": 1,
+          "note": "Document shows an offer with items, prices, and terms."
+        }
+      ]
+    }
+  ],
+  "tokens": [
+    {
+      "path": "color.primary",
+      "$type": "color",
+      "value": "#0050D8",
+      "name": "Signal Blue",
+      "role": "primary",
+      "context": "screen-light",
+      "status": "confirmed",
+      "confidence": 0.8,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "#0050D8",
+          "share": 0.7509,
+          "score": 0.03135,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1"
+          ],
+          "evidence": [
+            "ev_003",
+            "ev_021",
+            "ev_029"
+          ],
+          "variants": [],
+          "sample": "Brand basics",
+          "detail": "text, up to 30 pt"
+        },
+        {
+          "value": "#2F6BFF",
+          "share": 0.2392,
+          "score": 0.00998,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_009",
+            "ev_025"
+          ],
+          "variants": [],
+          "sample": "Offer",
+          "detail": "text, up to 22 pt"
+        },
+        {
+          "value": "#0000EE",
+          "share": 0.01,
+          "score": 0.00042,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_011",
+            "ev_028"
+          ],
+          "variants": [],
+          "sample": "example.com/terms",
+          "detail": "text, up to 10.5 pt"
+        }
+      ],
+      "evidence": [
+        "ev_003",
+        "ev_021",
+        "ev_029"
+      ],
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T12:32:37.366Z"
+    },
+    {
+      "path": "color.accent",
+      "$type": "color",
+      "value": "#FFB000",
+      "name": "Amber",
+      "role": "accent",
+      "context": "screen-light",
+      "status": "derived",
+      "confidence": 1,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "#FFB000",
+          "share": 1,
+          "score": 0.03127,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1",
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_022",
+            "ev_027",
+            "ev_030"
+          ],
+          "variants": [],
+          "detail": "filled shape"
+        }
+      ],
+      "evidence": [
+        "ev_022",
+        "ev_027",
+        "ev_030"
+      ]
+    },
+    {
+      "path": "color.text",
+      "$type": "color",
+      "value": "#1F2933",
+      "name": "Graphite",
+      "role": "text",
+      "context": "screen-light",
+      "status": "derived",
+      "confidence": 0.8428,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "#1F2933",
+          "share": 0.8428,
+          "score": 0.05095,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1",
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_001",
+            "ev_004",
+            "ev_006",
+            "ev_008",
+            "ev_031"
+          ],
+          "variants": [],
+          "sample": "Mustermann Präzisionstechnik",
+          "detail": "text, up to 17 pt"
+        },
+        {
+          "value": "#5B6672",
+          "share": 0.1572,
+          "score": 0.0095,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.1",
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_002",
+            "ev_007"
+          ],
+          "variants": [],
+          "sample": "Body text",
+          "detail": "text, up to 9 pt"
+        }
+      ],
+      "evidence": [
+        "ev_001",
+        "ev_004",
+        "ev_006",
+        "ev_008",
+        "ev_031"
+      ]
+    },
+    {
+      "path": "color.background",
+      "$type": "color",
+      "value": "#FFFFFF",
+      "name": "Paper",
+      "role": "background",
+      "context": "screen-light",
+      "status": "derived",
+      "confidence": 1,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "#FFFFFF",
+          "share": 0,
+          "score": 0,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1"
+          ],
+          "evidence": [
+            "ev_032"
+          ],
+          "variants": []
+        }
+      ],
+      "evidence": [
+        "ev_032"
+      ]
+    },
+    {
+      "path": "font.heading",
+      "$type": "fontFamily",
+      "value": "Helvetica Neue",
+      "role": "heading",
+      "context": "screen-light",
+      "status": "confirmed",
+      "confidence": 0.8,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "Helvetica Neue",
+          "share": 0.8804,
+          "score": 0.02268,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1"
+          ],
+          "evidence": [
+            "ev_013",
+            "ev_033"
+          ],
+          "variants": [],
+          "sample": "Brand basics",
+          "detail": "Bold, up to 30 pt"
+        },
+        {
+          "value": "Arial",
+          "share": 0.1196,
+          "score": 0.00308,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_016"
+          ],
+          "variants": [],
+          "sample": "Offer",
+          "detail": "Bold, up to 22 pt"
+        }
+      ],
+      "evidence": [
+        "ev_013",
+        "ev_033"
+      ],
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T12:32:37.371Z"
+    },
+    {
+      "path": "font.body",
+      "$type": "fontFamily",
+      "value": "Georgia",
+      "role": "body",
+      "context": "screen-light",
+      "status": "derived",
+      "confidence": 0.9019,
+      "declared": true,
+      "score_breakdown": [
+        {
+          "value": "Georgia",
+          "share": 0.9019,
+          "score": 0.08237,
+          "declared": true,
+          "sources": [
+            "example-document.pdf p.1",
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_015",
+            "ev_018",
+            "ev_034"
+          ],
+          "variants": [],
+          "sample": "Georgia Regular, 10.5 pt on 1.5 line height",
+          "detail": "Regular, up to 11 pt"
+        },
+        {
+          "value": "Helvetica Neue",
+          "share": 0.0755,
+          "score": 0.0069,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.1",
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_014",
+            "ev_019"
+          ],
+          "variants": [],
+          "sample": "Signal Blue (primary)",
+          "detail": "Bold, up to 9 pt"
+        },
+        {
+          "value": "Arial",
+          "share": 0.0226,
+          "score": 0.00206,
+          "declared": false,
+          "sources": [
+            "example-document.pdf p.2"
+          ],
+          "evidence": [
+            "ev_017"
+          ],
+          "variants": [],
+          "sample": "Description",
+          "detail": "Bold, up to 9.5 pt"
+        }
+      ],
+      "evidence": [
+        "ev_015",
+        "ev_018",
+        "ev_034"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "color-primary-value",
+      "statement": "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
+      "rationale": "The owner chose it in onboarding. Asking because #0050D8 is declared as \"Signal Blue (primary)\" (75 % of the weighted evidence) but #2F6BFF is used on page 2 (24 %); they are 10.4 ΔE00 apart, and the declared value is not the one your documents use most.",
+      "scope": {
+        "doc_types": [
+          "*"
+        ],
+        "medium": [
+          "*"
+        ]
+      },
+      "severity": "blocking",
+      "check_kind": "exact",
+      "check_spec": {
+        "type": "color_equals",
+        "token": "color.primary",
+        "expected": "#0050D8",
+        "banned": [
+          "#2F6BFF"
+        ],
+        "tolerance_de00": 2
+      },
+      "status": "confirmed",
+      "prior": 0.5,
+      "posterior": 0.8,
+      "source": "onboarding",
+      "version": 1,
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T12:32:37.366Z"
+    },
+    {
+      "id": "font-heading-value",
+      "statement": "Set headings in Helvetica Neue; avoid Arial.",
+      "rationale": "The owner chose it in onboarding. Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 are set in Arial (12 %), and fewer than 3 independent files, so one file cannot settle it.",
+      "scope": {
+        "doc_types": [
+          "*"
+        ],
+        "medium": [
+          "*"
+        ]
+      },
+      "severity": "blocking",
+      "check_kind": "exact",
+      "check_spec": {
+        "type": "font_family",
+        "token": "font.heading",
+        "expected": "Helvetica Neue",
+        "banned": [
+          "Arial"
+        ]
+      },
+      "status": "confirmed",
+      "prior": 0.5,
+      "posterior": 0.8,
+      "source": "onboarding",
+      "version": 2,
+      "confirmed_by": "onboarding user",
+      "confirmed_at": "2026-11-28T12:32:37.371Z"
+    }
+  ],
+  "exemplars": [
+    {
+      "polarity": "good",
+      "rule_ids": [
+        "color-primary-value"
+      ],
+      "content": "#0050D8: “Brand basics”",
+      "why": "Chosen by the owner in onboarding.",
+      "source": "onboarding_pair",
+      "answer_meta": {
+        "question_id": "q_color.primary_0050d8_2f6bff",
+        "chosen": "A"
+      }
+    },
+    {
+      "polarity": "bad",
+      "rule_ids": [
+        "color-primary-value"
+      ],
+      "content": "#2F6BFF: “Offer”",
+      "why": "Rejected by the owner in onboarding.",
+      "source": "onboarding_pair",
+      "answer_meta": {
+        "question_id": "q_color.primary_0050d8_2f6bff",
+        "chosen": "A"
+      }
+    },
+    {
+      "polarity": "good",
+      "rule_ids": [
+        "font-heading-value"
+      ],
+      "content": "Helvetica Neue: “Brand basics”",
+      "why": "Chosen by the owner in onboarding.",
+      "source": "onboarding_pair",
+      "answer_meta": {
+        "question_id": "q_font.heading_arial_helveticaneue",
+        "chosen": "A"
+      }
+    },
+    {
+      "polarity": "bad",
+      "rule_ids": [
+        "font-heading-value"
+      ],
+      "content": "Arial: “Offer”",
+      "why": "Rejected by the owner in onboarding.",
+      "source": "onboarding_pair",
+      "answer_meta": {
+        "question_id": "q_font.heading_arial_helveticaneue",
+        "chosen": "A"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q_color.primary_0050d8_2f6bff",
+      "token": "color.primary",
+      "title": "Which primary colour is right?",
+      "reason": "Asking because #0050D8 is declared as \"Signal Blue (primary)\" (75 % of the weighted evidence) but #2F6BFF is used on page 2 (24 %); they are 10.4 ΔE00 apart, and the declared value is not the one your documents use most.",
+      "options": [
+        {
+          "key": "A",
+          "value": "#0050D8",
+          "share": 0.7509,
+          "declared": true
+        },
+        {
+          "key": "B",
+          "value": "#2F6BFF",
+          "share": 0.2392,
+          "declared": false
+        }
+      ],
+      "status": "answered",
+      "answer": {
+        "choice": "A",
+        "via": "click",
+        "at": "2026-11-28T12:32:37.366Z"
+      }
+    },
+    {
+      "id": "q_font.heading_arial_helveticaneue",
+      "token": "font.heading",
+      "title": "Which typeface is right for headings?",
+      "reason": "Asking because Helvetica Neue is declared (88 % of the weighted evidence) but headings on page 2 are set in Arial (12 %), and fewer than 3 independent files, so one file cannot settle it.",
+      "options": [
+        {
+          "key": "A",
+          "value": "Helvetica Neue",
+          "share": 0.8804,
+          "declared": true
+        },
+        {
+          "key": "B",
+          "value": "Arial",
+          "share": 0.1196,
+          "declared": false
+        }
+      ],
+      "status": "answered",
+      "answer": {
+        "choice": "A",
+        "via": "click",
+        "at": "2026-11-28T12:32:37.371Z"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_001",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "heading",
+      "salience": 0.0146,
+      "raw_value": "#1F2933",
+      "sample": "Helvetica Neue Bold",
+      "detail": "text, up to 17 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_002",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0108,
+      "raw_value": "#5B6672",
+      "sample": "Body text",
+      "detail": "text, up to 9 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_003",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "heading",
+      "salience": 0.0089,
+      "raw_value": "#0050D8",
+      "sample": "Brand basics",
+      "detail": "text, up to 30 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_004",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0435,
+      "raw_value": "#1F2933",
+      "sample": "Georgia Regular, 10.5 pt on 1.5 line height",
+      "detail": "text, up to 11 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_005",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0011,
+      "raw_value": "#8A94A0",
+      "sample": "SPECIMEN · FICTITIOUS COMPANY",
+      "detail": "text, up to 7 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_006",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "heading",
+      "salience": 0.0055,
+      "raw_value": "#1F2933",
+      "sample": "Mustermann Präzisionstechnik",
+      "detail": "text, up to 15 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_007",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0153,
+      "raw_value": "#5B6672",
+      "sample": "Valid until: 14 October 2026",
+      "detail": "text, up to 9 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_008",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0505,
+      "raw_value": "#1F2933",
+      "sample": "your drawings, including first-article inspection.",
+      "detail": "text, up to 10.5 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_009",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "heading",
+      "salience": 0.0036,
+      "raw_value": "#2F6BFF",
+      "sample": "Offer",
+      "detail": "text, up to 22 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_010",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0026,
+      "raw_value": "#FFFFFF",
+      "sample": "Description",
+      "detail": "text, up to 9.5 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_011",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0017,
+      "raw_value": "#0000EE",
+      "sample": "example.com/terms",
+      "detail": "text, up to 10.5 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_012",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "body",
+      "salience": 0.0011,
+      "raw_value": "#8A94A0",
+      "sample": "SPECIMEN · FICTITIOUS COMPANY",
+      "detail": "text, up to 7 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_013",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "font",
+      "role": "heading",
+      "salience": 0.0168,
+      "raw_value": "Helvetica Neue",
+      "sample": "Brand basics",
+      "detail": "Bold, up to 30 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_014",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "font",
+      "role": "body",
+      "salience": 0.0118,
+      "raw_value": "Helvetica Neue",
+      "sample": "Signal Blue (primary)",
+      "detail": "Bold, up to 9 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_015",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "font",
+      "role": "body",
+      "salience": 0.062,
+      "raw_value": "Georgia",
+      "sample": "Georgia Regular, 10.5 pt on 1.5 line height",
+      "detail": "Regular, up to 11 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_016",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "font",
+      "role": "heading",
+      "salience": 0.0077,
+      "raw_value": "Arial",
+      "sample": "Offer",
+      "detail": "Bold, up to 22 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_017",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "font",
+      "role": "body",
+      "salience": 0.0086,
+      "raw_value": "Arial",
+      "sample": "Description",
+      "detail": "Bold, up to 9.5 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_018",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "font",
+      "role": "body",
+      "salience": 0.0893,
+      "raw_value": "Georgia",
+      "sample": "your drawings, including first-article inspection.",
+      "detail": "Regular, up to 10.5 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_019",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "font",
+      "role": "body",
+      "salience": 0.0022,
+      "raw_value": "Helvetica Neue",
+      "sample": "SPECIMEN · FICTITIOUS COMPANY",
+      "detail": "Regular, up to 7 pt",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_020",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "divider",
+      "salience": 0.0021,
+      "raw_value": "#D5DAE0",
+      "detail": "thin line",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_021",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.0179,
+      "raw_value": "#0050D8",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_022",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.0158,
+      "raw_value": "#FFB000",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_023",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.016,
+      "raw_value": "#1F2933",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_024",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.0159,
+      "raw_value": "#FFFFFF",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_025",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.0267,
+      "raw_value": "#2F6BFF",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_026",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "divider",
+      "salience": 0.0028,
+      "raw_value": "#D5DAE0",
+      "detail": "thin line",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_027",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "fill",
+      "salience": 0.0296,
+      "raw_value": "#FFB000",
+      "detail": "filled shape",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_028",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.2",
+      "page": 2,
+      "approx": false,
+      "visible": true,
+      "authority": 0.4,
+      "kind": "color",
+      "role": "divider",
+      "salience": 0.0001,
+      "raw_value": "#0000EE",
+      "detail": "thin line",
+      "extractor": "mupdf",
+      "declared": false
+    },
+    {
+      "id": "ev_029",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "primary",
+      "salience": 0,
+      "raw_value": "#0050D8",
+      "detail": "Signal Blue (primary)",
+      "extractor": "regex",
+      "declared": true
+    },
+    {
+      "id": "ev_030",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "accent",
+      "salience": 0,
+      "raw_value": "#FFB000",
+      "detail": "Amber (accent)",
+      "extractor": "regex",
+      "declared": true
+    },
+    {
+      "id": "ev_031",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "text",
+      "salience": 0,
+      "raw_value": "#1F2933",
+      "detail": "Graphite (text)",
+      "extractor": "regex",
+      "declared": true
+    },
+    {
+      "id": "ev_032",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "color",
+      "role": "background",
+      "salience": 0,
+      "raw_value": "#FFFFFF",
+      "detail": "Paper (background)",
+      "extractor": "regex",
+      "declared": true
+    },
+    {
+      "id": "ev_033",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "font",
+      "role": "heading",
+      "salience": 0,
+      "raw_value": "Helvetica Neue",
+      "detail": "Headings",
+      "extractor": "regex",
+      "declared": true
+    },
+    {
+      "id": "ev_034",
+      "source_ref": "f_3106ff5b1cb576cf",
+      "source_name": "example-document.pdf",
+      "location": "p.1",
+      "page": 1,
+      "approx": false,
+      "visible": true,
+      "authority": 0.9,
+      "kind": "font",
+      "role": "body",
+      "salience": 0,
+      "raw_value": "Georgia",
+      "detail": "Body text",
+      "extractor": "regex",
+      "declared": true
+    }
+  ],
+  "gaps": {
+    "documents_without_example": [
+      "invoice",
+      "business-letter",
+      "presentation",
+      "email-signature",
+      "datasheet",
+      "order-confirmation",
+      "delivery-note",
+      "product-catalogue",
+      "technical-drawing",
+      "quality-plan"
+    ],
+    "open_questions": [],
+    "needs_review": [],
+    "unconfirmed_tokens": [
+      "color.accent",
+      "color.text",
+      "color.background",
+      "font.body"
+    ]
+  },
+  "models": {
+    "note": "Local models (Ollama on the DGX Spark). They classify and label; they never write a colour or font value.",
+    "used": [
+      {
+        "model": "qwen3.8:27b",
+        "purpose": "classify sector",
+        "calls": 1,
+        "ms": 3006
+      },
+      {
+        "model": "qwen3.8:27b",
+        "purpose": "classify category",
+        "calls": 1,
+        "ms": 1156
+      },
+      {
+        "model": "qwen3.8:27b",
+        "purpose": "suggest extra documents",
+        "calls": 1,
+        "ms": 4002
+      },
+      {
+        "model": "qwen3.5:9b",
+        "purpose": "understand answer: document plan",
+        "calls": 2,
+        "ms": 2964
+      },
+      {
+        "model": "qwen3-vl:8b",
+        "purpose": "label page",
+        "calls": 2,
+        "ms": 7074
+      }
+    ]
+  }
+}
