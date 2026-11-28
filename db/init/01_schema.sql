@@ -29,6 +29,17 @@ CREATE TABLE IF NOT EXISTS markedown.design_systems (
 ) ENGINE = ReplacingMergeTree(updated_ms)
 ORDER BY (brand_id, doc_id);
 
+-- 2b. DESIGN.md (google-labs-code/design.md) written at the end of onboarding: doc_id '_brand' + one per document
+CREATE TABLE IF NOT EXISTS markedown.design_md (
+    brand_id LowCardinality(String),
+    doc_id LowCardinality(String),
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    is_deleted UInt8 DEFAULT 0,
+    content String CODEC(ZSTD(3))
+) ENGINE = ReplacingMergeTree(updated_ms)
+ORDER BY (brand_id, doc_id);
+
 -- 3. Every uploaded / crawled source (PDF, Office, web page) + extracted labels/colors/fonts/samples
 CREATE TABLE IF NOT EXISTS markedown.sources (
     brand_id LowCardinality(String),

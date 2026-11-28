@@ -10,6 +10,7 @@ import { analyze, type MeasuredFile } from "./analyze";
 import { brandScanSource } from "./brandImport/source";
 import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
+import { buildDesignMd, type MasterBrandJson } from "./design-md";
 import { assignArchetypes, buildDesignSystems } from "./design-system";
 import { buildMasterBrand, notifyAgentEngine } from "./master-brand";
 import { buildProfile } from "./profile";
@@ -55,6 +56,8 @@ async function persist(session: Session) {
       ]);
       notifyAgentEngine(masterBrand);
       const profile = buildProfile(session);
+      // At the end of onboarding (and on every change after it) the same results are also written as DESIGN.md.
+      const designMd = session.step === "done" ? buildDesignMd(masterBrand as MasterBrandJson, designSystems) : null;
       await chSyncBrandOutputs({
         session,
         masterBrand: masterBrand as unknown as Record<string, unknown>,
@@ -63,6 +66,7 @@ async function persist(session: Session) {
           index: Record<string, unknown>;
           documents: Record<string, Record<string, unknown>>;
         } | null,
+        designMd,
       });
     } catch (err) {
       console.error("[engine] could not sync brand to ClickHouse:", err instanceof Error ? err.message : err);

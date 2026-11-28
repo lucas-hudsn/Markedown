@@ -604,6 +604,7 @@ const STATUS_TEXT: Record<Token["status"], string> = {
 const EXPORTS = {
   master: { route: "/api/master-brand", label: "master_brand.json" },
   full: { route: "/api/profile", label: "full brand file" },
+  md: { route: "/api/design-md", label: "DESIGN.md" },
 } as const;
 
 // ------------------------------------------------------------------------------- rules a guide states in words
@@ -666,11 +667,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
-    const sid = encodeURIComponent(session.id);
-    const res =
-      which === "master"
-        ? await fetch(`/api/master-brand?sessionId=${sid}`)
-        : await fetch(`/api/profile?sessionId=${sid}`);
+    const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
     setJson(await res.text());
     setOpen(which);
   };
@@ -734,6 +731,21 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
               Download
             </a>
             <button onClick={() => show("full")}>{open === "full" ? "Hide the file" : "Show the file (JSON)"}</button>
+          </div>
+        </div>
+        <div className="export">
+          <h3>
+            DESIGN.md <em>for AI agents</em>
+          </h3>
+          <p>
+            The same brand in the open DESIGN.md format: exact values on top, how to use them below. Only values from your sources become tokens; anything still open is listed
+            under Known Gaps. Each document&apos;s own DESIGN.md is with its design above.
+          </p>
+          <div className="row">
+            <a className="button" href={`/api/design-md?sessionId=${session.id}&download=1`}>
+              Download
+            </a>
+            <button onClick={() => show("md")}>{open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}</button>
           </div>
         </div>
       </div>
