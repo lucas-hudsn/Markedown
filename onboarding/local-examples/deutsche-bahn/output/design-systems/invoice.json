@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T16:34:18.216Z",
+  "generated_at": "2026-11-28T16:41:17.972Z",
   "brand": {
     "id": "deutsche-bahn",
     "name": "Deutsche Bahn",
@@ -591,6 +591,30 @@
   },
   "examples": [
     {
+      "source": "db-bahncard-rechnung-2023-04-redacted.pdf",
+      "kind": "pdf",
+      "url": null,
+      "pages": 2,
+      "measured": {
+        "heading_font": null,
+        "body_font": "Droid Sans",
+        "text_color": "#000000",
+        "colors_with_hue": []
+      },
+      "drift": [
+        {
+          "what": "body typeface",
+          "expected": "DB Neo Sans",
+          "found": "Droid Sans"
+        },
+        {
+          "what": "text colour",
+          "expected": "#231F20",
+          "found": "#000000"
+        }
+      ]
+    },
+    {
       "source": "db-bahncard-rechnung-2015-10-redacted.pdf",
       "kind": "pdf",
       "url": null,
@@ -626,7 +650,7 @@
       "assumed": 0
     },
     "open_questions": [],
-    "drift_in_examples": 2,
+    "drift_in_examples": 4,
     "notes": [
       "Items table: header text on header fill is 4.38:1, needs 4.5:1"
     ]

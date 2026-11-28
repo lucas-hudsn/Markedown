@@ -27,9 +27,9 @@ The portal declares the red `#EC0016` and the typeface DB Neo. Compare them with
 
 ## What the run found (28 Nov 2026)
 
-Two runs through a separate server instance with `READ_COMPANY_WEB=0`, under 60 seconds each.
+Three runs through a separate server instance with `READ_COMPANY_WEB=0`, under 60 seconds each.
 
-- **13 of the 14 files were kept.** The 2023 BahnCard invoice was taken for a second copy of the 2015 invoice and dropped. They are two different invoices on a similar, mostly white letter page.
+- **All 14 files are kept.** In the first two runs the 2023 BahnCard invoice was taken for a second copy of the 2015 invoice and dropped: two different invoices on a similar, mostly white letter page. The check now compares the text when both files have a text layer, and the third run kept both. Questions and values did not change.
 - **Four questions, not many:** three were asked and one was parked.
   - primary colour: `#FBD9C9` (a pale pink on two pages of one file) or `#ED1C24` (a red in 8 files);
   - body typeface: DB Sans or DB Neo Sans;
@@ -81,4 +81,4 @@ Onboarding does not read these.
 
 ## Output
 
-`output/` holds the result of the second run: `master_brand.json`, `brand-file.json` and one design system per planned document. Answers given: B for the primary colour (`#ED1C24`), B for the body typeface (DB Neo Sans), A for the text colour (`#231F20`). With the default answer A everywhere, the primary colour comes out as the pale pink.
+`output/` holds the result of the third run: `master_brand.json`, `brand-file.json` and one design system per planned document. Answers given: B for the primary colour (`#ED1C24`), B for the body typeface (DB Neo Sans), A for the text colour (`#231F20`). With the default answer A everywhere, the primary colour comes out as the pale pink.

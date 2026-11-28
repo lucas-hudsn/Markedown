@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T16:34:18.217Z",
+  "generated_at": "2026-11-28T16:41:17.973Z",
   "brand_id": "deutsche-bahn",
   "brand_name": "Deutsche Bahn",
   "rule_set_version": 3,
@@ -25,7 +25,7 @@
       "medium": "print",
       "format": "A4",
       "has_example": true,
-      "drift_in_examples": 2,
+      "drift_in_examples": 4,
       "ready": false
     },
     {
@@ -113,7 +113,7 @@
       "medium": "print",
       "format": "A4",
       "has_example": true,
-      "drift_in_examples": 6,
+      "drift_in_examples": 7,
       "ready": true
     }
   ]

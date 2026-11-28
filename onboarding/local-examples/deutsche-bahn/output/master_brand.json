@@ -1,7 +1,7 @@
 {
   "brand_id": "deutsche-bahn",
   "source_url": "https://www.deutschebahn.com",
-  "updated_at": "2026-11-28T16:34:18.165Z",
+  "updated_at": "2026-11-28T16:41:17.860Z",
   "identity": {
     "name": "Deutsche Bahn",
     "tagline": null,
@@ -31,8 +31,8 @@
       }
     },
     "assets": {
-      "logo_light": "/api/file?sessionId=40da577143fab063&name=f_ae0b3c3fa5900c18-logo.png",
-      "logo_dark": "/api/file?sessionId=40da577143fab063&name=f_6da0eea59c927e80-logo.png",
+      "logo_light": "/api/file?sessionId=59feaaa7ccfb4996&name=f_7f667f4294a03167-logo.png",
+      "logo_dark": "/api/file?sessionId=59feaaa7ccfb4996&name=f_19c84894b738267e-logo.png",
       "favicon": null,
       "hero_images": [],
       "generated_assets": []
@@ -53,13 +53,13 @@
   },
   "onboarding": {
     "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
-    "summary": "Deutsche Bahn provides passenger and freight rail transportation services across Germany and Europe.",
+    "summary": "Deutsche Bahn provides passenger and freight rail transportation, logistics, and railway infrastructure services across Europe.",
     "vision": null,
     "sector": {
       "sector": "Transportation and logistics",
       "family": "Freight and warehousing",
       "category": "Rail freight service",
-      "confidence": 0.95
+      "confidence": 0.99
     },
     "palette": [
       {
@@ -109,6 +109,17 @@
       }
     ],
     "logo": [
+      {
+        "source": "db-bahncard-rechnung-2023-04-redacted.pdf",
+        "how": "top left on page 1, image",
+        "picked_by": "model",
+        "confidence": 1,
+        "mark_is": "colour",
+        "background_seen": "#FFFFFF",
+        "clear_space_in_mark_heights": 1.2,
+        "vector_copy": false,
+        "candidates_looked_at": 3
+      },
       {
         "source": "db-bahncard-rechnung-2015-10-redacted.pdf",
         "how": "top left on page 1, image",
@@ -398,6 +409,14 @@
     ],
     "sources": [
       {
+        "name": "db-bahncard-rechnung-2023-04-redacted.pdf",
+        "kind": "pdf",
+        "url": null,
+        "pages": 2,
+        "labelled_as": "invoice",
+        "sha256": "871494ad9a1e657cbcf7d510097b8058f3b972a36ba78a2ebfa324d951eb98df"
+      },
+      {
         "name": "db-bahncard-rechnung-2015-10-redacted.pdf",
         "kind": "pdf",
         "url": null,
@@ -450,7 +469,7 @@
         "kind": "pdf",
         "url": null,
         "pages": 1,
-        "labelled_as": "other",
+        "labelled_as": "brochure",
         "sha256": "bed40747c5c45da0c1050f9863b431e089cce3915c72c1c2943ded57aae17f14"
       },
       {

@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T16:34:18.217Z",
+  "generated_at": "2026-11-28T16:41:17.973Z",
   "brand": {
     "id": "deutsche-bahn",
     "name": "Deutsche Bahn",
@@ -466,6 +466,27 @@
   },
   "examples": [
     {
+      "source": "db-fahrgastrechte-one-pager-de.pdf",
+      "kind": "pdf",
+      "url": null,
+      "pages": 1,
+      "measured": {
+        "heading_font": "DB Sans",
+        "body_font": "DB Sans",
+        "text_color": "#231F20",
+        "colors_with_hue": [
+          "#ED1C24"
+        ]
+      },
+      "drift": [
+        {
+          "what": "body typeface",
+          "expected": "DB Neo Sans",
+          "found": "DB Sans"
+        }
+      ]
+    },
+    {
       "source": "db-cargo-leistungskatalog-2026-de.pdf",
       "kind": "pdf",
       "url": null,
@@ -543,7 +564,7 @@
       "assumed": 0
     },
     "open_questions": [],
-    "drift_in_examples": 6,
+    "drift_in_examples": 7,
     "notes": []
   },
   "css_variables": {
