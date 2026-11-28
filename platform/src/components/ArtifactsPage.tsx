@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { ARTIFACTS, artifactCategory, type ArtifactCategory } from "@/lib/demo";
+import type { MasterBrand } from "@/lib/types";
+import { ArtifactsTable } from "./ArtifactsTable";
+
+const FILTERS: ("All" | ArtifactCategory)[] = ["All", "Decks", "Documents", "Visuals"];
+
+export function ArtifactsPage({ brand, onAsk }: { brand: MasterBrand; onAsk: (q: string) => void }) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const list = ARTIFACTS.filter((a) => filter === "All" || artifactCategory(a) === filter);
+  const avg = Math.round(ARTIFACTS.reduce((s, a) => s + a.score, 0) / ARTIFACTS.length);
+
+  return (
+    <div className="page" data-screen-label="Artifacts">
+      <section className="page-head">
+        <div>
+          <div className="sync-line">{ARTIFACTS.length} artifacts · avg. critic score {avg}</div>
+          <h1>Artifacts</h1>
+        </div>
+        <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={() => onAsk("Start a new artifact")}>New artifact</button>
+      </section>
+
+      <div className="seg" role="radiogroup" aria-label="Filter artifacts">
+        {FILTERS.map((f) => (
+          <button key={f} className="plain seg-opt" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{f}</button>
+        ))}
+      </div>
+
+      <section className="panel panel-flush">
+        <ArtifactsTable artifacts={list} onAsk={onAsk} />
+      </section>
+
+      {brand.onboarding.document_plan.length > 0 && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "var(--space-2)" }}>
+          <div className="panel-title">Start from your document plan</div>
+          <div className="chips">
+            {brand.onboarding.document_plan.map((d) => (
+              <button key={d.id} className="btn btn-secondary btn-sm" style={{ background: "var(--color-neutral-100)" }} onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
