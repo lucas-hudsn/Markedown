@@ -1,0 +1,630 @@
+{
+  "schema": "markedown.design-system/v0.1",
+  "generated_at": "2026-11-28T16:34:18.217Z",
+  "brand": {
+    "id": "deutsche-bahn",
+    "name": "Deutsche Bahn",
+    "rule_set_version": 3
+  },
+  "document": {
+    "id": "delivery-note",
+    "label": "Delivery note / proof of delivery",
+    "why": "Signed at the door.",
+    "origin": "sector",
+    "archetype": {
+      "id": "letter",
+      "label": "Letter-style document"
+    },
+    "medium": "print",
+    "page": {
+      "format": "A4",
+      "width": 210,
+      "height": 297,
+      "unit": "mm",
+      "orientation": "portrait",
+      "margins": {
+        "top": 27,
+        "right": 20,
+        "bottom": 25,
+        "left": 25
+      },
+      "columns": 12
+    },
+    "priced": true,
+    "has_example": false
+  },
+  "colors": {
+    "text": {
+      "value": "#231F20",
+      "token": "color.text",
+      "name": null,
+      "status": "confirmed"
+    },
+    "background": {
+      "value": "#F2F2F2",
+      "token": "color.background",
+      "name": null,
+      "status": "measured"
+    },
+    "surface": {
+      "value": "#FFFFFF",
+      "token": "color.surface",
+      "name": null,
+      "status": "measured"
+    },
+    "primary": {
+      "value": "#ED1C24",
+      "token": "color.primary",
+      "name": null,
+      "status": "confirmed"
+    },
+    "secondary": {
+      "value": "#5D6E2B",
+      "token": "color.secondary",
+      "name": null,
+      "status": "measured"
+    },
+    "accent": {
+      "value": "#E3000F",
+      "token": "color.accent",
+      "name": null,
+      "status": "measured"
+    },
+    "on-primary": {
+      "value": "#FFFFFF",
+      "token": null,
+      "name": "White",
+      "status": "computed: best contrast on color.primary (4.4:1)"
+    },
+    "on-accent": {
+      "value": "#FFFFFF",
+      "token": null,
+      "name": "White",
+      "status": "computed: best contrast on color.accent (4.9:1)"
+    }
+  },
+  "palette": [
+    {
+      "token": "color.primary",
+      "name": null,
+      "value": "#ED1C24"
+    },
+    {
+      "token": "color.accent",
+      "name": null,
+      "value": "#E3000F"
+    },
+    {
+      "token": "color.secondary",
+      "name": null,
+      "value": "#5D6E2B"
+    },
+    {
+      "token": "color.extra",
+      "name": null,
+      "value": "#0069B4"
+    },
+    {
+      "token": "color.text",
+      "name": null,
+      "value": "#231F20"
+    },
+    {
+      "token": "color.background",
+      "name": null,
+      "value": "#F2F2F2"
+    },
+    {
+      "token": "color.surface",
+      "name": null,
+      "value": "#FFFFFF"
+    }
+  ],
+  "typography": {
+    "unit": "pt",
+    "body_size": "10pt",
+    "roles": {
+      "title": {
+        "font": "DB Sans",
+        "size": "20pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (2× body); the brand states no type scale"
+      },
+      "h1": {
+        "font": "DB Sans",
+        "size": "14pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (1.4× body); the brand states no type scale"
+      },
+      "h2": {
+        "font": "DB Sans",
+        "size": "11.5pt",
+        "weight": 700,
+        "line_height": 1.15,
+        "source": "format default (1.15× body); the brand states no type scale"
+      },
+      "lead": {
+        "font": "DB Neo Sans",
+        "size": "11pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1.1× body); the brand states no type scale"
+      },
+      "body": {
+        "font": "DB Neo Sans",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45,
+        "source": "format default (1× body); the brand states no type scale"
+      },
+      "small": {
+        "font": "DB Neo Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.9× body); the brand states no type scale"
+      },
+      "caption": {
+        "font": "DB Neo Sans",
+        "size": "7.5pt",
+        "weight": 400,
+        "line_height": 1.35,
+        "source": "format default (0.75× body); the brand states no type scale"
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "letterhead",
+      "label": "Letterhead",
+      "required": true,
+      "holds": [
+        "logo",
+        "company name"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "recipient",
+      "label": "Recipient address",
+      "required": true,
+      "holds": [
+        "address window, 85 × 45 mm"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "label": "Reference block",
+      "required": true,
+      "holds": [
+        "date",
+        "document number",
+        "contact"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "subject",
+      "label": "Subject line",
+      "required": true,
+      "holds": [
+        "what the document is"
+      ],
+      "type_role": "title",
+      "typography": {
+        "font": "DB Sans",
+        "size": "20pt",
+        "weight": 700,
+        "line_height": 1.15
+      },
+      "colors": {
+        "text": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#ED1C24"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 3.91,
+          "needs": 3,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "label": "Body text",
+      "required": true,
+      "holds": [
+        "salutation",
+        "paragraphs"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "items-table",
+      "label": "Items table",
+      "required": false,
+      "holds": [
+        "position",
+        "description",
+        "quantity",
+        "unit price",
+        "total"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        },
+        "header_fill": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#ED1C24"
+        },
+        "header_text": {
+          "role": "on-primary",
+          "token": null,
+          "value": "#FFFFFF"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#D1D0D0",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        },
+        {
+          "pair": "header text on header fill",
+          "ratio": 4.38,
+          "needs": 4.5,
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "totals",
+      "label": "Totals",
+      "required": false,
+      "holds": [
+        "net",
+        "tax",
+        "gross"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        },
+        "rule": {
+          "role": "primary",
+          "token": "color.primary",
+          "value": "#ED1C24"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "notice",
+      "label": "Notice",
+      "required": false,
+      "holds": [
+        "one deadline, warning or condition"
+      ],
+      "type_role": "small",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "9pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "on-accent",
+          "token": null,
+          "value": "#FFFFFF"
+        },
+        "fill": {
+          "role": "accent",
+          "token": "color.accent",
+          "value": "#E3000F"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on accent",
+          "ratio": 4.91,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "label": "Closing",
+      "required": true,
+      "holds": [
+        "sign-off",
+        "name",
+        "signature"
+      ],
+      "type_role": "body",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "10pt",
+        "weight": 400,
+        "line_height": 1.45
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "label": "Footer",
+      "required": true,
+      "holds": [
+        "legal entity",
+        "register",
+        "bank details",
+        "contact"
+      ],
+      "type_role": "caption",
+      "typography": {
+        "font": "DB Neo Sans",
+        "size": "7.5pt",
+        "weight": 400,
+        "line_height": 1.35
+      },
+      "colors": {
+        "text": {
+          "role": "text",
+          "token": "color.text",
+          "value": "#231F20"
+        },
+        "rule": {
+          "role": "surface",
+          "token": null,
+          "value": "#D1D0D0",
+          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+        }
+      },
+      "contrast": [
+        {
+          "pair": "text on background",
+          "ratio": 14.56,
+          "needs": 4.5,
+          "passes": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "brand": [
+      {
+        "id": "color-primary-value",
+        "statement": "Use #ED1C24 for the primary colour; avoid #FBD9C9.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.primary",
+          "expected": "#ED1C24",
+          "banned": [
+            "#FBD9C9"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "font-body-value",
+        "statement": "Set body text in DB Neo Sans; avoid DB Sans.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "font_family",
+          "token": "font.body",
+          "expected": "DB Neo Sans",
+          "banned": [
+            "DB Sans"
+          ]
+        }
+      },
+      {
+        "id": "color-text-value",
+        "statement": "Use #231F20 for the text colour; avoid #000000.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.text",
+          "expected": "#231F20",
+          "banned": [
+            "#000000"
+          ],
+          "tolerance_de00": 2
+        }
+      }
+    ],
+    "avoid": {
+      "colors": [
+        "#FBD9C9",
+        "#000000"
+      ],
+      "fonts": [
+        "DB Sans"
+      ]
+    },
+    "format_guidance": [
+      "One page if the content allows.",
+      "The primary colour marks the subject line, rules and the table header; body text stays in the text colour.",
+      "At most one notice per page."
+    ]
+  },
+  "examples": [],
+  "status": {
+    "ready": false,
+    "values": {
+      "confirmed": 3,
+      "declared": 0,
+      "measured": 3,
+      "flexible": 0,
+      "computed": 2,
+      "assumed": 0
+    },
+    "open_questions": [],
+    "drift_in_examples": 0,
+    "notes": [
+      "Items table: header text on header fill is 4.38:1, needs 4.5:1",
+      "No example of this document was uploaded: the format is a convention, the values are the brand's."
+    ]
+  },
+  "css_variables": {
+    "--brand-primary": "#ED1C24",
+    "--brand-secondary": "#5D6E2B",
+    "--brand-accent": "#E3000F",
+    "--brand-background": "#F2F2F2",
+    "--brand-surface": "#FFFFFF",
+    "--brand-text-primary": "#231F20",
+    "--brand-on-primary": "#FFFFFF",
+    "--brand-on-accent": "#FFFFFF",
+    "--brand-font-heading": "'DB Sans', system-ui, sans-serif",
+    "--brand-font-title": "'DB Sans', system-ui, sans-serif",
+    "--brand-font-body": "'DB Neo Sans', system-ui, sans-serif",
+    "--doc-size-title": "20pt",
+    "--doc-size-h1": "14pt",
+    "--doc-size-h2": "11.5pt",
+    "--doc-size-lead": "11pt",
+    "--doc-size-body": "10pt",
+    "--doc-size-small": "9pt",
+    "--doc-size-caption": "7.5pt"
+  }
+}

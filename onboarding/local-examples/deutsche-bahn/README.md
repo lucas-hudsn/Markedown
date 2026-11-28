@@ -8,7 +8,7 @@ This is one half of a pair. The other half is [`zalando`](../zalando/), which st
 
 ## Use it
 
-1. In `onboarding/.env.local` set `EXAMPLE_SET=deutsche-bahn` and restart `npm run dev`.
+1. In `onboarding/.env.local` set `EXAMPLE_SET=deutsche-bahn` and `READ_COMPANY_WEB=0`, and restart `npm run dev`. Without the second setting the guide reads DB's website and brand pages on its own.
 2. On the page: Start, then "Try it with deutsche-bahn", then "Use the deutsche-bahn example".
 
 Or run everything from the terminal: `npm run example:local` (writes to `output/`).
@@ -25,11 +25,20 @@ When the documents-only result is on screen, paste these links into the page:
 
 The portal declares the red `#EC0016` and the typeface DB Neo. Compare them with what the documents alone produced.
 
-## What we expect, not yet checked
+## What the run found (28 Nov 2026)
 
-- Many questions, because the documents disagree. The table below shows six typeface families across the 14 files.
-- The logo changes too: the 2015 invoice and ticket carry "DB BAHN", the later ones "DB".
-- Whether the documents contain the portal red at all is open. An earlier check of six DB reports found `#EC0016` in none of them; these 14 files have not been measured.
+Two runs through a separate server instance with `READ_COMPANY_WEB=0`, under 60 seconds each.
+
+- **13 of the 14 files were kept.** The 2023 BahnCard invoice was taken for a second copy of the 2015 invoice and dropped. They are two different invoices on a similar, mostly white letter page.
+- **Four questions, not many:** three were asked and one was parked.
+  - primary colour: `#FBD9C9` (a pale pink on two pages of one file) or `#ED1C24` (a red in 8 files);
+  - body typeface: DB Sans or DB Neo Sans;
+  - text colour: `#231F20` or `#000000`;
+  - parked: an extra colour, `#0069B4` or `#2222FF`.
+- **Typefaces:** 14 names were measured across the files. Only DB Sans against DB Neo Sans became a question.
+- **The portal red is in the documents.** `#EC0016` was measured in three files (the 2026 ticket and both decks). The red seen in the most files is `#ED1C24` (five).
+- **Labels:** invoice, tariff sheet, presentation deck and company brochure were recognised. Tickets, forms, the voucher and the terms were labelled "something else": the company was filed under rail freight service, and its plan has no ticket or form.
+- **Web research** found one Marketingportal page as a brand page. It was not read, because `READ_COMPANY_WEB=0`. A server without that setting reads it, and the run is then no longer documents-only.
 
 ## The PDFs are not in the repo
 
@@ -70,6 +79,6 @@ Onboarding does not read these.
 - A DESIGN.md for Deutsche Bahn already exists: `design-md/deutschebahn/DESIGN.md` in the GitHub repository kwakseongjae/oh-my-design, also in our DesignSpecs dataset. A third party measured it from bahn.de on 26.09.2026. It covers the website only: red `#ec0016`, ink `#282d37`, and the website typefaces DB Screen Sans and DB Screen Head.
 - DB UX Design System, DB's public design system for digital products: https://design-system.deutschebahn.com/ and https://github.com/db-ux-design-system/core-web. The tokens package `@db-ux/core-foundations` is Apache-2.0. The theme package `@db-ux/db-theme` has its own licence, which we have not read.
 
-## Not yet run
+## Output
 
-This set has not been run through onboarding. There is no `output/` yet.
+`output/` holds the result of the second run: `master_brand.json`, `brand-file.json` and one design system per planned document. Answers given: B for the primary colour (`#ED1C24`), B for the body typeface (DB Neo Sans), A for the text colour (`#231F20`). With the default answer A everywhere, the primary colour comes out as the pale pink.

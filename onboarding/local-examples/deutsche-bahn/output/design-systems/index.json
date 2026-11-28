@@ -1,0 +1,120 @@
+{
+  "schema": "markedown.design-system-index/v0.1",
+  "generated_at": "2026-11-28T16:34:18.217Z",
+  "brand_id": "deutsche-bahn",
+  "brand_name": "Deutsche Bahn",
+  "rule_set_version": 3,
+  "count": 10,
+  "documents": [
+    {
+      "id": "offer",
+      "label": "Offer / quote",
+      "file": "offer.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": false
+    },
+    {
+      "id": "invoice",
+      "label": "Invoice",
+      "file": "invoice.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": true,
+      "drift_in_examples": 2,
+      "ready": false
+    },
+    {
+      "id": "business-letter",
+      "label": "Business letter",
+      "file": "business-letter.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation deck",
+      "file": "presentation.json",
+      "archetype": "slides",
+      "medium": "screen",
+      "format": "16:9",
+      "has_example": true,
+      "drift_in_examples": 8,
+      "ready": true
+    },
+    {
+      "id": "email-signature",
+      "label": "Email signature",
+      "file": "email-signature.json",
+      "archetype": "email",
+      "medium": "screen",
+      "format": "600 px column",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": false
+    },
+    {
+      "id": "freight-quote",
+      "label": "Freight quote",
+      "file": "freight-quote.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": false
+    },
+    {
+      "id": "waybill",
+      "label": "Waybill / CMR",
+      "file": "waybill.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": true
+    },
+    {
+      "id": "delivery-note",
+      "label": "Delivery note / proof of delivery",
+      "file": "delivery-note.json",
+      "archetype": "letter",
+      "medium": "print",
+      "format": "A4",
+      "has_example": false,
+      "drift_in_examples": 0,
+      "ready": false
+    },
+    {
+      "id": "tariff-sheet",
+      "label": "Tariff sheet",
+      "file": "tariff-sheet.json",
+      "archetype": "list",
+      "medium": "print",
+      "format": "A4",
+      "has_example": true,
+      "drift_in_examples": 2,
+      "ready": true
+    },
+    {
+      "id": "brochure",
+      "label": "Company brochure",
+      "file": "brochure.json",
+      "archetype": "one-pager",
+      "medium": "print",
+      "format": "A4",
+      "has_example": true,
+      "drift_in_examples": 6,
+      "ready": true
+    }
+  ]
+}
