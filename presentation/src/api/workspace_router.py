@@ -159,6 +159,12 @@ def _discover_brand_files() -> list[tuple[Path, str]]:
     if LIVE_MASTER_BRAND_PATH.exists():
         candidates.append((LIVE_MASTER_BRAND_PATH.resolve(), "Live Onboarding"))
 
+    if TELLI_MASTER_BRAND_PATH.is_file():
+        candidates.append((TELLI_MASTER_BRAND_PATH.resolve(), "Gold-Standard Brand"))
+
+    if SAMPLE_MASTER_BRAND_PATH.is_file():
+        candidates.append((SAMPLE_MASTER_BRAND_PATH.resolve(), "Gold-Standard Brand"))
+
     local_examples_dir = REPO_ROOT / "onboarding" / "local-examples"
     if local_examples_dir.is_dir():
         for entry in sorted(local_examples_dir.iterdir(), key=lambda x: x.name.lower()):
@@ -170,12 +176,6 @@ def _discover_brand_files() -> list[tuple[Path, str]]:
 
     if ONBOARDING_EXAMPLE_BRAND_PATH.is_file():
         candidates.append((ONBOARDING_EXAMPLE_BRAND_PATH.resolve(), "Onboarding Specimen"))
-
-    if TELLI_MASTER_BRAND_PATH.is_file():
-        candidates.append((TELLI_MASTER_BRAND_PATH.resolve(), "Gold-Standard Brand"))
-
-    if SAMPLE_MASTER_BRAND_PATH.is_file():
-        candidates.append((SAMPLE_MASTER_BRAND_PATH.resolve(), "Sample Brand"))
 
     return candidates
 
@@ -228,7 +228,7 @@ def _resolve_active_brand_path() -> Path:
             _ACTIVE_BRAND_PATH = path
             return path
     for path, _ in discovered:
-        if path.parent.parent.name.lower() == "telli":
+        if path.name.lower() == "telli_master_brand.json" or path.parent.parent.name.lower() == "telli":
             _ACTIVE_BRAND_PATH = path
             return path
     if discovered:

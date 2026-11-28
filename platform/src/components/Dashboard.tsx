@@ -229,7 +229,13 @@ interface Props {
 
 export default function DashboardShell({ brands: initial, loadErrors, children }: Props) {
   const [brands, setBrands] = useState(initial);
-  const [activeId, setActiveId] = useState<string | null>(initial[0]?.brand_id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(
+    () =>
+      initial.find((b) => b.brand_id === "telli")?.brand_id ??
+      initial.find((b) => b.brand_id === "mustermann-prazisionstechnik")?.brand_id ??
+      initial[0]?.brand_id ??
+      null,
+  );
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isEmbedded, setIsEmbedded] = useState(false);
   const vw = useViewportWidth();
