@@ -26,14 +26,19 @@ export interface GeminiGenerateResult {
   parts: GeminiPart[];
 }
 
-// Latest Gemini 4 & 3.8 models first, with graceful fallback if a model alias is unavailable on the API key.
-export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-4-hydrogen";
+// Latest Gemini 4 & 3.8 models only, with graceful fallback if an alias isn't enabled on the API key.
+export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-4-neon";
 
-const MODEL_FALLBACKS = [
+const CHAT_FALLBACKS = [
   DEFAULT_GEMINI_MODEL,
+  "gemini-4-hydrogen",
   "gemini-3.8-flash",
-  "gemini-4-neon",
-  "gemini-3.6-flash",
+].filter((m, i, arr) => arr.indexOf(m) === i);
+
+const FAST_FALLBACKS = [
+  process.env.GEMINI_FAST_MODEL?.trim() || "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  DEFAULT_GEMINI_MODEL,
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
 export function getGeminiApiKey(): string | null {
@@ -65,13 +70,14 @@ export async function generateWithTools(options: {
   }
 
   let lastError = "Unknown Gemini API error";
+  const models = options.fast ? FAST_FALLBACKS : CHAT_FALLBACKS;
 
-  for (const model of MODEL_FALLBACKS) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const generationConfig: Record<string, unknown> = {
       temperature: options.temperature ?? 0.3,
     };
-    // Disable thinking tokens in fast/voice mode on flash models for lowest latency
+    // Disable thinking tokens in fast/voice mode on flash/hydrogen models for lowest latency
     if (options.fast && /flash|hydrogen/i.test(model)) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
@@ -86,7 +92,10 @@ export async function generateWithTools(options: {
 
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       body: JSON.stringify(body),
     });
 

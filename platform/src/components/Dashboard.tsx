@@ -200,7 +200,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [chatStateLoaded, setChatStateLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
-  const [modelLabel, setModelLabel] = useState("gemini-4-hydrogen");
+  const [modelLabel, setModelLabel] = useState("gemini-4-neon");
   const [jsonOpen, setJsonOpen] = useState(false);
   const [searchArtifact, setSearchArtifact] = useState<Artifact | null>(null);
   const [searchSourceIdx, setSearchSourceIdx] = useState<number | null>(null);

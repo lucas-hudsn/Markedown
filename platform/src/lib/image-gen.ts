@@ -1,4 +1,4 @@
-// Server-only: generates on-brand visuals and logos using Google's Gemini Image / Imagen models
+// Server-only: generates on-brand visuals and logos using Google's latest Gemini Image models (Nano Banana Pro / 2)
 // and stores them in ClickHouse `files` (scope: "generated", served via /generated/<brand_id>/<filename>).
 
 import crypto from "node:crypto";
@@ -9,14 +9,9 @@ import type { MasterBrand } from "./types";
 export type AssetKind = "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
 
 const GEMINI_IMAGE_MODELS = [
-  process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-nano-banana-2.1",
+  process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3-pro-image",
   "gemini-3.1-flash-image",
-  "gemini-3-pro-image",
-  "gemini-3.1-flash-lite-image",
-  "gemini-2.5-flash-image",
 ].filter((m, i, a) => a.indexOf(m) === i);
-
-const IMAGEN_MODELS = ["imagen-4.0-generate-001", "imagen-3.0-generate-002"];
 
 export function buildBrandImagePrompt(brand: MasterBrand, userPrompt: string, kind: AssetKind): string {
   const c = brand.visuals.colors;
@@ -98,15 +93,20 @@ async function callGeminiImageModel(
   apiKey: string,
   model: string,
   prompt: string,
+  aspectRatio: string,
 ): Promise<{ data: Buffer; mimeType: string } | null> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         responseModalities: ["IMAGE", "TEXT"],
+        imageConfig: { aspectRatio },
       },
     }),
   });
@@ -140,41 +140,6 @@ async function callGeminiImageModel(
   return null;
 }
 
-async function callImagenModel(
-  apiKey: string,
-  model: string,
-  prompt: string,
-  aspectRatio: string,
-): Promise<{ data: Buffer; mimeType: string } | null> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      instances: [{ prompt }],
-      parameters: { sampleCount: 1, aspectRatio },
-    }),
-  });
-
-  if (!res.ok) {
-    if (res.status === 404 || res.status === 400) return null;
-    const errBody = await res.text().catch(() => res.statusText);
-    throw new Error(`${model} (${res.status}): ${errBody.slice(0, 200)}`);
-  }
-
-  const data = (await res.json()) as {
-    predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
-  };
-  const pred = data.predictions?.[0];
-  if (pred?.bytesBase64Encoded) {
-    return {
-      data: Buffer.from(pred.bytesBase64Encoded, "base64"),
-      mimeType: pred.mimeType || "image/png",
-    };
-  }
-  return null;
-}
-
 export async function generateBrandAssetImage(options: {
   brand: MasterBrand;
   prompt: string;
@@ -193,7 +158,7 @@ export async function generateBrandAssetImage(options: {
   let usedModel = "";
 
   for (const model of GEMINI_IMAGE_MODELS) {
-    image = await callGeminiImageModel(apiKey, model, enforcedPrompt);
+    image = await callGeminiImageModel(apiKey, model, enforcedPrompt, aspectRatio);
     if (image) {
       usedModel = model;
       break;
@@ -201,18 +166,8 @@ export async function generateBrandAssetImage(options: {
   }
 
   if (!image) {
-    for (const model of IMAGEN_MODELS) {
-      image = await callImagenModel(apiKey, model, enforcedPrompt, aspectRatio);
-      if (image) {
-        usedModel = model;
-        break;
-      }
-    }
-  }
-
-  if (!image) {
     throw new Error(
-      `No Google image model returned an image (tried ${[...GEMINI_IMAGE_MODELS, ...IMAGEN_MODELS].join(", ")}).`,
+      `No Gemini image model returned an image (tried ${GEMINI_IMAGE_MODELS.join(", ")}).`,
     );
   }
 
