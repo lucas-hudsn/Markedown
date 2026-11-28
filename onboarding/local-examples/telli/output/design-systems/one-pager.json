@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T13:59:55.641Z",
+  "generated_at": "2026-11-28T15:42:11.273Z",
   "brand": {
     "id": "telli",
     "name": "telli",
@@ -37,7 +37,7 @@
     "text": {
       "value": "#252525",
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "status": "confirmed"
     },
     "background": {
@@ -79,7 +79,7 @@
     "on-accent": {
       "value": "#252525",
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "status": "computed: best contrast on color.accent (4.5:1)"
     }
   },
@@ -146,7 +146,7 @@
     },
     {
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "value": "#252525"
     },
     {
@@ -209,7 +209,7 @@
         "size": "9pt",
         "weight": 400,
         "line_height": 1.35,
-        "source": "format default (0.9× body); the brand states no type scale"
+        "source": "format default (0.9× body); the brand's type scale has no size for this role"
       },
       "caption": {
         "font": "ABC Diatype",
@@ -454,7 +454,7 @@
     "brand": [
       {
         "id": "color-text-value",
-        "statement": "Use #252525 for the text colour (Off black); avoid #000000.",
+        "statement": "Use #252525 for the text colour (Brand black); avoid #000000.",
         "check_kind": "exact",
         "check_spec": {
           "type": "color_equals",

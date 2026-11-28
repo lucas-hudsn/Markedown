@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T13:59:55.641Z",
+  "generated_at": "2026-11-28T15:42:11.274Z",
   "brand_id": "telli",
   "brand_name": "telli",
   "rule_set_version": 2,
@@ -46,8 +46,8 @@
       "archetype": "slides",
       "medium": "screen",
       "format": "16:9",
-      "has_example": false,
-      "drift_in_examples": 0,
+      "has_example": true,
+      "drift_in_examples": 4,
       "ready": true
     },
     {

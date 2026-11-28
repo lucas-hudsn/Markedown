@@ -1,6 +1,6 @@
 {
   "name": "telli",
-  "note": "Example set for a real brand. Web pages are read live. The two PDFs are telli's own documents: they are not in this repo; see README.md in this folder for where to get them.",
+  "note": "Example set for a real brand. Web pages are read live. The three PDFs are telli's own documents, kept in documents/; README.md in this folder says where each one comes from.",
   "company": {
     "name": "telli",
     "website": "https://www.telli.com"
@@ -25,6 +25,10 @@
     {
       "file": "documents/telli-data-processing-agreement-en.pdf",
       "get_it_from": "https://trust.telli.com/resources (Legal → Data Processing Agreement - EN → View → Download)"
+    },
+    {
+      "file": "documents/linkedin/telli-candidate-guide.pdf",
+      "get_it_from": "https://www.linkedin.com/feed/update/urn:li:activity:7531632592652161024/ (the attached document \"Candidate Guide - telli\" → full screen → Download; needs a LinkedIn sign-in)"
     }
   ]
 }

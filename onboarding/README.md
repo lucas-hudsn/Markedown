@@ -2,8 +2,8 @@
 
 A web page where a voice guide takes a company from "here is our name" to one brand file that agents can read.
 
-1. **Company.** You say or type the company name. The guide looks it up on the web (Tavily) and files it into the ChatGPT Business Hub taxonomy (21 sectors, 136 families, 848 categories).
-2. **Files and pages.** You drop in PDFs or give it web pages (a brand portal, your homepage). Code measures every font, size and colour, and picks up the values a source states in writing. A local vision model only labels what each source is (offer, brand guideline, website ...).
+1. **Company.** You say or type the company name. The guide looks it up on the web (Tavily) and files it into the ChatGPT Business Hub taxonomy (21 sectors, 136 families, 848 categories). The same research finds the company's own site and its brand pages (a brand kit, a press kit), and the guide reads those as its first sources.
+2. **Files and pages.** You drop in PDFs or give it web pages (a brand portal, your homepage). Code measures every font, size and colour, and picks up the values a source states in writing. A local vision model only labels what each source is (offer, brand guideline, website ...). A PDF whose pages are pictures (a scan, an export as images) still gives its colours: they are counted in the pixels.
 3. **Documents.** After the upload the guide knows what you already have. It says which documents it recognised, proposes the other types a company in your sector needs, and asks about the ones it is unsure of: "Is that everything, or do you also need a technical drawing or a quality plan?" A manufacturer gets datasheets and delivery notes; a software firm gets order forms and release notes.
 4. **Which one is right?** Where the files disagree, the guide asks an A/B question and says why it is asking. You answer by voice, text or click.
 5. **Brand file.** Each answer becomes a confirmed token and a rule with a good and a bad example. The result is `master_brand.json` in the team's contract format, plus a fuller file with all the evidence.
@@ -31,10 +31,13 @@ npm run dev                  # http://localhost:3100
 | `DESIGN_SYSTEMS_PATH` | Where the design system files go, in `<brand_id>/` | `.data/design-systems` |
 | `CHROME_PATH` | Reading web pages, if Chrome is not in the usual place | The usual macOS and Linux paths are tried |
 | `EXAMPLE_SET` | An example set for a real brand, e.g. `telli` (see below) | The built-in specimen is the example |
+| `READ_COMPANY_WEB` | Set to `0` to stop the guide from reading the company's own site after the web research | The guide reads the front page and up to two brand pages |
 
 The page shows the state of all three in the top bar and on the start screen.
 
 Try it without any documents: start, say or type a company name, then click **Use the example document**.
+
+Rehearse a demo from the terminal, with your own files: `npm run try -- "telli" booklet.pdf deck.pdf` (add `--website <url>` to name the site yourself). It runs the same steps through the running server and prints what the guide says, how each source was labelled and the values it settled on.
 
 ### Talking to the guide
 
@@ -55,7 +58,7 @@ Voice is the main way in. With "Talk with the guide" on (the default), the first
 
 ### A real brand as the example: telli
 
-`local-examples/<name>/` holds an example set for a real company. The manifest and the generated output are in the repo. Files downloaded from the company's own site go into `documents/`, which is gitignored: this repo is public, so it holds links to someone else's documents, not copies. [`local-examples/telli/`](local-examples/telli/) is the first set; its README says where to get the two PDFs.
+`local-examples/<name>/` holds an example set for a real company. The manifest and the generated output are in the repo. Files downloaded from the company's own site go into `documents/`, which is gitignored, so they stay local unless you add one on purpose with `git add -f`. [`local-examples/telli/`](local-examples/telli/) is the first set: the five PDFs its example and demo read are committed, and its README says where each comes from.
 
 A set is a folder with an `example.json`:
 
@@ -80,8 +83,8 @@ browser ── mic ──► Gradium speech-to-text (WebSocket, realtime) ─┐
         ◄─ voice ─ Gradium text-to-speech (WebSocket, realtime)  │  single-use tokens from /api/voice/token
                                                                   ▼
 Next.js server on the laptop (localhost:3100)
-  ├─ Tavily search ................. what does this company do?
-  ├─ MuPDF (WebAssembly) ........... PDFs: fonts, sizes, colours, filled shapes
+  ├─ Tavily search ................. what does this company do? where are its own site and brand pages?
+  ├─ MuPDF (WebAssembly) ........... PDFs: fonts, sizes, colours, filled shapes; pixel colours of picture-only pages
   ├─ headless Chrome ............... web pages: computed fonts, colours, backgrounds, declared values
   ├─ analyze.ts .................... evidence → tokens → A/B questions (ΔE00, shares, thresholds)
   ├─ local JSON store .............. .data/ (never committed)
@@ -99,7 +102,15 @@ Next.js server on the laptop (localhost:3100)
 
 **Web pages** are opened once in a headless Chrome on this machine. A script in the page reads the computed style of every visible piece of text and every background, and the hex codes the page states with the name next to them. Only public http(s) addresses are accepted. Cookie banners are left alone: nothing is clicked.
 
-**What leaves the laptop:** the company name (to Tavily), your voice and the guide's sentences (to Gradium), page requests to the sites you name, and prompts to the Spark over your own network. Uploaded files stay in `.data/`.
+**The company's own pages.** After the company search the guide opens up to three pages by itself: the company's front page and up to two brand pages that a second Tavily search, restricted to that domain, returns (a page counts only if its address or title says brand kit, press kit, style guide or similar). The site is the one you typed. If you typed none, it is a search result on a domain named like the company ("telli" → telli.com) whose title carries the name, and the guide says which site it took. Pages about the company on other sites are never read as sources. `READ_COMPANY_WEB=0` switches this off.
+
+**Picture-only PDFs.** A page with no text and no shapes is a picture. Its colours are counted in the pixels: a flat colour (a background, a card, a solid block) is a sharp peak in the histogram, a photo or a painted gradient is not and is left out; the text colour is the most common dark grey. These rows are marked `extractor: "pixels"` and `approx: true`. Typefaces cannot be read from a picture, and the guide says so.
+
+**The same document twice.** Two files with the same page count and format whose first pages look alike (an 8 × 8 brightness grid per page) are one source. The second upload is not counted again; if it is the one with real text, it takes the other's place.
+
+**What code tells the labelling model.** For a PDF page the model is told the page count, the format (portrait, landscape, 16:9 slides) and the first line of text, and the list of types leaves out what cannot be: a PDF file is not a website page, and a document of more than two pages is not a one-pager. PDFs can also be labelled "company brochure"; showing one puts it on the document plan.
+
+**What leaves the laptop:** the company name (to Tavily, in up to three searches), your voice and the guide's sentences (to Gradium), page requests to the sites you name and to the company's own site that the web research found, and prompts to the Spark over your own network. Uploaded files stay in `.data/`.
 
 ## How a question is decided
 
@@ -120,6 +131,7 @@ A source counts once however many pages it has.
 | Two values hold 25 % or more each | question |
 | The declared value is not the one used most | question |
 | A rival holds 10 % or more and fewer than 3 files back the leader | question (our assumption: with thin evidence we cannot tell drift from intent) |
+| A rival holds 10 % or more and no source uses both values | question: the sources disagree with each other, and one long document (a contract set in Arial) must not outvote the rest unasked |
 | A rival holds under 5 % from one source | accident: kept as evidence, never asked |
 | Otherwise | derived; it stays unconfirmed until a human confirms it |
 
@@ -226,6 +238,9 @@ Checked on 28 Nov 2026:
 - The models answer on the Spark over Tailscale; all example sources were labelled correctly.
 - **Gradium, at protocol level** (`npm run check:voice`): text-to-speech over WebSocket returned audio; the same sentence fed into speech-to-text came back word for word, and the end-of-turn signal fired at the end of the sentence.
 - **Tavily with a key:** search and site extraction returned sources for the example company.
+- **Name only, two picture-only PDFs** (`npm run try -- "telli" <booklet> <booklet, second export>`): Tavily found telli.com and its brand-kit page, the guide read 4 declared values there, labelled the 16-page booklet a company brochure, counted its background, card and text colours in the pixels (they match the declared off-white and brand black), and recognised the second file as the same document. No question was needed. About 27 s in total.
+- The page shows a picture-only file and a page found by the web research as such.
+- **The same run plus one legal PDF** (`... terms.pdf --answers A,B`): two questions, the text colour (declared Brand black against the PDF's pure black) and the body typeface (the PDF's Arial against the website's Diatype).
 - CIEDE2000 matches 11 reference pairs from Sharma et al. (`npm run check:color`).
 - `npm run build` and `npm run typecheck` pass.
 - `master_brand.json` has exactly the contract's keys in strict mode; the optional file output was written and read back.
@@ -233,7 +248,9 @@ Checked on 28 Nov 2026:
 
 Not checked yet:
 - **Voice in the browser with a real microphone.** The round trip above ran from a script, and the mic button was checked only for its states on the page. Nobody has yet spoken to the page: microphone capture, echo while the guide talks, and turn-taking in a noisy hall are untested.
-- Real offers, invoices or decks: the real documents measured so far are two legal PDFs.
+- Real offers and invoices: the real documents measured so far are two legal PDFs, one slide deck and one picture-only booklet.
+- Pixel colours on a real scan from paper: the picture-only PDF tested was a digital export. Paper, lighting and JPEG noise will blur the peaks.
+- Own-site detection for a company whose name is a common word or whose domain is not its name.
 - Nothing has yet rendered a document from a design system file, so the formats are untested as layouts.
 - Web pages behind a login, and pages that only render after a click.
 - `master_brand.json` in the generation engine: the field types were matched by reading its loader code; the loader itself was not run on these files.
@@ -241,6 +258,7 @@ Not checked yet:
 ## Known limits
 
 - PDFs and web pages. No PPTX, DOCX or images yet. Reading a web page needs Chrome on the machine that runs the server.
+- A picture-only PDF gives colours, not typefaces, and only its flat colours: brand colours that appear only inside a photo, an illustration or a gradient are not picked up. The first 16 pages of a PDF are measured.
 - A web page is measured as it loads at 1440 px wide, with any cookie banner still on it.
 - An A/B question cannot express "this typeface for the main headline, that one for the rest"; "both" keeps both without a rule.
 - The plan names PyMuPDF. This draft uses MuPDF's own JavaScript build (same engine, also AGPL-3.0) because the laptop had no Python 3.11+. Check the licence before the repo ships as a product.

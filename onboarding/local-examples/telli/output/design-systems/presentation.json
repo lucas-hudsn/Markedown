@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T13:59:55.641Z",
+  "generated_at": "2026-11-28T15:42:11.273Z",
   "brand": {
     "id": "telli",
     "name": "telli",
@@ -31,13 +31,13 @@
       "columns": 12
     },
     "priced": false,
-    "has_example": false
+    "has_example": true
   },
   "colors": {
     "text": {
       "value": "#252525",
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "status": "confirmed"
     },
     "background": {
@@ -79,7 +79,7 @@
     "on-accent": {
       "value": "#252525",
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "status": "computed: best contrast on color.accent (4.5:1)"
     }
   },
@@ -146,7 +146,7 @@
     },
     {
       "token": "color.text",
-      "name": "Off black",
+      "name": "Brand black",
       "value": "#252525"
     },
     {
@@ -209,7 +209,7 @@
         "size": "22px",
         "weight": 400,
         "line_height": 1.35,
-        "source": "format default (0.8× body); the brand states no type scale"
+        "source": "format default (0.8× body); the brand's type scale has no size for this role"
       },
       "caption": {
         "font": "ABC Diatype",
@@ -498,7 +498,7 @@
     "brand": [
       {
         "id": "color-text-value",
-        "statement": "Use #252525 for the text colour (Off black); avoid #000000.",
+        "statement": "Use #252525 for the text colour (Brand black); avoid #000000.",
         "check_kind": "exact",
         "check_spec": {
           "type": "color_equals",
@@ -538,7 +538,47 @@
       "Title, divider and closing slides share one background."
     ]
   },
-  "examples": [],
+  "examples": [
+    {
+      "source": "telli-candidate-guide.pdf",
+      "kind": "pdf",
+      "url": null,
+      "pages": 13,
+      "measured": {
+        "heading_font": "ABC Diatype",
+        "body_font": "ABC Diatype",
+        "text_color": "#3D3D3D",
+        "colors_with_hue": [
+          "#004FE1",
+          "#A9C6FF",
+          "#360D5F",
+          "#AA0642"
+        ]
+      },
+      "drift": [
+        {
+          "what": "text colour",
+          "expected": "#252525",
+          "found": "#3D3D3D"
+        },
+        {
+          "what": "colour outside the palette",
+          "expected": "a palette colour",
+          "found": "#A9C6FF"
+        },
+        {
+          "what": "colour outside the palette",
+          "expected": "a palette colour",
+          "found": "#360D5F"
+        },
+        {
+          "what": "colour outside the palette",
+          "expected": "a palette colour",
+          "found": "#AA0642"
+        }
+      ]
+    }
+  ],
   "status": {
     "ready": true,
     "values": {
@@ -550,10 +590,8 @@
       "assumed": 0
     },
     "open_questions": [],
-    "drift_in_examples": 0,
-    "notes": [
-      "No example of this document was uploaded: the format is a convention, the values are the brand's."
-    ]
+    "drift_in_examples": 4,
+    "notes": []
   },
   "css_variables": {
     "--brand-primary": "#004FE1",

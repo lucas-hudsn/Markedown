@@ -268,13 +268,25 @@ export function UploadCard(props: { session: Session; busy: boolean; example?: E
                 f.name
               )}
             </h3>
-            <p>{f.kind === "web" ? "web page, read live" : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB`}</p>
+            <p>
+              {f.kind === "web"
+                ? f.found_by_guide
+                  ? "your own site, found by the web research and read live"
+                  : "web page, read live"
+                : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}
+            </p>
             <ul>
               <li>
-                <b>{f.stats.colors}</b> colours measured
+                <b>{f.stats.colors}</b> {f.picture_only ? "colours counted in the pixels" : "colours measured"}
               </li>
               <li>
-                <b>{f.stats.fonts}</b> typefaces measured
+                {f.picture_only ? (
+                  "typefaces can't be read from a picture"
+                ) : (
+                  <>
+                    <b>{f.stats.fonts}</b> typefaces measured
+                  </>
+                )}
               </li>
               <li>
                 <b>{f.stats.declared}</b> values stated in writing

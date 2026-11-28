@@ -14,6 +14,8 @@
 //   declared value is not the most-used one            → conflict → question      (plan)
 //   rival ≥ 0.10 while < 3 independent sources back it → question  (our assumption: with thin
 //                                                         evidence we cannot tell drift from intent)
+//   rival ≥ 0.10 and no source uses both values        → question  (the sources disagree with each
+//                                                         other; one long document must not outvote the rest)
 //   rival < 0.05 from one source                       → accident, kept as evidence, never asked
 //   otherwise                                          → derived
 // Colours merge at ΔE00 < 2, count as near variants at < 5, and compete inside one hue family.
@@ -42,6 +44,8 @@ const slug = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
 const wholeWord = (haystack: string, needle: string) =>
   new RegExp(`(^|[^a-z0-9])${needle.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(haystack.toLowerCase());
+/** Typeface names compare without case, spaces or hyphens: "ABCDiatype" is "ABC Diatype". */
+export const sameName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** One Evidence row per observation (source × page × value × role). */
 export function buildEvidence(files: MeasuredFile[]): Evidence[] {
@@ -100,7 +104,24 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
     for (const d of m.declared)
       if (d.kind !== "statement")
         push({ ...base(d.page), kind: d.kind, role: d.role_hint || "declared", salience: 0, raw_value: d.value, detail: d.label, extractor: "regex", declared: true });
+    // picture pages: colours counted in the pixels (flat areas and the colour of the text)
+    for (const c of m.pixels ?? [])
+      push({
+        ...base(c.page), kind: "color", role: c.role === "text" ? "body" : c.role, salience: c.share, raw_value: c.color,
+        detail: c.role === "text" ? "text colour, counted in the pixels of a picture page" : c.role === "background" ? "page background, counted in the pixels" : "flat area, counted in the pixels",
+        extractor: "pixels", declared: false, approx: true,
+      });
   }
+
+  // One typeface, one spelling: "ABCDiatype" in a PDF and "ABC Diatype" on a web page are the same family.
+  // The declared spelling wins, else the one with the most word breaks.
+  const fontRows = rows.filter((r) => r.kind === "font");
+  const spellings = new Map<string, string>();
+  for (const r of [...fontRows].sort((a, b) => Number(b.declared) - Number(a.declared) || b.raw_value.split(" ").length - a.raw_value.split(" ").length)) {
+    const key = sameName(r.raw_value);
+    if (!spellings.has(key)) spellings.set(key, r.raw_value);
+  }
+  for (const r of fontRows) r.raw_value = spellings.get(sameName(r.raw_value)) ?? r.raw_value;
 
   // A typeface seen under a shorter name counts for the declared name that contains it.
   const declaredFonts = [...new Set(rows.filter((r) => r.kind === "font" && r.declared).map((r) => r.raw_value))].sort((a, b) => b.length - a.length);
@@ -219,6 +240,10 @@ function decide(cands: Cluster[], nFiles: number): Decision {
     return { status: "conflict", top, rival, why: top.declared && rival.declared ? "both are declared in writing" : "two values each carry a large share of the evidence" };
   if (share >= THIN_EVIDENCE_SHARE && nFiles < 3)
     return { status: "question", top, rival, why: `fewer than 3 independent sources, so ${nFiles === 1 ? "one file" : nFiles + " sources"} cannot settle it` };
+  // The two values never meet in one source: the sources disagree with each other. One long document
+  // (a contract in Arial) must not outvote the rest without anyone being asked.
+  if (share >= THIN_EVIDENCE_SHARE && ![...rival.files].some((f) => top.files.has(f)))
+    return { status: "question", top, rival, why: "no source uses both, so your sources disagree with each other" };
   return { status: "derived", top };
 }
 

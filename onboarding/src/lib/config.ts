@@ -21,6 +21,11 @@ export const config = {
   tavily: {
     apiKey: process.env.TAVILY_API_KEY ?? "",
   },
+  /**
+   * After the web research the guide reads the company's own front page and brand pages as sources.
+   * Set READ_COMPANY_WEB=0 to switch that off (then only files and pages the user names are read).
+   */
+  readCompanyWeb: process.env.READ_COMPANY_WEB !== "0",
   dataDir: process.env.ONBOARDING_DATA_DIR ?? path.join(process.cwd(), ".data"),
   /** Optional: keep the team's master_brand.json up to date at this path (relative to onboarding/). */
   masterBrandPath: process.env.MASTER_BRAND_PATH ?? "",
