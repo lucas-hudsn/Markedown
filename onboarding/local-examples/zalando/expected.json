@@ -1,0 +1,25 @@
+{
+  "note": "Known answers for this set, taken from README.md in this folder. npm run score checks a run against them.",
+  "equals": {
+    "visuals.colors.primary": "#FF4C00",
+    "visuals.typography.body_font": "Zalando Sans"
+  },
+  "not_equals": {
+    "identity.tagline": "Zalando and DFB kick off a five-year partnership"
+  },
+  "filled_any": [
+    [
+      "identity.tone_of_voice",
+      "onboarding.voice_candidates"
+    ]
+  ],
+  "some_source_contains": {
+    "onboarding.rule_candidates": "writing-style-manual"
+  },
+  "why": {
+    "visuals.colors.primary": "The portal's primary-colour page shows #FF4C00.",
+    "identity.tagline": "That line is a news headline on the corporate front page, not a tagline.",
+    "voice": "The set reads brand-writing-our-voice and writing-style-manual: a run that finds nothing about the voice has missed them.",
+    "rule_candidates": "The writing style manual is a page of writing rules; it was labelled a website and never read."
+  }
+}

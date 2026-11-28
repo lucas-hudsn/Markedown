@@ -1,13 +1,14 @@
 // One local JSON store on the laptop, nothing hosted (BUILD_PLAN D3).
 //   .data/sessions/<id>.json          the session
 //   .data/uploads/<id>/<file>         the uploaded file, its page images and its measurement
+//   .data/uploads/<id>/model-calls.jsonl   every call to a local model: prompt, answer, error (one JSON per line)
 
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "./config";
 import type { Measurement } from "./measure";
-import type { Session } from "./types";
+import type { ModelCall, Session } from "./types";
 
 const ID = /^[a-z0-9]{8,32}$/;
 const FILE = /^[A-Za-z0-9._-]{1,120}$/;
@@ -60,8 +61,31 @@ export async function loadSession(id: string): Promise<Session | null> {
   }
 }
 
+/**
+ * Every model call of a session, kept in full. The session itself only carries the last 60 (it travels to the
+ * browser with every answer); without this log nobody can say afterwards what a model answered or why a step
+ * came back empty.
+ */
+async function logModelCalls(session: Session): Promise<void> {
+  const fresh = session.model_calls.filter((c) => !c.logged);
+  if (!fresh.length) return;
+  await fs.mkdir(uploadDir(session.id), { recursive: true });
+  await fs.appendFile(path.join(uploadDir(session.id), "model-calls.jsonl"), fresh.map((c) => JSON.stringify(c)).join("\n") + "\n");
+  for (const c of fresh) c.logged = true;
+}
+
+export async function loadModelCalls(sessionId: string): Promise<ModelCall[]> {
+  try {
+    const text = await fs.readFile(path.join(uploadDir(sessionId), "model-calls.jsonl"), "utf8");
+    return text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as ModelCall);
+  } catch {
+    return [];
+  }
+}
+
 export async function saveSession(session: Session): Promise<void> {
   session.updated_at = new Date().toISOString();
+  await logModelCalls(session).catch((err) => console.error("[store] could not log model calls:", err instanceof Error ? err.message : err));
   if (session.model_calls.length > 60) session.model_calls = session.model_calls.slice(-60);
   const file = sessionPath(session.id);
   await fs.mkdir(path.dirname(file), { recursive: true });

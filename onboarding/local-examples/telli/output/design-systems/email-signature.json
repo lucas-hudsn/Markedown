@@ -1,10 +1,10 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T15:42:11.273Z",
+  "generated_at": "2026-11-28T19:21:52.430Z",
   "brand": {
     "id": "telli",
     "name": "telli",
-    "rule_set_version": 2
+    "rule_set_version": 1
   },
   "document": {
     "id": "email-signature",
@@ -35,21 +35,21 @@
   },
   "colors": {
     "text": {
-      "value": "#252525",
+      "value": "#FFFFFF",
       "token": "color.text",
-      "name": "Brand black",
-      "status": "confirmed"
+      "name": "White",
+      "status": "open_question"
     },
     "background": {
-      "value": "#FCFAF5",
+      "value": "#101010",
       "token": "color.background",
-      "name": "Offwhite",
-      "status": "declared"
+      "name": null,
+      "status": "measured"
     },
     "surface": {
-      "value": "#FFFFFF",
+      "value": "#252525",
       "token": "color.surface",
-      "name": "White",
+      "name": "Brand black",
       "status": "declared"
     },
     "primary": {
@@ -77,10 +77,10 @@
       "status": "computed: best contrast on color.primary (6.6:1)"
     },
     "on-accent": {
-      "value": "#252525",
-      "token": "color.text",
-      "name": "Brand black",
-      "status": "computed: best contrast on color.accent (4.5:1)"
+      "value": "#101010",
+      "token": "color.background",
+      "name": null,
+      "status": "computed: best contrast on color.accent (5.6:1)"
     }
   },
   "palette": [
@@ -146,18 +146,18 @@
     },
     {
       "token": "color.text",
-      "name": "Brand black",
-      "value": "#252525"
+      "name": "White",
+      "value": "#FFFFFF"
     },
     {
       "token": "color.background",
-      "name": "Offwhite",
-      "value": "#FCFAF5"
+      "name": null,
+      "value": "#101010"
     },
     {
       "token": "color.surface",
-      "name": "White",
-      "value": "#FFFFFF"
+      "name": "Brand black",
+      "value": "#252525"
     },
     {
       "token": "color.tan",
@@ -239,13 +239,13 @@
         "text": {
           "role": "text",
           "token": "color.text",
-          "value": "#252525"
+          "value": "#FFFFFF"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.69,
+          "ratio": 19.03,
           "needs": 4.5,
           "passes": true
         }
@@ -269,13 +269,13 @@
         "text": {
           "role": "text",
           "token": "color.text",
-          "value": "#252525"
+          "value": "#FFFFFF"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.69,
+          "ratio": 19.03,
           "needs": 3,
           "passes": true
         }
@@ -299,13 +299,13 @@
         "text": {
           "role": "text",
           "token": "color.text",
-          "value": "#252525"
+          "value": "#FFFFFF"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.69,
+          "ratio": 19.03,
           "needs": 4.5,
           "passes": true
         }
@@ -369,19 +369,18 @@
         "text": {
           "role": "text",
           "token": "color.text",
-          "value": "#252525"
+          "value": "#FFFFFF"
         },
         "rule": {
           "role": "surface",
-          "token": null,
-          "value": "#DAD8D4",
-          "computed": "16 % of the text colour on the background, because the brand has no separate surface colour"
+          "token": "color.surface",
+          "value": "#252525"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.69,
+          "ratio": 19.03,
           "needs": 4.5,
           "passes": true
         }
@@ -407,13 +406,13 @@
         "text": {
           "role": "text",
           "token": "color.text",
-          "value": "#252525"
+          "value": "#FFFFFF"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 14.69,
+          "ratio": 19.03,
           "needs": 4.5,
           "passes": true
         }
@@ -422,20 +421,6 @@
   ],
   "rules": {
     "brand": [
-      {
-        "id": "color-text-value",
-        "statement": "Use #252525 for the text colour (Brand black); avoid #000000.",
-        "check_kind": "exact",
-        "check_spec": {
-          "type": "color_equals",
-          "token": "color.text",
-          "expected": "#252525",
-          "banned": [
-            "#000000"
-          ],
-          "tolerance_de00": 2
-        }
-      },
       {
         "id": "font-body-value",
         "statement": "Set body text in ABC Diatype; avoid Arial.",
@@ -451,9 +436,7 @@
       }
     ],
     "avoid": {
-      "colors": [
-        "#000000"
-      ],
+      "colors": [],
       "fonts": [
         "Arial"
       ]
@@ -467,7 +450,7 @@
   "status": {
     "ready": true,
     "values": {
-      "confirmed": 2,
+      "confirmed": 1,
       "declared": 2,
       "measured": 0,
       "flexible": 1,
@@ -484,11 +467,11 @@
     "--brand-primary": "#004FE1",
     "--brand-secondary": "#2C72F5",
     "--brand-accent": "#FF480B",
-    "--brand-background": "#FCFAF5",
-    "--brand-surface": "#FFFFFF",
-    "--brand-text-primary": "#252525",
+    "--brand-background": "#101010",
+    "--brand-surface": "#252525",
+    "--brand-text-primary": "#FFFFFF",
     "--brand-on-primary": "#FFFFFF",
-    "--brand-on-accent": "#252525",
+    "--brand-on-accent": "#101010",
     "--brand-font-heading": "'ABC Diatype', system-ui, sans-serif",
     "--brand-font-title": "'Tiempos Text', system-ui, sans-serif",
     "--brand-font-body": "'ABC Diatype', system-ui, sans-serif",

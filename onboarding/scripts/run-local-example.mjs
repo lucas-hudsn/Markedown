@@ -45,7 +45,13 @@ const out = path.join(root, "local-examples", ex.name, "output");
 await fs.mkdir(out, { recursive: true });
 await fs.writeFile(path.join(out, "master_brand.json"), await (await fetch(`${base}/api/master-brand?sessionId=${sessionId}`)).text());
 await fs.writeFile(path.join(out, "brand-file.json"), await (await fetch(`${base}/api/profile?sessionId=${sessionId}`)).text());
-console.log(`\nwrote ${path.relative(root, out)}/master_brand.json and brand-file.json`);
+// Every model call of the run with its answer: what makes a run checkable afterwards (npm run score reads it).
+const calls = await (await fetch(`${base}/api/model-calls?sessionId=${sessionId}`)).json();
+// What a model answered is kept; what it was shown is not: prompts quote the documents (the first lines of an
+// invoice), and this folder goes into a public repository. The prompts stay on this machine, in .data/.
+for (const c of calls.list) delete c.prompt;
+await fs.writeFile(path.join(out, "model-calls.json"), JSON.stringify(calls, null, 2) + "\n");
+console.log(`\nwrote ${path.relative(root, out)}/master_brand.json, brand-file.json and model-calls.json (${calls.calls} model calls, ${calls.failed} failed)`);
 
 // One design system per planned document: index.json plus a file each.
 {

@@ -1094,7 +1094,8 @@ const TOKEN_V2: Record<string, string> = {
 /** The session's rules with the check spelled out, plus one computed rule per text-on-fill pair that holds. */
 function buildRules(session: Session, c: Colors): Node[] {
   const everywhere = { doc_types: ["*"], medium: ["*"] };
-  const own = session.rules.map((r, i) => {
+  // a voice fact the owner confirmed is part of the voice, not a rule of its own
+  const own = session.rules.filter((r) => !r.check_spec.voice).map((r, i) => {
     const { type: was, ...spec } = r.check_spec as { type?: unknown; token?: unknown } & Record<string, unknown>;
     const v1Type = typeof was === "string" ? was : "";
     // a sentence copied from a guide has no exact check yet: a person, then a judge, reads it
