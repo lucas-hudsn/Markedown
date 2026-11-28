@@ -1,9 +1,9 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T16:31:24.670Z",
+  "generated_at": "2026-11-28T17:53:10.192Z",
   "brand_id": "zalando",
   "brand_name": "Zalando",
-  "rule_set_version": 3,
+  "rule_set_version": 4,
   "count": 9,
   "documents": [
     {
@@ -15,7 +15,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "invoice",
@@ -26,7 +26,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "business-letter",
@@ -37,7 +37,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "presentation",
@@ -47,8 +47,8 @@
       "medium": "screen",
       "format": "16:9",
       "has_example": true,
-      "drift_in_examples": 7,
-      "ready": false
+      "drift_in_examples": 8,
+      "ready": true
     },
     {
       "id": "email-signature",
@@ -70,7 +70,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "order-confirmation",
@@ -81,7 +81,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "social-post",
