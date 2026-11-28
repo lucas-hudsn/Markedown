@@ -1,10 +1,10 @@
 {
   "schema": "markedown.design-system/v0.1",
-  "generated_at": "2026-11-28T16:31:24.670Z",
+  "generated_at": "2026-11-28T17:53:10.191Z",
   "brand": {
     "id": "zalando",
     "name": "Zalando",
-    "rule_set_version": 3
+    "rule_set_version": 4
   },
   "document": {
     "id": "order-confirmation",
@@ -38,7 +38,7 @@
       "value": "#000000",
       "token": "color.text",
       "name": null,
-      "status": "confirmed"
+      "status": "open_question"
     },
     "background": {
       "value": "#FFFFFF",
@@ -53,41 +53,51 @@
       "status": "measured"
     },
     "primary": {
-      "value": "#FF6900",
+      "value": "#FF4C00",
       "token": "color.primary",
       "name": null,
       "status": "confirmed"
     },
     "secondary": {
-      "value": "#FF6900",
-      "token": "color.primary",
+      "value": "#5B1B00",
+      "token": "color.secondary",
       "name": null,
-      "status": "fallback: no secondary found, using color.primary"
+      "status": "confirmed"
     },
     "accent": {
-      "value": "#FF6900",
-      "token": "color.primary",
+      "value": "#008848",
+      "token": "color.accent",
       "name": null,
-      "status": "fallback: no accent found, using color.primary"
+      "status": "confirmed"
     },
     "on-primary": {
       "value": "#000000",
       "token": "color.text",
       "name": null,
-      "status": "computed: best contrast on color.primary (7.3:1)"
+      "status": "computed: best contrast on color.primary (6.3:1)"
     },
     "on-accent": {
       "value": "#000000",
       "token": "color.text",
       "name": null,
-      "status": "computed: best contrast on color.primary (7.3:1)"
+      "status": "computed: best contrast on color.accent (4.6:1)"
     }
   },
   "palette": [
     {
       "token": "color.primary",
       "name": null,
-      "value": "#FF6900"
+      "value": "#FF4C00"
+    },
+    {
+      "token": "color.accent",
+      "name": null,
+      "value": "#008848"
+    },
+    {
+      "token": "color.secondary",
+      "name": null,
+      "value": "#5B1B00"
     },
     {
       "token": "color.text",
@@ -272,15 +282,15 @@
         "text": {
           "role": "primary",
           "token": "color.primary",
-          "value": "#FF6900"
+          "value": "#FF4C00"
         }
       },
       "contrast": [
         {
           "pair": "text on background",
-          "ratio": 2.89,
+          "ratio": 3.34,
           "needs": 3,
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -342,7 +352,7 @@
         "header_fill": {
           "role": "primary",
           "token": "color.primary",
-          "value": "#FF6900"
+          "value": "#FF4C00"
         },
         "header_text": {
           "role": "on-primary",
@@ -364,7 +374,7 @@
         },
         {
           "pair": "header text on header fill",
-          "ratio": 7.27,
+          "ratio": 6.29,
           "needs": 4.5,
           "passes": true
         }
@@ -395,7 +405,7 @@
         "rule": {
           "role": "primary",
           "token": "color.primary",
-          "value": "#FF6900"
+          "value": "#FF4C00"
         }
       },
       "contrast": [
@@ -429,14 +439,14 @@
         },
         "fill": {
           "role": "accent",
-          "token": "color.primary",
-          "value": "#FF6900"
+          "token": "color.accent",
+          "value": "#008848"
         }
       },
       "contrast": [
         {
           "pair": "text on accent",
-          "ratio": 7.27,
+          "ratio": 4.62,
           "needs": 4.5,
           "passes": true
         }
@@ -530,28 +540,42 @@
       },
       {
         "id": "color-primary-value",
-        "statement": "Use #FF6900 for the primary colour; avoid #E78860.",
+        "statement": "Use #FF4C00 for the primary colour; avoid #FF6900.",
         "check_kind": "exact",
         "check_spec": {
           "type": "color_equals",
           "token": "color.primary",
-          "expected": "#FF6900",
+          "expected": "#FF4C00",
           "banned": [
-            "#E78860"
+            "#FF6900"
           ],
           "tolerance_de00": 2
         }
       },
       {
-        "id": "color-text-value",
-        "statement": "Use #000000 for the text colour; avoid #1A1A1A.",
+        "id": "color-accent-value",
+        "statement": "Use #008848 for the accent colour; avoid #6AA84F.",
         "check_kind": "exact",
         "check_spec": {
           "type": "color_equals",
-          "token": "color.text",
-          "expected": "#000000",
+          "token": "color.accent",
+          "expected": "#008848",
           "banned": [
-            "#1A1A1A"
+            "#6AA84F"
+          ],
+          "tolerance_de00": 2
+        }
+      },
+      {
+        "id": "color-secondary-value",
+        "statement": "Use #5B1B00 for the secondary colour; avoid #460408.",
+        "check_kind": "exact",
+        "check_spec": {
+          "type": "color_equals",
+          "token": "color.secondary",
+          "expected": "#5B1B00",
+          "banned": [
+            "#460408"
           ],
           "tolerance_de00": 2
         }
@@ -559,8 +583,9 @@
     ],
     "avoid": {
       "colors": [
-        "#E78860",
-        "#1A1A1A"
+        "#FF6900",
+        "#6AA84F",
+        "#460408"
       ],
       "fonts": [
         "ZalandoSans-RegularExtended"
@@ -574,27 +599,25 @@
   },
   "examples": [],
   "status": {
-    "ready": false,
+    "ready": true,
     "values": {
       "confirmed": 3,
       "declared": 0,
       "measured": 2,
       "flexible": 0,
       "computed": 2,
-      "assumed": 1
+      "assumed": 0
     },
     "open_questions": [],
     "drift_in_examples": 0,
     "notes": [
-      "fallback: no accent found, using color.primary",
-      "Subject line: text on background is 2.89:1, needs 3:1",
       "No example of this document was uploaded: the format is a convention, the values are the brand's."
     ]
   },
   "css_variables": {
-    "--brand-primary": "#FF6900",
-    "--brand-secondary": "#FF6900",
-    "--brand-accent": "#FF6900",
+    "--brand-primary": "#FF4C00",
+    "--brand-secondary": "#5B1B00",
+    "--brand-accent": "#008848",
     "--brand-background": "#FFFFFF",
     "--brand-surface": "#F1F1F1",
     "--brand-text-primary": "#000000",
