@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { config } from "@/lib/config";
+import { config, resolveDefaultProvider } from "@/lib/config";
 import { getModelProvider, setModelProvider, sparkChat, toGeminiSchema } from "@/lib/spark";
 import type { ModelCall } from "@/lib/types";
 
@@ -142,4 +142,71 @@ test("Gemini falls back to next model alias on 404 and never leaks API key in er
       return true;
     },
   );
+});
+
+test("resolveDefaultProvider and getModelProvider default to gemini when GEMINI_API_KEY is set", async () => {
+  await setModelProvider(null, { persist: false });
+
+  assert.equal(resolveDefaultProvider({ GEMINI_API_KEY: "abc123" }), "gemini");
+  assert.equal(resolveDefaultProvider({ GEMINI_API_KEY: "" }), "spark");
+  assert.equal(resolveDefaultProvider({}), "spark");
+  assert.equal(resolveDefaultProvider({ MODEL_PROVIDER: "spark", GEMINI_API_KEY: "abc123" }), "spark");
+  assert.equal(resolveDefaultProvider({ MODEL_PROVIDER: "gemini", GEMINI_API_KEY: "" }), "gemini");
+
+  delete process.env.MODEL_PROVIDER;
+  process.env.GEMINI_API_KEY = "live-test-key";
+  assert.equal(getModelProvider(), "gemini");
+
+  process.env.MODEL_PROVIDER = "spark";
+  assert.equal(getModelProvider(), "spark");
+
+  delete process.env.MODEL_PROVIDER;
+  process.env.GEMINI_API_KEY = "";
+  assert.equal(getModelProvider(), "spark");
+});
+
+test("toGeminiSchema converts integer/number enum arrays to minimum/maximum while preserving string enums and descriptions", () => {
+  const out = toGeminiSchema({
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      logo: { type: "integer", enum: [0, 1, 2, 3], description: "Image index 0..3" },
+      kind: { type: "string", enum: ["tagline", "news", "offer"] },
+      score: { type: "number", enum: [0.5, 1.0, 1.5] },
+    },
+    required: ["logo", "kind"],
+  });
+  const props = out.properties as Record<string, Record<string, unknown>>;
+  assert.deepEqual(props.logo, { type: "integer", minimum: 0, maximum: 3, description: "Image index 0..3" });
+  assert.equal("enum" in props.logo, false);
+  assert.deepEqual(props.kind, { type: "string", enum: ["tagline", "news", "offer"] });
+  assert.deepEqual(props.score, { type: "number", minimum: 0.5, maximum: 1.5 });
+});
+
+test("runGeminiCall supports maxTokens up to 4096 without capping at 1024", async () => {
+  process.env.GEMINI_API_KEY = "test-key-4096";
+  delete process.env.MODEL_PROVIDER;
+  await setModelProvider(null, { persist: false });
+
+  let capturedMaxTokens = 0;
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}")) as { generationConfig?: { maxOutputTokens?: number } };
+    capturedMaxTokens = body.generationConfig?.maxOutputTokens ?? 0;
+    return new Response(
+      JSON.stringify({
+        candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"ok":true}' }] } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+
+  const res = await sparkChat<{ ok: boolean }>({
+    purpose: "deep synthesis",
+    model: config.spark.models.reason,
+    user: "Synthesize brand profile",
+    schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+    maxTokens: 4096,
+  });
+  assert.equal(res.json?.ok, true);
+  assert.equal(capturedMaxTokens, 4096);
 });

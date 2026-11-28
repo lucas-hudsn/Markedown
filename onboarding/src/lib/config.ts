@@ -1,9 +1,22 @@
 export type ModelProvider = "spark" | "gemini";
 
+/**
+ * Resolve default model provider from environment:
+ * - Explicit MODEL_PROVIDER=spark -> "spark"
+ * - Explicit MODEL_PROVIDER=gemini -> "gemini"
+ * - Unset MODEL_PROVIDER: auto-select "gemini" whenever GEMINI_API_KEY is non-empty, else "spark".
+ */
+export function resolveDefaultProvider(env: Record<string, string | undefined> = process.env): ModelProvider {
+  const raw = env.MODEL_PROVIDER?.trim().toLowerCase();
+  if (raw === "spark") return "spark";
+  if (raw === "gemini") return "gemini";
+  return (env.GEMINI_API_KEY ?? "").trim() ? "gemini" : "spark";
+}
+
 /** Server-side configuration. Secrets stay here and never reach the browser. */
 export const config = {
-  /** Which LLM backend runs onboarding calls by default: "spark" (local Ollama) or "gemini" (Google Gemini API). */
-  modelProvider: (process.env.MODEL_PROVIDER?.trim().toLowerCase() === "gemini" ? "gemini" : "spark") as ModelProvider,
+  /** Which LLM backend runs onboarding calls by default: "gemini" (Google Gemini API) or "spark" (local Ollama). */
+  modelProvider: resolveDefaultProvider(),
   spark: {
     /** Ollama on the DGX Spark. Set SPARK_OLLAMA_URL in .env.local. */
     baseUrl: (process.env.SPARK_OLLAMA_URL ?? "http://localhost:11434").replace(/\/+$/, ""),
@@ -18,7 +31,7 @@ export const config = {
   gemini: {
     apiKey: (process.env.GEMINI_API_KEY ?? "").trim(),
     models: {
-      reason: process.env.GEMINI_MODEL_REASON?.trim() || "gemini-4-hydrogen",
+      reason: process.env.GEMINI_MODEL_REASON?.trim() || "gemini-4-neon",
       fast: process.env.GEMINI_MODEL_FAST?.trim() || "gemini-4-hydrogen",
       vision: process.env.GEMINI_MODEL_VISION?.trim() || "gemini-4-hydrogen",
     },

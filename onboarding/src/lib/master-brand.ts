@@ -12,6 +12,7 @@
 //   - One extra top-level key, `onboarding`, says how sure each value is and carries what the
 //     contract has no place for (palette, sector, document plan, rejected values). Pass strict to leave it out.
 
+import { compileV2BrandEnrichment } from "./brand-enrichment";
 import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { config } from "./config";
 import type { CssFacts, Measurement } from "./measure";
@@ -29,11 +30,12 @@ export type FieldStatus =
   | "palette_order" // a declared brand colour; its role here is assumed from its place in the palette
   | "flexible" // a human said both candidates are fine
   | "open_question" // the sources disagree and the question is not answered; the value is the current leader
-  | "picked_by_model" // code cropped the candidates and a local vision model said which one is the logo; nobody has confirmed it yet
-  | "guide_text" // words copied from a brand guide's text by code; a local model only pointed at them; nobody has confirmed them yet
+  | "picked_by_model" // code cropped the candidates and a vision model said which one is the logo; nobody has confirmed it yet
+  | "guide_text" // words copied from a brand guide's text by code; a model only pointed at them; nobody has confirmed them yet
   | "brand_scan" // read by Firecrawl's brand scan of the company's website and by nothing else; nobody has confirmed it yet
   | "css_variable" // the website's stylesheet names it (--radius, --font-mono, --muted-foreground) and the page uses it; a hint, not a brand statement
   | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
+  | "ai_synthesized" // synthesized from grounded company evidence by Gemini; awaiting owner confirmation
   | "not_found"; // onboarding has no evidence for it
 
 type Loaded = { file: SourceFile; m: Measurement };
@@ -303,17 +305,57 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   }
 
   const website = c?.website ? (/^https?:\/\//i.test(c.website) ? c.website : `https://${c.website}`) : null;
+
+  // Apply explicit session.enrichment overlay ONLY when present; never alter v1 defaults/statuses when absent.
+  const enr = session.enrichment;
+  const enrProv = enr?.provenance ?? {};
+  const enrStatus = (key: string): FieldStatus => (enrProv[key] === "confirmed" ? "confirmed" : "ai_synthesized");
+  const overlayStr = (field: string, current: string | null, next: string | null | undefined, key: string): string | null => {
+    const clean = next?.trim() || null;
+    if (!clean) return current;
+    if (status[field] === "not_found" || enrProv[key] === "confirmed") {
+      status[field] = enrStatus(key);
+      return clean;
+    }
+    return current;
+  };
+  const overlayArr = (field: string, current: string[], next: string[] | undefined, key: string): string[] => {
+    const clean = (next ?? []).map((x) => x.trim()).filter(Boolean);
+    if (!clean.length) return current;
+    if (status[field] === "not_found" || enrProv[key] === "confirmed") {
+      status[field] = enrStatus(key);
+      return clean;
+    }
+    return current;
+  };
+
+  const finalTagline = enr ? overlayStr("identity.tagline", tagline, enr.tagline, "tagline") : tagline;
+  const finalMission = enr ? overlayStr("identity.mission", mission, enr.mission, "mission") : mission;
+  const finalAudience = enr
+    ? overlayStr("identity.target_audience", voice?.target_audience ?? null, enr.target_audience, "target_audience")
+    : (voice?.target_audience ?? null);
+  const finalTone = enr ? overlayArr("identity.tone_of_voice", voice?.tone_of_voice ?? [], enr.tone_of_voice, "tone_of_voice") : (voice?.tone_of_voice ?? []);
+  const finalKeywords = enr ? overlayArr("identity.keywords", voice?.keywords ?? [], enr.keywords, "keywords") : (voice?.keywords ?? []);
+  const finalArchetype = enr?.style_archetype
+    ? ((status["visuals.layout_preferences.style_archetype"] = enrStatus("style_archetype")), enr.style_archetype)
+    : null;
+  const finalDensity = enr?.density
+    ? ((status["visuals.layout_preferences.density"] = enrStatus("density")), enr.density)
+    : null;
+
+  const confirmedPresentationRules = session.rules.filter((r) => r.status === "confirmed" && !isVoiceFact(r)).map((r) => r.statement);
+
   const contract = {
     brand_id: slug(c?.name ?? "unnamed"),
     source_url: website,
     updated_at: session.updated_at,
     identity: {
       name: c?.name ?? null,
-      tagline,
-      mission,
-      target_audience: voice?.target_audience ?? null,
-      tone_of_voice: voice?.tone_of_voice ?? [],
-      keywords: voice?.keywords ?? [],
+      tagline: finalTagline,
+      mission: finalMission,
+      target_audience: finalAudience,
+      tone_of_voice: finalTone,
+      keywords: finalKeywords,
     },
     visuals: {
       colors,
@@ -327,20 +369,96 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       },
       layout_preferences: {
         border_radius: borderRadius,
-        style_archetype: null as string | null,
-        density: null as string | null,
+        style_archetype: finalArchetype as string | null,
+        density: finalDensity as string | null,
       },
     },
     learned_preferences: {
       // Brand-wide rules the owner confirmed in onboarding. They apply to slides as to any other document.
-      presentation_rules: session.rules.filter((r) => r.status === "confirmed" && !isVoiceFact(r)).map((r) => r.statement),
-      visual_edit_rules: [] as string[],
+      presentation_rules: confirmedPresentationRules,
+      visual_edit_rules: enr?.visual_edit_rules ? [...enr.visual_edit_rules] : ([] as string[]),
     },
   };
   if (opts.strict) return contract;
 
+  const paletteOut = session.tokens
+    .filter((t) => t.$type === "color" && t.status !== "accident")
+    .map((t) => ({
+      token: t.path,
+      name: t.name ?? null,
+      value: t.value,
+      status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status,
+      ...(printOf(t.value) ? { print: printOf(t.value) } : {}),
+    }));
+  const printMap: Record<string, Record<string, string>> = {};
+  for (const hex of Object.values(colors)) {
+    if (!hex) continue;
+    const pr = printOf(hex);
+    if (pr) printMap[hex.toUpperCase()] = pr;
+  }
+  const typeScaleOut = declaredScale
+    ? declaredScale.rows.map((r) => ({ role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale.unit}`, line_height: `${r.line}${declaredScale.unit}` }))
+    : null;
+  const spacingHintsOut = scans
+    .filter((s) => s.scan.spacing.baseUnit !== null)
+    .map((s) => ({ source: s.file.name, base_unit: `${s.scan.spacing.baseUnit}px` }));
+
+  const learned4Scope = {
+    presentation_rules: contract.learned_preferences.presentation_rules,
+    visual_edit_rules: contract.learned_preferences.visual_edit_rules,
+    document_rules: enr?.document_rules ? [...enr.document_rules] : ([] as string[]),
+    copywriting_rules: enr?.copywriting_rules ? [...enr.copywriting_rules] : ([] as string[]),
+  };
+
+  const compiledV2 = compileV2BrandEnrichment({
+    session,
+    identity: contract.identity,
+    colors: contract.visuals.colors,
+    typography: contract.visuals.typography,
+    assets: contract.visuals.assets,
+    layout_preferences: contract.visuals.layout_preferences,
+    learned_preferences: learned4Scope,
+    avoid,
+    derived,
+    field_status: status,
+    shape,
+    border: companions.border,
+    palette: paletteOut,
+    typeScale: typeScaleOut,
+    webFonts: webFonts.length ? webFonts : null,
+    spacingHints: spacingHintsOut,
+    darkSet,
+    printMap,
+  });
+
   return {
-    ...contract,
+    brand_id: contract.brand_id,
+    source_url: contract.source_url,
+    updated_at: contract.updated_at,
+    meta: compiledV2.meta,
+    identity: {
+      ...contract.identity,
+      ...compiledV2.identityV2,
+    },
+    visuals: {
+      colors: contract.visuals.colors,
+      color_system: compiledV2.color_system,
+      typography: {
+        ...contract.visuals.typography,
+        ...compiledV2.typographyV2,
+      },
+      assets: {
+        ...contract.visuals.assets,
+        logo_guidelines: compiledV2.logo_guidelines,
+      },
+      layout_preferences: contract.visuals.layout_preferences,
+      spatial_and_surface: compiledV2.spatial_and_surface,
+      grammar: compiledV2.grammar,
+      sonic_motion: compiledV2.sonic_motion,
+      component_tokens: compiledV2.component_tokens,
+      channel_guidelines: compiledV2.channel_guidelines,
+    },
+    learned_preferences: learned4Scope,
     onboarding: {
       note:
         "Extension written by the onboarding app; not part of the master_brand.json contract. " +
@@ -360,12 +478,10 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         .filter((s) => s.scan.voice.tone || s.scan.voice.energy || s.scan.voice.audience)
         .map((s) => ({ source: s.file.name, tone: s.scan.voice.tone, energy: s.scan.voice.energy, audience: s.scan.voice.audience, note: "A scan's guess from the front page, not the brand's own words." })),
       // the spacing unit the scan read from the website; nothing else measures spacing yet
-      spacing_hints: scans.filter((s) => s.scan.spacing.baseUnit !== null).map((s) => ({ source: s.file.name, base_unit: `${s.scan.spacing.baseUnit}px` })),
+      spacing_hints: spacingHintsOut,
       sector: c ? { sector: c.sector, family: c.family, category: c.category, confidence: c.confidence } : null,
       // every colour onboarding knows, with the name the brand gives it
-      palette: session.tokens
-        .filter((t) => t.$type === "color" && t.status !== "accident")
-        .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status, ...(printOf(t.value) ? { print: printOf(t.value) } : {}) })),
+      palette: paletteOut,
       // where each logo comes from and how it was found; null when none was found
       logo: withLogo.length
         ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
@@ -374,7 +490,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       rule_candidates: session.rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
       // where a source contradicts itself
       source_notes: sourceNotes,
-      type_scale: declaredScale ? declaredScale.rows.map((r) => ({ role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale.unit}`, line_height: `${r.line}${declaredScale.unit}` })) : null,
+      type_scale: typeScaleOut,
       // the three contract levels with what the brand's type scale states for each: face, weight, size, line height as a ratio
       typography_roles: declaredScale ? { h1: level("h1"), h2: level("h2"), body: level("body") } : null,
       document_plan: session.plan.filter((p) => p.selected || p.covered_by.length).map((p) => ({ id: p.id, label: p.label, has_example: p.covered_by.length > 0 })),
@@ -396,6 +512,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       parked_questions: session.questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value), priority: q.priority ?? null })),
       sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256 })),
       rule_set_version: session.rule_set_version,
+      completeness: compiledV2.completeness,
     },
   };
 }

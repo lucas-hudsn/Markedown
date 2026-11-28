@@ -151,8 +151,11 @@ export async function setCompany(
     if (scanned) say.push("Firecrawl's brand scan of your site is in as one more source.");
     say.push(own ? planPitch(session) : uploadPitch(found.length > 0 || !!scanned));
   } catch (err) {
+    const provider = getModelProvider();
     say.push(
-      `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, then try again.`,
+      provider === "gemini"
+        ? `I couldn't reach the Gemini API, so I can't classify ${name} yet. Check that GEMINI_API_KEY is configured and valid, or switch to Local (Spark), then try again.`
+        : `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, or switch to Gemini, then try again.`,
     );
     console.error("[engine] setCompany failed:", err);
   }
@@ -766,7 +769,13 @@ async function labelPage(session: Session, png: Uint8Array, page: number, fileNa
       console.error(`[engine] labelPage with ${model} failed:`, err instanceof Error ? err.message : err);
     }
   }
-  return { page, doc_type: "other", doc_type_label: "Not labelled", confidence: 0, note: "No vision model on the Spark answered." };
+  return {
+    page,
+    doc_type: "other",
+    doc_type_label: "Not labelled",
+    confidence: 0,
+    note: getModelProvider() === "gemini" ? "No Gemini vision model answered." : "No vision model answered.",
+  };
 }
 
 /** Runs the measuring code again over the stored measurements. No model is asked, nothing is fetched. */
@@ -1088,7 +1097,7 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
   } catch (err) {
     console.error("[engine] hear failed:", err);
     await persist(session);
-    return finish(session, ["Sorry, I couldn't reach the local model that understands answers. You can use the buttons on the page instead."]);
+    return finish(session, ["Sorry, I couldn't reach the model that understands answers. You can use the buttons on the page instead."]);
   }
 }
 

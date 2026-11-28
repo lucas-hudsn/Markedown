@@ -171,7 +171,7 @@ export function PlanCard(props: {
       <div className="docs">{selected.map(chip)}</div>
       {maybe.length > 0 && (
         <>
-          <p className="sub">Maybe also? The guide asks about these. ✦ = suggested for your company by the model on the Spark.</p>
+          <p className="sub">Maybe also? The guide asks about these. ✦ = suggested for your company by the model.</p>
           <div className="docs">{maybe.map(chip)}</div>
         </>
       )}
@@ -393,7 +393,7 @@ export function UploadCard(props: {
           <button disabled={props.busy || !url.trim()}>Read page</button>
         </form>
         <SourceFinder session={props.session} busy={props.busy} onUrls={props.onUrls} />
-        <p className="hint">Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is.</p>
+        <p className="hint">Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; the vision model only labels what each one is.</p>
       </div>
       {files.map((f) => (
         <div className="file" key={f.id}>
@@ -615,7 +615,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
   return (
     <Card n={5} title="Rules your guide states" state={open.length ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to confirm` : `${rules.length} confirmed`}</span>}>
       <p className="reason">
-        Copied word for word from your brand guide. A local model only marked which sentences are rules, and which words describe your voice; you decide which ones count.
+        Copied word for word from your brand guide. The model only marked which sentences are rules, and which words describe your voice; you decide which ones count.
       </p>
       {rules.map((r) => {
         const voice = r.check_spec.voice as { kind: "tone" | "audience"; words?: string[] } | undefined;

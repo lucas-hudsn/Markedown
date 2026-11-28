@@ -2,7 +2,7 @@
 // Every call is recorded so the page can show which model ran, where, how long, and what it said.
 
 import { chDeleteFile, chReadFile, chSaveFile } from "./clickhouse";
-import { config, type ModelProvider } from "./config";
+import { config, resolveDefaultProvider, type ModelProvider } from "./config";
 import type { ModelCall } from "./types";
 
 type ChatOptions = {
@@ -38,10 +38,7 @@ let providerLoaded = false;
 let providerOverride: ModelProvider | null = null;
 
 function envProvider(): ModelProvider {
-  const raw = process.env.MODEL_PROVIDER?.trim().toLowerCase();
-  if (raw === "gemini") return "gemini";
-  if (raw === "spark") return "spark";
-  return config.modelProvider;
+  return resolveDefaultProvider(process.env);
 }
 
 export function getModelProvider(): ModelProvider {
@@ -82,7 +79,7 @@ export async function setModelProvider(provider: ModelProvider | null, opts: { p
 }
 
 export function geminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY ?? config.gemini.apiKey ?? "").trim();
+  return (process.env.GEMINI_API_KEY ?? "").trim();
 }
 
 export function geminiModels(): { reason: string; fast: string; vision: string } {
@@ -118,6 +115,7 @@ const GEMINI_SCHEMA_KEYS = new Set([
 /** Convert standard JSON Schema (e.g. with additionalProperties: false) to Gemini's OpenAPI responseSchema subset. */
 export function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  let numericEnumBounds: { min: number; max: number } | null = null;
   for (const [k, v] of Object.entries(schema)) {
     if (v === undefined) continue;
     if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
@@ -130,9 +128,25 @@ export function toGeminiSchema(schema: Record<string, unknown>): Record<string, 
       out.properties = props;
     } else if (k === "items" && v && typeof v === "object" && !Array.isArray(v)) {
       out.items = toGeminiSchema(v as Record<string, unknown>);
+    } else if (k === "enum" && Array.isArray(v)) {
+      // Gemini's OpenAPI responseSchema rejects non-string enum arrays (e.g. integer enums).
+      const isNumericType = schema.type === "integer" || schema.type === "number";
+      const allNumbers = v.length > 0 && v.every((item) => typeof item === "number" && Number.isFinite(item));
+      if (isNumericType || allNumbers) {
+        const nums = v.filter((item): item is number => typeof item === "number" && Number.isFinite(item));
+        if (nums.length > 0) {
+          numericEnumBounds = { min: Math.min(...nums), max: Math.max(...nums) };
+        }
+      } else {
+        out.enum = v.map((item) => String(item));
+      }
     } else if (GEMINI_SCHEMA_KEYS.has(k)) {
       out[k] = v;
     }
+  }
+  if (numericEnumBounds) {
+    out.minimum = out.minimum !== undefined ? Math.max(Number(out.minimum), numericEnumBounds.min) : numericEnumBounds.min;
+    out.maximum = out.maximum !== undefined ? Math.min(Number(out.maximum), numericEnumBounds.max) : numericEnumBounds.max;
   }
   return out;
 }
@@ -174,7 +188,7 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   }
   parts.push({ text: opts.user });
 
-  const maxOutputTokens = Math.max(opts.maxTokens ?? 400, 1024);
+  const maxOutputTokens = Math.min(8192, Math.max(opts.maxTokens ?? 400, 1024));
   const baseGenConfig: Record<string, unknown> = {
     temperature: 0,
     maxOutputTokens,
@@ -189,7 +203,7 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   for (const model of candidates) {
     call.model = model;
     const url = `https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const wantsNoThink = /flash|hydrogen|2\.5/i.test(model);
+    const wantsNoThink = /flash|hydrogen|fast|2\.5/i.test(model);
 
     for (const disableThinking of wantsNoThink ? [true, false] : [false]) {
       const generationConfig = disableThinking

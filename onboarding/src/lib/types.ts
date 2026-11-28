@@ -216,6 +216,170 @@ export type Exemplar = {
 
 export type Turn = { who: "guide" | "user"; text: string; at: string; via?: "voice" | "text" | "click" };
 
+export type BrandStyleArchetype = "swiss-editorial-specimen" | "editorial-warm" | "minimal-technical" | "bold-modern";
+export type BrandDensity = "airy" | "balanced" | "compact";
+export type BrandEnrichmentProvenance = "ai_synthesized" | "confirmed" | "measured" | "derived";
+
+export type BrandPersona = {
+  persona_id: string;
+  role_title: string;
+  company_profile: string;
+  pain_points: string[];
+  evaluation_metrics: string[];
+  objections: string[];
+};
+
+export type BrandMessagingPillar = {
+  pillar_id: string;
+  title: string;
+  value_claim: string;
+  proof_points: string[];
+  example_metric?: string;
+};
+
+export type BrandCompetitorPositioning = {
+  competitor_or_status_quo: string;
+  their_weakness: string;
+  our_advantage: string;
+  comparison_dimension: string;
+  avoid_visual_cues: string[];
+};
+
+export type BrandVoiceRewrite = {
+  context: string;
+  off_brand: string;
+  on_brand: string;
+  rationale: string;
+};
+
+export type BrandVoiceProfile = {
+  formality: number;
+  technicality: number;
+  boldness: number;
+  warmth: number;
+  preferred_vocabulary: string[];
+  banned_phrases: string[];
+  grammar_and_mechanics: string[];
+  sample_rewrites: BrandVoiceRewrite[];
+};
+
+export type BrandLocaleProfile = {
+  locale_code: string;
+  region_archetype: string;
+  document_layout_standard: string;
+  measurement_system: string;
+  currency_symbol: string;
+  salutation_register: string;
+  persuasion_style: string;
+  cultural_dont_phrases: string[];
+};
+
+export type BrandFlagshipOffering = {
+  offering_id: string;
+  name: string;
+  drawing_or_sku?: string;
+  materials?: string[];
+  key_specs: string[];
+  qa_standard?: string;
+  typical_lead_time?: string;
+  reference_unit_price?: string;
+};
+
+export type BrandCompanyProfile = {
+  legal_name: string;
+  founded_year?: number | null;
+  headquarters: string;
+  employee_band?: string;
+  brand_archetype?: string;
+  brand_values: string[];
+  certifications: string[];
+  flagship_offerings: BrandFlagshipOffering[];
+  boilerplate_short?: string;
+  boilerplate_long?: string;
+};
+
+export type BrandLegalMetadata = {
+  street_address?: string;
+  postal_code?: string;
+  city?: string;
+  country?: string;
+  commercial_register?: string;
+  managing_directors?: string[];
+  vat_id?: string;
+  phone?: string;
+  email_sales?: string;
+  website_url?: string;
+  terms_url?: string;
+  copyright_template?: string;
+  social_links?: Record<string, string>;
+};
+
+export type BrandVisualGrammarNotes = {
+  photography_lighting?: string;
+  photography_do?: string[];
+  photography_dont?: string[];
+  iconography_stroke?: string;
+  diagram_archetype?: string;
+};
+
+export type BrandSonicMotionNotes = {
+  voice_persona?: string;
+  speaking_wpm?: number;
+  easing_curve_css?: string;
+  banned_motion_tropes?: string[];
+};
+
+export type BrandEnrichment = {
+  style_archetype?: BrandStyleArchetype;
+  density?: BrandDensity;
+  tagline?: string | null;
+  mission?: string | null;
+  target_audience?: string | null;
+  tone_of_voice?: string[];
+  keywords?: string[];
+  personas?: BrandPersona[];
+  messaging_pillars?: BrandMessagingPillar[];
+  competitor_positioning?: BrandCompetitorPositioning[];
+  voice_profile?: BrandVoiceProfile;
+  locale_profile?: BrandLocaleProfile;
+  company_profile?: BrandCompanyProfile;
+  legal?: BrandLegalMetadata;
+  visual_grammar_notes?: BrandVisualGrammarNotes;
+  sonic_motion_notes?: BrandSonicMotionNotes;
+  document_rules?: string[];
+  copywriting_rules?: string[];
+  visual_edit_rules?: string[];
+  provenance?: Record<string, BrandEnrichmentProvenance>;
+  synthesized_at?: string;
+};
+
+export type CompletenessPillarId =
+  | "core_identity"
+  | "target_market_icp"
+  | "visual_accessibility"
+  | "typography_hierarchy"
+  | "voice_messaging_proofs"
+  | "guardrails_constraints";
+
+export type CompletenessPillar = {
+  pillar_id: CompletenessPillarId;
+  label: string;
+  score: number;
+  weight: number;
+  status: "strong" | "needs_refinement" | "critical_gap";
+  missing_signals: string[];
+  recommended_questions: string[];
+};
+
+export type BrandCompletenessReport = {
+  overall_score: number;
+  market_ready: boolean;
+  arrival_scenario: "A_ugly_or_thin_web" | "B_unstructured_pdfs" | "C_zero_assets" | "D_complete_brand";
+  pillars: CompletenessPillar[];
+  blocking_gaps: string[];
+  auto_enriched_fields: string[];
+};
+
 export type Session = {
   id: string;
   created_at: string;
@@ -234,6 +398,7 @@ export type Session = {
   // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
   // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
   voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
+  enrichment?: BrandEnrichment;
   transcript: Turn[];
   model_calls: ModelCall[];
 };

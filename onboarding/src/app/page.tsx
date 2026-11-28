@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
 
-const STEPS: { id: Step; label: string }[] = [
+type VisualStep = Step | "enrich";
+const STEPS: { id: VisualStep; label: string }[] = [
   { id: "company", label: "Company" },
   { id: "upload", label: "Files" },
   { id: "plan", label: "Documents" },
   { id: "decide", label: "Decisions" },
+  { id: "enrich", label: "Identity & Depth" },
   { id: "done", label: "Brand file" },
 ];
 const VOICE_KEY = "markedown.onboarding.voice";
@@ -248,7 +251,16 @@ export default function Page() {
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
   };
 
-  const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
+  const enrichmentConfirmed = Boolean(
+    session?.enrichment?.provenance &&
+      Object.values(session.enrichment.provenance).some((p) => p === "confirmed"),
+  );
+  const visualStep: VisualStep | null = session
+    ? session.step === "done" && !enrichmentConfirmed
+      ? "enrich"
+      : session.step
+    : null;
+  const stepIndex = visualStep ? STEPS.findIndex((s) => s.id === visualStep) : -1;
 
   return (
     <div className="shell">
@@ -317,6 +329,16 @@ export default function Page() {
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.plan_confirmed && (
+              <IdentityDepthCard
+                session={session}
+                busy={!!busy}
+                onUpdate={(nextSession, sayLines) => {
+                  setSession(nextSession);
+                  if (sayLines?.length) void engine.speak(sayLines);
+                }}
+              />
+            )}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
@@ -354,20 +376,20 @@ function ProviderToggle({
       <button
         type="button"
         role="radio"
-        aria-checked={provider === "spark"}
-        disabled={disabled}
-        onClick={() => onChange("spark")}
-      >
-        Local (Spark)
-      </button>
-      <button
-        type="button"
-        role="radio"
         aria-checked={provider === "gemini"}
         disabled={disabled}
         onClick={() => onChange("gemini")}
       >
         Gemini
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={provider === "spark"}
+        disabled={disabled}
+        onClick={() => onChange("spark")}
+      >
+        Local (Spark)
       </button>
     </div>
   );
@@ -399,14 +421,14 @@ function StatusChips({
       : health.spark.error;
   const modelLabel = isGemini
     ? geminiOk
-      ? `Models · Gemini`
+      ? `Models · Gemini API`
       : health.gemini.configured
         ? "Gemini unreachable"
-        : "Gemini · no API key"
+        : "Gemini · add API key"
     : health.spark.reachable
       ? missing.length
         ? `Spark · ${missing.length} model missing`
-        : "Models · on the Spark"
+        : "Models · Local Spark"
       : "Spark unreachable";
 
   return (
@@ -488,20 +510,20 @@ function Welcome(props: {
               {isGemini ? (
                 h.gemini.configured && h.gemini.reachable ? (
                   <span>
-                    Google Gemini API ({Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}).
+                    Google Gemini API (default) — {Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}.
                   </span>
                 ) : (
                   <span>
-                    {h.gemini.error || "Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or .env) and restart.
+                    {h.gemini.error || "Google Gemini API is the effortless default."} Add GEMINI_API_KEY to onboarding/.env.local (or root .env) and restart, or switch to Local (Spark).
                   </span>
                 )
               ) : h.spark.reachable ? (
                 <span>
-                  Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
+                  Optional Local Spark — Ollama {h.spark.version} ({h.spark.url}):{" "}
                   {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
                 </span>
               ) : (
-                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local, or switch to Gemini.</span>
+                <span>Local Spark does not answer at {h.spark.url}. Switch to Gemini API (recommended) or check SPARK_OLLAMA_URL.</span>
               )}
             </div>
           </li>

@@ -172,7 +172,7 @@ export function Inspector({ session, health }: { session: Session; health: Healt
   const calls = [...session.model_calls].reverse();
   const total = calls.reduce((s, c) => s + c.ms, 0);
   const hostSummary =
-    health?.provider === "gemini" ? "via Gemini" : `on the Spark${health ? ` (${health.spark.url})` : ""}`;
+    health?.provider === "gemini" ? "via Gemini API" : `via Local Spark${health ? ` (${health.spark.url})` : ""}`;
   return (
     <section className="inspector">
       <header>
