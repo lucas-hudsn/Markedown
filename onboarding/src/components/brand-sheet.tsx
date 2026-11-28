@@ -81,7 +81,7 @@ export function BrandSheet({ session }: { session: Session }) {
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/master-brand?sessionId=${session.id}`)
+    fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: MasterBrand) => alive && (setBrand(d), setFailed(false)))
       .catch(() => alive && setFailed(true));

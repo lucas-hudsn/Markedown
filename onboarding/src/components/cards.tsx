@@ -666,14 +666,18 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
-    const res = await fetch(`${EXPORTS[which].route}?sessionId=${session.id}`);
+    const sid = encodeURIComponent(session.id);
+    const res =
+      which === "master"
+        ? await fetch(`/api/master-brand?sessionId=${sid}`)
+        : await fetch(`/api/profile?sessionId=${sid}`);
     setJson(await res.text());
     setOpen(which);
   };
   const syncToEngine = async () => {
     setSyncState("Syncing to Agentic Engine & Qontext…");
     try {
-      const masterRes = await fetch(`/api/master-brand?sessionId=${session.id}`);
+      const masterRes = await fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`);
       const payload = await masterRes.json();
       const syncRes = await fetch("http://localhost:8000/api/brand/sync", {
         method: "POST",

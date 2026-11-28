@@ -144,18 +144,19 @@ function Facts({ doc }: { doc: DsDoc }) {
 export function DesignGallery({ session, path }: { session: Session; path?: string | null }) {
   const [data, setData] = useState<{ index: DsIndex; documents: Record<string, DsDoc> } | null>(null);
   const [json, setJson] = useState<string | null>(null);
-  const base = `/api/design-systems?sessionId=${session.id}`;
+  const sid = encodeURIComponent(session.id);
+  const base = `/api/design-systems?sessionId=${sid}`;
 
   useEffect(() => {
     let alive = true;
-    fetch(`${base}&all=1`)
+    fetch(`/api/design-systems?sessionId=${encodeURIComponent(session.id)}&all=1`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => alive && d && setData(d))
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [base, session.updated_at]);
+  }, [session.id, session.updated_at]);
 
   if (!data) return <p className="hint">Drawing your documents …</p>;
   const logoFile = session.files.find((f) => f.logo);

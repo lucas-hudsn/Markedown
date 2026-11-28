@@ -43,7 +43,7 @@ export default function Page() {
       if (localStorage.getItem(VOICE_KEY) === "off") setVoiceOn(false);
     } catch {}
     if (id)
-      fetch(`/api/session?id=${id}`)
+      fetch(`/api/session?id=${encodeURIComponent(id)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d: EngineResult | null) => d && setSession(d.session))
         .catch(() => {});
