@@ -40,7 +40,7 @@ export type Company = {
     sources: ResearchSource[];
     error?: string;
     website?: string; // the company's own site: the one the user typed, or the search result on a domain named like the company
-    brand_pages?: ResearchSource[]; // pages on that site about the brand itself (brand kit, press kit, style guide)
+    brand_pages?: ResearchSource[]; // the company's pages about the brand itself: its design system first (often on a domain of its own), then brand kit, press kit, style guide
   };
 };
 

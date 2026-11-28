@@ -220,7 +220,8 @@ function uploadPitch(webRead = false): string {
 
 /**
  * The company's own front page and brand pages, measured with the headless browser.
- * Only pages on the company's own site are read here, never a search result about the company.
+ * Only the company's own pages are read here (its site, and its design system where that has a domain of its own),
+ * never a search result about the company.
  * A page that fails or takes too long is left out: the guide still works from the files.
  */
 async function readOwnPages(session: Session, research: NonNullable<Session["company"]>["research"]): Promise<Measured[]> {
@@ -228,7 +229,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
   const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
   const have = new Set(session.files.filter((f) => f.url).map((f) => norm(f.url!)));
   const urls = [research.website, ...(research.brand_pages ?? []).map((p) => p.url)].filter((u): u is string => !!u);
-  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 3);
+  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 4);
   if (!fresh.length) return [];
   const all = Promise.allSettled(fresh.map((u) => measurePage(u)));
   const late = new Promise<PromiseSettledResult<Measured>[]>((resolve) => setTimeout(() => resolve([]), 45_000));
