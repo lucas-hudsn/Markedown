@@ -41,4 +41,10 @@ export const config = {
   /** Optional: an example set for a real brand in local-examples/<name>/example.json. */
   exampleSet: process.env.EXAMPLE_SET ?? "",
   projectDir: process.cwd(),
+  clickhouse: {
+    url: (process.env.CLICKHOUSE_URL ?? "http://localhost:8123").trim(),
+    username: (process.env.CLICKHOUSE_USER ?? "markedown").trim(),
+    password: process.env.CLICKHOUSE_PASSWORD ?? "markedown",
+    database: (process.env.CLICKHOUSE_DATABASE ?? "markedown").trim() || "markedown",
+  },
 };

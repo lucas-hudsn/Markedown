@@ -19,6 +19,9 @@ function esc(s: string): string {
 }
 
 function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?: string[]; html?: string } {
+  if (artifact.slides && artifact.slides.length > 0) return { slides: artifact.slides };
+  if (artifact.html && artifact.html.trim()) return { html: artifact.html };
+
   const c = brand.visuals.colors;
   const primary = c.primary || "#0F172A";
   const secondary = c.secondary || "#3B82F6";
@@ -33,6 +36,12 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
   const mission = esc(brand.identity.mission || brand.onboarding.summary || "");
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const baseTag = origin ? `<base href="${origin}/" />` : "";
+
+  if (artifact.imageUrl && isImageRef(artifact.imageUrl)) {
+    return {
+      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${surface};padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.12);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
+    };
+  }
 
   const lightLogo = isImageRef(brand.visuals.assets.logo_light) ? brand.visuals.assets.logo_light : null;
   const darkLogo = isImageRef(brand.visuals.assets.logo_dark) ? brand.visuals.assets.logo_dark : null;

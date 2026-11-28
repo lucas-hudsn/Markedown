@@ -8,9 +8,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
 import { brandScanSource } from "./brandImport/source";
+import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
-import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
-import { writeMasterBrandFile } from "./master-brand";
+import { assignArchetypes, buildDesignSystems, writeDesignSystemFiles } from "./design-system";
+import { buildMasterBrand, writeMasterBrandFile } from "./master-brand";
+import { buildProfile } from "./profile";
 import { CUES_FOR_UNLABELLED, guideReadingReason, isHomePage, type GuideReading } from "./guide-reading";
 import { proposeGuideRules, ruleCues, segment, toCandidateRule, type GuideSentence, type QuotedVoice } from "./guide-rules";
 import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
@@ -41,12 +43,32 @@ function finish(session: Session, say: string[]): EngineResult {
   return { session, say: lines };
 }
 
-/** Save the session and, if MASTER_BRAND_PATH is set, the team's master_brand.json. */
+/** Save the session and sync brand outputs to ClickHouse (plus optional disk files). */
 async function persist(session: Session) {
   if (session.plan.length) await assignArchetypes(session); // every planned document gets a format
   await saveSession(session);
   await writeMasterBrandFile(session).catch((err) => console.error("[engine] could not write master_brand.json:", err));
   await writeDesignSystemFiles(session).catch((err) => console.error("[engine] could not write the design system files:", err));
+  if (session.company) {
+    try {
+      const [masterBrand, designSystems] = await Promise.all([
+        buildMasterBrand(session),
+        session.plan.length ? buildDesignSystems(session) : Promise.resolve(null),
+      ]);
+      const profile = buildProfile(session);
+      await chSyncBrandOutputs({
+        session,
+        masterBrand: masterBrand as unknown as Record<string, unknown>,
+        profile: profile as unknown as Record<string, unknown>,
+        designSystems: designSystems as unknown as {
+          index: Record<string, unknown>;
+          documents: Record<string, Record<string, unknown>>;
+        } | null,
+      });
+    } catch (err) {
+      console.error("[engine] could not sync brand to ClickHouse:", err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 function heard(session: Session, text: string, via: Via) {

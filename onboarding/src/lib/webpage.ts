@@ -97,6 +97,7 @@ export async function openPage<T>(input: string, fn: (page: PageSession) => Prom
       "--mute-audio",
       "--hide-scrollbars",
       "--disable-extensions",
+      ...(process.env.CHROME_NO_SANDBOX === "1" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
       `--window-size=${VIEW.width},${VIEW.height}`,
       "about:blank",
     ],

@@ -1,6 +1,7 @@
 // Shared Copilot message and client-action types (safe to import from client components).
 
 import { fileHealth } from "./brand";
+import type { Artifact } from "./demo";
 import type { MasterBrand } from "./types";
 
 export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory";
@@ -16,7 +17,8 @@ export type ClientAction =
   | { type: "brand_published"; brand: MasterBrand; count: number; summary?: string }
   | { type: "open_editor"; path: string; label?: string; preset?: string | string[] }
   | { type: "navigate"; page: PageName }
-  | { type: "image_generated"; image: ChatImageAttachment; prompt: string };
+  | { type: "image_generated"; image: ChatImageAttachment; prompt: string }
+  | { type: "artifact_saved"; artifact: Artifact };
 
 export interface ToolCallSummary {
   name: string;

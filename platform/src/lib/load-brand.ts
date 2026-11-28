@@ -1,20 +1,19 @@
-// Server-only: reads and writes master_brand.json and sibling JSON artifacts on disk.
-// For now the files come from the onboarding example output; set MASTER_BRAND_PATH to point elsewhere.
+// Server-only: reads and writes brands, design systems, and onboarding evidence via ClickHouse
+// (auto-seeded from onboarding/local-examples on first boot, with graceful local fallback if ClickHouse is offline).
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ColorRole, MasterBrand, OnboardingExtension } from "./types";
+import { dbGetBrand, dbGetBrandFile, dbGetDesignSystem, dbListBrands, dbSaveBrand } from "./db";
+import type { Tone } from "./demo";
+import { normalizeBrand, seedExamplesDir } from "./seed";
+import type { MasterBrand, OnboardingExtension } from "./types";
 
-// Without MASTER_BRAND_PATH, use the first onboarding example that has an output file.
-// No brand is named here: the brand (and its name) comes only from the file that is found.
-const EXAMPLES_DIR = "../onboarding/local-examples";
-
-/** Every brand file the platform can show: MASTER_BRAND_PATH if set, else each onboarding example output. */
-export async function masterBrandPaths(): Promise<string[]> {
-  // The files live outside this app (onboarding writes them), so keep the bundler from tracing the paths.
+async function diskBrandPaths(): Promise<string[]> {
   const cwd = process.cwd();
-  if (process.env.MASTER_BRAND_PATH) return [path.resolve(/*turbopackIgnore: true*/ cwd, process.env.MASTER_BRAND_PATH)];
-  const dir = path.resolve(/*turbopackIgnore: true*/ cwd, EXAMPLES_DIR);
+  if (process.env.MASTER_BRAND_PATH) {
+    return [path.resolve(/*turbopackIgnore: true*/ cwd, process.env.MASTER_BRAND_PATH)];
+  }
+  const dir = seedExamplesDir();
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   const out: string[] = [];
   for (const e of entries.filter((x) => x.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -24,18 +23,31 @@ export async function masterBrandPaths(): Promise<string[]> {
   return out;
 }
 
-async function loadFile(file: string): Promise<MasterBrand> {
-  const raw = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Omit<MasterBrand, "onboarding"> & {
-    onboarding?: Partial<OnboardingExtension>;
-  };
-  return { ...raw, onboarding: withDefaults(raw) };
+async function loadDiskFile(file: string): Promise<MasterBrand> {
+  const raw = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Omit<
+    MasterBrand,
+    "onboarding"
+  > & { onboarding?: Partial<OnboardingExtension> };
+  return normalizeBrand(raw);
 }
 
-/** Resolve a brand_id to its on-disk master_brand.json path and parsed brand. */
-export async function findBrandRecord(brandId?: string | null): Promise<{ file: string; dir: string; brand: MasterBrand } | null> {
-  for (const file of await masterBrandPaths()) {
+/** Resolve a brand_id from ClickHouse (falling back to local JSON if ClickHouse is offline). */
+export async function findBrandRecord(
+  brandId?: string | null,
+): Promise<{ file: string; dir: string; brand: MasterBrand } | null> {
+  try {
+    const brand = await dbGetBrand(brandId);
+    if (brand) {
+      const fallbackDir = path.join(/*turbopackIgnore: true*/ seedExamplesDir(), brand.brand_id, "output");
+      return { file: `clickhouse://brands/${brand.brand_id}`, dir: fallbackDir, brand };
+    }
+  } catch (err) {
+    console.error("[load-brand] ClickHouse read failed, trying local fallback:", err instanceof Error ? err.message : err);
+  }
+
+  for (const file of await diskBrandPaths()) {
     try {
-      const brand = await loadFile(file);
+      const brand = await loadDiskFile(file);
       if (!brandId || brand.brand_id === brandId) {
         return { file, dir: path.dirname(file), brand };
       }
@@ -46,19 +58,30 @@ export async function findBrandRecord(brandId?: string | null): Promise<{ file: 
   return null;
 }
 
-/** Write an updated MasterBrand back to its master_brand.json file on disk. */
-export async function saveBrand(brand: MasterBrand): Promise<{ file: string; brand: MasterBrand }> {
-  const record = await findBrandRecord(brand.brand_id);
-  if (!record) throw new Error(`Brand "${brand.brand_id}" not found on disk.`);
-  await fs.writeFile(/*turbopackIgnore: true*/ record.file, JSON.stringify(brand, null, 2) + "\n", "utf8");
-  return { file: record.file, brand };
+/** Persist an updated MasterBrand to ClickHouse (and mirror to MASTER_BRAND_PATH if explicitly set). */
+export async function saveBrand(
+  brand: MasterBrand,
+  opts?: { actor?: string; summary?: string; tone?: Tone; patch?: unknown },
+): Promise<{ file: string; brand: MasterBrand }> {
+  await dbSaveBrand(brand, opts);
+
+  if (process.env.MASTER_BRAND_PATH) {
+    const diskTarget = path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.MASTER_BRAND_PATH);
+    await fs.writeFile(/*turbopackIgnore: true*/ diskTarget, JSON.stringify(brand, null, 2) + "\n", "utf8").catch(() => {});
+  }
+
+  return { file: `clickhouse://brands/${brand.brand_id}`, brand };
 }
 
-/** Read sibling brand-file.json (raw onboarding evidence, tokens, rules, exemplars) if present. */
+/** Read full onboarding evidence JSON (`brand-file.json`) from ClickHouse. */
 export async function loadBrandEvidenceFile(brandId: string): Promise<Record<string, unknown> | null> {
-  const record = await findBrandRecord(brandId);
-  if (!record) return null;
-  const file = path.join(/*turbopackIgnore: true*/ record.dir, "brand-file.json");
+  try {
+    const fromDb = await dbGetBrandFile(brandId);
+    if (fromDb) return fromDb;
+  } catch {
+    // Fall back to local disk below
+  }
+  const file = path.join(/*turbopackIgnore: true*/ seedExamplesDir(), brandId, "output", "brand-file.json");
   try {
     return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Record<string, unknown>;
   } catch {
@@ -66,13 +89,20 @@ export async function loadBrandEvidenceFile(brandId: string): Promise<Record<str
   }
 }
 
-/** Read design-systems/index.json or a specific design-systems/<docId>.json for a brand. */
-export async function loadDesignSystemFile(brandId: string, docId?: string): Promise<Record<string, unknown> | null> {
-  const record = await findBrandRecord(brandId);
-  if (!record) return null;
+/** Read design-systems index (`_index`) or a specific document spec from ClickHouse. */
+export async function loadDesignSystemFile(
+  brandId: string,
+  docId?: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const fromDb = await dbGetDesignSystem(brandId, docId);
+    if (fromDb) return fromDb;
+  } catch {
+    // Fall back to local disk below
+  }
   const safeName = docId ? docId.replace(/[^a-z0-9_-]/gi, "") : "index";
   if (!safeName) return null;
-  const file = path.join(/*turbopackIgnore: true*/ record.dir, "design-systems", `${safeName}.json`);
+  const file = path.join(/*turbopackIgnore: true*/ seedExamplesDir(), brandId, "output", "design-systems", `${safeName}.json`);
   try {
     return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ file, "utf8")) as Record<string, unknown>;
   } catch {
@@ -80,42 +110,23 @@ export async function loadDesignSystemFile(brandId: string, docId?: string): Pro
   }
 }
 
-/** All readable brand files. A file that fails to parse is skipped and reported in `errors`. */
+/** All readable brands from ClickHouse (with local disk fallback if ClickHouse is not running). */
 export async function loadBrands(): Promise<{ brands: MasterBrand[]; errors: string[] }> {
-  const brands: MasterBrand[] = [];
-  const errors: string[] = [];
-  for (const file of await masterBrandPaths()) {
-    try {
-      const b = await loadFile(file);
-      if (!brands.some((x) => x.brand_id === b.brand_id)) brands.push(b);
-    } catch (err) {
-      errors.push(`${file}: ${(err as Error).message}`);
+  try {
+    const brands = await dbListBrands();
+    return { brands, errors: [] };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const brands: MasterBrand[] = [];
+    const errors: string[] = [`ClickHouse unavailable (${msg}) — showing local example files.`];
+    for (const file of await diskBrandPaths()) {
+      try {
+        const b = await loadDiskFile(file);
+        if (!brands.some((x) => x.brand_id === b.brand_id)) brands.push(b);
+      } catch (fileErr) {
+        errors.push(`${file}: ${(fileErr as Error).message}`);
+      }
     }
+    return { brands, errors };
   }
-  return { brands, errors };
-}
-
-// A file exported in strict mode has no `onboarding` key; derive what the UI needs from the contract fields.
-function withDefaults(b: Omit<MasterBrand, "onboarding"> & { onboarding?: Partial<OnboardingExtension> }): OnboardingExtension {
-  const ob = b.onboarding ?? {};
-  const palette =
-    ob.palette ??
-    (Object.entries(b.visuals.colors) as [ColorRole, string | null][])
-      .filter(([, v]) => v)
-      .map(([k, v]) => ({ token: `color.${k}`, name: k, value: v!, status: "declared" as const }));
-  return {
-    summary: ob.summary ?? null,
-    vision: ob.vision ?? null,
-    sector: ob.sector ?? null,
-    palette,
-    type_scale: ob.type_scale ?? [],
-    document_plan: ob.document_plan ?? [],
-    field_status: ob.field_status ?? {},
-    avoid: {
-      colors: [...new Set(ob.avoid?.colors ?? [])],
-      fonts: [...new Set(ob.avoid?.fonts ?? [])],
-    },
-    sources: ob.sources ?? [],
-    rule_set_version: ob.rule_set_version ?? 1,
-  };
 }

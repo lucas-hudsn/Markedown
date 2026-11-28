@@ -1,7 +1,15 @@
+import { NextResponse } from "next/server";
 import { fileHealth } from "@/lib/brand";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
 import type { ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
-import { ARTIFACTS } from "@/lib/demo";
+import {
+  dbAppendChatMessages,
+  dbClearChatMessages,
+  dbGetChatMessages,
+  dbListArtifacts,
+  dbLogEvent,
+} from "@/lib/db";
+import type { Artifact } from "@/lib/demo";
 import { generateWithTools, type GeminiContent } from "@/lib/llm";
 import { findBrandRecord } from "@/lib/load-brand";
 
@@ -12,6 +20,7 @@ const MAX_TOOL_STEPS = 10;
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
   get_artifact_details: "Inspecting artifact & critic findings…",
+  save_artifact: "Saving artifact to ClickHouse…",
   get_design_system: "Reading document design system…",
   get_brand_evidence: "Checking source evidence…",
   check_color_contrast: "Checking WCAG color contrast…",
@@ -30,7 +39,35 @@ interface ChatRequestBody {
   via?: "text" | "voice";
 }
 
-function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<string, boolean>, isVoice: boolean): string {
+/** GET /api/chat?brandId=telli — returns persisted Copilot chat messages from ClickHouse. */
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const record = await findBrandRecord(searchParams.get("brandId"));
+  if (!record) {
+    return NextResponse.json({ error: "Brand not found" }, { status: 404 });
+  }
+  const messages = await dbGetChatMessages(record.brand.brand_id, "copilot").catch(() => []);
+  return NextResponse.json({ messages });
+}
+
+/** DELETE /api/chat?brandId=telli — clears persisted Copilot chat history in ClickHouse. */
+export async function DELETE(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const record = await findBrandRecord(searchParams.get("brandId"));
+  if (!record) {
+    return NextResponse.json({ error: "Brand not found" }, { status: 404 });
+  }
+  await dbClearChatMessages(record.brand.brand_id, "copilot").catch(() => {});
+  return NextResponse.json({ cleared: true });
+}
+
+function buildSystemInstruction(
+  ctx: ToolContext,
+  artifacts: Artifact[],
+  page: string,
+  scopes: Record<string, boolean>,
+  isVoice: boolean,
+): string {
   const view = ctx.brand;
   const health = fileHealth(view, {});
   const enabledScopes = Object.entries(scopes)
@@ -46,10 +83,11 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
       ? "- The user spoke via voice: reply in 1-2 short, natural spoken sentences (no markdown tables or long lists) so your answer is fast and easy to listen to."
       : "- Be concise, grounded in the actual JSON data, and direct.",
     "- Execute direct instructions immediately using tools without asking for confirmation first, then briefly summarize what you saved or generated.",
-    "- When asked to edit, fill, complete, or fix brand fields (colors, fonts, tagline, mission, vision, target_audience, tone_of_voice, keywords, layout_preferences, rules, avoid list), immediately call `update_brand_field` or `manage_brand_rule` to save them to master_brand.json. Batch multiple field updates in the same turn when filling several fields.",
+    "- When asked to edit, fill, complete, or fix brand fields (colors, fonts, tagline, mission, vision, target_audience, tone_of_voice, keywords, layout_preferences, rules, avoid list), immediately call `update_brand_field` or `manage_brand_rule` to save them to ClickHouse. Batch multiple field updates in the same turn when filling several fields.",
     "- Use canonical tokens for layout preferences when possible: `border_radius` in (`0px`, `6px`, `8px`, `12px`, `16px`), `style_archetype` in (`minimal-technical`, `bold-editorial`, `corporate-modern`, `warm-human`), and `density` in (`compact`, `balanced`, `spacious`).",
     "- When asked to fill or generate missing visual assets (`logo_light`, `logo_dark`, `favicon`, `hero_image`, or marketing `visual`), call `generate_brand_image` directly without asking first. When filling missing `hero_images`, generate 1 hero image (`kind: \"hero_image\"`) unless the user asks for more.",
-    "- Whenever the user asks about a specific artifact (e.g. 'Insurance sales deck', 'SaaS agreement restyle', 'Series B investor pitch', 'Order form template', 'Email signature', 'Hero visuals') or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
+    "- Whenever the user asks about a specific artifact or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
+    "- Whenever you create or update a complete HTML document, presentation, or artifact for the user, also call `save_artifact` so it is persisted in ClickHouse and viewable on the Artifacts page.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
     "- When generating HTML documents (offers, invoices, quotes, decks, email signatures), ALWAYS embed the exact real asset URLs from `visuals.assets.logo_light`, `visuals.assets.logo_dark`, or `visuals.assets.favicon` when non-null (never invent fake placeholder `src` filenames); if an asset is null, omit `<img>` and render a styled typographic wordmark instead.",
     "- When checking color accessibility, always call `check_color_contrast` instead of guessing ratios.",
@@ -58,7 +96,7 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
     JSON.stringify(view),
     "",
     scopes.Artifacts !== false
-      ? `Tracked artifacts (call get_artifact_details for full findings & design system): ${ARTIFACTS.map((a) => `${a.name} (${a.type}, score ${a.score}, ${a.status})`).join(" | ")}`
+      ? `Tracked artifacts (call get_artifact_details for full findings & design system): ${artifacts.map((a) => `${a.name} (${a.type}, score ${a.score}, ${a.status})`).join(" | ") || "none yet"}`
       : "Artifacts scope is toggled off.",
     `File health: ${health.pct}% (${health.found}/${health.total} fields). Missing fields: ${health.missing.map((m) => `${m.label} (${m.target})`).join(", ") || "none"}.`,
   ].join("\n");
@@ -93,6 +131,15 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "No user message found" }), { status: 400 });
   }
 
+  const brandId = record.brand.brand_id;
+  const artifacts = await dbListArtifacts(brandId).catch(() => []);
+  const latestUserText = [...body.messages].reverse().find((m) => m.from === "user")?.text ?? "";
+  const via = body.via === "voice" ? "voice" : "text";
+
+  if (latestUserText.trim()) {
+    await dbAppendChatMessages(brandId, [{ role: "user", text: latestUserText, via }]).catch(() => {});
+  }
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -111,8 +158,8 @@ export async function POST(req: Request) {
       const toolCalls: ToolCallSummary[] = [];
       let usedModel = "";
       let finalText = "";
-
-      const isVoice = body.via === "voice";
+      const started = Date.now();
+      const isVoice = via === "voice";
 
       try {
         emit({ type: "status", text: "Reading brand context…" });
@@ -121,7 +168,7 @@ export async function POST(req: Request) {
           if (step > 0) emit({ type: "status", text: "Synthesizing answer…" });
 
           const result = await generateWithTools({
-            systemInstruction: buildSystemInstruction(ctx, body.page ?? "Overview", body.scopes ?? {}, isVoice),
+            systemInstruction: buildSystemInstruction(ctx, artifacts, body.page ?? "Overview", body.scopes ?? {}, isVoice),
             contents,
             tools: BRAND_TOOL_DECLARATIONS,
             fast: isVoice,
@@ -168,20 +215,52 @@ export async function POST(req: Request) {
           finalText = "Done. I've applied the requested actions.";
         }
 
+        const refs = [...ctx.refs];
+        await dbAppendChatMessages(brandId, [
+          {
+            role: "agent",
+            text: finalText,
+            via,
+            model: usedModel,
+            refs,
+            tools: toolCalls,
+            images: ctx.images,
+            actions: ctx.actions,
+          },
+        ]).catch(() => {});
+
+        await dbLogEvent({
+          brandId,
+          eventType: "model_call",
+          actor: "Copilot",
+          summary: `${usedModel || "gemini"} answered (${toolCalls.length} tool calls)`,
+          durationMs: Date.now() - started,
+          ok: true,
+          payload: { model: usedModel, via, page: body.page, tools: toolCalls.map((t) => t.name) },
+        });
+
         emit({
           type: "done",
           text: finalText,
           model: usedModel,
-          refs: [...ctx.refs],
+          refs,
           tools: toolCalls,
           actions: ctx.actions,
           images: ctx.images,
         });
       } catch (err) {
-        emit({
-          type: "error",
-          error: err instanceof Error ? err.message : "Chat request failed",
+        const msg = err instanceof Error ? err.message : "Chat request failed";
+        await dbLogEvent({
+          brandId,
+          eventType: "model_call",
+          actor: "Copilot",
+          tone: "accent",
+          summary: `chat error: ${msg}`,
+          durationMs: Date.now() - started,
+          ok: false,
+          payload: { model: usedModel, via, error: msg },
         });
+        emit({ type: "error", error: msg });
       } finally {
         controller.close();
       }

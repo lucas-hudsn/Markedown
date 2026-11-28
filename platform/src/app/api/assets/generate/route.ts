@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dbLogEvent, dbUpsertArtifact } from "@/lib/db";
 import { generateBrandAssetImage, type AssetKind } from "@/lib/image-gen";
 import { findBrandRecord } from "@/lib/load-brand";
 
@@ -28,17 +29,64 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Brand "${body.brandId ?? ""}" not found` }, { status: 404 });
   }
 
+  const started = Date.now();
   try {
     const result = await generateBrandAssetImage({
       brand: record.brand,
       prompt,
       kind,
     });
-    return NextResponse.json(result);
+    const durationMs = Date.now() - started;
+
+    const title =
+      kind !== "visual"
+        ? `${record.brand.identity.name} ${kind.replace("_", " ")}`
+        : prompt.length > 48
+          ? `${prompt.slice(0, 48)}…`
+          : prompt;
+
+    const artifact = await dbUpsertArtifact(
+      record.brand.brand_id,
+      {
+        id: `vis-${Date.now().toString(36)}`,
+        name: title,
+        type: `Generated · ${kind.replace("_", " ")}`,
+        category: "Visuals",
+        score: 95,
+        updated: "Just now",
+        status: "Approved",
+        summary: prompt || `Generated ${kind.replace("_", " ")} using ${result.model}.`,
+        criticFindings: [],
+        imageUrl: result.url,
+        prompt: prompt || result.enforcedPrompt,
+        model: result.model,
+      },
+      { actor: "Nano Banana", logActivity: false },
+    ).catch(() => null);
+
+    await dbLogEvent({
+      brandId: record.brand.brand_id,
+      eventType: "model_call",
+      actor: "Nano Banana",
+      summary: `generated ${kind} with ${result.model}`,
+      durationMs,
+      ok: true,
+      payload: { kind, model: result.model, prompt, url: result.url },
+    });
+
+    return NextResponse.json({ ...result, artifact });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Image generation failed" },
-      { status: 502 },
-    );
+    const msg = err instanceof Error ? err.message : "Image generation failed";
+    await dbLogEvent({
+      brandId: record.brand.brand_id,
+      eventType: "model_call",
+      actor: "Nano Banana",
+      tone: "accent",
+      summary: `failed to generate ${kind}: ${msg}`,
+      durationMs: Date.now() - started,
+      ok: false,
+      payload: { kind, prompt, error: msg },
+    });
+    return NextResponse.json({ error: msg }, { status: 502 });
   }
 }

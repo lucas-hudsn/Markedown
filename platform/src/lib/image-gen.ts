@@ -9,6 +9,13 @@ import type { MasterBrand } from "./types";
 
 export type AssetKind = "visual" | "hero_image" | "logo_light" | "logo_dark" | "favicon";
 
+export function generatedAssetsDir(): string {
+  if (process.env.GENERATED_ASSETS_DIR) {
+    return path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.GENERATED_ASSETS_DIR);
+  }
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "generated");
+}
+
 const GEMINI_IMAGE_MODELS = [
   process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-nano-banana-2.1",
   "gemini-3.1-flash-image",
@@ -220,9 +227,9 @@ export async function generateBrandAssetImage(options: {
   const ext = image.mimeType.includes("jpeg") ? "jpg" : image.mimeType.includes("webp") ? "webp" : "png";
   const safeBrand = options.brand.brand_id.replace(/[^a-z0-9_-]/gi, "") || "brand";
   const fileName = `${kind}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}.${ext}`;
-  const outDir = path.join(process.cwd(), "public", "generated", safeBrand);
-  await fs.mkdir(outDir, { recursive: true });
-  await fs.writeFile(path.join(outDir, fileName), image.data);
+  const outDir = path.join(/*turbopackIgnore: true*/ generatedAssetsDir(), safeBrand);
+  await fs.mkdir(/*turbopackIgnore: true*/ outDir, { recursive: true });
+  await fs.writeFile(path.join(/*turbopackIgnore: true*/ outDir, fileName), image.data);
 
   return {
     url: `/generated/${safeBrand}/${fileName}`,

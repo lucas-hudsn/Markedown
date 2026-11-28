@@ -20,6 +20,7 @@
     "try": "node scripts/run-files.mjs"
   },
   "dependencies": {
+    "@clickhouse/client": "^1.25.0",
     "mupdf": "1.28.6",
     "next": "16.4.6",
     "react": "19.3.1",

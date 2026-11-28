@@ -14,7 +14,8 @@ import {
   type Pending,
 } from "./brand";
 import type { ChatImageAttachment, ClientAction, PageName } from "./copilot";
-import { ARTIFACTS } from "./demo";
+import { dbGetArtifact, dbListArtifacts, dbUpsertArtifact } from "./db";
+import type { ArtifactStatus } from "./demo";
 import { generateBrandAssetImage, type AssetKind } from "./image-gen";
 import type { GeminiFunctionDeclaration } from "./llm";
 import { loadBrandEvidenceFile, loadDesignSystemFile, saveBrand } from "./load-brand";
@@ -62,6 +63,27 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
           description: "Optional artifact name or id to inspect in detail. Omit to list all artifacts.",
         },
       },
+    },
+  },
+  {
+    name: "save_artifact",
+    description:
+      "Create or update a brand artifact (presentation deck, HTML document, template, or critic update) and persist it in ClickHouse so it appears on the Artifacts page.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        id: { type: "STRING", description: "Optional slug id (e.g. 'q4-sales-proposal'). Generated from name if omitted." },
+        name: { type: "STRING", description: "Human-readable artifact title." },
+        type: { type: "STRING", description: "Artifact type label, e.g. 'Pitch deck · 8 slides', 'Document · 2 pages', 'Template'." },
+        design_system_id: { type: "STRING", description: "Optional linked design system doc id (e.g. 'pitch-deck', 'invoice')." },
+        summary: { type: "STRING", description: "Short summary of the artifact." },
+        score: { type: "INTEGER", description: "Brand Critic score from 0 to 100." },
+        status: { type: "STRING", enum: ["Approved", "In review", "Draft", "Needs fixes"], description: "Review status." },
+        critic_findings: { type: "ARRAY", items: { type: "STRING" }, description: "List of Brand Critic findings." },
+        html: { type: "STRING", description: "Optional complete self-contained HTML document for live preview." },
+        slides: { type: "ARRAY", items: { type: "STRING" }, description: "Optional array of HTML slide documents for presentation previews." },
+      },
+      required: ["name"],
     },
   },
   {
@@ -244,7 +266,11 @@ async function commitField(ctx: ToolContext, path: string, value: unknown, custo
   }
   const patch: Pending = { [path]: { label, from, to: value } };
   const next = publishPending(ctx.brand, patch);
-  await saveBrand(next);
+  await saveBrand(next, {
+    actor: "Copilot",
+    summary: `updated ${label.toLowerCase()} (v${next.onboarding.rule_set_version}).`,
+    patch,
+  });
   ctx.brand = next;
   ctx.actions.push({ type: "brand_published", brand: next, count: 1, summary: `updated ${label.toLowerCase()}` });
   ctx.refs.add(`v${next.onboarding.rule_set_version}`);
@@ -282,13 +308,14 @@ export async function executeBrandTool(
     }
 
     case "get_artifact_details": {
-      const q = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
+      const q = typeof args.query === "string" ? args.query.trim() : "";
       ctx.refs.add("Artifacts");
+      const list = await dbListArtifacts(ctx.brand.brand_id);
 
       if (!q) {
         return {
-          count: ARTIFACTS.length,
-          artifacts: ARTIFACTS.map((a) => ({
+          count: list.length,
+          artifacts: list.map((a) => ({
             id: a.id,
             name: a.name,
             type: a.type,
@@ -301,14 +328,12 @@ export async function executeBrandTool(
         };
       }
 
-      const match =
-        ARTIFACTS.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q) ??
-        ARTIFACTS.find((a) => a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q));
+      const match = await dbGetArtifact(ctx.brand.brand_id, q);
 
       if (!match) {
         return {
           error: `No artifact matching "${args.query}" found.`,
-          available: ARTIFACTS.map((a) => a.name),
+          available: list.map((a) => a.name),
         };
       }
 
@@ -331,6 +356,35 @@ export async function executeBrandTool(
             }
           : null,
       };
+    }
+
+    case "save_artifact": {
+      const name = String(args.name || "").trim();
+      if (!name) return { error: "name is required." };
+      const rawId = typeof args.id === "string" && args.id.trim() ? args.id.trim() : name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const statusRaw = String(args.status || "Draft");
+      const status: ArtifactStatus =
+        statusRaw === "Approved" || statusRaw === "In review" || statusRaw === "Needs fixes" ? statusRaw : "Draft";
+      const artifact = await dbUpsertArtifact(
+        ctx.brand.brand_id,
+        {
+          id: rawId || `art-${Date.now().toString(36)}`,
+          name,
+          type: typeof args.type === "string" && args.type.trim() ? args.type.trim() : "Document",
+          designSystemId: typeof args.design_system_id === "string" ? args.design_system_id.trim() || undefined : undefined,
+          score: typeof args.score === "number" ? args.score : 92,
+          updated: "Just now",
+          status,
+          summary: typeof args.summary === "string" ? args.summary.trim() : "",
+          criticFindings: Array.isArray(args.critic_findings) ? args.critic_findings.map((x) => String(x)) : [],
+          html: typeof args.html === "string" ? args.html : undefined,
+          slides: Array.isArray(args.slides) ? args.slides.map((x) => String(x)) : undefined,
+        },
+        { actor: "Copilot" },
+      );
+      ctx.refs.add(artifact.name);
+      ctx.actions.push({ type: "artifact_saved", artifact });
+      return { status: "saved", artifact: { id: artifact.id, name: artifact.name, type: artifact.type, score: artifact.score, status: artifact.status } };
     }
 
     case "get_design_system": {
@@ -539,6 +593,25 @@ export async function executeBrandTool(
           kind,
           model: result.model,
         };
+        const visualArtifact = await dbUpsertArtifact(
+          ctx.brand.brand_id,
+          {
+            id: `vis-${Date.now().toString(36)}`,
+            name: labelMap[kind],
+            type: `Generated · ${kind.replace("_", " ")}`,
+            category: "Visuals",
+            score: 95,
+            updated: "Just now",
+            status: "Approved",
+            summary: prompt || `Generated ${kind.replace("_", " ")} using ${result.model}.`,
+            criticFindings: [],
+            imageUrl: result.url,
+            prompt: prompt || result.enforcedPrompt,
+            model: result.model,
+          },
+          { actor: "Nano Banana", logActivity: false },
+        ).catch(() => null);
+        if (visualArtifact) ctx.actions.push({ type: "artifact_saved", artifact: visualArtifact });
         ctx.images.push(image);
         ctx.actions.push({ type: "image_generated", image, prompt: prompt || labelMap[kind] });
         return { status: "generated_and_saved", url: result.url, model: result.model, kind };

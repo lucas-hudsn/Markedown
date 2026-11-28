@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { syncedLabel, type Health } from "@/lib/brand";
-import { ARTIFACTS, type ActivityEntry, type Artifact, type Tone } from "@/lib/demo";
+import type { ActivityEntry, Artifact, Tone } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
@@ -12,22 +12,23 @@ export const TONE: Record<Tone, string> = { sage: "var(--color-accent-2)", accen
 interface Props {
   brand: MasterBrand;
   health: Health;
+  artifacts: Artifact[];
   activity: ActivityEntry[];
   onOpenBrand: () => void;
   onAsk: (q: string) => void;
 }
 
-export function Overview({ brand, health, activity, onOpenBrand, onAsk }: Props) {
+export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAsk }: Props) {
   const [selected, setSelected] = useState<Artifact | null>(null);
   const ob = brand.onboarding;
   const missing = health.missing.length;
   const web = ob.sources.filter((s) => s.kind === "web").length;
-  const avg = Math.round(ARTIFACTS.reduce((s, a) => s + a.score, 0) / ARTIFACTS.length);
-  const approved = ARTIFACTS.filter((a) => a.status === "Approved").length;
+  const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
+  const approved = artifacts.filter((a) => a.status === "Approved").length;
   const kpis = [
     { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: missing ? "var(--color-accent-700)" : "var(--color-accent-2-700)" },
-    { label: "Artifacts", value: String(ARTIFACTS.length), delta: `${approved} approved`, color: "var(--color-neutral-700)" },
-    { label: "Avg. critic score", value: String(avg), delta: "Scored by Brand Critic", color: "var(--color-accent-2-700)" },
+    { label: "Artifacts", value: String(artifacts.length), delta: `${approved} approved`, color: "var(--color-neutral-700)" },
+    { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--color-accent-2-700)" },
     { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--color-neutral-700)" },
   ];
 
@@ -116,7 +117,7 @@ export function Overview({ brand, health, activity, onOpenBrand, onAsk }: Props)
           <div className="panel-title">Recent artifacts</div>
           <span className="end muted" style={{ fontSize: 12 }}>Scored by Brand Critic</span>
         </div>
-        <ArtifactsTable artifacts={ARTIFACTS.slice(0, 5)} onOpen={setSelected} onAsk={onAsk} />
+        <ArtifactsTable artifacts={artifacts.slice(0, 5)} onOpen={setSelected} onAsk={onAsk} />
       </section>
 
       {selected && (

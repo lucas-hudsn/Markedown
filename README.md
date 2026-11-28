@@ -152,7 +152,34 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 ---
 
-## Quickstart (Local Development)
+## Quickstart — 1-Command Local Setup (Docker + ClickHouse)
+
+Everything (brands, design systems, sources, artifacts, chatbot history, onboarding sessions, activity & LLM telemetry) runs locally with free **ClickHouse** and auto-seeds the example brands on first boot:
+
+```bash
+# Optional: copy .env.example to .env and add GEMINI_API_KEY / GRADIUM_API_KEY / TAVILY_API_KEY
+cp .env.example .env
+
+# Build & start ClickHouse, Platform Dashboard, and Onboarding Guide in one command
+docker compose up --build
+```
+
+| Service | URL | Notes |
+| :--- | :--- | :--- |
+| **Platform Dashboard** | `http://localhost:4320` | Brand kit, design systems, artifacts, assets, memory & Copilot |
+| **Onboarding Guide** | `http://localhost:4310` | Voice/file/web brand intake — syncs straight into ClickHouse |
+| **ClickHouse SQL Playground** | `http://localhost:8123/play` | User: `markedown` · Password: `markedown` · DB: `markedown` |
+
+**Local dev with hot reload (only ClickHouse in Docker):**
+```bash
+docker compose up -d clickhouse
+cd platform && npm install && npm run dev      # http://localhost:3200
+cd onboarding && npm install && npm run dev    # http://localhost:3100
+```
+
+---
+
+## Quickstart (Agentic Python Track)
 
 1. **Create virtual environment & install dependencies:**
    ```bash

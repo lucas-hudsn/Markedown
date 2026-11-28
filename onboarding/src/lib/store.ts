@@ -1,13 +1,15 @@
-// One local JSON store on the laptop, nothing hosted (BUILD_PLAN D3).
-//   .data/sessions/<id>.json          the session
-//   .data/uploads/<id>/<file>         the uploaded file, its page images and its measurement
-//   .data/uploads/<id>/model-calls.jsonl   every call to a local model: prompt, answer, error (one JSON per line)
+// Session persistence backed by ClickHouse (with local JSON/JSONL fallback for offline tests & binary uploads).
+//   ClickHouse: onboarding_sessions, chat_messages (onboarding transcript), events (model calls)
+//   Disk:       .data/uploads/<id>/<file>            the uploaded file, its page images and its measurement
+//               .data/uploads/<id>/model-calls.jsonl local fallback log of every model call
 
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { chLoadModelCalls, chLoadSession, chSaveSession } from "./clickhouse";
 import { config } from "./config";
 import type { Measurement } from "./measure";
+import { slug } from "./taxonomy";
 import type { ModelCall, Session } from "./types";
 
 const ID = /^[a-z0-9]{8,32}$/;
@@ -54,6 +56,9 @@ export function createSession(): Session {
 }
 
 export async function loadSession(id: string): Promise<Session | null> {
+  if (!ID.test(id)) return null;
+  const fromDb = await chLoadSession(id);
+  if (fromDb) return fromDb;
   try {
     return JSON.parse(await fs.readFile(sessionPath(id), "utf8")) as Session;
   } catch {
@@ -61,11 +66,7 @@ export async function loadSession(id: string): Promise<Session | null> {
   }
 }
 
-/**
- * Every model call of a session, kept in full. The session itself only carries the last 60 (it travels to the
- * browser with every answer); without this log nobody can say afterwards what a model answered or why a step
- * came back empty.
- */
+/** Keeps every model call of a session on disk as fallback in addition to ClickHouse `events`. */
 async function logModelCalls(session: Session): Promise<void> {
   const fresh = session.model_calls.filter((c) => !c.logged);
   if (!fresh.length) return;
@@ -75,6 +76,8 @@ async function logModelCalls(session: Session): Promise<void> {
 }
 
 export async function loadModelCalls(sessionId: string): Promise<ModelCall[]> {
+  const fromDb = await chLoadModelCalls(sessionId);
+  if (fromDb.length > 0) return fromDb;
   try {
     const text = await fs.readFile(path.join(uploadDir(sessionId), "model-calls.jsonl"), "utf8");
     return text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as ModelCall);
@@ -85,6 +88,12 @@ export async function loadModelCalls(sessionId: string): Promise<ModelCall[]> {
 
 export async function saveSession(session: Session): Promise<void> {
   session.updated_at = new Date().toISOString();
+  const brandId = session.company?.name ? slug(session.company.name) : "";
+
+  await chSaveSession(session, brandId).catch((err) => {
+    console.error("[store] ClickHouse saveSession failed:", err instanceof Error ? err.message : err);
+  });
+
   await logModelCalls(session).catch((err) => console.error("[store] could not log model calls:", err instanceof Error ? err.message : err));
   if (session.model_calls.length > 60) session.model_calls = session.model_calls.slice(-60);
   const file = sessionPath(session.id);

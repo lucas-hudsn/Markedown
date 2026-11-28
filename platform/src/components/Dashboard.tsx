@@ -4,15 +4,18 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
 import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
-import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
+import { seedActivity, type ActivityEntry, type Artifact, type GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import { VoiceEngine, type VoiceState } from "@/lib/voice";
+import { ArtifactViewer } from "./ArtifactViewer";
 import { Copilot } from "./Copilot";
 import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
+import { GlobalSearch } from "./GlobalSearch";
 import { Sidebar } from "./Sidebar";
+import { SourceViewer } from "./SourceViewer";
 
 export type Page = PageName;
 
@@ -35,6 +38,7 @@ export interface DashboardContextValue {
   view: MasterBrand | null;
   pending: Pending;
   health: Health | null;
+  artifacts: Artifact[];
   activity: ActivityEntry[];
   generated: GeneratedVisual[];
   generatingKinds: Record<AssetKind, number>;
@@ -118,6 +122,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       view: null,
       pending: {},
       health: null,
+      artifacts: [],
       activity: [],
       generated: [],
       generatingKinds: { visual: 0, hero_image: 0, logo_light: 0, logo_dark: 0, favicon: 0 },
@@ -197,10 +202,12 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
   const [modelLabel, setModelLabel] = useState("gemini-4-hydrogen");
   const [jsonOpen, setJsonOpen] = useState(false);
+  const [searchArtifact, setSearchArtifact] = useState<Artifact | null>(null);
+  const [searchSourceIdx, setSearchSourceIdx] = useState<number | null>(null);
   const [scopes, setScopes] = useState<Record<string, boolean>>(() => Object.fromEntries(SCOPES.map((s) => [s, true])));
+  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [activity, setActivity] = useState<ActivityEntry[]>(() => seedActivity(brand));
   const [messages, setMessages] = useState<Message[]>(() => [greeting(brand)]);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [paused, setPaused] = useState<Record<number, boolean>>({});
   const [generated, setGenerated] = useState<GeneratedVisual[]>([]);
   const [generatingKinds, setGeneratingKinds] = useState<Record<AssetKind, number>>({
@@ -226,7 +233,17 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const [voiceOn, setVoiceOn] = useState(true);
   const [voiceCfg, setVoiceCfg] = useState({ gradium: false, voiceId: "Bla6SbVMczYnOhfK", language: "en" });
 
-  const chatStorageKey = `markedown:chat:${brand.brand_id}`;
+  const upsertArtifactState = useCallback((art: Artifact) => {
+    setArtifacts((list) => {
+      const idx = list.findIndex((x) => x.id === art.id);
+      if (idx >= 0) {
+        const next = [...list];
+        next[idx] = art;
+        return next;
+      }
+      return [art, ...list];
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -282,28 +299,52 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     voiceRef.current?.setMuted(thinking !== null);
   }, [thinking]);
 
+  // Hydrate persisted artifacts, activity feed, generated visuals, and chat history from ClickHouse.
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(chatStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Message[];
-        if (Array.isArray(parsed) && parsed.length > 0) setMessages(parsed);
-      }
-    } catch {
-      // Ignore storage errors
-    } finally {
-      setHistoryLoaded(true);
-    }
-  }, [chatStorageKey]);
+    let cancelled = false;
+    const id = encodeURIComponent(brand.brand_id);
 
-  useEffect(() => {
-    if (!historyLoaded) return;
-    try {
-      window.localStorage.setItem(chatStorageKey, JSON.stringify(messages.slice(-50)));
-    } catch {
-      // Ignore quota/storage errors
-    }
-  }, [chatStorageKey, historyLoaded, messages]);
+    fetch(`/api/brand?brandId=${id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { artifacts?: Artifact[]; activity?: ActivityEntry[] } | null) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.artifacts)) {
+          setArtifacts(data.artifacts);
+          const persistedVisuals: GeneratedVisual[] = data.artifacts
+            .filter((a) => Boolean(a.imageUrl))
+            .map((a, idx) => ({
+              id: -(idx + 100),
+              title: a.name,
+              prompt: a.prompt || a.summary || a.name,
+              bg: "var(--color-neutral-200)",
+              imageUrl: a.imageUrl,
+              model: a.model,
+              status: "Published",
+            }));
+          if (persistedVisuals.length > 0) setGenerated(persistedVisuals);
+        }
+        if (Array.isArray(data.activity) && data.activity.length > 0) {
+          setActivity(data.activity);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`/api/chat?brandId=${id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { messages?: Message[] } | null) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          setMessages([greeting(brand), ...data.messages]);
+        } else {
+          setMessages([greeting(brand)]);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [brand]);
 
   const emptyPending = useMemo<Pending>(() => ({}), []);
   const view = brand;
@@ -311,11 +352,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
   const clearChat = () => {
     setMessages([greeting(brand)]);
-    try {
-      window.localStorage.removeItem(chatStorageKey);
-    } catch {
-      // Ignore storage errors
-    }
+    void fetch(`/api/chat?brandId=${encodeURIComponent(brand.brand_id)}`, { method: "DELETE" }).catch(() => {});
   };
 
   // Latest values for async Copilot & asset requests.
@@ -355,11 +392,12 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         const res = await fetch("/api/brand", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ brandId: current.brand_id, pending: patch }),
+          body: JSON.stringify({ brandId: current.brand_id, pending: patch, actor, summary: desc }),
         });
         if (res.ok) {
-          const data = (await res.json()) as { brand?: MasterBrand };
+          const data = (await res.json()) as { brand?: MasterBrand; activity?: ActivityEntry[] };
           if (data.brand) onPublished(data.brand);
+          if (Array.isArray(data.activity) && data.activity.length > 0) setActivity(data.activity);
         }
       } catch {
         // Optimistic update stays visible
@@ -413,10 +451,16 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             },
             ...g,
           ]);
+        } else if (a.type === "artifact_saved") {
+          upsertArtifactState(a.artifact);
+          setActivity((act) => [
+            { time: fmtTime(new Date().toISOString()), agent: "Copilot", text: `saved artifact "${a.artifact.name}".`, tone: "sage" },
+            ...act,
+          ]);
         }
       }
     },
-    [navigate, onPublished, openEditor],
+    [navigate, onPublished, openEditor, upsertArtifactState],
   );
 
   const ask = useCallback(
@@ -568,6 +612,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           url?: string;
           model?: string;
           error?: string;
+          artifact?: Artifact | null;
         };
 
         if (!res.ok || !data.url) {
@@ -578,6 +623,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         }
 
         const url = data.url;
+        if (data.artifact) upsertArtifactState(data.artifact);
         setGenerated((g) =>
           g.map((x) => (x.id === id ? { ...x, imageUrl: url, model: data.model, status: "Published" } : x)),
         );
@@ -622,7 +668,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         setGeneratingKinds((prev) => ({ ...prev, [kind]: Math.max(0, prev[kind] - 1) }));
       }
     },
-    [brand.brand_id, brand.identity.name, commitEdits],
+    [brand.brand_id, brand.identity.name, commitEdits, upsertArtifactState],
   );
 
   const ctxValue: DashboardContextValue = {
@@ -634,6 +680,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     view,
     pending: emptyPending,
     health,
+    artifacts,
     activity,
     generated,
     generatingKinds,
@@ -664,7 +711,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           counts={{
             "Brand kit": health.missing.length ? String(health.missing.length) : "",
             "Design systems": view.onboarding.document_plan.length ? String(view.onboarding.document_plan.length) : "",
-            Artifacts: String(ARTIFACTS.length),
+            Artifacts: String(artifacts.length),
             Assets: String(new Set([...view.visuals.assets.hero_images, ...view.visuals.assets.generated_assets]).size),
             Memory: String(view.learned_preferences.presentation_rules.length),
           }}
@@ -675,7 +722,15 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             <div className="crumbs">
               {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
             </div>
-            <input className="input search" placeholder="Search fields, artifacts, rules…" aria-label="Search" />
+            <GlobalSearch
+              brand={view}
+              artifacts={artifacts}
+              onNavigate={navigate}
+              onOpenEditor={openEditor}
+              onOpenArtifact={setSearchArtifact}
+              onOpenSource={setSearchSourceIdx}
+              onAsk={(q) => void ask(q, "text")}
+            />
             {panel === "rail" && (
               <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
                 Copilot
@@ -731,6 +786,24 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         )}
 
         {jsonOpen && <JsonDialog brand={view} onClose={() => setJsonOpen(false)} />}
+        {searchArtifact && (
+          <ArtifactViewer
+            artifact={searchArtifact}
+            brand={view}
+            onClose={() => setSearchArtifact(null)}
+            onFixWithCopilot={(q) => void ask(q, "text")}
+          />
+        )}
+        {searchSourceIdx !== null && view.onboarding.sources[searchSourceIdx] && (
+          <SourceViewer
+            brand={view}
+            sources={view.onboarding.sources}
+            index={searchSourceIdx}
+            onIndexChange={setSearchSourceIdx}
+            onClose={() => setSearchSourceIdx(null)}
+            onAsk={(q) => void ask(q, "text")}
+          />
+        )}
       </div>
     </DashboardContext.Provider>
   );

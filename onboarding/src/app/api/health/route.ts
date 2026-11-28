@@ -1,4 +1,5 @@
 import { brandImportEnabled, firecrawlApiKey, firecrawlMock } from "@/lib/brandImport/config";
+import { chPing } from "@/lib/clickhouse";
 import { config } from "@/lib/config";
 import { listExampleSets, loadExampleSet } from "@/lib/engine";
 import { json } from "@/lib/http";
@@ -8,7 +9,7 @@ import type { Health } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const spark = await sparkHealth();
+  const [spark, chReachable] = await Promise.all([sparkHealth(), chPing()]);
   const models: Health["spark"]["models"] = {};
   for (const [role, name] of Object.entries(config.spark.models)) models[role] = { name, present: spark.models.includes(name) };
   const set = await loadExampleSet();
@@ -28,6 +29,7 @@ export async function GET() {
         }
       : { name: "specimen", company: null, web: 0, pdf: 1 },
     examples: await listExampleSets(),
+    clickhouse: { url: config.clickhouse.url, reachable: chReachable, database: config.clickhouse.database },
   };
   return json(health);
 }

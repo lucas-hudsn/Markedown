@@ -251,6 +251,7 @@ export type Health = {
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
   examples: ExampleInfo[]; // every set in local-examples/, for the one-click buttons
+  clickhouse?: { url: string; reachable: boolean; database: string };
 };
 
 /** An example set as the page sees it: what its manifest lists and which of its files are on this laptop. */
