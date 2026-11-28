@@ -147,22 +147,24 @@ const PAGE_ATTEMPTS = 3;
  * Measures one public web page. A server under load sometimes answers with a short error page instead
  * of the real one (brand.zalando.com: a blank page that says "no endpoints", seen 28 Nov). Such a page
  * has almost no text, no pictures and is one screen tall, so it is asked for again, up to three times.
- * A page that really is that small is measured as it is after the last try.
+ * If it still comes back like that, it is refused: an error page must not be counted as a source.
  */
 export async function measureUrl(input: string): Promise<MeasuredPage> {
   for (let attempt = 1; ; attempt++) {
     const last = attempt >= PAGE_ATTEMPTS;
     try {
       const { thin, ...page } = await measureUrlOnce(input);
-      if (!thin || last) return page;
+      if (!thin) return page;
+      if (last) throw new Error(ALMOST_EMPTY);
     } catch (err) {
       if (last || !(err instanceof Error) || err.message !== NO_TEXT) throw err;
     }
-    await sleep(1500 * attempt);
+    await sleep(2000 * attempt);
   }
 }
 
 const NO_TEXT = "The page has no readable text.";
+const ALMOST_EMPTY = "The page came back almost empty three times. The site may be busy: try again in a minute.";
 
 async function measureUrlOnce(input: string): Promise<MeasuredPage & { thin: boolean }> {
   return openPage(input, async (page) => {
