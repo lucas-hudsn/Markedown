@@ -71,7 +71,7 @@ export type Measurement = {
   unit?: "pt" | "px"; // sizes are print points in a PDF, CSS pixels on a web page
   source?: "pdf" | "web" | "office"; // office: a PowerPoint or Word file, read from its XML (office.ts)
   headline?: string; // the largest line of text near the top (web pages)
-  pixels?: PixelColor[]; // colours of picture-only pages
+  pixels?: PixelColor[]; // colours of picture-only pages; on a web page, the flat colours in its large pictures
   picture_pages?: number; // how many of the measured pages are pictures without text
   page_size?: [number, number]; // width and height of the first page, in the source's unit
   fingerprint?: number[][]; // a coarse brightness grid of the first pages: the same document saved twice has the same one
@@ -411,6 +411,24 @@ function pixelColors(pix: Pixmap, page: number): PixelColor[] {
     if (share > 0) out.push({ page, color: hexOf(text), share: round4(share), role: "text" });
   }
   return out;
+}
+
+/**
+ * The flat colours of one picture (PNG or JPEG bytes): a swatch, a colour block, a specification sheet.
+ * A brand guide on the web often shows its colours this way and never writes the values as text.
+ * Photos and gradients give nothing, as on a picture page of a PDF. The colour of text is left out.
+ */
+export function flatColorsOfPicture(data: Uint8Array): { color: string; share: number }[] {
+  const image = new mupdf.Image(data);
+  const pix = image.toPixmap();
+  try {
+    return pixelColors(pix, 1)
+      .filter((c) => c.role !== "text")
+      .map(({ color, share }) => ({ color, share }));
+  } finally {
+    pix.destroy();
+    image.destroy();
+  }
 }
 
 /** An 8 × 8 grid of average brightness (0..255): enough to see that two files show the same page. */

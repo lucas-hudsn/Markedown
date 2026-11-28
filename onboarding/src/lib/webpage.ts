@@ -9,9 +9,9 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { deltaE00 } from "./color";
+import { deltaE00, isNeutral } from "./color";
 import { webLogoCandidates, type LogoCandidate } from "./logo";
-import { findDeclared, roleHints, type CssFacts, type Declared, type Line, type Measurement } from "./measure";
+import { findDeclared, flatColorsOfPicture, roleHints, type CssFacts, type Declared, type Line, type Measurement, type PixelColor } from "./measure";
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH ?? "",
@@ -138,12 +138,40 @@ export async function openPage<T>(input: string, fn: (page: PageSession) => Prom
   }
 }
 
-export async function measureUrl(input: string): Promise<{ measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null }> {
+type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null };
+
+const THIN_PAGE_MAX_CHARS = 200; // a real page says more than this; a gateway error ("no endpoints") says less
+const PAGE_ATTEMPTS = 3;
+
+/**
+ * Measures one public web page. A server under load sometimes answers with a short error page instead
+ * of the real one (brand.zalando.com: a blank page that says "no endpoints", seen 28 Nov). Such a page
+ * has almost no text, no pictures and is one screen tall, so it is asked for again, up to three times.
+ * If it still comes back like that, it is refused: an error page must not be counted as a source.
+ */
+export async function measureUrl(input: string): Promise<MeasuredPage> {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt >= PAGE_ATTEMPTS;
+    try {
+      const { thin, ...page } = await measureUrlOnce(input);
+      if (!thin) return page;
+      if (last) throw new Error(ALMOST_EMPTY);
+    } catch (err) {
+      if (last || !(err instanceof Error) || err.message !== NO_TEXT) throw err;
+    }
+    await sleep(2000 * attempt);
+  }
+}
+
+const NO_TEXT = "The page has no readable text.";
+const ALMOST_EMPTY = "The page came back almost empty three times. The site may be busy: try again in a minute.";
+
+async function measureUrlOnce(input: string): Promise<MeasuredPage & { thin: boolean }> {
   return openPage(input, async (page) => {
     const c = await page.evaluate<Collected>(COLLECT_SCRIPT).catch(() => {
       throw new Error("The page could not be measured.");
     });
-    if (!c?.runs?.length) throw new Error("The page has no readable text.");
+    if (!c?.runs?.length) throw new Error(NO_TEXT);
 
     const shot = await page.send("Page.captureScreenshot", {
       format: "png",
@@ -152,8 +180,66 @@ export async function measureUrl(input: string): Promise<{ measurement: Measurem
     });
     // logo candidates from the same page load; a failure here must not cost the measurement
     const { logos, favicon } = await webLogoCandidates(page).catch(() => ({ logos: [] as LogoCandidate[], favicon: null }));
-    return { measurement: toMeasurement(c), pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon };
+    const measurement = toMeasurement(c);
+    // colours shown only as pictures (a swatch, a specification sheet); a failure here must not cost the measurement
+    const pictures = await pictureColors(page, c.height).catch((err) => {
+      console.error("[webpage] picture colours failed:", err instanceof Error ? err.message : err);
+      return [] as PixelColor[];
+    });
+    if (pictures.length) measurement.pixels = pictures;
+    const chars = c.runs.reduce((n, r) => n + r.chars, 0);
+    const thin = chars < THIN_PAGE_MAX_CHARS && !pictures.length && c.height <= VIEW.height;
+    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin };
   });
+}
+
+const PICTURE_MIN = { width: 300, height: 150 }; // smaller pictures are icons, avatars and logos
+const PICTURES_MAX = 12; // the largest ones are looked at
+const PICTURE_SHOT_WIDTH = 480; // pixels; flat areas keep their exact colour when a picture is scaled down
+
+/**
+ * The clear flat colours in the large pictures of a page. A brand guide often shows its colours as
+ * pictures and never writes the values as text; then this is the only place they can be measured.
+ * Each picture is taken as a screenshot of its place on the page, so no second request leaves the machine.
+ * Whites, greys and blacks are left out: the page's own text and backgrounds already give those.
+ * `share` is the colour's part of the whole page.
+ */
+async function pictureColors(page: PageSession, pageHeight: number): Promise<PixelColor[]> {
+  const rects = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(`(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('img')) {
+      if (!el.complete || !el.naturalWidth) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < ${PICTURE_MIN.width} || r.height < ${PICTURE_MIN.height}) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) continue;
+      out.push({ x: Math.max(0, r.left + window.scrollX), y: Math.max(0, r.top + window.scrollY), w: r.width, h: r.height });
+    }
+    return out.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, ${PICTURES_MAX});
+  })()`);
+  const pageArea = VIEW.width * Math.max(VIEW.height, pageHeight);
+  const found = new Map<string, number>();
+  for (const r of rects) {
+    const width = Math.min(r.w, VIEW.width);
+    const shot = await page.send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: true,
+      clip: { x: r.x, y: r.y, width, height: r.h, scale: Math.min(1, PICTURE_SHOT_WIDTH / width) },
+    });
+    let colors: { color: string; share: number }[] = [];
+    try {
+      colors = flatColorsOfPicture(new Uint8Array(Buffer.from(shot.data, "base64")));
+    } catch (err) {
+      console.error("[webpage] one picture could not be read:", err instanceof Error ? err.message : err);
+    }
+    for (const c of colors) {
+      if (isNeutral(c.color)) continue;
+      found.set(c.color, (found.get(c.color) ?? 0) + (c.share * width * r.h) / pageArea);
+    }
+  }
+  return [...found]
+    .map(([color, share]) => ({ page: 1, color, share: Math.max(0.0001, Math.round(share * 10000) / 10000), role: "fill" as const }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function toMeasurement(c: Collected): Measurement {

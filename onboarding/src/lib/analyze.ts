@@ -117,11 +117,14 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
     for (const d of m.declared)
       if (d.kind !== "statement")
         push({ ...base(d.page), kind: d.kind, role: d.role_hint || "declared", salience: 0, raw_value: d.value, detail: d.label, extractor: "regex", declared: true });
-    // picture pages: colours counted in the pixels (flat areas and the colour of the text)
-    for (const c of m.pixels ?? [])
+    // picture pages: colours counted in the pixels (flat areas and the colour of the text).
+    // On a web page these are the flat colours in its large pictures. They count for a brand guide only:
+    // a guide's pictures show the brand's colours, a website's pictures show products and people.
+    const pictures = web && (labelOf(file.labels, 1)?.doc_type ?? "") !== "brand-guideline" ? [] : (m.pixels ?? []);
+    for (const c of pictures)
       push({
         ...base(c.page), kind: "color", role: c.role === "text" ? "body" : c.role, salience: c.share, raw_value: c.color,
-        detail: c.role === "text" ? "text colour, counted in the pixels of a picture page" : c.role === "background" ? "page background, counted in the pixels" : "flat area, counted in the pixels",
+        detail: web ? "flat colour in a picture on the page, counted in the pixels" : c.role === "text" ? "text colour, counted in the pixels of a picture page" : c.role === "background" ? "page background, counted in the pixels" : "flat area, counted in the pixels",
         extractor: "pixels", declared: false, approx: true,
       });
   }
