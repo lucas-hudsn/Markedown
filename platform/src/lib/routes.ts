@@ -3,6 +3,7 @@ import type { PageName } from "./copilot";
 export const PAGE_TO_ROUTE: Record<PageName, string> = {
   Overview: "/overview",
   "Brand kit": "/brand-kit",
+  "Design systems": "/design-systems",
   Artifacts: "/artifacts",
   Assets: "/assets",
   Memory: "/memory",
@@ -13,6 +14,7 @@ const ROUTE_TO_PAGE: Record<string, PageName> = {
   "/": "Overview",
   "/overview": "Overview",
   "/brand-kit": "Brand kit",
+  "/design-systems": "Design systems",
   "/artifacts": "Artifacts",
   "/assets": "Assets",
   "/memory": "Memory",

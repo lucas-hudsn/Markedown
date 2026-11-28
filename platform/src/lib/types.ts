@@ -103,3 +103,107 @@ export interface MasterBrand {
   /** Always present after loading: the loader fills defaults when a strict file leaves it out. */
   onboarding: OnboardingExtension;
 }
+
+export interface DesignSystemIndexEntry {
+  id: string;
+  label: string;
+  file: string;
+  archetype: string;
+  medium: string;
+  format: string;
+  has_example: boolean;
+  drift_in_examples: number;
+  ready: boolean;
+}
+
+export interface DesignSystemIndex {
+  schema?: string;
+  generated_at?: string;
+  brand_id: string;
+  brand_name: string;
+  rule_set_version: number;
+  count: number;
+  documents: DesignSystemIndexEntry[];
+}
+
+export interface DesignSystemColorToken {
+  value: string;
+  token: string | null;
+  name: string;
+  status: string;
+}
+
+export interface DesignSystemTypeRole {
+  font: string;
+  size: string;
+  weight: number;
+  line_height: number | string;
+  source?: string;
+}
+
+export interface DesignSystemBlock {
+  id: string;
+  label: string;
+  required: boolean;
+  holds: string[];
+  type_role: string;
+  typography: {
+    font: string;
+    size: string;
+    weight: number;
+    line_height: number | string;
+  };
+  colors: {
+    text?: { role: string; token: string | null; value: string };
+    fill?: { role: string; token: string | null; value: string };
+  };
+  contrast?: Array<{
+    pair: string;
+    ratio: number;
+    needs: number;
+    passes: boolean;
+  }>;
+}
+
+export interface DocumentDesignSystem {
+  schema?: string;
+  generated_at?: string;
+  brand: { id: string; name: string; rule_set_version: number };
+  document: {
+    id: string;
+    label: string;
+    why?: string;
+    origin?: string;
+    archetype: { id: string; label: string };
+    medium: string;
+    page: {
+      format: string;
+      width: number | null;
+      height: number | null;
+      unit: string;
+      orientation: string;
+      margins: { top: number; right: number; bottom: number; left: number };
+      columns: number;
+    };
+    priced?: boolean;
+    has_example?: boolean;
+  };
+  colors: Record<string, DesignSystemColorToken>;
+  typography: {
+    unit: string;
+    body_size: string;
+    roles: Record<string, DesignSystemTypeRole>;
+  };
+  blocks: DesignSystemBlock[];
+  rules: {
+    brand: Array<{ id: string; statement: string }>;
+    avoid: { colors: string[]; fonts: string[] };
+    format_guidance: string[];
+  };
+  status: {
+    ready: boolean;
+    drift_in_examples: number;
+    notes?: string[];
+  };
+  css_variables: Record<string, string>;
+}

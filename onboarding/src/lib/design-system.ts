@@ -17,6 +17,7 @@ import { contrast, deltaE00, isNeutral } from "./color";
 import { config } from "./config";
 import { readTypeScale } from "./type-scale";
 import { sparkChat } from "./spark";
+import { chooseLogos, type LogoRef } from "./logo-choice";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
 import type { Evidence, PlanItem, Session, Token } from "./types";
@@ -107,6 +108,8 @@ export async function assignArchetypes(session: Session): Promise<boolean> {
 type Resolved = { value: string; token: string | null; name: string | null; status: string };
 type Brand = {
   colors: Record<ColorRole, Resolved>;
+  /** the same roles for print formats: `colors` itself, unless the brand's pages are dark and its paper is not */
+  paper: Record<ColorRole, Resolved>;
   fonts: { heading: Resolved; body: Resolved };
   /** the brand's own type scale as ratios to its body size, with the font and weight it names per role */
   scale: Partial<Record<TypeRole, { ratio: number; font: string | null; weight: number | null; line: number | null; from: string }>> | null;
@@ -120,6 +123,25 @@ function tokenStatus(t: Token): string {
   return t.declared ? "declared" : "measured";
 }
 
+/** Mix two colours in sRGB: `amount` of a over b. */
+function mix(a: string, b: string, amount: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return "#" + [0, 1, 2].map((i) => Math.round(ch(a, i) * amount + ch(b, i) * (1 - amount)).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+/** Do the owner's own PDFs and office files paint most of their pages dark? (A deck of dark slides does.) */
+function paperIsDark(session: Session): boolean {
+  let pages = 0;
+  const dark = new Set<string>();
+  for (const f of session.files) {
+    if ((f.kind ?? "pdf") === "web") continue;
+    pages += Math.max(1, f.pages ?? 1);
+    for (const e of session.evidence)
+      if (e.source_ref === f.id && e.kind === "color" && !e.declared && (e.role === "background" || (e.role === "fill" && e.salience >= 0.5)) && contrast(e.raw_value, "#FFFFFF") > contrast(e.raw_value, "#000000")) dark.add(`${f.id}|${e.page}`);
+  }
+  return pages > 0 && dark.size / pages > 0.5;
+}
+
 async function resolveBrand(session: Session): Promise<Brand> {
   const tok = (p: string) => session.tokens.find((t) => t.path === p && t.status !== "accident");
   const use = (p: string, fallback?: Resolved, note = "fallback"): Resolved => {
@@ -129,9 +151,13 @@ async function resolveBrand(session: Session): Promise<Brand> {
   };
   const text = use("color.text", { value: "#1A1A1A", token: null, name: null, status: "" }, "default");
   const background = use("color.background", { value: "#FFFFFF", token: null, name: null, status: "" }, "default");
-  const primary = use("color.primary", text);
-  const best = (on: Resolved): Resolved => {
-    const options = [background, { value: "#FFFFFF", token: null, name: "White", status: "" }, text].filter((o) => o.value);
+  // No colour is named or weighed as the primary: lead with a colour the brand does have (its accent, else its
+  // secondary) before falling back to the text colour. Before, such a brand got black covers and table heads.
+  const hued = [tok("color.accent"), tok("color.secondary")].find((t) => t && !isNeutral(t.value));
+  const primary =
+    !tok("color.primary") && hued ? { value: hued.value, token: hued.path, name: hued.name ?? null, status: `fallback: no primary found, using ${hued.path}` } : use("color.primary", text);
+  const best = (on: Resolved, page = background, ink = text): Resolved => {
+    const options = [page, { value: "#FFFFFF", token: null, name: "White", status: "" }, ink].filter((o) => o.value);
     const pick = options.map((o) => ({ o, c: contrast(o.value, on.value) })).sort((a, b) => b.c - a.c)[0];
     return { value: pick.o.value, token: pick.o.token, name: pick.o.name, status: `computed: best contrast on ${on.token ?? on.value} (${pick.c.toFixed(1)}:1)` };
   };
@@ -150,6 +176,28 @@ async function resolveBrand(session: Session): Promise<Brand> {
   if (!tok("color.secondary")) {
     const next = session.tokens.find((t) => t.$type === "color" && t.declared && t.status !== "accident" && !/^color\.(text|background|surface|accent|primary)$/.test(t.path) && !isNeutral(t.value));
     if (next && tok("color.primary")?.declared) colors.secondary = { value: next.value, token: next.path, name: next.name ?? null, status: "palette_order" };
+  }
+
+  // Paper. A brand whose pages are dark on screen does not print its letters on black. Unless its own paper
+  // documents are dark too, every print format gets white paper, the brand's own dark colour as ink and a
+  // light tint of it as surface. Each of the three says that it was worked out, and from what.
+  let paper = colors;
+  const isDark = (hex: string) => contrast(hex, "#FFFFFF") > contrast(hex, "#000000");
+  if (isDark(background.value) && !paperIsDark(session)) {
+    const named = (r: Resolved) => Number(r.status === "declared" || r.status === "confirmed");
+    const darks = [colors.surface, background].filter((c) => c.token && contrast(c.value, "#FFFFFF") >= 7).sort((a, b) => named(b) - named(a) || contrast(b.value, "#FFFFFF") - contrast(a.value, "#FFFFFF"));
+    const ink: Resolved = darks[0]
+      ? { ...darks[0], status: `computed: on white paper the text takes your dark ${darks[0].token === "color.background" ? "background" : "surface"} colour` }
+      : { value: "#1A1A1A", token: null, name: null, status: "computed: near-black, because none of your dark colours is dark enough to read on white paper" };
+    const page: Resolved = { value: "#FFFFFF", token: null, name: "White", status: "computed: paper is white. Your dark background is for screens, and none of your paper documents is dark" };
+    paper = {
+      ...colors,
+      text: ink,
+      background: page,
+      surface: { value: mix(ink.value, page.value, 0.06), token: null, name: null, status: "computed: a light tint of the text colour, because your surface colour is made for dark pages" },
+      "on-primary": best(primary, page, ink),
+      "on-accent": best(accent, page, ink),
+    };
   }
 
   const heading = tok("font.heading");
@@ -192,6 +240,7 @@ async function resolveBrand(session: Session): Promise<Brand> {
 
   return {
     colors,
+    paper,
     fonts,
     scale,
     headingWeight,
@@ -229,12 +278,6 @@ function typography(a: Archetype, brand: Brand) {
   return roles;
 }
 
-/** Mix two colours in sRGB: `amount` of a over b. */
-function mix(a: string, b: string, amount: number): string {
-  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  return "#" + [0, 1, 2].map((i) => Math.round(ch(a, i) * amount + ch(b, i) * (1 - amount)).toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-
 function wcag(textHex: string, fillHex: string, sizeLabel: string, weight: number, unit: string) {
   const ratio = contrast(textHex, fillHex);
   const size = parseFloat(sizeLabel);
@@ -243,7 +286,7 @@ function wcag(textHex: string, fillHex: string, sizeLabel: string, weight: numbe
   return { ratio: Math.round(ratio * 100) / 100, needs: need, passes: ratio >= need };
 }
 
-function examples(session: Session, item: PlanItem, brand: Brand) {
+function examples(session: Session, item: PlanItem, brand: Brand, colors: Brand["colors"]) {
   const out = [];
   const paletteValues = brand.palette.map((p) => p.value);
   for (const f of session.files) {
@@ -266,9 +309,11 @@ function examples(session: Session, item: PlanItem, brand: Brand) {
     if (measured.body_font && brand.fonts.body.value && differs(measured.body_font, brand.fonts.body.value)) drift.push({ what: "body typeface", expected: brand.fonts.body.value, found: measured.body_font });
     if (measured.heading_font && brand.fonts.heading.value && differs(measured.heading_font, brand.fonts.heading.value) && differs(measured.heading_font, brand.scale?.title?.font))
       drift.push({ what: "heading typeface", expected: brand.fonts.heading.value, found: measured.heading_font });
-    if (measured.text_color && brand.colors.text.token && deltaE00(measured.text_color, brand.colors.text.value) >= 5) drift.push({ what: "text colour", expected: brand.colors.text.value, found: measured.text_color });
+    if (measured.text_color && colors.text.token && deltaE00(measured.text_color, colors.text.value) >= 5) drift.push({ what: "text colour", expected: colors.text.value, found: measured.text_color });
     for (const c of measured.colors_with_hue) if (paletteValues.length && !paletteValues.some((p) => deltaE00(p, c) < 5)) drift.push({ what: "colour outside the palette", expected: "a palette colour", found: c });
-    out.push({ source: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, measured, drift });
+    // the first pages of the owner's own document, as pictures: what the design is to be held against
+    const page_images = f.thumbs.slice(0, 2).map((t) => `/api/file?sessionId=${session.id}&name=${t}`);
+    out.push({ source: f.name, file_id: f.id, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, page_images, measured, drift });
   }
   return out;
 }
@@ -278,18 +323,26 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
   const a = ARCHETYPES[archetypeId];
   const priced = new RegExp(catalogue.priced).test(`${item.id.replace(/-/g, " ")} ${item.label}`.toLowerCase());
   const type = typography(a, brand);
-  const color = (role: ColorRole) => ({ role, token: brand.colors[role].token, value: brand.colors[role].value });
+  // a print format takes the brand's colours for paper, a screen format those for screens (mostly the same)
+  const C = a.medium === "print" ? brand.paper : brand.colors;
+  const color = (role: ColorRole) => ({ role, token: C[role].token, value: C[role].value });
   // A divider line has to show on the page. If its colour is (nearly) the background, it becomes a tint of the text colour.
   const rule = (role: ColorRole) => {
     const c = color(role);
-    if (contrast(c.value, brand.colors.background.value) >= 1.12) return c;
-    return { role, token: null, value: mix(brand.colors.text.value, brand.colors.background.value, 0.16), computed: "16 % of the text colour on the background, because the brand has no separate surface colour" };
+    if (contrast(c.value, C.background.value) >= 1.12) return c;
+    return { role, token: null, value: mix(C.text.value, C.background.value, 0.16), computed: "16 % of the text colour on the background, because the brand has no separate surface colour" };
   };
   const blocks = a.blocks
     .filter((b) => !b.priced_only || priced)
     .map((b) => {
       const t = type[b.type];
       const colors: Record<string, { role: ColorRole; token: string | null; value: string; computed?: string }> = { text: color(b.text) };
+      // A brand colour used for text has to be readable where it stands. A pale one (a pink, a cream) is not:
+      // the block is then set in the text colour, and the file says so. Large numbers in pale pink on white
+      // are what a brand without a strong colour got before.
+      const under = b.fill ? color(b.fill).value : C.background.value;
+      if (b.text !== "text" && !b.text.startsWith("on-") && contrast(colors.text.value, under) < 3)
+        colors.text = { role: "text", token: C.text.token, value: C.text.value, computed: `the ${b.text} colour is too light to read here (${contrast(color(b.text).value, under).toFixed(1)}:1), so the text colour is used` };
       if (b.fill) colors.fill = color(b.fill);
       if (b.header) (colors.header_fill = color(b.header.fill)), (colors.header_text = color(b.header.text));
       if (b.rule) colors.rule = rule(b.rule);
@@ -298,9 +351,12 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
       return { id: b.id, label: b.label, required: b.required, holds: b.holds, type_role: b.type, typography: { font: t.font, size: t.size, weight: t.weight, line_height: t.line_height }, colors, contrast: checks };
     });
 
-  const ex = examples(session, item, brand);
+  const ex = examples(session, item, brand, C);
+  // which logo this document carries and where: from the owner's own examples of it first
+  const logos = chooseLogos(session.files, ex.map((e) => e.file_id));
+  const logoRef = (l: LogoRef | null) => (l ? { url: `/api/file?sessionId=${session.id}&name=${l.image}`, source: l.source, found: l.how, background: l.background, tone: l.tone, vector_copy: l.vector } : null);
   const usedRoles = new Set<ColorRole>(a.blocks.flatMap((b) => [b.text, b.fill, b.header?.fill, b.header?.text, b.rule].filter(Boolean) as ColorRole[]));
-  const used = [...[...usedRoles].map((r) => brand.colors[r]), brand.fonts.heading, brand.fonts.body];
+  const used = [...[...usedRoles].map((r) => C[r]), brand.fonts.heading, brand.fonts.body];
   const count = (re: RegExp) => used.filter((u) => re.test(u.status)).length;
   const open = session.questions.filter((q) => q.status === "open" && used.some((u) => u.token === q.token_path)).map((q) => q.title);
   const failing = blocks.flatMap((b) => b.contrast.filter((c) => !c.passes).map((c) => `${b.label}: ${c.pair} is ${c.ratio}:1, needs ${c.needs}:1`));
@@ -310,14 +366,14 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
     ...(ex.length ? [] : ["No example of this document was uploaded: the format is a convention, the values are the brand's."]),
   ];
   const css: Record<string, string> = {
-    "--brand-primary": brand.colors.primary.value,
-    "--brand-secondary": brand.colors.secondary.value,
-    "--brand-accent": brand.colors.accent.value,
-    "--brand-background": brand.colors.background.value,
-    "--brand-surface": brand.colors.surface.value,
-    "--brand-text-primary": brand.colors.text.value,
-    "--brand-on-primary": brand.colors["on-primary"].value,
-    "--brand-on-accent": brand.colors["on-accent"].value,
+    "--brand-primary": C.primary.value,
+    "--brand-secondary": C.secondary.value,
+    "--brand-accent": C.accent.value,
+    "--brand-background": C.background.value,
+    "--brand-surface": C.surface.value,
+    "--brand-text-primary": C.text.value,
+    "--brand-on-primary": C["on-primary"].value,
+    "--brand-on-accent": C["on-accent"].value,
     "--brand-font-heading": `'${type.h1.font}', system-ui, sans-serif`,
     "--brand-font-title": `'${type.title.font}', system-ui, sans-serif`,
     "--brand-font-body": `'${type.body.font}', system-ui, sans-serif`,
@@ -339,12 +395,15 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
       priced,
       has_example: ex.length > 0,
     },
-    colors: brand.colors,
+    colors: C,
     palette: brand.palette,
+    // The mark for light and for dark backgrounds, as cropped from the sources (not confirmed by a person), and
+    // where the brand's own documents carry it. null: the sources have none.
+    logo: { on_light: logoRef(logos.on_light), on_dark: logoRef(logos.on_dark), position: logos.position, position_from: logos.position_from },
     typography: { unit: a.size_unit, body_size: `${a.body_size}${a.size_unit}`, roles: type },
     blocks,
     rules: {
-      brand: session.rules.filter((r) => r.status === "confirmed").map((r) => ({ id: r.id, statement: r.statement, check_kind: r.check_kind, check_spec: r.check_spec })),
+      brand: session.rules.filter((r) => r.status === "confirmed" && !r.check_spec.voice).map((r) => ({ id: r.id, statement: r.statement, check_kind: r.check_kind, check_spec: r.check_spec })),
       avoid: {
         colors: session.questions.filter((q) => q.kind === "color" && q.status === "answered" && (q.answer?.choice === "A" || q.answer?.choice === "B")).map((q) => q.options.find((o) => o.key !== q.answer!.choice)!.value),
         fonts: session.questions.filter((q) => q.kind === "font" && q.status === "answered" && (q.answer?.choice === "A" || q.answer?.choice === "B")).map((q) => q.options.find((o) => o.key !== q.answer!.choice)!.value),
@@ -354,7 +413,7 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
     examples: ex,
     status: {
       // ready = text, background, primary and both typefaces come from the brand, no question is open, every pair passes
-      ready: !open.length && !failing.length && [brand.colors.text, brand.colors.background, brand.colors.primary, brand.fonts.heading, brand.fonts.body].every((v) => v.token && !/^(fallback|default|not_found)/.test(v.status)),
+      ready: !open.length && !failing.length && [C.text, C.background, C.primary, brand.fonts.heading, brand.fonts.body].every((v) => (v.token || /^computed/.test(v.status)) && !/^(fallback|default|not_found)/.test(v.status)),
       values: { confirmed: count(/^confirmed$/), declared: count(/^declared$/), measured: count(/^measured$/), flexible: count(/^flexible$/), computed: count(/^computed/), assumed: count(/^(palette_order|fallback|default)/) },
       open_questions: open,
       drift_in_examples: ex.reduce((n, e) => n + e.drift.length, 0),

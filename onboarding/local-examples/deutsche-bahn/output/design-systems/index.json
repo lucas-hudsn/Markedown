@@ -1,6 +1,6 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T18:08:01.890Z",
+  "generated_at": "2026-11-28T19:23:17.915Z",
   "brand_id": "deutsche-bahn",
   "brand_name": "Deutsche Bahn",
   "rule_set_version": 4,
@@ -13,8 +13,8 @@
       "archetype": "letter",
       "medium": "print",
       "format": "A4",
-      "has_example": false,
-      "drift_in_examples": 0,
+      "has_example": true,
+      "drift_in_examples": 3,
       "ready": false
     },
     {
@@ -37,7 +37,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "presentation",
@@ -48,7 +48,7 @@
       "format": "16:9",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "email-signature",
@@ -59,7 +59,7 @@
       "format": "600 px column",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": false
+      "ready": true
     },
     {
       "id": "freight-quote",
@@ -81,7 +81,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "delivery-note",
@@ -102,8 +102,8 @@
       "medium": "print",
       "format": "A4",
       "has_example": true,
-      "drift_in_examples": 2,
-      "ready": true
+      "drift_in_examples": 3,
+      "ready": false
     },
     {
       "id": "brochure",
@@ -113,8 +113,8 @@
       "medium": "print",
       "format": "A4",
       "has_example": true,
-      "drift_in_examples": 6,
-      "ready": true
+      "drift_in_examples": 7,
+      "ready": false
     }
   ]
 }

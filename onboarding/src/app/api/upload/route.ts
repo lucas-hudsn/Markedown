@@ -13,7 +13,17 @@ export async function POST(req: Request) {
     if (typeof body.url === "string" && body.url.trim()) return json(await ingestUrl(session, body.url.trim().slice(0, 500)));
     if (Array.isArray(body.urls) && body.urls.length) return json(await ingestUrls(session, body.urls.filter((u: unknown) => typeof u === "string").map((u: string) => u.trim().slice(0, 500))));
     if (!body.example) return bad("send a file, { url }, or { example: true }");
-    return json(await ingestExample(session));
+    // { example: true } is the default set; { example: "zalando" } names one. `file` is one file of the set,
+    // by its path in example.json: nothing else on the disk can be asked for this way.
+    return json(
+      await ingestExample(session, {
+        set: typeof body.example === "string" ? body.example.slice(0, 40) : undefined,
+        only: body.only === "files" || body.only === "web" ? body.only : undefined,
+        file: typeof body.file === "string" ? body.file.slice(0, 200) : undefined,
+        more: body.more === true,
+        summary: body.summary === true,
+      }),
+    );
   }
   const form = await req.formData().catch(() => null);
   if (!form) return bad("expected multipart form data");
