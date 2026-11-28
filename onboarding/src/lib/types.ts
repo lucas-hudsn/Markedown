@@ -77,6 +77,7 @@ export type SourceFile = {
   stats: { colors: number; fonts: number; declared: number };
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
+  read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {
@@ -111,7 +112,7 @@ export type Evidence = {
   raw_value: string; // "#0050D8" or "Helvetica Neue"
   detail?: string; // e.g. "Bold 30 pt", label next to a declared value
   sample?: string; // text set in this value
-  extractor: "mupdf" | "computed" | "regex" | "pixels" | "css" | "office"; // PDF measurement, computed styles of a web page, a value found in the text, colours counted in the pixels of a picture page, a name in a stylesheet, or an Office file's XML
+  extractor: "mupdf" | "computed" | "regex" | "pixels" | "css" | "office" | "scan"; // PDF measurement, computed styles of a web page, a value found in the text, colours counted in the pixels of a picture page, a name in a stylesheet, or an Office file's XML
   hint?: string; // role "hint" only: the role a stylesheet name or a button points at (primary | secondary | accent). It names; it adds no weight
   declared: boolean;
   approx: boolean; // true for pixel counts: a picture gives the colour to within compression noise
@@ -236,7 +237,7 @@ export type Health = {
   tavily: { mode: "key" | "keyless" };
   master_brand_path: string | null; // where master_brand.json is kept up to date, if MASTER_BRAND_PATH is set
   design_systems_path: string | null; // folder that gets one design system JSON per planned document, in <brand_id>/
-  // experiment (FEATURE_BRAND_IMPORT): the website import step. "mock" answers from fixtures; key: FIRECRAWL_API_KEY is set
+  // experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan as one more source. "mock": recorded answers only; key: FIRECRAWL_API_KEY is set
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
 };

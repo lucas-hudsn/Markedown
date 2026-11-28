@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchBranding, mapFirecrawlError } from "@/lib/brandImport/firecrawlClient";
+import { fetchBranding, mapFirecrawlError, recordedAnswer } from "@/lib/brandImport/firecrawlClient";
 import { BrandImportError, ERROR_MESSAGES, type BrandImportErrorCode } from "@/lib/brandImport/types";
 
 // Every HTTP answer in this file comes from a fake handed to fetchBranding. The real fetch is blocked in tests/setup.mjs.
@@ -188,6 +188,17 @@ test("mock mode is the default in tests, with no key set", async () => {
   assert.equal(process.env.FIRECRAWL_API_KEY, undefined);
   const raw = await fetchBranding("example.com"); // no options at all; the blocked global fetch would throw
   assert.equal(raw.mock, true);
+});
+
+test("a recorded answer exists only for a domain that was really read", async () => {
+  const real = await recordedAnswer("https://www.firecrawl.dev/pricing");
+  assert.equal(real?.fixture, "firecrawl.dev.json");
+  assert.equal(real?.mock, true);
+  assert.equal(real?.requestedUrl, "https://www.firecrawl.dev/pricing");
+  // the hand-written samples are not answers for anybody's site
+  assert.equal(await recordedAnswer("northwind-labs.example"), null);
+  assert.equal(await recordedAnswer("complete.example"), null);
+  assert.equal(await recordedAnswer("example.com"), null);
 });
 
 test("mock mode can play every error, so each message can be seen without a key", async () => {

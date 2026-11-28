@@ -96,6 +96,22 @@ async function fromFixture(url: string, domain: string, dir: string): Promise<Ra
   throw new BrandImportError("UNKNOWN", `no fixture found in ${dir}`);
 }
 
+/**
+ * The answer recorded for exactly this domain (fixtures/branding/<domain>.json), or null.
+ * Used where a made-up sample would do harm: as a source of a real onboarding.
+ */
+export async function recordedAnswer(inputUrl: string, dir: string = fixturesDir()): Promise<RawBranding | null> {
+  const { url, domain } = normalizeUrl(inputUrl);
+  const name = `${domain.replace(/[^a-z0-9.-]/g, "_")}.json`;
+  try {
+    const body = JSON.parse(await fs.readFile(path.join(dir, name), "utf8")) as { _fixture?: { handwritten?: boolean } };
+    if (body._fixture?.handwritten !== false) return null; // only a real, recorded answer
+    return readScrapeResponse(body, url, { mock: true, fixture: name });
+  } catch {
+    return null;
+  }
+}
+
 // ------------------------------------------------------------------------------------ the call
 
 /**

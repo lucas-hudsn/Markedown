@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
-import { brandImportEnabled } from "./brandImport/config";
+import { brandScanSource } from "./brandImport/source";
 import { config } from "./config";
 import { assignArchetypes, writeDesignSystemFiles } from "./design-system";
 import { writeMasterBrandFile } from "./master-brand";
@@ -57,10 +57,7 @@ export async function start(): Promise<EngineResult> {
   const session = createSession();
   const result = finish(session, [
     "Hi, I'm your Markedown guide. I'll get your brand in with a few questions and a few of your files.",
-    // experiment (FEATURE_BRAND_IMPORT): the website import card comes first
-    brandImportEnabled()
-      ? "Start with your website: type the address into the first card and I'll read your colours, fonts and logo from it. Or skip that and tell me what your company is called."
-      : "First: what is your company called?",
+    "First: what is your company called?",
   ]);
   await persist(session);
   return result;
@@ -78,6 +75,8 @@ export async function setCompany(
   const research = await researchCompany(name, website);
   // While the models classify, a headless browser already opens the company's own pages.
   const reading = readOwnPages(session, research);
+  // experiment (FEATURE_BRAND_IMPORT): meanwhile Firecrawl scans the same site; its reading becomes one more source
+  const scanning = config.readCompanyWeb ? brandScanSource(research.website ?? website) : Promise.resolve(null);
   const say: string[] = [];
   try {
     const cls = await classifyCompany({ name, research, description, log: session.model_calls });
@@ -94,7 +93,14 @@ export async function setCompany(
       file.found_by_guide = true;
       found.push(file);
     }
-    if (found.length) await reanalyze(session);
+    const scan = await scanning;
+    let scanned: SourceFile | null = null;
+    if (scan && !session.files.some((f) => f.sha256 === scan.sha256)) {
+      scanned = await register(session, scan);
+      scanned.found_by_guide = true;
+      scanned.read_by = "firecrawl";
+    }
+    if (found.length || scanned) await reanalyze(session);
 
     // The document plan is drafted now but discussed after the upload: by then the guide knows what the company already has.
     const own = session.files.filter((f) => !f.found_by_guide).length;
@@ -118,7 +124,8 @@ export async function setCompany(
           (declared ? `: ${found.length === 1 ? "it states" : "together they state"} ${declared} ${declared === 1 ? "value" : "values"} in writing.` : "."),
       );
     }
-    say.push(own ? planPitch(session) : uploadPitch(found.length > 0));
+    if (scanned) say.push("Firecrawl's brand scan of your site is in as one more source.");
+    say.push(own ? planPitch(session) : uploadPitch(found.length > 0 || !!scanned));
   } catch (err) {
     say.push(
       `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, then try again.`,

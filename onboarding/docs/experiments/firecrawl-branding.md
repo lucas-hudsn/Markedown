@@ -1,65 +1,77 @@
-# Experiment: brand import from a website (Firecrawl `branding`)
+# Experiment: Firecrawl's brand scan as one more source
 
-Status: experiment, behind `FEATURE_BRAND_IMPORT`. Built on the `onboarding` branch, inside `onboarding/` only.
-Run once against the real Firecrawl API on 28 Nov 2026: `https://firecrawl.dev`, through the app's own client,
-6.8 s, 1 credit. That answer is kept as `fixtures/branding/firecrawl.dev.json`. Everything else was checked in mock
-mode and against the live documentation.
+Status: experiment, behind `FEATURE_BRAND_IMPORT`. On the `onboarding` branch, inside `onboarding/` only.
+Checked against the real Firecrawl API once (28 Nov 2026, `https://firecrawl.dev`, 6.8 s, 1 credit); that answer is
+kept as `fixtures/branding/firecrawl.dev.json`.
 
-## What was built
+## What it does
 
-A step 0 in front of the onboarding: the owner types a website address, the server asks Firecrawl for the page's
-brand (`formats: ["branding", "screenshot", "markdown"]`), turns the answer into our own tokens, and shows them as an
-editable draft. "Looks right, save" stores a brand profile (`version: 1`, `source: "firecrawl_import"`).
-"Skip and set up manually" goes on with the onboarding as it was.
+The onboarding has no extra step. In the company step the guide already reads the company's own website with a
+headless browser. With the flag on, Firecrawl reads the same site at the same time
+(`formats: ["branding", "screenshot", "markdown"]`), and its reading is listed under "Your files and pages" as one
+more source: `firecrawl.dev (Firecrawl brand scan)`. From there it is a source like any other. It gives evidence,
+it takes part in the "which one is right?" questions, and it reaches the brand file through the same analysis.
+
+How the scan is weighed (`src/lib/brandImport/source.ts`):
+
+- It is turned into the same `Measurement` a web page read by our own browser gives, labelled "Website"
+  (authority 0.5, as for any page of the site). Pages of one website count as one independent source
+  (`origin()` in `analyze.ts`), so the scan does not make the website count twice against a PDF.
+- The roles Firecrawl names (primary, secondary, accent) are **hints**, like a variable name in a stylesheet: they
+  say which colour plays which role and add no weight (`extractor: "scan"`). A role a brand guide states in
+  writing still wins.
+- Firecrawl says which values a page uses, not how much of the page they cover. So the background counts as the
+  page, each brand colour as one button (160 by 44 px), and text by the amount of text in the page's own words at
+  the sizes Firecrawl read, never more than a quarter of the page. Sources that were really measured outweigh it.
+- Nothing from a scan counts as stated in writing, and nothing is confirmed: only the owner confirms.
+- Firecrawl's view of the voice (tone, energy, audience) is a model's guess. It is shown in the note under the
+  source and goes nowhere else; `session.voice` stays what a brand guide says in its own words.
+
+If the scan fails, is too slow (45 s), or the flag is off, the company step goes on exactly as before.
 
 | Part | Where |
 | --- | --- |
-| URL normalising and SSRF guard | `src/lib/brandImport/url.ts` |
+| The scan as a source (`brandScanSource`, `scanToMeasurement`) | `src/lib/brandImport/source.ts` |
 | Firecrawl call, timeout, retry, typed errors, mock mode | `src/lib/brandImport/firecrawlClient.ts` |
+| URL normalising and SSRF guard | `src/lib/brandImport/url.ts` |
 | CSS colour → `#RRGGBB` | `src/lib/brandImport/colors.ts` |
-| `normalizeBranding`, contrast warnings, checking of edited drafts | `src/lib/brandImport/normalize.ts` |
-| Cache, per-session state, profiles (JSON files) | `src/lib/brandImport/store.ts` |
-| Import, save, skip | `src/lib/brandImport/service.ts` |
-| W3C design tokens and CSS variables | `src/lib/brandImport/tokens.ts` |
-| API | `src/app/api/brand-import/**`, `src/app/api/brand/[id]/tokens` |
-| The card | `src/components/brand-import.tsx`, styles at the end of `src/app/globals.css` |
-| Fixtures | `fixtures/branding/{complete,sparse,dark}.json` (hand-written), `firecrawl.dev.json` (a real answer) |
+| Firecrawl's answer in our own terms (`normalizeBranding`) | `src/lib/brandImport/normalize.ts` |
+| 7-day cache per domain, screenshot kept next to it | `src/lib/brandImport/store.ts` |
+| Fixtures | `fixtures/branding/firecrawl.dev.json` (a real answer); `complete`, `sparse`, `dark` (hand-written, tests only) |
 | Tests | `tests/brand-import/*.test.ts`, `tests/setup.mjs` |
 
-Edits to existing files are small and marked with "experiment (FEATURE_BRAND_IMPORT)": `src/app/page.tsx` (renders the
-card, holds the company card back until the step is settled), `src/lib/types.ts` and `src/app/api/health/route.ts`
-(one `brand_import` field in the health answer, so the page knows the flag and the mode), `src/lib/engine.ts` (the
-guide's opening line), `.env.example`, `package.json` (`test` and `brand:record` scripts).
+Edits to existing files, each marked "experiment (FEATURE_BRAND_IMPORT)": `src/lib/engine.ts` (`setCompany`
+registers the scan), `src/lib/analyze.ts` (named roles become hints), `src/lib/measure.ts` (`CssFacts.named`),
+`src/lib/types.ts` (`Evidence.extractor` gains `"scan"`, `SourceFile.read_by`, `Health.brand_import`),
+`src/app/api/health/route.ts`, `src/app/page.tsx` (one status chip), `src/components/cards.tsx` (the line under
+the source's name), `.env.example`, `package.json`.
 
-With the flag off the page never renders the card, the guide says its old opening line, and every route of the
-feature answers 404. The `Session` type and `master_brand.json` are untouched.
+`master_brand.json` keeps its shape: the scan is a source of kind `web` like the other pages.
 
 ## How to run it
 
 ```bash
 cd onboarding
-npm test          # 59 tests, no network, no key
+npm test          # 58 tests, no network, no key
 npm run dev       # http://localhost:3100
 ```
+
+Then start an onboarding and give a company with a website. The scan shows up in "Your files and pages".
 
 Environment (`onboarding/.env.local`, never committed):
 
 | Variable | Meaning |
 | --- | --- |
-| `FEATURE_BRAND_IMPORT=true` | switches the step on. Anything else: off. |
-| `FIRECRAWL_MOCK=true` | answer from `fixtures/branding/`. Default when unset: on, except with `NODE_ENV=production`. |
-| `FIRECRAWL_MOCK=false` | call the real API. Needs the key. |
-| `FIRECRAWL_API_KEY=fc-…` | server side only. Without it, real mode answers "no working Firecrawl key". |
+| `FEATURE_BRAND_IMPORT=true` | the scan is on. Anything else: off. |
+| `FIRECRAWL_MOCK=false` | scan real websites. Needs the key. About 1 credit per site, kept for 7 days. |
+| `FIRECRAWL_MOCK=true` | no calls. Only an answer recorded for exactly that domain is used. Default when unset, except with `NODE_ENV=production`. |
+| `FIRECRAWL_API_KEY=fc-…` | server side only. Without it, real mode skips the scan. |
 
-Restart the dev server after changing them.
+`READ_COMPANY_WEB=0` switches the scan off together with the guide's own reading of the site. The dev server
+picks up changes to `.env.local` without a restart.
 
-Mock mode: any address gives the complete sample. A host with `dark` in its name gives the dark sample, one with
-`sparse` the sparse one. These hosts play an error, so each message can be seen: `blocked.example`,
-`timeout.example`, `no-credits.example`, `rate-limited.example`, `unknown.example`. A fixture named after a domain
-(`fixtures/branding/firecrawl.dev.json`) wins for that domain.
-
-Real mode: set the key and `FIRECRAWL_MOCK=false`. To read one site through the app's own client and keep the
-answer as a fixture (one credit; the flag and the mock setting do not matter for this):
+Mock mode never uses the made-up sample brands as a source: they are another company's colours and would end up
+in this company's brand file. To get a recorded answer for a site (one credit, through the app's own client):
 
 ```bash
 npm run brand:record                        # https://firecrawl.dev
@@ -67,44 +79,36 @@ npm run brand:record -- https://telli.com   # another site
 npm run brand:record -- telli.com --fresh   # read again although a copy from the last 7 days is stored
 ```
 
-The script prints what the answer became in our tokens. It also fills the 7-day cache, so importing the same site
-in the app afterwards costs nothing. The fixture it writes is trimmed for the repository: `data.branding` is
-untouched, the screenshot link loses its signature, `metadata` keeps only the keys this feature reads, and
-`markdown` is cut to its first lines.
-
-Export for agents, once a profile is saved (the links are on the card):
-`GET /api/brand/<id>/tokens` (W3C design tokens) and `GET /api/brand/<id>/tokens?format=css` (CSS variables).
+The script prints what the answer became in our terms and fills the 7-day cache, so the next onboarding for that
+site costs nothing. The fixture it writes is trimmed for the repository: `data.branding` is untouched, the
+screenshot link loses its signature, `metadata` keeps only the keys this feature reads, and `markdown` is cut to
+its first lines.
 
 ## Data
 
-No database, so no migration. Three kinds of JSON file under `.data/` (gitignored):
+No database, so no migration. Under `.data/` (gitignored):
 
-- `brand-import/cache/<domain>.json`: the raw answer for a domain, reused for 7 days. Only real answers are cached;
-  fixtures never are, so sample data cannot stand in for a real read later.
-- `brand-import/sessions/<sessionId>.json`: where a session stands (`draft`, `saved`, `skipped`), the draft as
-  imported, and the raw payload.
-- `brand-profiles/<id>.json`: `brand` holds the final values (the owner's edits included); `import.draft` and
-  `import.raw` hold the import exactly as it came. Saving again writes the next version of the same profile.
+- `brand-import/cache/<domain>.json`: the raw answer for a domain, reused for 7 days. Only real answers are cached.
+- `brand-import/cache/<domain>.png`: the screenshot of that answer. Firecrawl's link to it expires after a day.
 
-An uploaded logo goes to `.data/uploads/<sessionId>/brand-logo.<ext>`.
+In a session the scan is an ordinary source: an entry in `session.files` (`kind: "web"`, `read_by: "firecrawl"`,
+`found_by_guide: true`), its measurement in `.data/uploads/<sessionId>/<fileId>.measure.json`, its thumbnail next
+to it.
 
 ## Behaviour worth knowing
 
-- Errors: `INVALID_URL`, `SITE_BLOCKED`, `TIMEOUT`, `NO_CREDITS` (402), `RATE_LIMITED` (429), `UNKNOWN`, plus
-  `NOT_CONFIGURED` (no key, or 401), which the task did not list. Each has one sentence for the user in
-  `ERROR_MESSAGES` (`types.ts`).
-- One attempt may take 45 s. One retry after our own timeout, a dropped connection, a 5xx answer or Firecrawl's
-  408. No retry after any other 4xx. A page that answers 401/403/451 to the scraper counts as blocked.
+- Errors inside the client: `INVALID_URL`, `SITE_BLOCKED`, `TIMEOUT`, `NO_CREDITS` (402), `RATE_LIMITED` (429),
+  `UNKNOWN`, plus `NOT_CONFIGURED` (no key, or 401). As a source none of them stops the onboarding: the server
+  logs the code (never the key or the response) and the company step goes on without the scan.
+- One attempt may take 45 s inside the client, with one retry after a timeout, a dropped connection, a 5xx answer
+  or Firecrawl's 408. The company step itself waits 45 s for the scan and then goes on.
 - Colours: hex (3, 4, 6, 8 digits), `rgb()`, `rgba()`, `hsl()`, `hsla()` and the CSS colour names become uppercase
   six-digit hex. A half-transparent colour is laid over the page background. Anything else is dropped.
-- Fallbacks: logo → `images.logo` → favicon → og image (the card says when it shows a stand-in). No heading font →
-  the body font, and the card says so.
-- Contrast: text on background, and button text on the primary colour, against 4.5:1. Pairs below it are flagged
-  on the card. Nothing is changed for the owner.
-- `meta.confidence` is our own count: the share of a section's fields that were detected. Firecrawl's own scores
-  (`confidence.overall`, `.colors`, `.buttons` in real answers) are kept next to it as `meta.providerConfidence`,
-  and the card shows the overall one.
-- "Re-import" skips our cache and asks Firecrawl for a fresh read (`maxAge: 0`).
+- A typeface is only weighed with the text it is set in. Without a text colour in the answer the scan gives
+  colours only.
+- The screenshot link comes from an outside answer: it is fetched only if it is a public https address and the
+  bytes are a PNG of at most 8 MB. Without it the source has no thumbnail and is otherwise complete.
+- Running the company step again does not list the scan twice (same hash) and costs nothing (cache).
 
 ## Differences between the task text and the live reference / SDK types
 
@@ -121,11 +125,11 @@ and the SDK's `BrandingProfile` (`apps/js-sdk/firecrawl/src/v2/types.ts`). Where
 | `components.input` | `borderColor`, `focusBorderColor`, `borderRadius`; no background | no surface colour comes from it unless a site adds one |
 | `personality {tone, energy, targetAudience}` | `tone` is one of professional, playful, modern, traditional, minimalist, bold; `energy` is low, medium, high | stored as text, editable |
 | `logo`: string URL | `string or null`; `images.*` may be null too | null-safe |
-| a confidence per section | none in the docs or the SDK type; real answers carry `confidence: { buttons, colors, overall }` | both are kept: our coverage per section, and Firecrawl's scores as `meta.providerConfidence` |
-| our schema asks for `surface` | Firecrawl names no surface colour | `null` ("not detected") unless a response carries one as an extra key |
+| a confidence per section | none in the docs or the SDK type; real answers carry `confidence: { buttons, colors, overall }` | Firecrawl's overall score is shown in the note under the source; it does not weigh anything |
+| our schema asks for `surface` | Firecrawl names no surface colour | left out unless a response carries one as an extra key |
 | timeout "e.g. 45s" | request field `timeout` is in milliseconds (default 60 000, maximum 300 000) | we send 40 000 and hang up at 45 000 |
 | not mentioned | Firecrawl keeps its own cache (`maxAge`, default 2 days) | left at the default; "Re-import" sends `maxAge: 0` |
-| `screenshot` | a URL on Firecrawl's storage that expires after 24 hours | the card says so when it can no longer load it |
+| `screenshot` | a URL on Firecrawl's storage that expires after 24 hours | fetched once and kept next to the cached answer, as the source's thumbnail |
 | 402 / 429 | 402 body carries `code: "insufficient_credits"`; the 429 body has only `error`; 408 carries `SCRAPE_TIMEOUT`; 500 `UNKNOWN_ERROR` | mapped by status first, then by code and text |
 | not mentioned | two layers: HTTP 200 means the API call worked, `data.metadata.statusCode` is the page's own status | a page status of 401/403/451 → `SITE_BLOCKED`, 404/410 → `INVALID_URL` |
 
@@ -136,12 +140,12 @@ Things that are in neither the docs pages nor the SDK type:
 | In the real answer | Handling |
 | --- | --- |
 | each entry of `fonts` has a `role` (`"body"`, `"monospace"`); the mono font appeared only there | fonts are placed by role when `typography` does not name them (this was a bug the real run found: the mono font was missed) |
-| `confidence: { buttons: 1, colors: 0.88, overall: 0.94 }` | kept as `meta.providerConfidence` |
+| `confidence: { buttons: 1, colors: 0.88, overall: 0.94 }` | shown in the note under the source; not used as a weight |
 | `designSystem: { framework: "tailwind", componentLibrary: "" }` | not used; stays in the raw payload |
 | `components.*` also carry `borderRadiusCorners` and `shadow`; `input` has `background` and `textColor`; `borderColor` can be `null` | only background, text colour and radius are read; `"transparent"` is no colour |
 | `images.logoHref` | not used |
 | the logo is an inline `data:image/svg+xml;utf8,…` picture (4 400 characters), not a link | accepted up to 200 000 characters |
-| the screenshot is a signed Google Cloud Storage link (`GoogleAccessId`, `Expires`, `Signature`) | used as is in the app; the signature is dropped from the committed fixture |
+| the screenshot is a signed Google Cloud Storage link (`GoogleAccessId`, `Expires`, `Signature`) | fetched once for the thumbnail (public https PNG only); the signature is dropped from the committed fixture |
 | `metadata` carries the page's own meta tags (`og:*`, `twitter:*`, tracing headers) next to Firecrawl's fields (`scrapeId`, `proxyUsed`, `creditsUsed`) | only favicon, og image and site name are read |
 
 Confirmed by it: colours come as uppercase `#RRGGBB`; sizes as `"52px"`; `baseUnit` as a number and `borderRadius`
@@ -154,15 +158,12 @@ scrape is billed, and how other sites differ (one site was read).
 
 ## Credits per onboarding
 
-The docs say a scrape costs 1 credit and name no extra charge for `branding`, `screenshot` or `markdown`.
+A scrape costs 1 credit; the recorded answer confirms `creditsUsed: 1` for branding, screenshot and markdown
+together.
 
-- First import of a domain: 1 credit.
+- First onboarding for a domain: 1 credit.
 - The same domain again within 7 days, in any session: 0 (our cache).
-- Each "Re-import": 1 credit.
 - Mock mode: 0.
-
-So a normal onboarding costs 1 credit, 2 if the owner re-imports once. The recorded answer confirms it:
-`data.metadata.creditsUsed` is 1 for branding, screenshot and markdown together.
 
 ## Dependencies
 
@@ -172,57 +173,31 @@ Ollama with `fetch`; the SDK would bring axios and zod for a single POST. Tests 
 ## Known gaps
 
 - One site has been read for real (firecrawl.dev). The error paths (402, 429, blocked sites, timeouts) are tested
-  against the documented answers only, and three of the four fixtures are hand-written.
-- The profile stays separate: it does not feed `session.tokens`, the decisions, or `master_brand.json`. That is a
-  change to the team contract and is left to the owner (see "Open decisions").
-- The voice guide only points at the card. Saying a company name while the card is open moves on to the company
-  step; the card then stays available but is no longer in the way.
-- The company card is not pre-filled with the imported address or brand name.
-- A font sample is set in the real font only when it is installed on the computer. No web fonts are loaded.
+  against the documented answers only.
+- Only the company's website is scanned, once, in the company step. A page the owner adds under "Your files and
+  pages" is read by our own browser and not by Firecrawl.
+- The logo Firecrawl finds is not offered as a logo candidate. The logo still comes from our own reading of the
+  site and of the files.
+- The areas given to a scan's values are conventions (see above), not measurements.
+- If Firecrawl and our own reader disagree on a role, the analysis treats both as hints and decides by weight;
+  there is no rule yet for which reader to trust more.
 - `oklch()`, `lab()`, `color()` and CSS variables are dropped as "not a colour we can read".
-- An uploaded logo is a local file behind a local route; an agent on another machine cannot fetch it.
-- The cache is per domain, as specified: two pages of one site share an entry.
 - The SSRF guard looks at the address only. It does not resolve DNS, so a public name that points at a private
-  address passes. The fetch itself is done by Firecrawl's servers, not by this machine.
+  address passes. The scan itself is done by Firecrawl's servers, not by this machine.
 - The app has no linter; "lint" here means `tsc --noEmit`. None was added.
-- The routes have no authentication, like the rest of this local app.
 
 ## Open decisions
 
-1. Should a saved profile become evidence for the existing pipeline (and so reach `master_brand.json`), or stay a
-   separate starting point?
-2. Mock default: sample data unless `FIRECRAWL_MOCK=false`. Safe for credits, but adding a key alone does not switch
-   to real reads. Flip the default once the key is in everyday use?
-3. Keep step 0 as a gate before the company card, or fold it into the company step (one field for the website)?
+1. Should the scan also run for pages the owner adds by hand (one credit each)?
+2. Mock default: recorded answers only unless `FIRECRAWL_MOCK=false`. Safe for credits, but a key alone does not
+   switch the scan on for new sites. Flip the default once the key is in everyday use?
+3. Should Firecrawl's logo and its reading of the voice feed the logo choice and `session.voice`, marked as a
+   model's guess?
 
-## Plan (written before the code)
+## History
 
-1. Stack found: Next.js 16 app router, React 19, TypeScript 7, npm, no ORM or database. Data is JSON files under `.data/`
-   (`src/lib/store.ts`). Env is read once in `src/lib/config.ts`. No test runner and no linter: checks are `tsc --noEmit`
-   and small `scripts/check-*.mjs` files that Node runs directly on the `.ts` sources.
-2. Branch: the task text names `feature/onboarding-firecrawl-branding`; the owner asked for the `onboarding` branch instead,
-   so the commits land there. Nothing goes to `main`.
-3. New server code in `src/lib/brandImport/`: `url.ts` (normalise + SSRF guard), `firecrawlClient.ts`
-   (`fetchBranding`, timeout, one retry, typed errors, mock mode), `colors.ts` (CSS colour to hex), `normalize.ts`
-   (`normalizeBranding`, contrast warnings), `store.ts` (cache, per-session state, profiles), `service.ts`
-   (import, save, skip), `tokens.ts` (W3C design tokens and CSS variables).
-4. Plain `fetch`, not the `firecrawl` SDK: the app has four dependencies and already talks to Tavily and Ollama with
-   `fetch`; the SDK would add axios and zod for one POST. No new dependency.
-5. Data model, all new files, nothing existing changes shape:
-   `.data/brand-import/cache/<domain>.json` (raw response, 7 days),
-   `.data/brand-import/sessions/<sessionId>.json` (draft / saved / skipped),
-   `.data/brand-profiles/<id>.json` (`version: 1`, `source: "firecrawl_import"`, final values, raw import kept next to them).
-   The `Session` type and `master_brand.json` are not touched. No migration: there is no database.
-6. Mock mode: `FIRECRAWL_MOCK=true` reads `fixtures/branding/*.json`. Default is mock everywhere except
-   `NODE_ENV=production`. Three hand-written fixtures (complete, sparse, dark) because no key is available yet;
-   `npm run brand:record` records one real response once a key is set.
-7. API routes: `GET/POST /api/brand-import`, `POST /api/brand-import/save`, `POST /api/brand-import/skip`,
-   `GET/POST /api/brand-import/logo`, `GET /api/brand/[id]/tokens`. All answer 404 when the flag is off.
-8. UI: one new component `src/components/brand-import.tsx`, shown as step 0 above the company card. It reuses the
-   existing card, button, input and note styles; new rules are appended to `globals.css` under one heading.
-9. Small edits to existing files: `page.tsx` (render the card, hide the company card until the step is settled),
-   `types.ts` + `api/health` (one `brand_import` field so the page knows the flag and the mode), `engine.ts`
-   (the guide's opening line when the flag is on), `.env.example`, `package.json` (test script).
-10. Tests with Node's built-in runner (`node --test`), no new dependency. A setup file blocks `fetch`, so no test can
-    reach the real API.
-11. Optional export endpoint is included (cheap once the profile exists).
+The first version (commits `20a4b26` to `9f2b633`) was a separate step 0: a card that asked for the website,
+showed an editable draft, and saved its own brand profile (`/api/brand-import/*`, `/api/brand/<id>/tokens`).
+After trying it, the owner asked for no extra step and the scan as a source instead. The card, its routes, the
+profile store and the token export were removed; they are in the git history if wanted again. The original plan
+for that version is in the same history (`docs/experiments/firecrawl-branding.md` at `9f2b633`).

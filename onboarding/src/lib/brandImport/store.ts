@@ -1,20 +1,12 @@
-// Files of the brand import experiment, next to the sessions in .data/ (nothing hosted):
-//   .data/brand-import/cache/<domain>.json        one raw scrape per website, reused for 7 days
-//   .data/brand-import/sessions/<sessionId>.json  where a session stands: draft, saved or skipped
-//   .data/brand-profiles/<profileId>.json         the confirmed brand profile
+// What the brand scan keeps on disk, next to the sessions in .data/ (nothing hosted):
+//   .data/brand-import/cache/<domain>.json   one raw Firecrawl answer per website, reused for 7 days
+//   .data/brand-import/cache/<domain>.png    the screenshot of that answer (its link expires after a day)
 
-import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config";
 import { CACHE_TTL_MS } from "./config";
-import type { BrandImportState, BrandProfile, RawBranding } from "./types";
-
-const SESSION_ID = /^[a-z0-9]{8,32}$/;
-const PROFILE_ID = /^bp_[a-f0-9]{16}$/;
-
-export const newProfileId = () => `bp_${randomBytes(8).toString("hex")}`;
-export const isProfileId = (id: unknown): id is string => typeof id === "string" && PROFILE_ID.test(id);
+import type { RawBranding } from "./types";
 
 async function readJson<T>(file: string): Promise<T | null> {
   try {
@@ -53,26 +45,18 @@ export async function writeCache(domain: string, raw: RawBranding): Promise<void
   await writeJson(cachePath(domain), { domain, fetched_at: raw.fetchedAt, raw } satisfies CacheEntry);
 }
 
-// ------------------------------------------------------------------------------------ session state
-
-function statePath(sessionId: string): string {
-  if (!SESSION_ID.test(sessionId)) throw new Error("invalid session id");
-  return path.join(config.dataDir, "brand-import", "sessions", `${sessionId}.json`);
+/** The screenshot that came with the cached answer, as long as that answer is still in use. */
+export async function readCachedScreenshot(domain: string): Promise<Uint8Array | null> {
+  if (!(await readCache(domain))) return null;
+  try {
+    return new Uint8Array(await fs.readFile(cachePath(domain).replace(/\.json$/, ".png")));
+  } catch {
+    return null;
+  }
 }
 
-export const loadState = (sessionId: string) => readJson<BrandImportState>(statePath(sessionId));
-
-export async function saveState(state: BrandImportState): Promise<void> {
-  state.updated_at = new Date().toISOString();
-  await writeJson(statePath(state.session_id), state);
+export async function writeCachedScreenshot(domain: string, png: Uint8Array): Promise<void> {
+  const file = cachePath(domain).replace(/\.json$/, ".png");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, png);
 }
-
-// ------------------------------------------------------------------------------------ profiles
-
-function profilePath(id: string): string {
-  if (!PROFILE_ID.test(id)) throw new Error("invalid profile id");
-  return path.join(config.dataDir, "brand-profiles", `${id}.json`);
-}
-
-export const loadProfile = (id: string) => readJson<BrandProfile>(profilePath(id));
-export const saveProfile = (profile: BrandProfile) => writeJson(profilePath(profile.id), profile);

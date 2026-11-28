@@ -1,4 +1,4 @@
-// Types for the brand import experiment (Firecrawl `branding` scrape format).
+// Types for the brand scan experiment (Firecrawl `branding` scrape format).
 // Everything Firecrawl sends is untrusted and optional: the raw types are loose on purpose,
 // and normalize.ts checks every value at run time before it reaches a BrandDraft.
 
@@ -90,9 +90,9 @@ export type ContrastWarning = {
   required: 4.5;
 };
 
-export type LogoSource = "logo" | "images.logo" | "favicon" | "ogImage" | "upload" | null;
+export type LogoSource = "logo" | "images.logo" | "favicon" | "ogImage" | null;
 
-/** Our own brand tokens. null means "not detected": the review screen shows an empty field for it. */
+/** Firecrawl's answer in our own terms. null means "not detected". It is the step between the raw answer and a source. */
 export type BrandDraft = {
   colorScheme: "light" | "dark" | null;
   colors: {
@@ -139,40 +139,3 @@ export type BrandDraft = {
     confidence: { colors: number; typography: number; spacing: number; assets: number; voice: number };
   };
 };
-
-/** Where one onboarding session stands with the import step. */
-export type BrandImportState = {
-  session_id: string;
-  status: "draft" | "saved" | "skipped";
-  source_url: string | null;
-  from_cache: boolean;
-  cached_at: string | null;
-  /** as imported and normalised; user edits never change it */
-  draft: BrandDraft | null;
-  /** final values after "Looks right, save" */
-  brand: BrandDraft | null;
-  raw: RawBranding | null;
-  profile_id: string | null;
-  profile_version: number | null;
-  updated_at: string;
-};
-
-/** The state as the browser gets it: without the raw payload. */
-export type PublicBrandImportState = Omit<BrandImportState, "raw">;
-
-export type BrandProfile = {
-  id: string;
-  session_id: string;
-  version: number;
-  source: "firecrawl_import";
-  created_at: string;
-  updated_at: string;
-  /** final values: what the user confirmed, edits included */
-  brand: BrandDraft;
-  /** the import as it came, kept apart for debugging */
-  import: { draft: BrandDraft; raw: RawBranding };
-};
-
-export type ImportResult =
-  | { ok: true; state: BrandImportState }
-  | { ok: false; error: { code: BrandImportErrorCode; message: string } };

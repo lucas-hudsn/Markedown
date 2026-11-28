@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contrast } from "@/lib/color";
 import { fetchBranding } from "@/lib/brandImport/firecrawlClient";
-import { contrastWarnings, normalizeBranding, sanitizeDraft } from "@/lib/brandImport/normalize";
+import { contrastWarnings, normalizeBranding } from "@/lib/brandImport/normalize";
 import type { BrandDraft, RawBranding } from "@/lib/brandImport/types";
 
 // mock mode: the three fixtures, picked by a word in the host name
@@ -219,39 +219,4 @@ test("contrast: the WCAG ratio, both pairs, the 4.5 threshold", () => {
   // a pair with a missing side is not measured
   assert.deepEqual(contrastWarnings(colors({ text: "#AAAAAA" })), []);
   assert.deepEqual(contrastWarnings(colors({ onPrimary: "#FFFFFF", primary: "#1A1A1A" })), []);
-});
-
-test("sanitizeDraft: edits are kept, bad values are dropped, meta cannot be forged", async () => {
-  const base = normalizeBranding(await load("northwind-labs.example"));
-  const edited = structuredClone(base) as BrandDraft & Record<string, unknown>;
-  edited.colors.primary = "rgb(26, 26, 26)"; // any notation is accepted and stored as hex
-  edited.colors.accent = "not a colour";
-  edited.colors.surface = "#fff";
-  edited.typography.headingFont = "  'Recoleta', serif ";
-  edited.typography.bodyFont = null;
-  edited.spacing.radius = 12;
-  edited.spacing.baseUnit = 5000;
-  edited.voice.tone = "  warm   and direct ";
-  edited.assets.logoUrl = "javascript:alert(1)";
-  (edited.meta as Record<string, unknown>).sourceUrl = "https://evil.example/";
-  (edited.meta as Record<string, unknown>).provider = "someone-else";
-
-  const out = sanitizeDraft(edited, base);
-  assert.equal(out.colors.primary, "#1A1A1A");
-  assert.equal(out.colors.accent, null);
-  assert.equal(out.colors.surface, "#FFFFFF");
-  assert.equal(out.typography.headingFont, "Recoleta");
-  assert.equal(out.typography.bodyFont, null);
-  assert.deepEqual(out.spacing, { baseUnit: null, radius: 12 });
-  assert.equal(out.voice.tone, "warm and direct");
-  assert.deepEqual([out.assets.logoUrl, out.assets.logoSource], [null, null]);
-  assert.deepEqual(out.meta, base.meta);
-  // white on #1A1A1A passes now: the warning is recomputed from the edited colours
-  assert.deepEqual(out.warnings, []);
-
-  // an uploaded logo is our own route, for this kind of session id only
-  const upload = sanitizeDraft({ ...base, assets: { ...base.assets, logoUrl: "/api/brand-import/logo?sessionId=0123456789abcdef&v=1764324000000" } }, base);
-  assert.equal(upload.assets.logoSource, "upload");
-  assert.equal(sanitizeDraft({ ...base, assets: { ...base.assets, logoUrl: "/api/file?name=../../x" } }, base).assets.logoUrl, null);
-  assert.doesNotThrow(() => sanitizeDraft("nonsense", base));
 });
