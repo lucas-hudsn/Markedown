@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { applyPending, fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
+import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
 import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
 import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
@@ -10,7 +10,7 @@ import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import { VoiceEngine, type VoiceState } from "@/lib/voice";
 import { Copilot } from "./Copilot";
-import { JsonDialog, ReviewDialog } from "./Dialogs";
+import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
 import { Sidebar } from "./Sidebar";
 
@@ -42,6 +42,7 @@ export interface DashboardContextValue {
   paused: Record<number, boolean>;
   togglePause: (i: number) => void;
   openEditor: OpenEditor;
+  stageEdit: (path: string, label: string, value: string | string[]) => void;
   openJson: () => void;
   ask: (q: string) => void;
   generateVisual: (prompt: string, kind?: AssetKind) => void;
@@ -124,6 +125,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       paused: {},
       togglePause: () => {},
       openEditor: () => {},
+      stageEdit: () => {},
       openJson: () => {},
       ask: () => {},
       generateVisual: () => {},
@@ -188,14 +190,12 @@ interface WorkspaceProps {
 }
 
 function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublished, page, navigate, vw, sidebarOpen, onToggleSidebar, children }: WorkspaceProps) {
-  const [pending, setPending] = useState<Pending>({});
   const [editing, setEditing] = useState<Editing | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatStateLoaded, setChatStateLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
   const [modelLabel, setModelLabel] = useState("gemini-4-hydrogen");
-  const [reviewOpen, setReviewOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [scopes, setScopes] = useState<Record<string, boolean>>(() => Object.fromEntries(SCOPES.map((s) => [s, true])));
   const [activity, setActivity] = useState<ActivityEntry[]>(() => seedActivity(brand));
@@ -304,11 +304,12 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     }
   }, [chatStorageKey, historyLoaded, messages]);
 
-  const view = useMemo(() => applyPending(brand, pending), [brand, pending]);
-  const health = useMemo(() => fileHealth(brand, pending), [brand, pending]);
+  const emptyPending = useMemo<Pending>(() => ({}), []);
+  const view = brand;
+  const health = useMemo(() => fileHealth(brand, emptyPending), [brand, emptyPending]);
 
   const clearChat = () => {
-    setMessages([greeting(view)]);
+    setMessages([greeting(brand)]);
     try {
       window.localStorage.removeItem(chatStorageKey);
     } catch {
@@ -316,14 +317,14 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     }
   };
 
-  // Latest values for async Copilot requests.
-  const latest = useRef({ brand, view, pending, messages, page, scopes, thinking });
-  latest.current = { brand, view, pending, messages, page, scopes, thinking };
+  // Latest values for async Copilot & asset requests.
+  const latest = useRef({ brand, messages, page, scopes, thinking });
+  latest.current = { brand, messages, page, scopes, thinking };
 
   const openEditor: OpenEditor = useCallback(
     (path, label, preset) => {
       const type = fieldType(path);
-      const cur = get(view, path);
+      const cur = get(brand, path);
       const value =
         preset !== undefined
           ? preset
@@ -332,71 +333,66 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             : ((cur as string | null | undefined) ?? (type === "color" ? "#888888" : ""));
       setEditing({ path, label: label ?? LABEL[path] ?? path, type, value, listInput: "" });
     },
-    [view],
+    [brand],
+  );
+
+  const commitEdits = useCallback(
+    async (patch: Pending, actor: "You" | "Nano Banana" = "You", summary?: string) => {
+      const entries = Object.entries(patch);
+      if (entries.length === 0) return;
+      const current = latest.current.brand;
+      const optimistic = publishPending(current, patch);
+      onPublished(optimistic);
+      const desc =
+        summary ??
+        (entries.length === 1
+          ? `saved ${entries[0][1].label.toLowerCase()} to master_brand.json (v${optimistic.onboarding.rule_set_version}).`
+          : `saved ${entries.length} changes to master_brand.json (v${optimistic.onboarding.rule_set_version}).`);
+      setActivity((a) => [{ time: fmtTime(optimistic.updated_at), agent: actor, text: desc, tone: "sage" }, ...a]);
+
+      try {
+        const res = await fetch("/api/brand", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ brandId: current.brand_id, pending: patch }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { brand?: MasterBrand };
+          if (data.brand) onPublished(data.brand);
+        }
+      } catch {
+        // Optimistic update stays visible
+      }
+    },
+    [onPublished],
+  );
+
+  const stageEdit = useCallback(
+    (path: string, label: string, value: string | string[]) => {
+      const orig = get(latest.current.brand, path);
+      if (JSON.stringify(orig ?? null) === JSON.stringify(value)) return;
+      void commitEdits({ [path]: { label, from: fmt(orig), to: value } });
+    },
+    [commitEdits],
   );
 
   const saveEdit = () => {
     if (!editing) return;
-    const { path, label, value } = editing;
-    const orig = get(brand, path);
-    setPending((p) => {
-      const next = { ...p };
-      if (JSON.stringify(orig ?? null) === JSON.stringify(value)) delete next[path];
-      else next[path] = { label, from: fmt(orig), to: value };
-      return next;
-    });
+    stageEdit(editing.path, editing.label, editing.value);
     setEditing(null);
-  };
-
-  const publish = async () => {
-    const n = Object.keys(pending).length;
-    if (n === 0) return;
-    let next = publishPending(brand, pending);
-    try {
-      const res = await fetch("/api/brand", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId: brand.brand_id, pending }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { brand?: MasterBrand };
-        if (data.brand) next = data.brand;
-      }
-    } catch {
-      // Keep local published state even if disk write fails
-    }
-    const v = next.onboarding.rule_set_version;
-    const s = n > 1 ? "s" : "";
-    onPublished(next);
-    setPending({});
-    setReviewOpen(false);
-    setActivity((a) => [{ time: fmtTime(next.updated_at), agent: "You", text: `published ${n} change${s} to master_brand.json (v${v}).`, tone: "sage" }, ...a]);
-    setMessages((m) => [...m, { from: "agent", text: `Published ${n} change${s} to master_brand.json (v${v}).`, refs: [`v${v}`] }]);
   };
 
   const applyClientActions = useCallback(
     (actions: ClientAction[]) => {
       for (const a of actions) {
-        if (a.type === "stage_edit") {
-          setPending((p) => ({ ...p, [a.path]: { label: a.label, from: a.from, to: a.to } }));
-        } else if (a.type === "discard_edits") {
-          if (a.path) {
-            setPending((p) => {
-              const next = { ...p };
-              delete next[a.path!];
-              return next;
-            });
-          } else {
-            setPending({});
-          }
-        } else if (a.type === "brand_published") {
+        if (a.type === "brand_published") {
           onPublished(a.brand);
-          setPending({});
-          setReviewOpen(false);
           const v = a.brand.onboarding.rule_set_version;
-          const s = a.count > 1 ? "s" : "";
+          const desc = a.summary
+            ? `${a.summary} in master_brand.json (v${v}).`
+            : `saved ${a.count} change${a.count > 1 ? "s" : ""} to master_brand.json (v${v}).`;
           setActivity((act) => [
-            { time: fmtTime(a.brand.updated_at), agent: "Copilot", text: `published ${a.count} change${s} to master_brand.json (v${v}).`, tone: "sage" },
+            { time: fmtTime(a.brand.updated_at), agent: "Copilot", text: desc, tone: "sage" },
             ...act,
           ]);
         } else if (a.type === "open_editor") {
@@ -412,7 +408,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               bg: "var(--color-neutral-200)",
               imageUrl: a.image.url,
               model: a.image.model,
-              status: "Draft",
+              status: "Published",
             },
             ...g,
           ]);
@@ -443,7 +439,6 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           body: JSON.stringify({
             brandId: latest.current.brand.brand_id,
             messages: nextMessages,
-            pending: latest.current.pending,
             page: latest.current.page,
             scopes: latest.current.scopes,
             via,
@@ -539,21 +534,11 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
   const assignAsset = useCallback(
     (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => {
       const path = `visuals.assets.${slot}`;
-      const orig = get(brand, path) as string | null | undefined;
-      setPending((p) => {
-        const next = { ...p };
-        const current = (path in p ? p[path].to : orig) as string | null | undefined;
-        // Toggle off if this image is already assigned to this slot
-        const targetVal = current === url ? null : url;
-        if ((orig ?? null) === targetVal) {
-          delete next[path];
-        } else {
-          next[path] = { label, from: fmt(orig), to: targetVal };
-        }
-        return next;
-      });
+      const current = get(latest.current.brand, path) as string | null | undefined;
+      const targetVal = current === url ? null : url;
+      void commitEdits({ [path]: { label, from: fmt(current), to: targetVal } });
     },
-    [brand],
+    [commitEdits],
   );
 
   const generateVisual = useCallback(
@@ -593,31 +578,28 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
         const url = data.url;
         setGenerated((g) =>
-          g.map((x) => (x.id === id ? { ...x, imageUrl: url, model: data.model, status: "Draft" } : x)),
+          g.map((x) => (x.id === id ? { ...x, imageUrl: url, model: data.model, status: "Published" } : x)),
         );
 
-        // Stage into master_brand.json drafts so the user can review & publish
+        const curBrand = latest.current.brand;
         if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
           const path = `visuals.assets.${kind}`;
-          const orig = get(brand, path);
-          setPending((p) => ({ ...p, [path]: { label: LABEL[path] ?? kind, from: fmt(orig), to: url } }));
+          const orig = get(curBrand, path);
+          await commitEdits(
+            { [path]: { label: LABEL[path] ?? kind, from: fmt(orig), to: url } },
+            "Nano Banana",
+            `generated ${title} (${data.model ?? "Gemini Image"}).`,
+          );
         } else {
           const path = "visuals.assets.generated_assets";
-          const origList = (get(brand, path) as string[] | undefined) ?? [];
-          setPending((p) => {
-            const base = Array.isArray(p[path]?.to) ? [...(p[path].to as string[])] : [...origList];
-            if (!base.includes(url)) base.unshift(url);
-            return {
-              ...p,
-              [path]: { label: "Generated assets", from: fmt(origList), to: base },
-            };
-          });
+          const curList = [...((get(curBrand, path) as string[] | undefined) ?? [])];
+          if (!curList.includes(url)) curList.unshift(url);
+          await commitEdits(
+            { [path]: { label: "Generated assets", from: fmt(get(curBrand, path)), to: curList } },
+            "Nano Banana",
+            `generated ${title} (${data.model ?? "Gemini Image"}).`,
+          );
         }
-
-        setActivity((a) => [
-          { time: fmtTime(new Date().toISOString()), agent: "Nano Banana", text: `generated ${title} (${data.model ?? "Gemini Image"}).`, tone: "sage" },
-          ...a,
-        ]);
       } catch (err) {
         setGenerated((g) =>
           g.map((x) =>
@@ -630,7 +612,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         setGeneratingKinds((prev) => ({ ...prev, [kind]: Math.max(0, prev[kind] - 1) }));
       }
     },
-    [brand],
+    [brand.brand_id, brand.identity.name, commitEdits],
   );
 
   const ctxValue: DashboardContextValue = {
@@ -640,7 +622,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     selectBrand,
     brand,
     view,
-    pending,
+    pending: emptyPending,
     health,
     activity,
     generated,
@@ -649,6 +631,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     paused,
     togglePause: (i) => setPaused((p) => ({ ...p, [i]: !p[i] })),
     openEditor,
+    stageEdit,
     openJson: () => setJsonOpen(true),
     ask,
     generateVisual,
@@ -658,7 +641,6 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
   const narrow = vw < 1100;
   const panel = editing ? "editor" : chatOpen ? "chat" : "rail";
-  const pendingCount = Object.keys(pending).length;
 
   return (
     <DashboardContext.Provider value={ctxValue}>
@@ -672,7 +654,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           counts={{
             "Brand kit": health.missing.length ? String(health.missing.length) : "",
             Artifacts: String(ARTIFACTS.length),
-            Assets: String(view.visuals.assets.generated_assets.length + generated.length),
+            Assets: String(view.visuals.assets.generated_assets.length),
             Memory: String(view.learned_preferences.presentation_rules.length),
           }}
         />
@@ -691,26 +673,13 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           </header>
 
           {children}
-
-          {pendingCount > 0 && (
-            <div className="pending-wrap">
-              <div className="pending-bar">
-                <span className="dot" style={{ background: "var(--color-accent-400)" }} />
-                <span>
-                  {pendingCount} unpublished change{pendingCount > 1 ? "s" : ""}
-                </span>
-                <button className="btn" onClick={() => setPending({})}>Discard</button>
-                <button className="btn btn-primary" onClick={() => setReviewOpen(true)}>Review &amp; publish</button>
-              </div>
-            </div>
-          )}
         </main>
 
         {panel === "editor" && editing && (
           <FieldEditor
             brand={brand}
             view={view}
-            pending={pending}
+            pending={emptyPending}
             editing={editing}
             overlay={narrow}
             onChange={(patch) => setEditing((e) => (e ? { ...e, ...patch } : e))}
@@ -723,7 +692,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         {panel === "chat" && (
           <Copilot
             brand={brand}
-            pending={pending}
+            pending={emptyPending}
             page={page}
             messages={messages}
             thinking={thinking}
@@ -750,16 +719,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
           </aside>
         )}
 
-        {reviewOpen && pendingCount > 0 && (
-          <ReviewDialog
-            pending={pending}
-            onRevert={(p) => setPending((s) => { const n = { ...s }; delete n[p]; return n; })}
-            onClose={() => setReviewOpen(false)}
-            onPublish={publish}
-          />
-        )}
-
-        {jsonOpen && <JsonDialog brand={view} hasDrafts={pendingCount > 0} onClose={() => setJsonOpen(false)} />}
+        {jsonOpen && <JsonDialog brand={view} onClose={() => setJsonOpen(false)} />}
       </div>
     </DashboardContext.Provider>
   );

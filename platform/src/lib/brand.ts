@@ -84,9 +84,20 @@ export const LABEL: Record<string, string> = {
   "visuals.assets.logo_light": "Logo",
   "visuals.assets.logo_dark": "Logo (dark)",
   "visuals.assets.favicon": "Favicon",
+  "visuals.assets.hero_images": "Hero images",
+  "visuals.assets.generated_assets": "Generated assets",
   "visuals.layout_preferences.border_radius": "Corner radius",
+  "visuals.layout_preferences.style_archetype": "Style archetype",
+  "visuals.layout_preferences.density": "Layout density",
   ...Object.fromEntries(ROLES.map(([k, l]) => [`visuals.colors.${k}`, l])),
 };
+
+export function labelFor(path: string): string {
+  if (LABEL[path]) return LABEL[path];
+  const last = path.split(".").pop() ?? path;
+  const spaced = last.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 /** field_status keys that cover a whole group, and the field the editor opens for them. */
 export const MISSING_TARGET: Record<string, string> = {
@@ -189,7 +200,7 @@ export function fileHealth(b: MasterBrand, pending: Pending): Health {
       .filter((k) => st(k) === "not_found")
       .map((k) => {
         const target = MISSING_TARGET[k] ?? k;
-        return { key: k, target, label: LABEL[target] ?? k };
+        return { key: k, target, label: labelFor(target) };
       }),
   };
 }

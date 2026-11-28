@@ -1,4 +1,6 @@
-import { fmt, fontStack, get, LABEL, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
+import { Sparkles } from "lucide-react";
+import { useState } from "react";
+import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
 import { HealthBar } from "./HealthBar";
@@ -11,19 +13,172 @@ interface Props {
   pending: Pending;
   health: Health;
   onEdit: OpenEditor;
+  onStageEdit: (path: string, label: string, value: string | string[]) => void;
   onOpenJson: () => void;
   onAsk: (q: string) => void;
 }
 
 const IDENTITY = ["identity.tagline", "identity.mission", "onboarding.vision", "identity.target_audience", "identity.tone_of_voice", "identity.keywords"];
+const LAYOUT = [
+  "visuals.layout_preferences.border_radius",
+  "visuals.layout_preferences.style_archetype",
+  "visuals.layout_preferences.density",
+];
+const LAYOUT_PRESETS: Record<string, string[]> = {
+  "visuals.layout_preferences.border_radius": ["0px", "6px", "8px", "12px", "16px"],
+  "visuals.layout_preferences.style_archetype": ["minimal-technical", "bold-editorial", "corporate-modern", "warm-human"],
+  "visuals.layout_preferences.density": ["compact", "balanced", "spacious"],
+};
 const FONTS = ["visuals.typography.heading_font", "visuals.typography.body_font", "visuals.typography.mono_font"];
 
-export function BrandKit({ brand, view, pending, health, onEdit, onOpenJson, onAsk }: Props) {
+export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, onOpenJson, onAsk }: Props) {
+  const [inlinePath, setInlinePath] = useState<string | null>(null);
+  const [inlineVal, setInlineVal] = useState<string | string[]>("");
+  const [inlineInput, setInlineInput] = useState("");
+
   const ob = view.onboarding;
   const tag = (p: string) => tagFor(brand, pending, p);
   const rules = view.learned_preferences.presentation_rules;
   const withExample = ob.document_plan.filter((d) => d.has_example).length;
   const sampleHeading = brand.identity.tagline ?? `${brand.identity.name} in one line`;
+
+  const startInline = (p: string) => {
+    const type = fieldType(p);
+    const cur = get(view, p);
+    setInlinePath(p);
+    setInlineInput("");
+    if (type === "list") {
+      setInlineVal([...((cur as string[] | undefined) ?? [])]);
+    } else {
+      setInlineVal(cur == null ? "" : String(cur));
+    }
+  };
+
+  const commitInline = (p: string, override?: string) => {
+    const type = fieldType(p);
+    let finalVal: string | string[] = override !== undefined ? override : inlineVal;
+    if (override === undefined && type === "list") {
+      const base = Array.isArray(inlineVal) ? [...inlineVal] : [];
+      const extra = inlineInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s && !base.includes(s));
+      finalVal = [...base, ...extra];
+    } else if (typeof finalVal === "string") {
+      finalVal = finalVal.trim();
+    }
+    onStageEdit(p, labelFor(p), finalVal);
+    setInlinePath(null);
+    setInlineInput("");
+  };
+
+  const cancelInline = () => {
+    setInlinePath(null);
+    setInlineInput("");
+  };
+
+  const renderInlineRow = (p: string) => {
+    const text = fmt(get(view, p));
+    const miss = text === "Not found";
+    const [cls, label] = tag(p);
+    const isEditing = inlinePath === p;
+    const isList = fieldType(p) === "list";
+    const presets = LAYOUT_PRESETS[p];
+    const fieldLabel = labelFor(p);
+
+    if (isEditing) {
+      const items = Array.isArray(inlineVal) ? inlineVal : [];
+      return (
+        <div className="field-row field-row-edit" key={p}>
+          <span className="label">{fieldLabel}</span>
+          <div className="inline-editor">
+            {isList ? (
+              <div className="list-input" style={{ minHeight: 36, padding: "4px 8px" }}>
+                {items.map((x, i) => (
+                  <span className="pill" key={`${x}-${i}`}>
+                    {x}
+                    <button
+                      type="button"
+                      className="plain"
+                      aria-label={`Remove ${x}`}
+                      onClick={() => setInlineVal(items.filter((_, j) => j !== i))}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <input
+                  autoFocus
+                  value={inlineInput}
+                  placeholder="Type and press Enter"
+                  onChange={(ev) => setInlineInput(ev.target.value)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === ",") {
+                      ev.preventDefault();
+                      const v = inlineInput.trim().replace(/,$/, "");
+                      if (v && !items.includes(v)) {
+                        setInlineVal([...items, v]);
+                        setInlineInput("");
+                      } else if (ev.key === "Enter" && !v) {
+                        commitInline(p);
+                      }
+                    } else if (ev.key === "Escape") {
+                      cancelInline();
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <input
+                autoFocus
+                className="input inline-input"
+                value={typeof inlineVal === "string" ? inlineVal : ""}
+                placeholder={`Enter ${fieldLabel.toLowerCase()}…`}
+                onChange={(ev) => setInlineVal(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter") {
+                    ev.preventDefault();
+                    commitInline(p);
+                  } else if (ev.key === "Escape") {
+                    cancelInline();
+                  }
+                }}
+              />
+            )}
+            {presets && (
+              <div className="chips" style={{ gap: 4 }}>
+                {presets.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    className="plain chip"
+                    onClick={() => commitInline(p, opt)}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="inline-actions">
+              <button type="button" className="btn btn-dark btn-sm" onClick={() => commitInline(p)}>Save</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={cancelInline}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="field-row" key={p}>
+        <span className="label">{fieldLabel}</span>
+        <span className="value" data-missing={miss}>{text}</span>
+        <div className="row-actions">
+          <span className={cls}>{label}</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => startInline(p)}>{miss ? "Fill in" : "Edit"}</button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="page" data-screen-label="Brand kit">
@@ -36,39 +191,13 @@ export function BrandKit({ brand, view, pending, health, onEdit, onOpenJson, onA
         <button className="btn btn-secondary" onClick={() => onAsk("Re-sync sources")}>Re-sync sources</button>
       </section>
 
-      <section className="grid-2">
-        <div className="panel" style={{ gap: 6 }}>
-          <div className="panel-head" style={{ marginBottom: 6 }}>
-            <div className="panel-title">Identity</div>
-            {ob.sector && <span className="tag tag-neutral">{ob.sector.category} · {Math.round(ob.sector.confidence * 100)}%</span>}
+      <section className="panel health-strip">
+        <div className="health-strip-top">
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+            <span className="panel-title">File health</span>
+            <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", lineHeight: 1 }}>{health.pct}%</span>
+            <span className="muted" style={{ fontSize: 13 }}>{health.found} of {health.total} fields have evidence</span>
           </div>
-          {ob.summary && <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--color-neutral-800)", textWrap: "pretty" }}>{ob.summary}</p>}
-          <div className="divided">
-            {IDENTITY.map((p) => {
-              const text = fmt(get(view, p));
-              const miss = text === "Not found";
-              const [cls, label] = tag(p);
-              return (
-                <div className="field-row" key={p}>
-                  <span className="label">{LABEL[p]}</span>
-                  <span className="value" data-missing={miss}>{text}</span>
-                  <div className="row-actions">
-                    <span className={cls}>{label}</span>
-                    <button className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>{miss ? "Fill in" : "Edit"}</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-title">File health</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-.03em", lineHeight: 1 }}>{health.pct}%</div>
-            <div className="muted" style={{ fontSize: 13 }}>{health.found} of {health.total} fields have evidence</div>
-          </div>
-          <HealthBar health={health} height={8} />
           <div className="legend">
             {health.segs.map((g) => (
               <div key={g.label}>
@@ -77,18 +206,38 @@ export function BrandKit({ brand, view, pending, health, onEdit, onOpenJson, onA
               </div>
             ))}
           </div>
-          <div className="eyebrow" style={{ marginTop: 4 }}>Missing — no evidence found</div>
+          {health.missing.length > 0 && (
+            <button
+              className="btn btn-secondary btn-sm"
+              style={{ marginLeft: "auto" }}
+              onClick={() => onAsk(`Suggest values for our ${health.missing.length} missing brand fields (${health.missing.map((m) => m.label).join(", ")}).`)}
+            >
+              <Sparkles size={13} /> Fill {health.missing.length} missing with Copilot
+            </button>
+          )}
+        </div>
+        <HealthBar health={health} height={6} />
+      </section>
+
+      <section className="grid-2">
+        <div className="panel" style={{ gap: 6 }}>
+          <div className="panel-head" style={{ marginBottom: 6 }}>
+            <div className="panel-title">Identity</div>
+            {ob.sector && <span className="tag tag-neutral">{ob.sector.category} · {Math.round(ob.sector.confidence * 100)}%</span>}
+          </div>
+          {ob.summary && <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--color-neutral-800)", textWrap: "pretty" }}>{ob.summary}</p>}
           <div className="divided">
-            {health.missing.map((m) => (
-              <div className="missing-row" key={m.key}>
-                <span style={{ fontWeight: 600, flex: 1 }}>{m.label}</span>
-                <span className="path mono">{m.key}</span>
-                <button className="btn btn-secondary btn-sm" onClick={() => onEdit(m.target)}>Fill in</button>
-              </div>
-            ))}
-            {!health.missing.length && (
-              <div style={{ fontSize: 13, color: "var(--color-accent-2-700)", fontWeight: 600, padding: "8px 0", borderTop: 0 }}>Every field has a value.</div>
-            )}
+            {IDENTITY.map(renderInlineRow)}
+          </div>
+        </div>
+
+        <div className="panel" style={{ gap: 6 }}>
+          <div className="panel-head" style={{ marginBottom: 6 }}>
+            <div className="panel-title">Layout preferences</div>
+            <span className="muted" style={{ fontSize: 12 }}>Guides decks, pages &amp; generated visuals</span>
+          </div>
+          <div className="divided">
+            {LAYOUT.map(renderInlineRow)}
           </div>
         </div>
       </section>
@@ -189,13 +338,13 @@ export function BrandKit({ brand, view, pending, health, onEdit, onOpenJson, onA
             {(ob.avoid.colors.length > 0 || ob.avoid.fonts.length > 0) && (
               <div className="avoid">
                 <span className="rule-kind" style={{ width: "auto" }}>Avoid</span>
-                {ob.avoid.colors.map((a) => (
-                  <span key={a} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {[...new Set(ob.avoid.colors)].map((a, i) => (
+                  <span key={`${a}-${i}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <span className="dot" style={{ width: 16, height: 16, background: a }} />
                     <s>{a}</s>
                   </span>
                 ))}
-                {ob.avoid.fonts.map((a) => <s key={a}>{a}</s>)}
+                {[...new Set(ob.avoid.fonts)].map((a, i) => <s key={`${a}-${i}`}>{a}</s>)}
               </div>
             )}
           </div>

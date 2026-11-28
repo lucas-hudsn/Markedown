@@ -1,8 +1,7 @@
 // Server-only: single source of truth for Gemini tool declarations and their executors.
-// Every tool reads/validates against the brand's JSON files and emits ClientActions for Dashboard.tsx.
+// Every edit tool validates and writes directly to master_brand.json on disk.
 
 import {
-  applyPending,
   contrast,
   fieldType,
   fileHealth,
@@ -22,10 +21,8 @@ import { loadBrandEvidenceFile, loadDesignSystemFile, saveBrand } from "./load-b
 import type { MasterBrand } from "./types";
 
 export interface ToolContext {
-  /** Published brand on disk (updated in-place if publish_pending_edits runs). */
+  /** Active brand on disk (updated in-place whenever a write tool runs). */
   brand: MasterBrand;
-  /** Mutable pending drafts map (synced with client). */
-  pending: Pending;
   /** Client-side UI/state actions accumulated during the turn. */
   actions: ClientAction[];
   /** Reference tags to display under the agent reply. */
@@ -40,7 +37,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "get_brand_details",
     description:
-      "Read a specific section of the active master_brand.json (with any unpublished drafts applied), including file health and missing fields.",
+      "Read a specific section of the active master_brand.json, including file health and missing fields.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -121,9 +118,9 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
     },
   },
   {
-    name: "stage_brand_edit",
+    name: "update_brand_field",
     description:
-      "Stage a draft edit to any field in master_brand.json by dot-path (e.g. 'identity.tagline', 'identity.target_audience', 'identity.tone_of_voice', 'identity.keywords', 'onboarding.vision', 'visuals.colors.primary', 'visuals.typography.mono_font', 'visuals.layout_preferences.border_radius', 'onboarding.palette.0.value'). Drafts appear in the UI preview and Review & publish bar without immediately overwriting disk.",
+      "Update and immediately save any field in master_brand.json by dot-path (e.g. 'identity.tagline', 'identity.mission', 'identity.target_audience', 'identity.tone_of_voice', 'identity.keywords', 'onboarding.vision', 'visuals.colors.primary', 'visuals.typography.mono_font', 'visuals.layout_preferences.border_radius', 'onboarding.palette.0.value').",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -142,7 +139,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
         label: {
           type: "STRING",
-          description: "Optional human-readable label for the diff view.",
+          description: "Optional human-readable label.",
         },
       },
       required: ["path"],
@@ -151,7 +148,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "manage_brand_rule",
     description:
-      "Stage an addition, edit, or removal of a rule in learned_preferences.presentation_rules, learned_preferences.visual_edit_rules, onboarding.avoid.colors, or onboarding.avoid.fonts.",
+      "Add, edit, or remove a rule in learned_preferences.presentation_rules, learned_preferences.visual_edit_rules, onboarding.avoid.colors, or onboarding.avoid.fonts and immediately save to master_brand.json.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -178,31 +175,9 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
     },
   },
   {
-    name: "publish_pending_edits",
-    description:
-      "Publish all currently staged draft edits to master_brand.json on disk, mark edited fields as confirmed, and bump rule_set_version. ONLY call this when the user explicitly asks to publish or save changes to disk.",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
-  },
-  {
-    name: "discard_pending_edits",
-    description: "Discard all staged draft edits, or revert a single staged field by dot-path.",
-    parameters: {
-      type: "OBJECT",
-      properties: {
-        path: {
-          type: "STRING",
-          description: "Optional dot-path to revert. Omit to discard all pending drafts.",
-        },
-      },
-    },
-  },
-  {
     name: "open_field_editor",
     description:
-      "Open the dashboard's right-hand FieldEditor panel for a specific field path, optionally pre-filled with a suggested value so the user can review/tweak it manually.",
+      "Open the dashboard's right-hand FieldEditor panel for a specific field path, optionally pre-filled with a suggested value so the user can tweak it manually.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -241,7 +216,7 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: "generate_brand_image",
     description:
-      "Generate an on-brand logo (logo_light, logo_dark, favicon) or marketing visual using Google's Gemini image models and stage it into the brand's assets.",
+      "Generate an on-brand logo (logo_light, logo_dark, favicon) or marketing visual using Google's Gemini image models and immediately save it to the brand's assets.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -260,18 +235,20 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   },
 ];
 
-function stageField(ctx: ToolContext, path: string, value: unknown, customLabel?: string) {
+async function commitField(ctx: ToolContext, path: string, value: unknown, customLabel?: string) {
   const orig = get(ctx.brand, path);
   const label = customLabel || LABEL[path] || path;
   const from = fmt(orig);
   if (JSON.stringify(orig ?? null) === JSON.stringify(value)) {
-    delete ctx.pending[path];
-    ctx.actions.push({ type: "discard_edits", path });
     return { status: "unchanged", path, label };
   }
-  ctx.pending[path] = { label, from, to: value };
-  ctx.actions.push({ type: "stage_edit", path, label, from, to: value });
-  return { status: "staged", path, label, from, to: value };
+  const patch: Pending = { [path]: { label, from, to: value } };
+  const next = publishPending(ctx.brand, patch);
+  await saveBrand(next);
+  ctx.brand = next;
+  ctx.actions.push({ type: "brand_published", brand: next, count: 1, summary: `updated ${label.toLowerCase()}` });
+  ctx.refs.add(`v${next.onboarding.rule_set_version}`);
+  return { status: "saved", path, label, from, to: value, rule_set_version: next.onboarding.rule_set_version };
 }
 
 export async function executeBrandTool(
@@ -280,7 +257,7 @@ export async function executeBrandTool(
   ctx: ToolContext,
 ): Promise<Record<string, unknown>> {
   const args = rawArgs ?? {};
-  const view = applyPending(ctx.brand, ctx.pending);
+  const view = ctx.brand;
 
   switch (name) {
     case "get_brand_details": {
@@ -295,13 +272,13 @@ export async function executeBrandTool(
       if (section === "rules") return { learned_preferences: view.learned_preferences, avoid: view.onboarding.avoid, rule_set_version: view.onboarding.rule_set_version };
       if (section === "health") {
         ctx.refs.add("File health");
-        return { health: fileHealth(ctx.brand, ctx.pending), pending_count: Object.keys(ctx.pending).length, pending_paths: Object.keys(ctx.pending) };
+        return { health: fileHealth(view, {}) };
       }
       if (section === "sources") {
         ctx.refs.add("Sources");
         return { sources: view.onboarding.sources, document_plan: view.onboarding.document_plan };
       }
-      return { brand: view, health: fileHealth(ctx.brand, ctx.pending), pending: ctx.pending };
+      return { brand: view, health: fileHealth(view, {}) };
     }
 
     case "get_artifact_details": {
@@ -427,6 +404,7 @@ export async function executeBrandTool(
       return { foreground_hex: fg, palette_name: paletteName(view, fg), on_avoid_list: onAvoidList, checks };
     }
 
+    case "update_brand_field":
     case "stage_brand_edit": {
       const path = String(args.path || "").trim();
       if (!path) return { error: "path is required." };
@@ -448,8 +426,7 @@ export async function executeBrandTool(
         if (view.onboarding.avoid.colors.some((c) => c.toLowerCase() === hex.toLowerCase())) {
           warnings.push(`${hex} is on ${view.identity.name}'s avoid list.`);
         }
-        const res = stageField(ctx, path, hex, typeof args.label === "string" ? args.label : undefined);
-        ctx.refs.add("Drafts");
+        const res = await commitField(ctx, path, hex, typeof args.label === "string" ? args.label : undefined);
         return { ...res, warnings };
       }
 
@@ -459,8 +436,7 @@ export async function executeBrandTool(
         }
       }
 
-      const res = stageField(ctx, path, value, typeof args.label === "string" ? args.label : undefined);
-      ctx.refs.add("Drafts");
+      const res = await commitField(ctx, path, value, typeof args.label === "string" ? args.label : undefined);
       return { ...res, warnings };
     }
 
@@ -509,39 +485,9 @@ export async function executeBrandTool(
         return { error: `Unknown action "${action}".` };
       }
 
-      const res = stageField(ctx, cfg.path, current, cfg.label);
+      const res = await commitField(ctx, cfg.path, current, cfg.label);
       ctx.refs.add("Rules");
       return { ...res, items: current };
-    }
-
-    case "publish_pending_edits": {
-      const count = Object.keys(ctx.pending).length;
-      if (count === 0) return { status: "no_pending_edits", message: "There are no unpublished drafts to save." };
-      const published = publishPending(ctx.brand, ctx.pending);
-      await saveBrand(published);
-      ctx.brand = published;
-      for (const k of Object.keys(ctx.pending)) delete ctx.pending[k];
-      ctx.actions.push({ type: "brand_published", brand: published, count });
-      ctx.refs.add(`v${published.onboarding.rule_set_version}`);
-      return {
-        status: "published",
-        count,
-        rule_set_version: published.onboarding.rule_set_version,
-        updated_at: published.updated_at,
-      };
-    }
-
-    case "discard_pending_edits": {
-      const path = typeof args.path === "string" && args.path.trim() ? args.path.trim() : undefined;
-      if (path) {
-        delete ctx.pending[path];
-        ctx.actions.push({ type: "discard_edits", path });
-        return { status: "discarded", path };
-      }
-      const count = Object.keys(ctx.pending).length;
-      for (const k of Object.keys(ctx.pending)) delete ctx.pending[k];
-      ctx.actions.push({ type: "discard_edits" });
-      return { status: "discarded_all", count };
     }
 
     case "open_field_editor": {
@@ -576,11 +522,11 @@ export async function executeBrandTool(
         const result = await generateBrandAssetImage({ brand: view, prompt, kind });
         ctx.refs.add("Nano Banana");
         if (kind === "logo_light" || kind === "logo_dark" || kind === "favicon") {
-          stageField(ctx, `visuals.assets.${kind}`, result.url);
+          await commitField(ctx, `visuals.assets.${kind}`, result.url);
         } else {
           const cur = [...view.visuals.assets.generated_assets];
           if (!cur.includes(result.url)) cur.unshift(result.url);
-          stageField(ctx, "visuals.assets.generated_assets", cur, "Generated assets");
+          await commitField(ctx, "visuals.assets.generated_assets", cur, "Generated assets");
         }
         const image: ChatImageAttachment = {
           url: result.url,
@@ -591,7 +537,7 @@ export async function executeBrandTool(
         ctx.images.push(image);
         ctx.actions.push({ type: "image_generated", image, prompt: prompt || labelMap[kind] });
         ctx.actions.push({ type: "navigate", page: "Assets" });
-        return { status: "generated", url: result.url, model: result.model, kind };
+        return { status: "generated_and_saved", url: result.url, model: result.model, kind };
       } catch (err) {
         return { error: err instanceof Error ? err.message : "Image generation failed" };
       }

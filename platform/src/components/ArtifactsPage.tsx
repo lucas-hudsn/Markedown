@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { ARTIFACTS, artifactCategory, type ArtifactCategory } from "@/lib/demo";
+import { ARTIFACTS, artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
+import { ArtifactViewer } from "./ArtifactViewer";
 
 const FILTERS: ("All" | ArtifactCategory)[] = ["All", "Decks", "Documents", "Visuals"];
 
 export function ArtifactsPage({ brand, onAsk }: { brand: MasterBrand; onAsk: (q: string) => void }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [selected, setSelected] = useState<Artifact | null>(null);
   const list = ARTIFACTS.filter((a) => filter === "All" || artifactCategory(a) === filter);
   const avg = Math.round(ARTIFACTS.reduce((s, a) => s + a.score, 0) / ARTIFACTS.length);
 
@@ -27,7 +29,7 @@ export function ArtifactsPage({ brand, onAsk }: { brand: MasterBrand; onAsk: (q:
       </div>
 
       <section className="panel panel-flush">
-        <ArtifactsTable artifacts={list} onAsk={onAsk} />
+        <ArtifactsTable artifacts={list} onOpen={setSelected} onAsk={onAsk} />
       </section>
 
       {brand.onboarding.document_plan.length > 0 && (
@@ -41,6 +43,15 @@ export function ArtifactsPage({ brand, onAsk }: { brand: MasterBrand; onAsk: (q:
             ))}
           </div>
         </section>
+      )}
+
+      {selected && (
+        <ArtifactViewer
+          artifact={selected}
+          brand={brand}
+          onClose={() => setSelected(null)}
+          onFixWithCopilot={onAsk}
+        />
       )}
     </div>
   );

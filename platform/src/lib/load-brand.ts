@@ -111,7 +111,10 @@ function withDefaults(b: Omit<MasterBrand, "onboarding"> & { onboarding?: Partia
     type_scale: ob.type_scale ?? [],
     document_plan: ob.document_plan ?? [],
     field_status: ob.field_status ?? {},
-    avoid: ob.avoid ?? { colors: [], fonts: [] },
+    avoid: {
+      colors: [...new Set(ob.avoid?.colors ?? [])],
+      fonts: [...new Set(ob.avoid?.fonts ?? [])],
+    },
     sources: ob.sources ?? [],
     rule_set_version: ob.rule_set_version ?? 1,
   };

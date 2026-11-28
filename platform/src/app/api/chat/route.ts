@@ -1,4 +1,4 @@
-import { applyPending, fileHealth, type Pending } from "@/lib/brand";
+import { fileHealth } from "@/lib/brand";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
 import type { ChatStreamEvent, Message, PageName, ToolCallSummary } from "@/lib/copilot";
 import { ARTIFACTS } from "@/lib/demo";
@@ -15,10 +15,8 @@ const TOOL_STATUS_LABEL: Record<string, string> = {
   get_design_system: "Reading document design system…",
   get_brand_evidence: "Checking source evidence…",
   check_color_contrast: "Checking WCAG color contrast…",
-  stage_brand_edit: "Staging brand draft…",
-  manage_brand_rule: "Updating brand rules…",
-  publish_pending_edits: "Publishing changes to disk…",
-  discard_pending_edits: "Reverting staged drafts…",
+  update_brand_field: "Saving brand update…",
+  manage_brand_rule: "Saving brand rules…",
   open_field_editor: "Opening field editor…",
   navigate_page: "Switching view…",
   generate_brand_image: "Generating brand image with Gemini…",
@@ -27,15 +25,14 @@ const TOOL_STATUS_LABEL: Record<string, string> = {
 interface ChatRequestBody {
   brandId?: string;
   messages?: Message[];
-  pending?: Pending;
   page?: PageName;
   scopes?: Record<string, boolean>;
   via?: "text" | "voice";
 }
 
 function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<string, boolean>, isVoice: boolean): string {
-  const view = applyPending(ctx.brand, ctx.pending);
-  const health = fileHealth(ctx.brand, ctx.pending);
+  const view = ctx.brand;
+  const health = fileHealth(view, {});
   const enabledScopes = Object.entries(scopes)
     .filter(([, on]) => on)
     .map(([k]) => k);
@@ -48,21 +45,19 @@ function buildSystemInstruction(ctx: ToolContext, page: string, scopes: Record<s
     isVoice
       ? "- The user spoke via voice: reply in 1-2 short, natural spoken sentences (no markdown tables or long lists) so your answer is fast and easy to listen to."
       : "- Be concise, grounded in the actual JSON data, and direct.",
-    "- When the user asks to edit a brand field (color, font, tagline, mission, vision, audience, tone_of_voice, keywords, rules, avoid list), call `stage_brand_edit` or `manage_brand_rule` so changes appear as live drafts in the Review & publish bar.",
-    "- NEVER call `publish_pending_edits` unless the user explicitly asks to publish or save changes to disk.",
+    "- When the user asks to edit a brand field (color, font, tagline, mission, vision, audience, tone_of_voice, keywords, rules, avoid list), call `update_brand_field` or `manage_brand_rule` to save it immediately to master_brand.json.",
     "- Whenever the user asks about a specific artifact (e.g. 'Insurance sales deck', 'SaaS agreement restyle', 'Series B investor pitch', 'Order form template', 'Email signature', 'Hero visuals') or asks which artifact is least on-brand, ALWAYS call `get_artifact_details` first.",
     "- Before answering questions about design systems (slides, invoice, proposal, etc.) or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`.",
     "- When generating HTML documents (offers, invoices, quotes, decks, email signatures), ALWAYS embed the exact real asset URLs from `visuals.assets.logo_light`, `visuals.assets.logo_dark`, or `visuals.assets.favicon` when non-null (never invent fake placeholder `src` filenames); if an asset is null, omit `<img>` and render a styled typographic wordmark instead.",
     "- When checking color accessibility, always call `check_color_contrast` instead of guessing ratios.",
     "",
-    "Current master_brand.json (with unpublished drafts applied):",
+    "Current master_brand.json:",
     JSON.stringify(view),
     "",
     scopes.Artifacts !== false
       ? `Tracked artifacts (call get_artifact_details for full findings & design system): ${ARTIFACTS.map((a) => `${a.name} (${a.type}, score ${a.score}, ${a.status})`).join(" | ")}`
       : "Artifacts scope is toggled off.",
     `File health: ${health.pct}% (${health.found}/${health.total} fields). Missing fields: ${health.missing.map((m) => `${m.label} (${m.target})`).join(", ") || "none"}.`,
-    `Currently staged unpublished drafts: ${Object.keys(ctx.pending).length ? JSON.stringify(ctx.pending) : "none"}.`,
   ].join("\n");
 }
 
@@ -105,7 +100,6 @@ export async function POST(req: Request) {
 
       const ctx: ToolContext = {
         brand: record.brand,
-        pending: structuredClone(body.pending ?? {}),
         actions: [],
         refs: new Set<string>(),
         images: [],

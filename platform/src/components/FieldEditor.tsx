@@ -156,7 +156,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       <div className="side-foot">
         <button className="btn btn-ghost" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>Ask Copilot</button>
         <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-        <button className="btn btn-dark" disabled={unchanged} onClick={onSave}>Save draft</button>
+        <button className="btn btn-dark" disabled={unchanged} onClick={onSave}>Save</button>
       </div>
     </aside>
   );
