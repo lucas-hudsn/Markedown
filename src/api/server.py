@@ -1,11 +1,13 @@
-"""FastAPI Server for Sebastian's Scraper & Ivan's Interactive Dashboard (Step 1.5).
+"""FastAPI Server for Sebastian's Onboarding Pipeline & Ivan's Interactive Dashboard (Step 1.5).
 
 Endpoints:
 - `GET  /api/health` — Status & active Gemini model routing
 - `GET  /api/brand` — Current `master_brand.json` + CSS custom variables
-- `POST /api/brand/sync` — Full brand upload (Sebastian) or partial token patch (Ivan) + Qontext sync
+- `POST /api/brand/sync` — Full brand upload (Sebastian) or partial token patch (Ivan) + DESIGN.md compile/lint/diff + Qontext sync
+- `GET  /api/brand/design-md` — Returns the compiled per-brand `DESIGN.md` specification + spec lint report
+- `POST /api/brand/lint` — Runs `lint_design_md`, `lint_artifact_against_design_md`, WCAG audit, and diff check on demand
 - `POST /api/generate/presentation` — LangGraph presentation generator (JSON or SSE streaming)
-- `POST /api/generate/presentation/slide/{slide_id}/regenerate` — Single-slide conversational regeneration
+- `POST /api/generate/presentation/slide/{slide_id}/regenerate` — Single-slide conversational regeneration + DESIGN.md re-lint
 - `POST /api/edit/visual` — Nano Banana 2 / Pro (`gemini-3.1-flash-image` / `gemini-3-pro-image`) visual micro-edits
 """
 
@@ -35,6 +37,12 @@ from src.agents.graph import build_presentation_graph
 from src.agents.nodes.slide_designer import regenerate_single_slide
 from src.agents.nodes.visual_editor import edit_visual_asset
 from src.agents.state import PresentationState
+from src.api.phase2_router import router as phase2_router
+
+try:
+    from src.api.holistic_router import router as holistic_router
+except ImportError:
+    holistic_router = None
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
     ONBOARDING_EXAMPLE_BRAND_PATH,
@@ -54,17 +62,23 @@ from src.design_tools.consistency_tools import (
     lint_copy_consistency,
     validate_visual_prompt,
 )
-from src.design_tools.kit_builder import build_brand_design_kit
+from src.design_tools.design_md import (
+    compile_design_md,
+    diff_design_md,
+    lint_artifact_against_design_md,
+    lint_design_md,
+)
+from src.design_tools.kit_builder import DEFAULT_KITS_DIR, build_brand_design_kit
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.models.presentation import SlideDeck, SlideLayoutType, ThemeVariant
 from src.renderers.html_deck import DEFAULT_OUTPUT_DIR, save_rendered_artifacts
 
 app = FastAPI(
     title="Markedown Agentic Engine API",
-    version="0.1.0",
+    version="0.2.0",
     description=(
-        "LangGraph + Qontext + Next-Gen Gemini Suite (Gemini 4 Argon, Gemini 3.1 Flash, "
-        "Nano Banana 2 / Pro) backend for Sebastian's onboarding scraper and Ivan's dashboard."
+        "DESIGN.md + LangGraph + Qontext + Next-Gen Gemini Suite (Gemini 4 Argon, Gemini 3.1 Flash, "
+        "Nano Banana 2 / Pro) backend for Sebastian's onboarding pipeline and Ivan's dashboard."
     ),
 )
 
@@ -78,16 +92,19 @@ app.add_middleware(
 
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(DEFAULT_OUTPUT_DIR)), name="outputs")
+app.include_router(phase2_router)
+if holistic_router is not None:
+    app.include_router(holistic_router)
 
 NODE_PROGRESS_LABELS: dict[str, str] = {
     "load_brand_context": "Loading master_brand.json & querying Qontext memory...",
-    "build_brand_design_tools": "Building per-brand Design System Kit & WCAG consistency tools...",
+    "build_brand_design_tools": "Compiling & linting DESIGN.md + WCAG consistency tools...",
     "narrative_planner": f"Planning narrative arc with {PLANNER_MODEL}...",
     "slide_designer": f"Designing structured slides with {DESIGNER_MODEL}...",
     "visual_editor": f"Editing visuals with Nano Banana 2 ({NANO_BANANA_MODEL})...",
-    "brand_critic": f"Checking brand consistency with {CRITIC_MODEL}...",
+    "brand_critic": f"Linting & critiquing against DESIGN.md with {CRITIC_MODEL}...",
     "render_artifacts": "Compiling HTML/Reveal.js presentation & JSON AST...",
-    "sync_memory_to_qontext": "Syncing presentation decisions to Qontext memory...",
+    "sync_memory_to_qontext": "Syncing presentation summary & DESIGN.md receipt to Qontext...",
 }
 
 
@@ -97,7 +114,7 @@ class GeneratePresentationRequest(BaseModel):
     prompt: str = Field(
         ...,
         min_length=3,
-        description="Presentation topic or goal (e.g. 'Create an 8-slide enterprise sales deck')",
+        description="Presentation topic or goal (e.g. 'Create a 6-slide precision CNC capabilities pitch deck')",
     )
     slide_count: int = Field(default=7, ge=3, le=12, description="Target number of slides")
     enable_nano_banana: bool = Field(
@@ -143,7 +160,7 @@ class VisualEditRequest(BaseModel):
     prompt: str = Field(
         ...,
         min_length=3,
-        description="Conversational edit instruction (e.g. 'Change background to slate and add amber rim lighting')",
+        description="Conversational edit instruction (e.g. 'Highlight Ø 28.00 mm ± 0.01 mm tolerance in Amber')",
     )
     image_url: str | None = Field(
         default=None, description="Source image/mockup URL or asset path to edit"
@@ -198,15 +215,24 @@ def get_brand() -> dict[str, Any]:
 
 @app.post("/api/brand/sync")
 def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
-    """Accept Sebastian's full `master_brand.json` OR Ivan's partial token updates and sync to Qontext."""
+    """Accept Sebastian's full `master_brand.json` OR Ivan's partial token updates, compile/lint/diff `DESIGN.md`, and sync to Qontext."""
+    prev_brand: BrandMaster | None = None
     try:
-        if "identity" in payload and isinstance(payload.get("identity"), dict) and "name" in payload["identity"] and "brand_id" in payload:
-            # Full BrandMaster payload from Sebastian's scraper
+        prev_brand = load_brand()
+    except Exception:
+        prev_brand = None
+
+    try:
+        if (
+            "identity" in payload
+            and isinstance(payload.get("identity"), dict)
+            and "name" in payload["identity"]
+            and "brand_id" in payload
+        ):
             brand = BrandMaster.model_validate(payload)
             saved_path = save_brand(brand)
             sync_mode = "full_replace"
         else:
-            # Partial token/rule patch from Ivan's dashboard controls
             patch_req = BrandPatchRequest.model_validate(payload)
             brand = patch_brand(patch_req)
             saved_path = DEFAULT_BRAND_PATH
@@ -214,8 +240,22 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Invalid brand payload: {exc}") from exc
 
-    qontext_receipt = sync_brand_to_qontext(brand)
+    prev_md = compile_design_md(prev_brand) if prev_brand else None
     design_kit = build_brand_design_kit(brand)
+    curr_md_path = Path(design_kit["design_md_path"])
+    curr_md = curr_md_path.read_text(encoding="utf-8") if curr_md_path.exists() else compile_design_md(brand)
+    diff_report = diff_design_md(prev_md, curr_md, previous_brand=prev_brand, current_brand=brand)
+    design_kit["design_md_diff"] = diff_report.model_dump(mode="json")
+
+    qontext_receipt = sync_brand_to_qontext(brand)
+    if diff_report.has_changes:
+        record_artifact_memory(
+            brand_id=brand.brand_id,
+            artifact_type="design_md_sync",
+            summary=diff_report.summary,
+            new_rules=diff_report.added_rules[:5] if diff_report.added_rules else None,
+        )
+
     return {
         "status": "synced",
         "sync_mode": sync_mode,
@@ -223,7 +263,109 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
         "brand": brand.model_dump(mode="json"),
         "css_variables": brand.to_css_variables(),
         "design_kit": design_kit,
+        "design_md_lint": design_kit["design_md_lint"],
+        "design_md_diff": diff_report.model_dump(mode="json"),
         "qontext": qontext_receipt,
+    }
+
+
+@app.get("/api/brand/design-md")
+def get_brand_design_md_endpoint(
+    brand_path: str | None = Query(default=None, description="Optional path to master_brand.json"),
+) -> dict[str, Any]:
+    """Return the compiled per-brand `DESIGN.md` specification and its `lint_design_md` report (Step 1.5)."""
+    brand = load_brand(brand_path) if brand_path else load_brand()
+    kit = build_brand_design_kit(brand)
+    design_md_path = Path(kit["design_md_path"])
+    design_md_text = design_md_path.read_text(encoding="utf-8")
+    lint_report = lint_design_md(design_md_text, brand=brand)
+    return {
+        "brand_id": brand.brand_id,
+        "design_md_path": str(design_md_path),
+        "design_md_url": kit["design_md_url"],
+        "design_md": design_md_text,
+        "lint_report": lint_report.model_dump(mode="json"),
+        "wcag_score": kit["wcag_score"],
+    }
+
+
+class BrandLintRequest(BaseModel):
+    """Request payload for `POST /api/brand/lint` (Step 1.5 & 1.6)."""
+
+    brand_path: str | None = Field(default=None, description="Optional path to master_brand.json")
+    design_md: str | None = Field(
+        default=None, description="Optional custom DESIGN.md content to lint and diff against active brand"
+    )
+    deck_id: str | None = Field(
+        default=None, description="Optional deck_id to lint against DESIGN.md"
+    )
+    headlines: list[str] = Field(default_factory=list, description="Optional headlines to lint")
+    bullet_groups: list[list[str]] = Field(
+        default_factory=list, description="Optional bullet lists to lint"
+    )
+    visual_prompt: str | None = Field(
+        default=None, description="Optional visual prompt to validate against DESIGN.md tokens"
+    )
+
+
+@app.post("/api/brand/lint")
+def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -> dict[str, Any]:
+    """Run the `DESIGN.md` spec linter, artifact/copy/WCAG linter, and diff check on demand (Step 1.5)."""
+    req = request or BrandLintRequest()
+    brand = load_brand(req.brand_path) if req.brand_path else load_brand()
+    canonical_md = compile_design_md(brand)
+    target_md = req.design_md if req.design_md is not None else canonical_md
+
+    spec_lint = lint_design_md(target_md, brand=brand)
+    wcag = audit_color_accessibility(brand)
+
+    # Check if an existing DESIGN.md on disk differs
+    disk_md_path = DEFAULT_KITS_DIR / brand.brand_id / "DESIGN.md"
+    prev_md = disk_md_path.read_text(encoding="utf-8") if disk_md_path.exists() else None
+    diff_report = diff_design_md(prev_md, target_md, current_brand=brand)
+
+    deck_obj: SlideDeck | None = None
+    html_text: str | None = None
+    if req.deck_id:
+        deck_obj, deck_json_path = _load_target_deck(req.deck_id)
+        html_candidate = deck_json_path.parent / "deck.html"
+        if html_candidate.exists():
+            html_text = html_candidate.read_text(encoding="utf-8")
+    elif (DEFAULT_OUTPUT_DIR / "latest_deck.json").exists():
+        try:
+            deck_obj, deck_json_path = _load_target_deck(None)
+            if deck_obj.brand_id != brand.brand_id:
+                deck_obj = None
+            else:
+                html_candidate = DEFAULT_OUTPUT_DIR / "latest_deck.html"
+                if html_candidate.exists():
+                    html_text = html_candidate.read_text(encoding="utf-8")
+        except Exception:
+            deck_obj = None
+
+    artifact_lint = lint_artifact_against_design_md(
+        brand=brand,
+        deck=deck_obj,
+        html_content=html_text,
+        design_md_text=target_md,
+    )
+    copy_lint = lint_copy_consistency(
+        brand=brand,
+        headlines=req.headlines or ([s.headline for s in deck_obj.slides] if deck_obj else []),
+        bullet_groups=req.bullet_groups or ([s.body_blocks for s in deck_obj.slides] if deck_obj else []),
+    )
+    visual_report = (
+        validate_visual_prompt(brand, req.visual_prompt) if req.visual_prompt else None
+    )
+
+    return {
+        "brand_id": brand.brand_id,
+        "design_md_lint": spec_lint.model_dump(mode="json"),
+        "artifact_lint": artifact_lint.model_dump(mode="json"),
+        "design_md_diff": diff_report.model_dump(mode="json"),
+        "wcag_audit": wcag.model_dump(mode="json"),
+        "copy_lint": copy_lint,
+        "visual_prompt_validation": visual_report,
     }
 
 
@@ -254,7 +396,7 @@ class OnboardingImportRequest(BaseModel):
 
 @app.post("/api/onboarding/import")
 def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[str, Any]:
-    """Import a `master_brand.json` produced by Sebastian's onboarding pipeline, sync to Qontext, and build its Design Kit."""
+    """Import a `master_brand.json` produced by Sebastian's onboarding pipeline, sync to Qontext, and build its Design Kit + DESIGN.md."""
     import httpx
 
     raw_payload: dict[str, Any] | None = None
@@ -295,9 +437,8 @@ def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[s
 
     brand = BrandMaster.model_validate(raw_payload)
     saved_path = save_brand(brand) if request.save_to_default else None
-    qontext_receipt = sync_brand_to_qontext(brand)
-    design_kit = build_brand_design_kit(brand)
 
+    full_profile: dict[str, Any] | None = None
     profile_summary: dict[str, Any] | None = None
     if request.use_example and ONBOARDING_EXAMPLE_PROFILE_PATH.exists():
         full_profile = json.loads(ONBOARDING_EXAMPLE_PROFILE_PATH.read_text(encoding="utf-8"))
@@ -308,6 +449,9 @@ def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[s
             "evidence_count": len(full_profile.get("evidence", [])),
             "questions_count": len(full_profile.get("questions", [])),
         }
+
+    design_kit = build_brand_design_kit(brand, onboarding_profile=full_profile)
+    qontext_receipt = sync_brand_to_qontext(brand)
 
     return {
         "status": "imported",
@@ -336,7 +480,7 @@ class ConsistencyCheckRequest(BaseModel):
 @app.get("/api/brand/design-kit")
 @app.post("/api/brand/design-kit")
 def generate_brand_design_kit_endpoint() -> dict[str, Any]:
-    """Compile and return the active brand's Design System Kit (CSS, Tailwind, W3C tokens, WCAG audit & Workbench HTML)."""
+    """Compile and return the active brand's Design System Kit (DESIGN.md, CSS, Tailwind, W3C tokens, WCAG audit & Workbench HTML)."""
     brand = load_brand()
     kit = build_brand_design_kit(brand)
     wcag = audit_color_accessibility(brand)
@@ -421,6 +565,8 @@ def generate_presentation_endpoint(
                     "deck_id": deck.deck_id,
                     "deck": deck.model_dump(mode="json"),
                     "critique": critique.model_dump(mode="json"),
+                    "design_md_lint": final_state.get("design_md_lint"),
+                    "artifact_lint": final_state.get("artifact_lint"),
                     "artifacts": artifacts,
                     "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
                 },
@@ -438,6 +584,8 @@ def generate_presentation_endpoint(
         "deck_id": deck.deck_id,
         "deck": deck.model_dump(mode="json"),
         "critique": critique.model_dump(mode="json"),
+        "design_md_lint": final_state.get("design_md_lint"),
+        "artifact_lint": final_state.get("artifact_lint"),
         "artifacts": artifacts,
         "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
         "events": final_state.get("events", []),
@@ -464,7 +612,7 @@ def regenerate_slide_endpoint(
     slide_id: str,
     request: RegenerateSlideRequest,
 ) -> dict[str, Any]:
-    """Regenerate a single slide given user feedback and re-render the HTML/JSON deck."""
+    """Regenerate a single slide given user feedback, re-render, and re-lint against `DESIGN.md`."""
     deck, _ = _load_target_deck(request.deck_id)
     brand = load_brand()
 
@@ -490,6 +638,13 @@ def regenerate_slide_endpoint(
     deck.slides[target_idx] = updated_slide
     artifacts = save_rendered_artifacts(deck=deck, brand=brand)
 
+    html_content = Path(artifacts["html_path"]).read_text(encoding="utf-8")
+    artifact_lint = lint_artifact_against_design_md(
+        brand=brand,
+        deck=deck,
+        html_content=html_content,
+    )
+
     if request.persist_rule:
         record_artifact_memory(
             brand_id=brand.brand_id,
@@ -504,6 +659,7 @@ def regenerate_slide_endpoint(
         "slide_id": slide_id,
         "slide": updated_slide.model_dump(mode="json"),
         "deck": deck.model_dump(mode="json"),
+        "artifact_lint": artifact_lint.model_dump(mode="json"),
         "artifacts": artifacts,
         "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
     }
@@ -540,7 +696,7 @@ def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
             deck, _ = _load_target_deck()
             for slide in deck.slides:
                 if slide.slide_id == request.slide_id:
-                    slide.image_url = result["asset_path"]
+                    slide.image_url = result["asset_url"]
                     save_rendered_artifacts(deck=deck, brand=brand)
                     break
         except HTTPException:
@@ -550,3 +706,5 @@ def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
         "status": "edited",
         "visual": result,
     }
+
+

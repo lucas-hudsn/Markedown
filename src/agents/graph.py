@@ -2,10 +2,11 @@
 
 Pipeline:
     LoadBrandContext
+      -> BuildAndLintDesignMD (`DESIGN.md` Compiler, Spec Linter & WCAG Audit)
       -> NarrativePlanner (Gemini 4 Argon `gemini-4-argon`)
       -> SlideDesigner (Gemini 3.1 Flash `gemini-3.1-flash`)
       -> OptionalNanoBanana (Nano Banana 2 `gemini-3.1-flash-image`)
-      -> BrandCritic (Gemini 3.1 Flash `gemini-3.1-flash`)
+      -> BrandCritic (Gemini 3.1 Flash `gemini-3.1-flash` + `lint_artifact_against_design_md`)
       -> [Conditional Loop back to SlideDesigner (max 2 retries) OR RenderArtifacts]
       -> SyncMemoryToQontext
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 from src.agents.nodes.brand_critic import brand_critic
@@ -23,18 +25,41 @@ from src.agents.nodes.planner import narrative_planner
 from src.agents.nodes.slide_designer import slide_designer
 from src.agents.nodes.visual_editor import visual_editor
 from src.agents.state import PresentationState
+from src.agents.tool_use_engine import (
+    invoke_load_design_skill_tool,
+    invoke_resolve_sebastian_tokens_tool,
+)
 from src.context.brand_store import DEFAULT_BRAND_PATH
 from src.context.qontext_client import record_artifact_memory
+from src.design_tools.design_md import lint_artifact_against_design_md
 from src.design_tools.kit_builder import build_brand_design_kit
 from src.renderers.html_deck import save_rendered_artifacts
 
 
 def build_brand_design_tools_node(state: PresentationState) -> dict[str, Any]:
-    """Node 1b — Compile per-brand Design System Kit (CSS tokens, Tailwind config, W3C tokens, WCAG audit & Workbench)."""
+    """Node 1b — Compile per-brand `DESIGN.md`, resolve Sebastian's DTCG tokens via tool calls, and build Design System Kit."""
     brand = state["brand"]
     output_dir = state.get("output_dir")
     kits_dir = f"{output_dir}/brand_kits" if output_dir else None
     kit_info = build_brand_design_kit(brand=brand, output_dir=kits_dir)
+
+    _, skill_call = invoke_load_design_skill_tool(
+        skill_id="sebastian-design-tokens",
+        model="gemini-4-argon",
+        node="build_brand_design_tools",
+    )
+    token_bundle, token_call = invoke_resolve_sebastian_tokens_tool(
+        brand=brand,
+        model="gemini-4-argon",
+        node="build_brand_design_tools",
+    )
+
+    design_md_path = Path(kit_info["design_md_path"])
+    design_md_text = design_md_path.read_text(encoding="utf-8") if design_md_path.exists() else ""
+    design_md_lint = kit_info.get("design_md_lint", {})
+
+    tool_calls = list(state.get("tool_calls", []))
+    tool_calls.extend([skill_call.model_dump(mode="json"), token_call.model_dump(mode="json")])
 
     events = list(state.get("events", []))
     events.append(
@@ -42,50 +67,81 @@ def build_brand_design_tools_node(state: PresentationState) -> dict[str, Any]:
             "node": "build_brand_design_tools",
             "status": "completed",
             "design_kit": kit_info,
+            "design_md_lint": design_md_lint,
+            "sebastian_tokens_count": len(token_bundle.tokens),
+            "tool_calls": [skill_call.tool_name, token_call.tool_name],
             "message": (
-                f"Built per-brand design system kit & WCAG audit "
-                f"(score {kit_info['wcag_score']}/100) at {kit_info['workbench_html_path']}."
+                f"Compiled & linted DESIGN.md + {len(token_bundle.tokens)} Sebastian DTCG tokens "
+                f"(valid={design_md_lint.get('valid', True)}, WCAG score={kit_info['wcag_score']}/100) "
+                f"at {kit_info['design_md_path']}."
             ),
         }
     )
     return {
         "design_kit": kit_info,
+        "design_md": design_md_text,
+        "design_md_lint": design_md_lint,
+        "sebastian_token_bundle": token_bundle.model_dump(mode="json"),
+        "tool_calls": tool_calls,
         "events": events,
     }
 
 
 def render_artifacts_node(state: PresentationState) -> dict[str, Any]:
-    """Node 6 — Compile the approved `SlideDeck` into HTML/Reveal.js and JSON artifacts."""
+    """Node 6 — Compile the approved `SlideDeck` into HTML/Reveal.js and JSON artifacts, then post-render lint."""
     deck = state["deck"]
     brand = state["brand"]
+    design_md_text = state.get("design_md", "")
     output_dir = state.get("output_dir")
     paths = save_rendered_artifacts(deck=deck, brand=brand, output_dir=output_dir)
+
+    html_content = Path(paths["html_path"]).read_text(encoding="utf-8")
+    post_render_lint = lint_artifact_against_design_md(
+        brand=brand,
+        deck=deck,
+        html_content=html_content,
+        design_md_text=design_md_text,
+    )
+    paths_with_lint: dict[str, Any] = {
+        **paths,
+        "design_md_path": state.get("design_kit", {}).get("design_md_path", ""),
+        "artifact_lint_passed": post_render_lint.passed,
+        "artifact_lint_score": post_render_lint.score,
+    }
 
     events = list(state.get("events", []))
     events.append(
         {
             "node": "render_artifacts",
             "status": "completed",
-            "artifacts": paths,
-            "message": f"Rendered HTML deck ({paths['html_path']}) and JSON payload ({paths['json_path']}).",
+            "artifacts": paths_with_lint,
+            "artifact_lint": post_render_lint.model_dump(mode="json"),
+            "message": (
+                f"Rendered HTML deck ({paths['html_path']}) and JSON payload ({paths['json_path']}); "
+                f"DESIGN.md artifact lint score: {post_render_lint.score}/100."
+            ),
         }
     )
     return {
-        "rendered_artifacts": paths,
+        "rendered_artifacts": paths_with_lint,
+        "artifact_lint": post_render_lint.model_dump(mode="json"),
         "events": events,
     }
 
 
 def sync_memory_to_qontext_node(state: PresentationState) -> dict[str, Any]:
-    """Final Node — Save deck summary & brand decisions back to Qontext memory."""
+    """Final Node — Save deck summary, DESIGN.md lint receipt & brand decisions back to Qontext memory."""
     brand = state["brand"]
     deck = state["deck"]
     critique = state.get("critique")
+    artifact_lint = state.get("artifact_lint", {})
     score_str = f"{critique.score}/100" if critique else "N/A"
+    lint_score_str = f"{artifact_lint.get('score', 100)}/100"
 
     summary = (
         f"Generated {len(deck.slides)}-slide presentation '{deck.title}' "
-        f"(deck_id={deck.deck_id}, critic_score={score_str}) for prompt: '{deck.user_prompt}'."
+        f"(deck_id={deck.deck_id}, critic_score={score_str}, design_md_lint={lint_score_str}) "
+        f"for prompt: '{deck.user_prompt}'."
     )
     receipt = record_artifact_memory(
         brand_id=brand.brand_id,
@@ -99,7 +155,7 @@ def sync_memory_to_qontext_node(state: PresentationState) -> dict[str, Any]:
             "node": "sync_memory_to_qontext",
             "status": "completed",
             "receipt": receipt,
-            "message": f"Synced presentation summary to Qontext memory ({receipt['history_file']}).",
+            "message": f"Synced presentation summary & DESIGN.md receipt to Qontext memory ({receipt['history_file']}).",
         }
     )
     return {
@@ -324,7 +380,7 @@ def main() -> None:
     parser.add_argument(
         "--prompt",
         type=str,
-        default="Pitch deck for Series A investors",
+        default="Precision CNC capabilities & quality assurance pitch deck for machine builders",
         help="Presentation topic or goal",
     )
     parser.add_argument(
@@ -348,8 +404,6 @@ def main() -> None:
     if args.draw_mermaid:
         graph = build_presentation_graph()
         mermaid_str = graph.get_graph().draw_mermaid()
-        from pathlib import Path
-
         root = Path(__file__).resolve().parents[2]
         mmd_path = root / "outputs" / "langgraph_dag.mmd"
         mmd_path.parent.mkdir(parents=True, exist_ok=True)
@@ -375,6 +429,8 @@ def main() -> None:
                 "slide_count": len(deck.slides),
                 "critic_score": critique.score,
                 "critic_passed": critique.passed,
+                "design_md_lint": final_state.get("design_md_lint"),
+                "artifact_lint": final_state.get("artifact_lint"),
                 "model_routing": deck.model_routing,
                 "artifacts": artifacts,
             },

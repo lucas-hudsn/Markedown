@@ -11,11 +11,14 @@ CLI scripts, and Ivan's interactive dashboard:
 from __future__ import annotations
 
 import colorsys
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from src.models.brand import BrandMaster
+
+HEX_COLOR_RE = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 
 
 def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:

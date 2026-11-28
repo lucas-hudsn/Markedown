@@ -8,7 +8,7 @@ Ivan's interactive UI components.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -150,6 +150,14 @@ class Slide(BaseModel):
         default="",
         description="Explanation of how this slide's tone, tokens, and layout align with `master_brand.json`",
     )
+    skill_blueprint: str = Field(
+        default="slide-archetype-system",
+        description="Deterministic skill blueprint used to assemble this slide without AI coding",
+    )
+    token_bindings: dict[str, str] = Field(
+        default_factory=dict,
+        description="Explicit Sebastian DTCG token bindings (`color.primary`, `font.heading`, etc.) applied via tool call",
+    )
 
 
 class SlideDeck(BaseModel):
@@ -179,6 +187,14 @@ class SlideDeck(BaseModel):
     css_variables: dict[str, str] = Field(
         default_factory=dict,
         description="Injected CSS custom properties from `BrandMaster.to_css_variables()`",
+    )
+    sebastian_tokens_summary: dict[str, str] = Field(
+        default_factory=dict,
+        description="Resolved Sebastian DTCG tokens (`color.primary`, `color.accent`, `font.heading`, etc.) bound to this deck",
+    )
+    tool_calls: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Audit trail of deterministic skill & token tool calls executed to build this deck",
     )
     slides: list[Slide] = Field(..., min_length=1, description="Ordered list of slides")
 

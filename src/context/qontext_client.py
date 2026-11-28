@@ -20,6 +20,7 @@ from typing import Any
 
 import httpx
 
+from src.design_tools.design_md import compile_design_md
 from src.models.brand import BrandMaster
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -170,7 +171,9 @@ class QontextClient:
             ]
         )
 
+        design_md = compile_design_md(brand)
         return {
+            "DESIGN.md": design_md,
             "brand-identity.md": identity_md,
             "visual-tokens.md": visual_tokens_md,
             "voice-guidelines.md": voice_guidelines_md,
@@ -255,6 +258,7 @@ class QontextClient:
 
         brand_dir = self._brand_dir(brand_id)
         doc_order = [
+            "DESIGN.md",
             "voice-guidelines.md",
             "brand-identity.md",
             "visual-tokens.md",

@@ -1,67 +1,229 @@
 {
-  "brand_id": "acme-corp",
-  "source_url": "https://acme.example.com",
-  "updated_at": "2026-11-28T13:23:26Z",
+  "brand_id": "mustermann-prazisionstechnik",
+  "source_url": "https://example.com",
+  "updated_at": "2026-11-28T15:18:52Z",
   "identity": {
-    "name": "Acme Corp",
-    "tagline": "Build faster with autonomous workflows.",
-    "mission": "Empowering modern engineering and product teams to automate routine operations with verifiable AI agents.",
-    "target_audience": "B2B SaaS engineering, platform, and product leaders",
+    "name": "Mustermann Pr\u00e4zisionstechnik",
+    "tagline": "CNC precision parts and assemblies for machine builders",
+    "mission": "Mustermann Pr\u00e4zisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "target_audience": "Machine builders",
     "tone_of_voice": [
       "authoritative",
       "concise",
       "forward-looking"
     ],
     "keywords": [
-      "autonomous workflows",
-      "engineering velocity",
-      "enterprise-ready",
-      "zero-ops automation",
-      "verifiable reliability"
-    ]
+      "Machine shop",
+      "Manufacturing",
+      "Offer / quote",
+      "Invoice",
+      "Business letter"
+    ],
+    "personas": [],
+    "messaging_pillars": [],
+    "competitor_positioning": [],
+    "voice_profile": {
+      "formality": 4,
+      "technicality": 4,
+      "boldness": 3,
+      "warmth": 2,
+      "preferred_vocabulary": [],
+      "banned_phrases": [
+        "synergy",
+        "world-class",
+        "cutting-edge",
+        "seamlessly",
+        "game-changer"
+      ]
+    },
+    "locale_profile": {
+      "locale_code": "en-DE",
+      "region_archetype": "dach_industrial_b2b",
+      "document_layout_standard": "din_5008_form_b",
+      "measurement_system": "metric_si_strict",
+      "currency_symbol": "\u20ac",
+      "salutation_register": "formal_title_last_name",
+      "persuasion_style": "understated_engineering_proof",
+      "cultural_dont_phrases": [
+        "10x your",
+        "crush your goals",
+        "game-changer",
+        "supercharge",
+        "no-brainer"
+      ]
+    }
   },
   "visuals": {
     "colors": {
-      "primary": "#0F172A",
-      "secondary": "#3B82F6",
-      "accent": "#F59E0B",
+      "primary": "#0050D8",
+      "secondary": "#003A9B",
+      "accent": "#FFB000",
       "background": "#FFFFFF",
-      "surface": "#F8FAFC",
-      "text_primary": "#0F172A",
-      "text_secondary": "#475569"
+      "surface": "#F4F6F9",
+      "text_primary": "#1F2933",
+      "text_secondary": "#5B6672"
     },
     "typography": {
-      "heading_font": "Inter",
-      "body_font": "Plus Jakarta Sans",
+      "heading_font": "Helvetica Neue",
+      "body_font": "Georgia",
       "mono_font": "JetBrains Mono",
       "scale": {
-        "h1": "3.0rem",
-        "h2": "2.25rem",
-        "body": "1.125rem"
+        "h1": "30pt",
+        "h2": "18pt",
+        "body": "10.5pt"
       }
     },
     "assets": {
-      "logo_light": "https://acme.example.com/logo-light.svg",
-      "logo_dark": "https://acme.example.com/logo-dark.svg",
-      "favicon": "https://acme.example.com/favicon.ico",
-      "hero_images": [
-        "https://acme.example.com/hero.png"
-      ],
+      "logo_light": null,
+      "logo_dark": null,
+      "favicon": null,
+      "hero_images": [],
       "generated_assets": []
     },
     "layout_preferences": {
-      "border_radius": "8px",
-      "style_archetype": "minimal-technical",
+      "border_radius": "0px",
+      "style_archetype": "swiss-editorial-specimen",
       "density": "balanced"
+    },
+    "grammar": {
+      "photography": {
+        "lighting_style": "high-key-clinical-daylight",
+        "color_temperature": "neutral-5600k",
+        "subject_framing": "macro-precision-detail",
+        "background_treatment": "brand-primary-dark-stage",
+        "surface_materials": [
+          "brushed CNC aluminum",
+          "anodized steel",
+          "matte technical paper"
+        ]
+      },
+      "iconography": {
+        "stroke_weight_px": "1.5px",
+        "corner_join": "miter",
+        "line_cap": "square",
+        "fill_mode": "monoline-stroke",
+        "grid_size_px": 24
+      },
+      "diagram": {
+        "archetype": "orthographic-cad-dimensioned",
+        "connector_style": "orthogonal-90deg",
+        "annotation_format": "monospace-callout-with-leader-line",
+        "show_grid_backdrop": true
+      }
     }
   },
   "learned_preferences": {
     "presentation_rules": [
-      "Always use dark primary backgrounds for title and section divider slides.",
-      "Limit bullet points to maximum 4 per slide."
+      "Use #0050D8 for the primary colour (Signal Blue); avoid #2F6BFF.",
+      "Set headings in Helvetica Neue; avoid Arial."
     ],
-    "visual_edit_rules": [
-      "Keep product screenshots in dark-mode browser frames with subtle accent glow."
-    ]
+    "visual_edit_rules": []
+  },
+  "onboarding": {
+    "note": "Extension written by the onboarding app; not part of the master_brand.json contract. null means onboarding found no evidence, not that the brand has none. Type sizes are print points measured in the uploaded files.",
+    "summary": "Mustermann Pr\u00e4zisionstechnik manufactures CNC precision parts and assemblies for machine builders.",
+    "sector": {
+      "sector": "Manufacturing, wholesale and industrial",
+      "family": "Manufacturing",
+      "category": "Machine shop",
+      "confidence": 0.95
+    },
+    "document_plan": [
+      {
+        "id": "offer",
+        "label": "Offer / quote",
+        "has_example": true
+      },
+      {
+        "id": "invoice",
+        "label": "Invoice",
+        "has_example": false
+      },
+      {
+        "id": "business-letter",
+        "label": "Business letter",
+        "has_example": false
+      },
+      {
+        "id": "presentation",
+        "label": "Presentation deck",
+        "has_example": false
+      },
+      {
+        "id": "email-signature",
+        "label": "Email signature",
+        "has_example": false
+      },
+      {
+        "id": "datasheet",
+        "label": "Product datasheet",
+        "has_example": false
+      },
+      {
+        "id": "order-confirmation",
+        "label": "Order confirmation",
+        "has_example": false
+      },
+      {
+        "id": "delivery-note",
+        "label": "Delivery note (Lieferschein)",
+        "has_example": false
+      },
+      {
+        "id": "product-catalogue",
+        "label": "Product catalogue",
+        "has_example": false
+      },
+      {
+        "id": "technical-drawing",
+        "label": "Technical drawing",
+        "has_example": false
+      },
+      {
+        "id": "quality-plan",
+        "label": "Quality plan",
+        "has_example": false
+      }
+    ],
+    "field_status": {
+      "visuals.colors.primary": "confirmed",
+      "visuals.colors.secondary": "not_found",
+      "visuals.colors.accent": "measured",
+      "visuals.colors.background": "measured",
+      "visuals.colors.text_primary": "measured",
+      "visuals.colors.surface": "not_found",
+      "visuals.colors.text_secondary": "measured",
+      "visuals.typography.heading_font": "confirmed",
+      "visuals.typography.body_font": "measured",
+      "visuals.typography.mono_font": "not_found",
+      "visuals.typography.scale.h1": "measured",
+      "visuals.typography.scale.h2": "not_found",
+      "visuals.typography.scale.body": "measured",
+      "identity.tagline": "not_found",
+      "identity.mission": "not_found",
+      "identity.target_audience": "not_found",
+      "identity.tone_of_voice": "not_found",
+      "identity.keywords": "not_found",
+      "visuals.assets": "not_found",
+      "visuals.layout_preferences": "not_found"
+    },
+    "avoid": {
+      "colors": [
+        "#2F6BFF"
+      ],
+      "fonts": [
+        "Arial"
+      ]
+    },
+    "open_questions": 0,
+    "sources": [
+      {
+        "name": "example-document.pdf",
+        "pages": 2,
+        "sha256": "6a9cdcbe0e9a087cd99bc436b2ee0334684089e9cda9ea3d19f430474009d694"
+      }
+    ],
+    "rule_set_version": 2,
+    "completeness": null
   }
 }

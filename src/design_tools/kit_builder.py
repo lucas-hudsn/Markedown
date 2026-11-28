@@ -1,11 +1,15 @@
-"""Per-Brand Design System & Component Workbench Generator (`src/design_tools/kit_builder.py`).
+"""Per-Brand Design System & Specimen Workbench Generator (`src/design_tools/kit_builder.py`).
 
-Builds a complete, portable set of design consistency artifacts for each brand (`outputs/brand_kits/<brand_id>/`):
-1. `brand-tokens.css` — Production CSS custom properties + reusable semantic utility classes
-2. `tailwind.brand.config.js` — Drop-in Tailwind CSS theme configuration for Ivan's frontend / web generators
-3. `design-tokens.w3c.json` — W3C Design Tokens format (`$value`, `$type`) for cross-tool consistency
-4. `wcag-audit.json` — WCAG 2.1 contrast & accessibility report across all semantic color pairs
-5. `component-library.html` — Interactive Brand Design System & Consistency Workbench for browser inspection
+Builds a complete, portable set of design consistency artifacts for ANY brand loaded from `master_brand.json`
+(`outputs/brand_kits/<brand_id>/`), styled in a restrained, print-authentic Swiss editorial aesthetic
+(modeled directly on Sebastian's `onboarding/data/examples/example-document.html` and `onboarding/src/app/globals.css`
+with zero dark-mode AI-slop gradients, glowing cards, or rounded pill clichés):
+1. `brand-tokens.css` — Production CSS custom properties (`--brand-*` and `--token-*`) + clean specimen utility classes
+2. `tailwind.brand.config.js` — Drop-in Tailwind CSS theme configuration mapped to the brand's exact tokens
+3. `design-tokens.w3c.json` — W3C Design Tokens format (`$value`, `$type`, `$extensions.markedown`)
+4. `sebastian-tokens.json` — Full compiled DTCG token bundle with OKLCH math, `score_breakdown`, and `check_spec` rules
+5. `wcag-audit.json` — WCAG 2.1/2.2 contrast & accessibility report across all semantic color pairs
+6. `component-library.html` — Paper-first Brand Basics & Specimen Sheet (matching `example-document.html`)
 """
 
 from __future__ import annotations
@@ -17,17 +21,29 @@ from pathlib import Path
 from typing import Any
 
 from src.design_tools.consistency_tools import WCAGAuditReport, audit_color_accessibility
+from src.design_tools.design_md import save_and_lint_design_md
+from src.design_tools.sebastian_tokens import (
+    CompiledDesignTokenBundle,
+    compile_sebastian_design_tokens,
+)
 from src.models.brand import BrandMaster
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_KITS_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "brand_kits"
+ONBOARDING_EXAMPLE_PROFILE = (
+    PROJECT_ROOT / "onboarding" / "data" / "examples" / "example-output.json"
+)
 
 
 def generate_brand_css(brand: BrandMaster) -> str:
-    """Generate a complete `brand-tokens.css` stylesheet with variables and semantic component classes."""
-    css_vars = brand.to_css_variables()
-    vars_lines = "\n  ".join(f"{k}: {v};" for k, v in css_vars.items())
-    return f"""/* Markedown Auto-Generated Brand Design System — {brand.identity.name} ({brand.brand_id}) */
+    """Generate a complete `brand-tokens.css` stylesheet with `--brand-*` and Sebastian `--token-*` DTCG custom properties.
+
+    Uses flat, honest color fields, crisp hairline rules (`--brand-border`), and disciplined accent rationing
+    (no neon gradients, no pill badges, no heavy drop shadows).
+    """
+    bundle = compile_sebastian_design_tokens(brand)
+    vars_lines = "\n  ".join(f"{k}: {v};" for k, v in bundle.css_variables.items())
+    return f"""/* Markedown Brand Design System — {brand.identity.name} ({brand.brand_id}) */
 :root {{
   {vars_lines}
 }}
@@ -40,21 +56,24 @@ def generate_brand_css(brand: BrandMaster) -> str:
 
 .brand-surface-dark {{
   background-color: var(--brand-primary);
-  color: #FFFFFF;
+  color: var(--brand-background);
   font-family: var(--brand-font-body);
 }}
 
 .brand-surface-accent {{
-  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%);
-  color: #FFFFFF;
+  background-color: var(--brand-surface);
+  color: var(--brand-text-primary);
+  border-top: 3px solid var(--brand-primary);
   font-family: var(--brand-font-body);
 }}
 
 .brand-heading-h1 {{
   font-family: var(--brand-font-heading);
   font-size: var(--brand-scale-h1);
-  font-weight: 800;
-  line-height: 1.12;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--brand-primary);
+  letter-spacing: -0.015em;
 }}
 
 .brand-heading-h2 {{
@@ -62,37 +81,46 @@ def generate_brand_css(brand: BrandMaster) -> str:
   font-size: var(--brand-scale-h2);
   font-weight: 700;
   line-height: 1.2;
+  color: var(--brand-text-primary);
 }}
 
 .brand-card {{
-  background-color: var(--brand-surface);
+  background-color: var(--brand-background);
   color: var(--brand-text-primary);
   border-radius: var(--brand-border-radius);
-  border-top: 4px solid var(--brand-accent);
-  padding: 24px;
+  border: 1px solid var(--token-color-border, #D5DAE0);
+  border-top: 2.5px solid var(--brand-primary);
+  padding: 20px 22px;
+}}
+
+/* Single focal callout per page/slide — matches Mustermann's '.note' rule */
+.brand-note-accent {{
+  background-color: var(--brand-accent);
+  color: var(--brand-text-primary);
+  padding: 12px 16px;
+  font-family: var(--brand-font-body);
+  font-size: 0.95rem;
+  border-radius: var(--brand-border-radius);
 }}
 
 .brand-btn-primary {{
-  background-color: var(--brand-accent);
-  color: var(--brand-primary);
+  background-color: var(--brand-primary);
+  color: var(--brand-background);
   border-radius: var(--brand-border-radius);
   font-family: var(--brand-font-heading);
   font-weight: 700;
-  padding: 12px 24px;
-  border: none;
+  padding: 10px 20px;
+  border: 1px solid var(--brand-primary);
   cursor: pointer;
 }}
 
-.brand-badge {{
-  background-color: var(--brand-secondary);
-  color: #FFFFFF;
-  border-radius: 999px;
-  font-family: var(--brand-font-mono);
-  font-size: 0.78rem;
+.brand-kicker {{
+  font-family: var(--brand-font-heading);
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 4px 12px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
+  color: var(--brand-text-secondary);
 }}
 """
 
@@ -119,7 +147,7 @@ module.exports = {{
       }},
       fontFamily: {{
         heading: ["{t.heading_font}", "system-ui", "sans-serif"],
-        body: ["{t.body_font}", "system-ui", "sans-serif"],
+        body: ["{t.body_font}", "Georgia", "serif"],
         mono: ["{t.mono_font}", "monospace"],
       }},
       fontSize: {{
@@ -136,425 +164,532 @@ module.exports = {{
 """
 
 
-def generate_w3c_design_tokens(brand: BrandMaster) -> dict[str, Any]:
-    """Export W3C Design Tokens Community Group (DTCG) format JSON for Figma & frontend sync."""
-    c = brand.visuals.colors
-    t = brand.visuals.typography
-    return {
-        "$schema": "https://tr.designtokens.org/format/",
-        "brand": {
-            "meta": {
-                "brand_id": {"$value": brand.brand_id, "$type": "string"},
-                "name": {"$value": brand.identity.name, "$type": "string"},
-                "archetype": {
-                    "$value": brand.visuals.layout_preferences.style_archetype,
-                    "$type": "string",
-                },
-            },
-            "color": {
-                "primary": {"$value": c.primary, "$type": "color"},
-                "secondary": {"$value": c.secondary, "$type": "color"},
-                "accent": {"$value": c.accent, "$type": "color"},
-                "background": {"$value": c.background, "$type": "color"},
-                "surface": {"$value": c.surface, "$type": "color"},
-                "text": {
-                    "primary": {"$value": c.text_primary, "$type": "color"},
-                    "secondary": {"$value": c.text_secondary, "$type": "color"},
-                },
-            },
-            "typography": {
-                "fontFamily": {
-                    "heading": {"$value": t.heading_font, "$type": "fontFamily"},
-                    "body": {"$value": t.body_font, "$type": "fontFamily"},
-                    "mono": {"$value": t.mono_font, "$type": "fontFamily"},
-                },
-                "fontSize": {
-                    "h1": {"$value": t.scale.h1, "$type": "dimension"},
-                    "h2": {"$value": t.scale.h2, "$type": "dimension"},
-                    "body": {"$value": t.scale.body, "$type": "dimension"},
-                },
-            },
-            "layout": {
-                "borderRadius": {
-                    "$value": brand.visuals.layout_preferences.border_radius,
-                    "$type": "dimension",
-                },
-                "density": {
-                    "$value": brand.visuals.layout_preferences.density,
-                    "$type": "string",
-                },
-            },
-        },
-    }
+def generate_w3c_design_tokens(
+    brand: BrandMaster,
+    onboarding_profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Export W3C Design Tokens Community Group (DTCG) format JSON enriched with Sebastian's `markedown.onboarding/v0.1` tokens, OKLCH math, and `check_spec` rules."""
+    bundle = compile_sebastian_design_tokens(brand, onboarding_profile=onboarding_profile)
+    return bundle.w3c_dtcg
 
 
 def generate_component_workbench_html(
     brand: BrandMaster,
     wcag_report: WCAGAuditReport,
+    token_bundle: CompiledDesignTokenBundle | None = None,
 ) -> str:
-    """Render an interactive HTML Design System & Consistency Workbench for the brand."""
+    """Render an authentic, paper-first Brand Basics & Specimen Sheet (`component-library.html`).
+
+    Modeled directly on Sebastian's `onboarding/data/examples/example-document.html` and `onboarding/src/app/globals.css`:
+    - Uses warm paper desk framing (`#F3F0E8`) around crisp `#FFFFFF` (`var(--brand-background)`) specimen sheets
+    - Displays the brand's actual geometric square logo mark (`var(--brand-primary)`), flat bordered color chips,
+      two-column typography specimen rows (`.type-row`), confirmed rules, CIEDE2000 ΔE00 audit, and a live
+      specimen table with a single Amber (`.note`) callout.
+    """
+    bundle = token_bundle or compile_sebastian_design_tokens(brand)
     css_content = generate_brand_css(brand)
     c = brand.visuals.colors
     t = brand.visuals.typography
+    ob = brand.onboarding
 
-    swatches = [
-        ("Primary", "--brand-primary", c.primary),
-        ("Secondary", "--brand-secondary", c.secondary),
-        ("Accent", "--brand-accent", c.accent),
-        ("Background", "--brand-background", c.background),
-        ("Surface", "--brand-surface", c.surface),
-        ("Text Primary", "--brand-text-primary", c.text_primary),
-        ("Text Secondary", "--brand-text-secondary", c.text_secondary),
+    # Build colour swatch cards matching `example-document.html` (.swatches > .swatch > .chip + .label + .hex)
+    color_tokens = [
+        tok for tok in bundle.tokens if tok.type == "color" and tok.status != "accident"
     ]
-    swatch_cards = "\n".join(
-        f"""
-        <div class="swatch-card">
-            <div class="swatch-color" style="background: {hex_val};"></div>
-            <div class="swatch-meta">
-                <strong>{name}</strong>
-                <code>{token}</code>
-                <span class="hex-pill">{hex_val}</span>
+    swatch_items_html: list[str] = []
+    for tok in color_tokens[:6]:
+        label_str = f"{tok.name or tok.role.capitalize()} ({tok.role})"
+        oklch_str = (
+            f"L {tok.oklch['L']:.2f} · C {tok.oklch['C']:.2f} · h {tok.oklch['h']:.0f}°"
+            if tok.oklch
+            else ""
+        )
+        swatch_items_html.append(
+            f"""
+            <div class="swatch">
+              <div class="chip" style="background:{html.escape(tok.value)};"></div>
+              <div class="label">{html.escape(label_str)}</div>
+              <div class="hex">{html.escape(tok.value)} · <span class="status-tag">{html.escape(tok.status)}</span></div>
+              <div class="oklch-meta">{html.escape(oklch_str)}</div>
             </div>
-        </div>
+            """.strip()
+        )
+    swatches_html = "\n".join(swatch_items_html)
+
+    # Rejected / avoid tokens notice
+    avoid_colors = list(ob.avoid.colors) if ob else []
+    avoid_fonts = list(ob.avoid.fonts) if ob else []
+    accidents = bundle.accident_tokens_isolated
+    avoid_row_html = ""
+    if avoid_colors or avoid_fonts or accidents:
+        parts: list[str] = []
+        if avoid_colors:
+            parts.append(f"Rejected colour(s): {', '.join(f'<code>{html.escape(x)}</code>' for x in avoid_colors)}")
+        if avoid_fonts:
+            parts.append(f"Rejected font(s): {', '.join(f'<code>{html.escape(x)}</code>' for x in avoid_fonts)}")
+        if accidents:
+            parts.append(f"Stray accident colour(s) ignored: {', '.join(f'<code>{html.escape(x)}</code>' for x in accidents)}")
+        avoid_row_html = f'<div class="avoid-strip"><strong>Negative Constraints (Never Used):</strong> {" · ".join(parts)}</div>'
+
+    # Rules list matching Page 1 of `example-document.html`
+    all_rules = list(brand.learned_preferences.presentation_rules)
+    if not all_rules:
+        all_rules = [r.statement for r in bundle.rules]
+    rules_li_html = "\n".join(f"<li>{html.escape(r)}</li>" for r in all_rules)
+
+    # DTCG Token & Evidence table matching Sebastian's `ResultCard` in `onboarding/src/components/cards.tsx`
+    token_rows_html = "\n".join(
+        f"""
+        <tr>
+          <td class="tok-sample">
+            {f'<span class="dot" style="background:{html.escape(tok.value)};"></span>' if tok.type == 'color' else f'<span class="aa" style="font-family:&quot;{html.escape(tok.value)}&quot;, sans-serif;">Aa</span>'}
+          </td>
+          <td><code>{html.escape(tok.path)}</code> {f'<span class="tok-name">{html.escape(tok.name)}</span>' if tok.name else ''}</td>
+          <td class="tok-val">{html.escape(tok.value)}</td>
+          <td><span class="status-pill status-{html.escape(tok.status)}">{html.escape(tok.status)}</span></td>
+          <td class="tok-src">{'declared · ' if tok.declared else ''}{len(tok.evidence)} evidence · {int(round(tok.confidence * 100))}% conf.</td>
+        </tr>
         """.strip()
-        for name, token, hex_val in swatches
+        for tok in bundle.tokens
     )
 
+    # WCAG Contrast rows
     contrast_rows = "\n".join(
         f"""
         <tr>
-            <td>{html.escape(p.pair_name)}</td>
-            <td>
-                <span class="sample-chip" style="background:{p.background_hex};color:{p.foreground_hex};">
-                    Aa {p.foreground_hex} on {p.background_hex}
-                </span>
-            </td>
-            <td><strong>{p.contrast_ratio}:1</strong></td>
-            <td><span class="rating-badge rating-{p.rating.lower()}">{p.rating}</span></td>
-            <td>{f'<code>{p.suggested_foreground_hex}</code>' if p.suggested_foreground_hex else '✓ Optimal'}</td>
+          <td>{html.escape(p.pair_name)}</td>
+          <td>
+            <span class="contrast-chip" style="background:{p.background_hex};color:{p.foreground_hex};">
+              Aa {p.foreground_hex} on {p.background_hex}
+            </span>
+          </td>
+          <td class="n"><strong>{p.contrast_ratio}:1</strong></td>
+          <td><span class="status-pill status-{'confirmed' if p.rating in ('AAA', 'AA') else 'derived'}">{p.rating}</span></td>
+          <td>{f'<code>{p.suggested_foreground_hex}</code>' if p.suggested_foreground_hex else 'Optimal'}</td>
         </tr>
         """.strip()
         for p in wcag_report.pairs
     )
 
-    pres_rules = "\n".join(
-        f"<li>{html.escape(r)}</li>" for r in brand.learned_preferences.presentation_rules
-    )
-    vis_rules = "\n".join(
-        f"<li>{html.escape(r)}</li>" for r in brand.learned_preferences.visual_edit_rules
-    )
-
-    onboarding_section = ""
-    if brand.onboarding:
-        ob = brand.onboarding
-        sector_str = (
-            f"{html.escape(ob.sector.sector)} → {html.escape(ob.sector.family)} → <strong>{html.escape(ob.sector.category)}</strong>"
-            if ob.sector
-            else "Unclassified"
-        )
-        avoid_colors_str = ", ".join(f"<code>{html.escape(c)}</code>" for c in ob.avoid.colors) or "None"
-        avoid_fonts_str = ", ".join(f"<code>{html.escape(f)}</code>" for f in ob.avoid.fonts) or "None"
-        status_badges = " ".join(
-            f"<span class='rating-badge rating-{'aaa' if st == 'confirmed' else 'aa-large'}' style='margin:2px;'>{html.escape(k)}: {html.escape(st)}</span>"
-            for k, st in ob.field_status.items()
-            if st in {"confirmed", "measured", "flexible"}
-        )
-        onboarding_section = f"""
-        <section class="panel">
-            <h2>5. Onboarding Provenance & Guardrails (Sebastian's Intake Pipeline)</h2>
-            <p class="sub">Measured from uploaded PDFs via MuPDF and confirmed by the brand owner (Rule Set v{ob.rule_set_version}).</p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px;">
-                <div>
-                    <p><strong>Sector Taxonomy:</strong> {sector_str}</p>
-                    <p style="margin-top:8px;"><strong>Summary:</strong> {html.escape(ob.summary or 'N/A')}</p>
-                </div>
-                <div>
-                    <p><strong>Rejected Colors (Avoid):</strong> {avoid_colors_str}</p>
-                    <p style="margin-top:8px;"><strong>Rejected Fonts (Avoid):</strong> {avoid_fonts_str}</p>
-                </div>
-            </div>
-            <div>{status_badges}</div>
-        </section>
-        """
-
-    heading_font = t.heading_font.replace(" ", "+")
-    body_font = t.body_font.replace(" ", "+")
-    mono_font = t.mono_font.replace(" ", "+")
-    fonts_url = (
-        f"https://fonts.googleapis.com/css2?family={heading_font}:wght@600;700;800"
-        f"&family={body_font}:wght@400;500;600&family={mono_font}:wght@500;700&display=swap"
+    system_fonts = {
+        "helvetica",
+        "helvetica neue",
+        "arial",
+        "georgia",
+        "times new roman",
+        "courier new",
+    }
+    font_families = [
+        f"family={f.replace(' ', '+')}:wght@400;600;700"
+        for f in (t.heading_font, t.body_font, t.mono_font)
+        if f.strip().lower() not in system_fonts
+    ]
+    fonts_link_tag = (
+        f'<link href="https://fonts.googleapis.com/css2?{"&".join(font_families)}&display=swap" rel="stylesheet" />'
+        if font_families
+        else ""
     )
 
-    return f"""<!DOCTYPE html>
+    subtitle = brand.identity.tagline or brand.identity.mission or "Brand design system and token specimen"
+    sector_crumb = ""
+    if ob and ob.sector and ob.sector.category:
+        sector_crumb = f"{ob.sector.sector} › {ob.sector.family} › {ob.sector.category}"
+
+    # Dynamically build the Applied Specimen table rows for ANY brand loaded from master_brand.json
+    from src.renderers.document_templates import build_default_document_slots
+
+    sample_doc_slots = build_default_document_slots(brand, "offer")
+    specimen_rows_html = "\n".join(
+        f"""
+          <tr>
+            <td>{html.escape(item.pos)}</td>
+            <td>{html.escape(item.description)}</td>
+            <td class="n">{html.escape(item.quantity)}</td>
+            <td class="n">{html.escape(item.unit_price)}</td>
+            <td class="n">{html.escape(item.total)}</td>
+          </tr>
+        """.strip()
+        for item in sample_doc_slots.line_items
+    )
+    specimen_total = html.escape(sample_doc_slots.net_total)
+    specimen_note = html.escape(sample_doc_slots.amber_callout_note)
+
+    return f"""<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{html.escape(brand.identity.name)} — Brand Design System & Consistency Workbench</title>
-    <link href="{fonts_url}" rel="stylesheet" />
-    <style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{html.escape(brand.identity.name)} – Brand Basics &amp; Design Token Specimen</title>
+  {fonts_link_tag}
+  <style>
 {css_content}
-        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-        body {{
-            background: #0B1120;
-            color: #F8FAFC;
-            font-family: var(--brand-font-body);
-            padding: 40px 24px 80px;
-        }}
-        .container {{
-            max-width: 1200px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 36px;
-        }}
-        .workbench-header {{
-            background: linear-gradient(135deg, var(--brand-primary) 0%, #1E293B 100%);
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: calc(var(--brand-border-radius) * 2);
-            padding: 36px 44px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 20px;
-        }}
-        .panel {{
-            background: #111827;
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: calc(var(--brand-border-radius) * 1.5);
-            padding: 32px;
-        }}
-        .panel h2 {{
-            font-family: var(--brand-font-heading);
-            font-size: 1.45rem;
-            margin-bottom: 8px;
-        }}
-        .panel p.sub {{
-            color: #94A3B8;
-            font-size: 0.95rem;
-            margin-bottom: 24px;
-        }}
-        .swatch-grid {{
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-            gap: 16px;
-        }}
-        .swatch-card {{
-            background: #1E293B;
-            border-radius: var(--brand-border-radius);
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.08);
-        }}
-        .swatch-color {{
-            height: 84px;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-        }}
-        .swatch-meta {{
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            font-size: 0.84rem;
-        }}
-        .swatch-meta code {{
-            color: #94A3B8;
-            font-family: var(--brand-font-mono);
-            font-size: 0.75rem;
-        }}
-        .hex-pill {{
-            font-family: var(--brand-font-mono);
-            color: var(--brand-accent);
-            font-weight: 700;
-        }}
-        table.audit-table {{
-            width: 100%;
-            border-collapse: collapse;
-        }}
-        table.audit-table th, table.audit-table td {{
-            padding: 14px 16px;
-            text-align: left;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-        }}
-        .sample-chip {{
-            display: inline-block;
-            padding: 6px 14px;
-            border-radius: 6px;
-            font-weight: 700;
-            font-size: 0.85rem;
-            border: 1px solid rgba(255,255,255,0.15);
-        }}
-        .rating-badge {{
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-family: var(--brand-font-mono);
-            font-size: 0.78rem;
-            font-weight: 700;
-        }}
-        .rating-aaa, .rating-aa {{ background: rgba(16, 185, 129, 0.2); color: #34D399; }}
-        .rating-aa-large {{ background: rgba(245, 158, 11, 0.2); color: #FBBF24; }}
-        .rating-fail {{ background: rgba(239, 68, 68, 0.2); color: #F87171; }}
-        .component-preview-grid {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 24px;
-        }}
-        .surface-box {{
-            padding: 28px;
-            border-radius: var(--brand-border-radius);
-            border: 1px solid rgba(255,255,255,0.12);
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }}
-        .linter-box {{
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-        }}
-        textarea {{
-            width: 100%;
-            min-height: 120px;
-            background: #0F172A;
-            color: #F8FAFC;
-            border: 1px solid rgba(255,255,255,0.2);
-            border-radius: var(--brand-border-radius);
-            padding: 12px;
-            font-family: var(--brand-font-body);
-            font-size: 0.95rem;
-        }}
-    </style>
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    html, body {{
+      background: #F3F0E8;
+      color: var(--brand-text-primary);
+      font-family: var(--brand-font-body);
+      font-size: var(--brand-scale-body, 10.5pt);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }}
+    .desk {{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }}
+    /* Authentic A4-inspired Paper Sheet matching Mustermann's example-document.html */
+    .sheet {{
+      background: var(--brand-background);
+      color: var(--brand-text-primary);
+      padding: 56px 64px 48px;
+      position: relative;
+      border: 1px solid #D5DAE0;
+      box-shadow: 0 12px 32px rgba(22, 23, 26, 0.08);
+    }}
+    .specimen-tag {{
+      position: absolute;
+      top: 24px;
+      right: 64px;
+      font-family: var(--brand-font-heading);
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brand-text-secondary);
+    }}
+    .logo {{
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }}
+    .logo .mark {{
+      width: 38px;
+      height: 38px;
+      background: var(--brand-primary);
+      flex: none;
+    }}
+    .logo .name {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      font-size: 16pt;
+      letter-spacing: -0.01em;
+      color: var(--brand-text-primary);
+    }}
+    .logo .name small {{
+      display: block;
+      font-weight: 400;
+      font-size: 8.5pt;
+      color: var(--brand-text-secondary);
+      letter-spacing: 0.02em;
+      margin-top: 2px;
+    }}
+    h1 {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      font-size: var(--brand-scale-h1, 30pt);
+      line-height: 1.1;
+      margin: 36px 0 10px;
+      color: var(--brand-primary);
+      letter-spacing: -0.015em;
+    }}
+    h2 {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      font-size: 14pt;
+      margin: 28px 0 10px;
+      color: var(--brand-text-primary);
+    }}
+    p.lead {{
+      font-size: 12pt;
+      max-width: 64ch;
+      color: var(--brand-text-primary);
+    }}
+    .swatches {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 16px;
+      margin-top: 8px;
+    }}
+    .swatch .chip {{
+      height: 84px;
+      border: 1px solid #D5DAE0;
+    }}
+    .swatch .label {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      font-size: 9.5pt;
+      margin-top: 8px;
+      color: var(--brand-text-primary);
+    }}
+    .swatch .hex {{
+      font-family: var(--brand-font-mono);
+      font-size: 8.5pt;
+      color: var(--brand-text-secondary);
+      margin-top: 2px;
+    }}
+    .swatch .oklch-meta {{
+      font-family: var(--brand-font-mono);
+      font-size: 7.5pt;
+      color: var(--brand-text-secondary);
+      opacity: 0.85;
+    }}
+    .avoid-strip {{
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: #FBF9F3;
+      border: 1px solid #E3DED2;
+      font-size: 9.5pt;
+      color: var(--brand-text-secondary);
+    }}
+    .avoid-strip code {{
+      font-family: var(--brand-font-mono);
+      color: #B3261E;
+      background: #FBE4E1;
+      padding: 1px 5px;
+    }}
+    .type-row {{
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 20px;
+      align-items: baseline;
+      padding: 12px 0;
+      border-bottom: 1px solid #D5DAE0;
+    }}
+    .type-row .k {{
+      font-size: 9.5pt;
+      color: var(--brand-text-secondary);
+    }}
+    .type-row .head {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      font-size: 18pt;
+      color: var(--brand-text-primary);
+    }}
+    .type-row .body {{
+      font-family: var(--brand-font-body);
+      font-size: 11pt;
+      color: var(--brand-text-primary);
+    }}
+    .type-row .mono {{
+      font-family: var(--brand-font-mono);
+      font-size: 10pt;
+      color: var(--brand-text-primary);
+    }}
+    ul.rules {{
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }}
+    ul.rules li {{
+      margin-bottom: 6px;
+      line-height: 1.45;
+    }}
+    table.spec-table {{
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 9.5pt;
+    }}
+    table.spec-table th {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      text-align: left;
+      color: #FFFFFF;
+      background: var(--brand-primary);
+      padding: 8px 10px;
+    }}
+    table.spec-table td {{
+      padding: 8px 10px;
+      border-bottom: 1px solid #D5DAE0;
+      vertical-align: middle;
+    }}
+    table.spec-table td.n, table.spec-table th.n {{
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }}
+    table.spec-table tr.total td {{
+      font-family: var(--brand-font-heading);
+      font-weight: 700;
+      border-bottom: none;
+      border-top: 2px solid var(--brand-primary);
+    }}
+    .note {{
+      background: var(--brand-accent);
+      color: var(--brand-text-primary);
+      padding: 11px 15px;
+      margin-top: 20px;
+      font-size: 9.5pt;
+    }}
+    .tok-sample {{ width: 36px; }}
+    .dot {{
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      vertical-align: middle;
+    }}
+    .aa {{ font-size: 14pt; font-weight: 700; }}
+    .tok-name {{ color: var(--brand-text-secondary); margin-left: 6px; }}
+    .tok-val {{ font-family: var(--brand-font-mono); font-size: 9pt; }}
+    .tok-src {{ color: var(--brand-text-secondary); text-align: right; font-size: 8.5pt; }}
+    .status-pill {{
+      display: inline-block;
+      font-family: var(--brand-font-heading);
+      font-size: 8pt;
+      font-weight: 600;
+      padding: 2px 8px;
+      background: #EFEBE0;
+      color: var(--brand-text-primary);
+    }}
+    .status-confirmed {{ background: #E2F3EA; color: #1E7B4F; }}
+    .contrast-chip {{
+      display: inline-block;
+      padding: 3px 10px;
+      border: 1px solid #D5DAE0;
+      font-family: var(--brand-font-mono);
+      font-size: 8.5pt;
+      font-weight: 600;
+    }}
+    footer.sheet-footer {{
+      margin-top: 36px;
+      padding-top: 10px;
+      border-top: 1px solid #D5DAE0;
+      font-size: 8pt;
+      color: var(--brand-text-secondary);
+      display: flex;
+      justify-content: space-between;
+    }}
+  </style>
 </head>
 <body>
-    <div class="container">
-        <header class="workbench-header">
-            <div>
-                <span class="brand-badge">Brand Design System & Consistency Tools</span>
-                <h1 class="brand-heading-h1" style="margin-top:12px;">{html.escape(brand.identity.name)} (`{html.escape(brand.brand_id)}`)</h1>
-                <p style="color:#CBD5E1;margin-top:6px;">{html.escape(brand.identity.tagline)} · Style Archetype: <code>{html.escape(brand.visuals.layout_preferences.style_archetype)}</code></p>
-            </div>
-            <div style="text-align:right;">
-                <div style="font-family:var(--brand-font-mono);font-size:2rem;font-weight:800;color:var(--brand-accent);">
-                    WCAG Score: {wcag_report.accessibility_score}/100
-                </div>
-                <div style="font-size:0.85rem;color:#94A3B8;">Synced with master_brand.json & Qontext</div>
-            </div>
-        </header>
+  <div class="desk">
+    <!-- Sheet 1: Brand Basics (Matches Page 1 of Mustermann Specimen) -->
+    <section class="sheet">
+      <div class="specimen-tag">Brand Basics · Rule Set v{ob.rule_set_version if ob else 2}</div>
+      <div class="logo">
+        <div class="mark"></div>
+        <div class="name">
+          {html.escape(brand.identity.name)}
+          <small>{html.escape(subtitle)}{f' · {html.escape(sector_crumb)}' if sector_crumb else ''}</small>
+        </div>
+      </div>
 
-        <section class="panel">
-            <h2>1. Canonical Brand Color Tokens (`brand-tokens.css`)</h2>
-            <p class="sub">Deterministic CSS variables shared across slides, landing pages, merch, and Ivan's dashboard.</p>
-            <div class="swatch-grid">
-                {swatch_cards}
-            </div>
-        </section>
+      <h1>Brand basics</h1>
+      <p class="lead">
+        The canonical design system for {html.escape(brand.identity.name)} on paper and on screen.
+        Compiled from measured PDF tokens and owner decisions for offers, datasheets, delivery notes, and presentation slides.
+      </p>
 
-        <section class="panel">
-            <h2>2. Automated WCAG 2.1 Contrast & Accessibility Matrix</h2>
-            <p class="sub">Every semantic foreground/background pair is audited automatically; failing pairs receive hue-preserving hex suggestions.</p>
-            <table class="audit-table">
-                <thead>
-                    <tr>
-                        <th>Semantic Pair</th>
-                        <th>Live Sample</th>
-                        <th>Contrast Ratio</th>
-                        <th>WCAG Rating</th>
-                        <th>Auto-Remediation</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {contrast_rows}
-                </tbody>
-            </table>
-        </section>
+      <h2>Colours</h2>
+      <div class="swatches">
+        {swatches_html}
+      </div>
+      {avoid_row_html}
 
-        <section class="panel">
-            <h2>3. Cross-Artifact Component Workbench (Light / Dark / Accent Surfaces)</h2>
-            <p class="sub">Reusable UI primitives styled exclusively via the brand's CSS custom properties.</p>
-            <div class="component-preview-grid">
-                <div class="surface-box brand-surface-dark">
-                    <span class="brand-badge">Dark Surface (Title / Hero)</span>
-                    <h3 class="brand-heading-h2" style="font-size:1.5rem;">{html.escape(brand.identity.name)} Autonomous Engine</h3>
-                    <p>Built for {html.escape(brand.identity.target_audience)} with {', '.join(brand.identity.tone_of_voice)} tone.</p>
-                    <div><button class="brand-btn-primary">Primary CTA Button</button></div>
-                </div>
-                <div class="surface-box brand-surface-light">
-                    <span class="brand-badge">Light Surface (Content / Grid)</span>
-                    <div class="brand-card">
-                        <div style="font-family:var(--brand-font-mono);font-size:1.75rem;font-weight:800;color:var(--brand-accent);">10x</div>
-                        <h4 style="font-family:var(--brand-font-heading);margin:6px 0;">Verifiable Brand Velocity</h4>
-                        <p style="color:var(--brand-text-secondary);font-size:0.92rem;">Every artifact inherits live CSS tokens and Qontext guardrails.</p>
-                    </div>
-                </div>
-                <div class="surface-box brand-surface-accent">
-                    <span class="brand-badge" style="background:var(--brand-primary);">Accent Gradient Surface</span>
-                    <h3 class="brand-heading-h2" style="font-size:1.5rem;">Typography Specimen</h3>
-                    <p>Heading: <strong>{html.escape(t.heading_font)}</strong> ({html.escape(t.scale.h1)})</p>
-                    <p>Body: <strong>{html.escape(t.body_font)}</strong> ({html.escape(t.scale.body)})</p>
-                    <p style="font-family:var(--brand-font-mono);">Mono: {html.escape(t.mono_font)}</p>
-                </div>
-            </div>
-        </section>
+      <h2>Typography</h2>
+      <div class="type-row">
+        <div class="k">Headings</div>
+        <div class="head">{html.escape(t.heading_font)} Bold ({html.escape(t.scale.h1)} print / {html.escape(bundle.css_variables.get('--brand-slide-h1', '3.2rem'))} slide)</div>
+      </div>
+      <div class="type-row">
+        <div class="k">Body text</div>
+        <div class="body">{html.escape(t.body_font)} Regular, {html.escape(t.scale.body)} on 1.5 line height</div>
+      </div>
+      <div class="type-row">
+        <div class="k">Technical / Tabular</div>
+        <div class="mono">{html.escape(t.mono_font)} · Ø 28.00 mm ± 0.01 mm · tabular-nums</div>
+      </div>
 
-        <section class="panel">
-            <h2>4. Interactive Brand Copy & Guardrail Linter</h2>
-            <p class="sub">Test any headline or slide bullets against {html.escape(brand.identity.name)}'s Qontext rules in real time.</p>
-            <div class="linter-box">
-                <div>
-                    <label style="display:block;margin-bottom:8px;font-weight:600;">Draft Headline & Bullets (one per line):</label>
-                    <textarea id="draftInput" oninput="runLiveLinter()">Acme Corp: Autonomous Workflows at Enterprise Scale
-- Automate routine operations 10x faster
-- Keep every artifact 100% on-brand via Qontext
-- Zero-ops governance for engineering leaders</textarea>
-                </div>
-                <div id="linterOutput" style="background:#1E293B;padding:20px;border-radius:var(--brand-border-radius);"></div>
-            </div>
-            <div style="margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:0.9rem;color:#CBD5E1;">
-                <div>
-                    <strong style="color:var(--brand-accent);">Presentation Rules:</strong>
-                    <ul style="margin-top:8px;padding-left:20px;">{pres_rules}</ul>
-                </div>
-                <div>
-                    <strong style="color:var(--brand-accent);">Nano Banana 2 Visual Rules:</strong>
-                    <ul style="margin-top:8px;padding-left:20px;">{vis_rules}</ul>
-                </div>
-            </div>
-        </section>
-        {onboarding_section}
-    </div>
-    <script>
-        function runLiveLinter() {{
-            const raw = document.getElementById('draftInput').value.trim().split('\\n').filter(Boolean);
-            const headline = raw[0] || '';
-            const bullets = raw.slice(1);
-            const issues = [];
-            const headlineWords = headline.trim().split(/\\s+/).filter(Boolean).length;
-            if (headlineWords > 12) {{
-                issues.push('Headline is ' + headlineWords + ' words (recommended ≤ 12 words for concise tone).');
-            }}
-            if (bullets.length > 4) {{
-                issues.push('Contains ' + bullets.length + ' bullets (brand rule caps bullets at max 4 per slide).');
-            }}
-            bullets.forEach((b, i) => {{
-                const bw = b.replace(/^[-*•]\\s*/, '').split(/\\s+/).filter(Boolean).length;
-                if (bw > 22) {{
-                    issues.push('Bullet #' + (i + 1) + ' has ' + bw + ' words (recommended ≤ 22 words).');
-                }}
-            }});
-            const box = document.getElementById('linterOutput');
-            if (issues.length === 0) {{
-                box.innerHTML = '<div style="color:#34D399;font-weight:700;font-size:1.1rem;">✓ 100% On-Brand</div>' +
-                    '<p style="margin-top:8px;color:#CBD5E1;">Headline (' + headlineWords + ' words) and ' +
-                    bullets.length + ' bullets pass all density and tone guardrails.</p>';
-            }} else {{
-                box.innerHTML = '<div style="color:#F87171;font-weight:700;font-size:1.1rem;">⚠ ' + issues.length + ' Brand Guardrail Violation(s)</div>' +
-                    '<ul style="margin-top:10px;padding-left:20px;color:#FCA5A5;">' +
-                    issues.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-            }}
-        }}
-        runLiveLinter();
-    </script>
+      <h2>Confirmed brand rules</h2>
+      <ul class="rules">
+        {rules_li_html}
+      </ul>
+
+      <footer class="sheet-footer">
+        <span>{html.escape(brand.identity.name)} · Brand basics &amp; DESIGN.md specimen</span>
+        <span>Primary: {html.escape(c.primary)} · Accent: {html.escape(c.accent)} · Text: {html.escape(c.text_primary)}</span>
+      </footer>
+    </section>
+
+    <!-- Sheet 2: DTCG Tokens, Provenance & Live Commercial Specimen (Matches Page 2 of Specimen) -->
+    <section class="sheet">
+      <div class="specimen-tag">DTCG Token Provenance &amp; Applied Specimen</div>
+      <div class="logo">
+        <div class="mark"></div>
+        <div class="name">
+          {html.escape(brand.identity.name)}
+          <small>Sebastian Onboarding DTCG Tokens (`markedown.onboarding/v0.1`) &amp; WCAG 2.2 Audit</small>
+        </div>
+      </div>
+
+      <h2>Measured &amp; Confirmed DTCG Tokens</h2>
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>DTCG Path &amp; Name</th>
+            <th>Value</th>
+            <th>Status</th>
+            <th class="n">Provenance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {token_rows_html}
+        </tbody>
+      </table>
+
+      <h2>Applied Specimen (Table Header in Primary `{html.escape(c.primary)}` + Single `{html.escape(c.accent)}` Note)</h2>
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th>Pos.</th>
+            <th>Description &amp; Specification</th>
+            <th class="n">Qty</th>
+            <th class="n">Unit / Rate</th>
+            <th class="n">Total / Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {specimen_rows_html}
+          <tr class="total">
+            <td></td>
+            <td>Summary / Total</td>
+            <td></td>
+            <td></td>
+            <td class="n">{specimen_total}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="note">
+        {specimen_note} (Single focal accent notice per page in {html.escape(c.accent)}.)
+      </div>
+
+      <h2>WCAG 2.2 Contrast &amp; Accessibility Matrix (Score: {wcag_report.accessibility_score}/100)</h2>
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th>Semantic Pair</th>
+            <th>Sample</th>
+            <th class="n">Contrast</th>
+            <th>Rating</th>
+            <th>Remediation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {contrast_rows}
+        </tbody>
+      </table>
+
+      <footer class="sheet-footer">
+        <span>Synced with master_brand.json, DESIGN.md &amp; Qontext memory</span>
+        <span>CIEDE2000 Exact Check: {'PASS' if bundle.rule_evaluation.passed else 'REVIEW'}</span>
+      </footer>
+    </section>
+  </div>
 </body>
 </html>
 """
@@ -563,8 +698,9 @@ def generate_component_workbench_html(
 def build_brand_design_kit(
     brand: BrandMaster,
     output_dir: str | Path | None = None,
+    onboarding_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compile and save all per-brand design consistency tools & workbench files."""
+    """Compile and save all per-brand design consistency tools, `DESIGN.md`, and specimen workbench files."""
     base_dir = Path(output_dir) if output_dir else DEFAULT_KITS_DIR
     if not base_dir.is_absolute():
         base_dir = PROJECT_ROOT / base_dir
@@ -572,21 +708,49 @@ def build_brand_design_kit(
     kit_dir = base_dir / brand.brand_id
     kit_dir.mkdir(parents=True, exist_ok=True)
 
+    if (
+        onboarding_profile is None
+        and brand.brand_id == "mustermann-prazisionstechnik"
+        and ONBOARDING_EXAMPLE_PROFILE.exists()
+    ):
+        try:
+            onboarding_profile = json.loads(
+                ONBOARDING_EXAMPLE_PROFILE.read_text(encoding="utf-8")
+            )
+        except Exception:
+            onboarding_profile = None
+
+    design_md_path, _, design_md_lint, design_md_diff = save_and_lint_design_md(
+        brand=brand,
+        kit_dir=kit_dir,
+        onboarding_profile=onboarding_profile,
+    )
+
     wcag_report = audit_color_accessibility(brand)
+    token_bundle = compile_sebastian_design_tokens(
+        brand, onboarding_profile=onboarding_profile
+    )
     css_text = generate_brand_css(brand)
     tailwind_js = generate_tailwind_config(brand)
-    w3c_tokens = generate_w3c_design_tokens(brand)
-    workbench_html = generate_component_workbench_html(brand, wcag_report)
+    w3c_tokens = token_bundle.w3c_dtcg
+    workbench_html = generate_component_workbench_html(
+        brand, wcag_report, token_bundle=token_bundle
+    )
 
     css_path = kit_dir / "brand-tokens.css"
     tailwind_path = kit_dir / "tailwind.brand.config.js"
     tokens_path = kit_dir / "design-tokens.w3c.json"
+    sebastian_tokens_path = kit_dir / "sebastian-tokens.json"
     wcag_path = kit_dir / "wcag-audit.json"
     workbench_path = kit_dir / "component-library.html"
 
     css_path.write_text(css_text, encoding="utf-8")
     tailwind_path.write_text(tailwind_js, encoding="utf-8")
     tokens_path.write_text(json.dumps(w3c_tokens, indent=2) + "\n", encoding="utf-8")
+    sebastian_tokens_path.write_text(
+        json.dumps(token_bundle.model_dump(mode="json"), indent=2) + "\n",
+        encoding="utf-8",
+    )
     wcag_path.write_text(
         json.dumps(wcag_report.model_dump(mode="json"), indent=2) + "\n",
         encoding="utf-8",
@@ -596,9 +760,15 @@ def build_brand_design_kit(
     return {
         "brand_id": brand.brand_id,
         "kit_dir": str(kit_dir),
+        "design_md_path": str(design_md_path),
+        "design_md_url": f"/outputs/brand_kits/{brand.brand_id}/DESIGN.md",
+        "design_md_lint": design_md_lint.model_dump(mode="json"),
+        "design_md_diff": design_md_diff.model_dump(mode="json"),
         "css_path": str(css_path),
         "tailwind_config_path": str(tailwind_path),
         "w3c_tokens_path": str(tokens_path),
+        "sebastian_tokens_path": str(sebastian_tokens_path),
+        "sebastian_rule_evaluation": token_bundle.rule_evaluation.model_dump(mode="json"),
         "wcag_audit_path": str(wcag_path),
         "workbench_html_path": str(workbench_path),
         "workbench_preview_url": f"/outputs/brand_kits/{brand.brand_id}/component-library.html",

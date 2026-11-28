@@ -135,13 +135,30 @@ class Typography(BaseModel):
         return v if v is not None else {}
 
     def to_css_variables(self) -> dict[str, str]:
+        def _to_slide_size(val: str, role: str) -> str:
+            raw = val.strip().lower()
+            if raw.endswith("pt"):
+                try:
+                    pts = float(raw[:-2].strip())
+                    if role == "h1":
+                        return f"{round(max(2.6, min(3.5, (pts / 10.5) * 1.12)), 2)}rem"
+                    if role == "h2":
+                        return f"{round(max(1.9, min(2.5, (pts / 10.5) * 1.05)), 2)}rem"
+                    return f"{round(max(1.12, min(1.3, (pts / 10.5) * 1.12)), 2)}rem"
+                except ValueError:
+                    pass
+            return val
+
         return {
-            "--brand-font-heading": f"'{self.heading_font}', system-ui, sans-serif",
-            "--brand-font-body": f"'{self.body_font}', system-ui, sans-serif",
-            "--brand-font-mono": f"'{self.mono_font}', monospace",
+            "--brand-font-heading": f"'{self.heading_font}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            "--brand-font-body": f"'{self.body_font}', Georgia, -apple-system, BlinkMacSystemFont, serif",
+            "--brand-font-mono": f"'{self.mono_font}', 'SFMono-Regular', Consolas, monospace",
             "--brand-scale-h1": self.scale.h1,
             "--brand-scale-h2": self.scale.h2,
             "--brand-scale-body": self.scale.body,
+            "--brand-slide-h1": _to_slide_size(self.scale.h1, "h1"),
+            "--brand-slide-h2": _to_slide_size(self.scale.h2, "h2"),
+            "--brand-slide-body": _to_slide_size(self.scale.body, "body"),
         }
 
 
@@ -203,6 +220,252 @@ class LayoutPreferences(BaseModel):
         return str(v).strip() if v else "balanced"
 
 
+class PhotographyGrammar(BaseModel):
+    """Deterministic lighting, lens, and color-grading rules for Nano Banana 2.1 / Pro."""
+
+    model_config = ConfigDict(extra="allow")
+
+    lighting_style: Literal[
+        "high-key-clinical-daylight",
+        "dark-studio-rim-lit",
+        "industrial-shopfloor-natural",
+        "warm-editorial-directional",
+        "clean-architectural-diffused",
+    ] = "high-key-clinical-daylight"
+    color_temperature: Literal["cool-6500k", "neutral-5600k", "warm-4800k"] = "neutral-5600k"
+    subject_framing: Literal[
+        "macro-precision-detail",
+        "isometric-product-cutout",
+        "contextual-workspace-hero",
+        "human-in-the-loop-operations",
+    ] = "macro-precision-detail"
+    background_treatment: Literal[
+        "pure-paper-isolated",
+        "brand-primary-dark-stage",
+        "subtle-surface-gradient",
+        "shallow-dof-environment",
+    ] = "brand-primary-dark-stage"
+    surface_materials: list[str] = Field(
+        default_factory=lambda: ["brushed CNC aluminum", "anodized steel", "matte technical paper"],
+        description="Material textures injected into Nano Banana product/logo compositing prompts",
+    )
+
+
+class IconographyGrammar(BaseModel):
+    """Vector stroke, join, and fill geometry for all slide & document icons."""
+
+    model_config = ConfigDict(extra="allow")
+
+    stroke_weight_px: Literal["1.25px", "1.5px", "1.75px", "2.0px"] = "1.5px"
+    corner_join: Literal["miter", "round", "bevel"] = "miter"
+    line_cap: Literal["square", "butt", "round"] = "square"
+    fill_mode: Literal["monoline-stroke", "duotone-accent-fill", "solid-geometric"] = "monoline-stroke"
+    grid_size_px: Literal[16, 20, 24] = 24
+
+
+class DiagramGrammar(BaseModel):
+    """Technical diagramming & data visualization conventions for SVG & slide generators."""
+
+    model_config = ConfigDict(extra="allow")
+
+    archetype: Literal[
+        "orthographic-cad-dimensioned",
+        "isometric-30deg-exploded",
+        "system-architecture-block",
+        "process-pipeline-chevron",
+        "minimal-kpi-sparkline",
+    ] = "orthographic-cad-dimensioned"
+    connector_style: Literal["orthogonal-90deg", "straight-vector", "curved-bezier"] = "orthogonal-90deg"
+    annotation_format: Literal[
+        "monospace-callout-with-leader-line",
+        "inline-pill-badge",
+        "numbered-legend-index",
+    ] = "monospace-callout-with-leader-line"
+    show_grid_backdrop: bool = True
+
+
+class VisualGrammar(BaseModel):
+    """Complete Visual DNA specification stored on `BrandVisuals.grammar`."""
+
+    model_config = ConfigDict(extra="allow")
+
+    photography: PhotographyGrammar = Field(default_factory=PhotographyGrammar)
+    iconography: IconographyGrammar = Field(default_factory=IconographyGrammar)
+    diagram: DiagramGrammar = Field(default_factory=DiagramGrammar)
+
+
+class MarketLocaleProfile(BaseModel):
+    """Regional formatting, print layout, and cultural persuasion rules."""
+
+    model_config = ConfigDict(extra="allow")
+
+    locale_code: str = Field(default="en-DE", description="BCP-47 locale tag")
+    region_archetype: Literal[
+        "dach_industrial_b2b",
+        "uk_eu_enterprise",
+        "us_enterprise_b2b",
+        "global_velocity_b2c",
+    ] = "dach_industrial_b2b"
+    document_layout_standard: Literal[
+        "din_5008_form_b", "iso_a4_commercial", "us_letter_executive"
+    ] = "din_5008_form_b"
+    measurement_system: Literal["metric_si_strict", "imperial_us", "dual_metric_imperial"] = (
+        "metric_si_strict"
+    )
+    currency_symbol: str = "€"
+    salutation_register: Literal[
+        "formal_title_last_name", "professional_first_name", "direct_casual"
+    ] = "formal_title_last_name"
+    persuasion_style: Literal[
+        "understated_engineering_proof",
+        "compliance_and_tco_governance",
+        "roi_multiplier_and_velocity",
+        "aspirational_lifestyle_outcome",
+    ] = "understated_engineering_proof"
+    cultural_dont_phrases: list[str] = Field(
+        default_factory=lambda: [
+            "10x your",
+            "crush your goals",
+            "game-changer",
+            "supercharge",
+            "no-brainer",
+        ]
+    )
+
+
+class MarketPersona(BaseModel):
+    """Structured Ideal Customer Profile (ICP) & buyer persona."""
+
+    model_config = ConfigDict(extra="allow")
+
+    persona_id: str = Field(default="primary-icp", description="Slug ID for the persona")
+    role_title: str = Field(
+        default="Technical Decision Maker",
+        description="e.g., 'VP of Manufacturing Engineering' or 'Lead Technical Buyer'",
+    )
+    company_profile: str = Field(
+        default="",
+        description="e.g., 'Mid-market DACH industrial OEMs (200-2,000 employees)'",
+    )
+    pain_points: list[str] = Field(
+        default_factory=list,
+        description="Top 2-4 concrete operational bottlenecks or frustrations",
+    )
+    evaluation_metrics: list[str] = Field(
+        default_factory=list,
+        description="Metrics this buyer judges vendors on (e.g., '±0.01mm tolerance', 'lead time < 6 wks', 'TCO')",
+    )
+    objections: list[str] = Field(
+        default_factory=list,
+        description="Common buying objections that presentations/offers must preempt",
+    )
+
+
+class MessagingPillar(BaseModel):
+    """Core value pillar backed by verifiable proof points."""
+
+    model_config = ConfigDict(extra="allow")
+
+    pillar_id: str = Field(default="pillar-1", description="Slug identifier")
+    title: str = Field(
+        default="Core Capability",
+        description="Short pillar headline (2-5 words), e.g., 'Zero-Defect Metrology'",
+    )
+    value_claim: str = Field(default="", description="1-sentence explanation of customer benefit")
+    proof_points: list[str] = Field(
+        default_factory=list,
+        description="Quantified metrics, certifications, or concrete technical capabilities",
+    )
+    example_metric: str = Field(
+        default="",
+        description="Headline KPI token for cards (e.g., '± 0.01 mm', '99.8%', '6 Wks')",
+    )
+
+
+class CompetitorPositioning(BaseModel):
+    """Competitive whitespace and status-quo comparison baseline."""
+
+    model_config = ConfigDict(extra="allow")
+
+    competitor_or_status_quo: str = Field(
+        default="Industry Status Quo",
+        description="Named competitor or status-quo approach (e.g., 'Legacy Job Shops')",
+    )
+    their_weakness: str = Field(
+        default="",
+        description="Where the status quo/competitor falls short",
+    )
+    our_advantage: str = Field(
+        default="",
+        description="How this brand wins directly",
+    )
+    comparison_dimension: str = Field(
+        default="Core Capability",
+        description="Dimension label for comparison_table slides",
+    )
+    avoid_visual_cues: list[str] = Field(
+        default_factory=list,
+        description="Competitor hex colors or visual tropes to avoid",
+    )
+
+
+class VoiceProfile(BaseModel):
+    """Calibrated 4-axis voice sliders and copywriting guardrails."""
+
+    model_config = ConfigDict(extra="allow")
+
+    formality: int = Field(default=4, ge=1, le=5, description="1=Conversational .. 5=Institutional")
+    technicality: int = Field(default=4, ge=1, le=5, description="1=Plain Outcome .. 5=Deep Spec/Engineering")
+    boldness: int = Field(default=3, ge=1, le=5, description="1=Conservative .. 5=Challenger/Provocative")
+    warmth: int = Field(default=2, ge=1, le=5, description="1=Clinical/Objective .. 5=Empathetic/Warm")
+    preferred_vocabulary: list[str] = Field(
+        default_factory=list, description="Domain terms & verbs to favor"
+    )
+    banned_phrases: list[str] = Field(
+        default_factory=lambda: ["synergy", "world-class", "cutting-edge", "seamlessly", "game-changer"],
+        description="Clichés and off-brand phrases to block in lint checks",
+    )
+
+
+class PillarScore(BaseModel):
+    """Completeness diagnostic for a single brand pillar."""
+
+    model_config = ConfigDict(extra="allow")
+
+    pillar_id: Literal[
+        "core_identity",
+        "target_market_icp",
+        "visual_accessibility",
+        "typography_hierarchy",
+        "voice_messaging_proofs",
+        "guardrails_constraints",
+    ]
+    label: str
+    score: int = Field(ge=0, le=100)
+    weight: float = Field(ge=0.0, le=1.0)
+    status: Literal["strong", "needs_refinement", "critical_gap"]
+    missing_signals: list[str] = Field(default_factory=list)
+    recommended_questions: list[str] = Field(default_factory=list)
+
+
+class BrandCompletenessReport(BaseModel):
+    """Holistic 6-pillar readiness report stored on `BrandMaster.onboarding.completeness`."""
+
+    model_config = ConfigDict(extra="allow")
+
+    overall_score: int = Field(ge=0, le=100)
+    market_ready: bool = Field(description="True if overall_score >= 80 and all pillars >= 60")
+    arrival_scenario: Literal[
+        "A_ugly_or_thin_web",
+        "B_unstructured_pdfs",
+        "C_zero_assets",
+        "D_complete_brand",
+    ] = "B_unstructured_pdfs"
+    pillars: list[PillarScore] = Field(default_factory=list)
+    blocking_gaps: list[str] = Field(default_factory=list)
+    auto_enriched_fields: list[str] = Field(default_factory=list)
+
+
 class BrandIdentity(BaseModel):
     """Core positioning, voice, and narrative identity."""
 
@@ -219,6 +482,26 @@ class BrandIdentity(BaseModel):
     keywords: list[str] = Field(
         default_factory=list,
         description="Key domain terms, differentiators, and pillar concepts",
+    )
+    personas: list[MarketPersona] = Field(
+        default_factory=list,
+        description="Structured Ideal Customer Profile (ICP) buyer personas",
+    )
+    messaging_pillars: list[MessagingPillar] = Field(
+        default_factory=list,
+        description="Core value pillars backed by verifiable proof points",
+    )
+    competitor_positioning: list[CompetitorPositioning] = Field(
+        default_factory=list,
+        description="Competitive whitespace & status-quo comparison rows",
+    )
+    voice_profile: VoiceProfile = Field(
+        default_factory=VoiceProfile,
+        description="Calibrated 4-axis voice sliders and vocabulary guardrails",
+    )
+    locale_profile: MarketLocaleProfile = Field(
+        default_factory=MarketLocaleProfile,
+        description="Regional formatting, DIN/ISO print layout, and cultural persuasion rules",
     )
 
     @field_validator("name", mode="before")
@@ -257,6 +540,10 @@ class BrandVisuals(BaseModel):
     typography: Typography = Field(default_factory=Typography)
     assets: BrandAssets = Field(default_factory=BrandAssets)
     layout_preferences: LayoutPreferences = Field(default_factory=LayoutPreferences)
+    grammar: VisualGrammar = Field(
+        default_factory=VisualGrammar,
+        description="Photography lighting, iconography geometry, and diagramming conventions",
+    )
 
     @field_validator("colors", "typography", "assets", "layout_preferences", mode="before")
     @classmethod
@@ -362,6 +649,10 @@ class OnboardingExtension(BaseModel):
     open_questions: int = 0
     sources: list[OnboardingSourceFile] = Field(default_factory=list)
     rule_set_version: int = 1
+    completeness: BrandCompletenessReport | None = Field(
+        default=None,
+        description="6-pillar holistic brand readiness diagnostic report",
+    )
 
     @field_validator("document_plan", "sources", mode="before")
     @classmethod
@@ -407,35 +698,104 @@ class BrandMaster(BaseModel):
 
     @model_validator(mode="after")
     def enrich_identity_from_onboarding(self) -> BrandMaster:
-        """Backfill missing identity mission/tagline/audience/keywords from `onboarding` metadata when present."""
+        """Backfill missing identity mission/tagline/audience/keywords and harmonize unfound tokens from `onboarding` metadata."""
         if self.onboarding:
-            if not self.identity.mission and self.onboarding.summary:
-                self.identity.mission = self.onboarding.summary
-            if not self.identity.tagline and self.onboarding.summary:
-                # Create a concise tagline from the first clause or summary
-                summary = self.onboarding.summary.strip()
-                self.identity.tagline = summary if len(summary) <= 85 else summary[:82].rstrip() + "..."
-            if not self.identity.target_audience and self.onboarding.sector:
-                sec = self.onboarding.sector
-                parts = [p for p in (sec.category, sec.family, sec.sector) if p]
-                if parts:
-                    self.identity.target_audience = f"{parts[0]} & {parts[-1]} customers"
-            if not self.identity.keywords and self.onboarding.sector:
-                sec = self.onboarding.sector
-                kw = [
-                    p.lower()
-                    for p in (sec.category, sec.family, sec.sector)
-                    if p and p.lower() not in {"other", "general"}
-                ]
-                self.identity.keywords = list(dict.fromkeys(kw))
+            summary = (self.onboarding.summary or "").strip()
+            if not self.identity.mission and summary:
+                self.identity.mission = summary
+
+            if not self.identity.tagline and summary:
+                # Strip leading brand name if summary begins with it so headlines never repeat the company name twice
+                cleaned = summary
+                if cleaned.lower().startswith(self.identity.name.lower()):
+                    cleaned = cleaned[len(self.identity.name) :].strip(" :,-–—")
+                for verb in ("manufactures ", "produces ", "provides ", "builds ", "delivers ", "offers "):
+                    if cleaned.lower().startswith(verb):
+                        cleaned = cleaned[len(verb) :].strip()
+                        break
+                if cleaned:
+                    cleaned = cleaned[0].upper() + cleaned[1:]
+                cleaned = cleaned.rstrip(".")
+                if len(cleaned) > 80:
+                    words = cleaned[:80].rsplit(" ", 1)[0]
+                    cleaned = words.rstrip(",;:")
+                self.identity.tagline = cleaned or summary
+
+            if not self.identity.target_audience:
+                # Extract explicit "for <audience>" from summary if present
+                for_match = re.search(r"\bfor\s+([^.;,]+)", summary, re.IGNORECASE)
+                if for_match:
+                    extracted_aud = for_match.group(1).strip()
+                    self.identity.target_audience = (
+                        extracted_aud[0].upper() + extracted_aud[1:]
+                        if extracted_aud
+                        else "Industrial & commercial buyers"
+                    )
+                elif self.onboarding.sector:
+                    sec = self.onboarding.sector
+                    cat = sec.category or sec.family or sec.sector
+                    self.identity.target_audience = f"{cat} buyers & engineering teams"
+
+            if not self.identity.keywords:
+                kw: list[str] = []
+                if self.onboarding.sector:
+                    sec = self.onboarding.sector
+                    for p in (sec.category, sec.family):
+                        if p and p.lower() not in {"other", "general"} and p.lower() not in [x.lower() for x in kw]:
+                            kw.append(p)
+                for doc in self.onboarding.document_plan[:4]:
+                    label = doc.label.split("(")[0].strip()
+                    if label and label.lower() not in [x.lower() for x in kw]:
+                        kw.append(label)
+                if kw:
+                    self.identity.keywords = kw[:5]
+
+            # Harmonize unfound secondary/surface colors and h2 print scale in OKLCH space so they never clash with onboarding tokens
+            from src.design_tools.color_math import derive_oklch_companion_tokens
+
+            fs = self.onboarding.field_status
+            avoid_list = list(self.onboarding.avoid.colors)
+            companions = derive_oklch_companion_tokens(
+                primary_hex=self.visuals.colors.primary,
+                accent_hex=self.visuals.colors.accent,
+                text_hex=self.visuals.colors.text_primary,
+                background_hex=self.visuals.colors.background,
+                avoid_colors=avoid_list,
+            )
+            if fs.get("visuals.colors.secondary") == "not_found" and self.visuals.colors.secondary == "#3B82F6":
+                self.visuals.colors.secondary = companions["secondary"]
+            if fs.get("visuals.colors.surface") == "not_found":
+                self.visuals.colors.surface = companions["surface"]
+            if fs.get("visuals.layout_preferences") == "not_found":
+                # Print/PDF-measured brands default to crisp 0px Swiss specimen geometry rather than rounded SaaS cards
+                if self.visuals.layout_preferences.border_radius == "8px":
+                    self.visuals.layout_preferences.border_radius = "0px"
+                if self.visuals.layout_preferences.style_archetype == "minimal-technical":
+                    self.visuals.layout_preferences.style_archetype = "swiss-editorial-specimen"
+            if (
+                fs.get("visuals.typography.scale.h2") == "not_found"
+                and self.visuals.typography.scale.h1.lower().endswith("pt")
+            ):
+                self.visuals.typography.scale.h2 = "18pt"
         return self
 
     def to_css_variables(self) -> dict[str, str]:
         """Compile all visual tokens into a flat CSS custom property dictionary."""
+        from src.design_tools.color_math import derive_oklch_companion_tokens
+
+        avoid_list = list(self.onboarding.avoid.colors) if self.onboarding else []
+        companions = derive_oklch_companion_tokens(
+            primary_hex=self.visuals.colors.primary,
+            accent_hex=self.visuals.colors.accent,
+            text_hex=self.visuals.colors.text_primary,
+            background_hex=self.visuals.colors.background,
+            avoid_colors=avoid_list,
+        )
         css_vars: dict[str, str] = {}
         css_vars.update(self.visuals.colors.to_css_variables())
         css_vars.update(self.visuals.typography.to_css_variables())
         css_vars["--brand-border-radius"] = self.visuals.layout_preferences.border_radius
+        css_vars["--brand-border"] = companions["border"]
         return css_vars
 
 
