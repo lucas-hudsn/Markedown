@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyPending, fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Pending } from "@/lib/brand";
-import { greeting, reply, type CopilotAction, type Message } from "@/lib/copilot";
-import { ARTIFACTS, seedActivity, suggestionsFor, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
+import { greeting, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
+import { ARTIFACTS, seedActivity, type ActivityEntry, type GeneratedVisual } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsPage } from "./ArtifactsPage";
 import { AssetsPage } from "./AssetsPage";
@@ -16,7 +16,7 @@ import { MemoryPage } from "./MemoryPage";
 import { Overview } from "./Overview";
 import { Sidebar } from "./Sidebar";
 
-export type Page = "Brands" | "Overview" | "Brand kit" | "Artifacts" | "Assets" | "Memory";
+export type Page = PageName;
 
 export interface Editing {
   path: string;
@@ -101,7 +101,8 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
   const [editing, setEditing] = useState<Editing | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
   const [draft, setDraft] = useState("");
-  const [typing, setTyping] = useState(false);
+  const [thinking, setThinking] = useState<LiveThinking | null>(null);
+  const [modelLabel, setModelLabel] = useState("gemini-4-neon");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [scopes, setScopes] = useState<Record<string, boolean>>(() => Object.fromEntries(SCOPES.map((s) => [s, true])));
@@ -118,9 +119,9 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
   const view = useMemo(() => applyPending(brand, pending), [brand, pending]);
   const health = useMemo(() => fileHealth(brand, pending), [brand, pending]);
 
-  // Latest values for the delayed Copilot reply.
-  const latest = useRef({ view, pending });
-  latest.current = { view, pending };
+  // Latest values for async Copilot requests.
+  const latest = useRef({ brand, view, pending, messages, page, scopes });
+  latest.current = { brand, view, pending, messages, page, scopes };
 
   const openEditor: OpenEditor = useCallback(
     (path, label, preset) => {
@@ -150,36 +151,152 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
     setEditing(null);
   };
 
-  const publish = () => {
+  const publish = async () => {
     const n = Object.keys(pending).length;
-    const next = publishPending(brand, pending);
+    if (n === 0) return;
+    let next = publishPending(brand, pending);
+    try {
+      const res = await fetch("/api/brand", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brandId: brand.brand_id, pending }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { brand?: MasterBrand };
+        if (data.brand) next = data.brand;
+      }
+    } catch {
+      // Keep local published state even if disk write fails
+    }
     const v = next.onboarding.rule_set_version;
     const s = n > 1 ? "s" : "";
     onPublished(next);
     setPending({});
     setReviewOpen(false);
     setActivity((a) => [{ time: fmtTime(next.updated_at), agent: "You", text: `published ${n} change${s} to master_brand.json (v${v}).`, tone: "sage" }, ...a]);
-    setMessages((m) => [...m, { from: "agent", text: `Published ${n} change${s} and synced Qontext. Every new deck, document and visual will use them.`, refs: [`v${v}`] }]);
+    setMessages((m) => [...m, { from: "agent", text: `Published ${n} change${s} to master_brand.json (v${v}).`, refs: [`v${v}`] }]);
   };
 
-  const ask = (q: string) => {
-    if (!q.trim()) return;
+  const applyClientActions = useCallback(
+    (actions: ClientAction[]) => {
+      for (const a of actions) {
+        if (a.type === "stage_edit") {
+          setPending((p) => ({ ...p, [a.path]: { label: a.label, from: a.from, to: a.to } }));
+        } else if (a.type === "discard_edits") {
+          if (a.path) {
+            setPending((p) => {
+              const next = { ...p };
+              delete next[a.path!];
+              return next;
+            });
+          } else {
+            setPending({});
+          }
+        } else if (a.type === "brand_published") {
+          onPublished(a.brand);
+          setPending({});
+          setReviewOpen(false);
+          const v = a.brand.onboarding.rule_set_version;
+          const s = a.count > 1 ? "s" : "";
+          setActivity((act) => [
+            { time: fmtTime(a.brand.updated_at), agent: "Copilot", text: `published ${a.count} change${s} to master_brand.json (v${v}).`, tone: "sage" },
+            ...act,
+          ]);
+        } else if (a.type === "open_editor") {
+          openEditor(a.path, a.label, a.preset);
+        } else if (a.type === "navigate") {
+          setPage(a.page);
+        }
+      }
+    },
+    [onPublished, openEditor, setPage],
+  );
+
+  const ask = async (q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed || thinking) return;
     setChatOpen(true);
     setEditing(null);
     setDraft("");
-    setTyping(true);
-    setMessages((m) => [...m, { from: "user", text: q }]);
-    setTimeout(() => {
-      const { view: v, pending: p } = latest.current;
-      setTyping(false);
-      setMessages((m) => [...m, { from: "agent", ...reply(q, v, p) }]);
-    }, 900);
-  };
+    setThinking({ status: "Connecting…", tools: [], refs: [] });
 
-  const runAction = (a: CopilotAction) => {
-    if (a === "missing") setPage("Brand kit");
-    if (a === "tone") openEditor("identity.tone_of_voice", undefined, suggestionsFor(brand, "identity.tone_of_voice").slice(0, 3));
-    if (a === "audience") openEditor("identity.target_audience", undefined, suggestionsFor(brand, "identity.target_audience")[0]);
+    const userMsg: Message = { from: "user", text: trimmed };
+    const nextMessages = [...latest.current.messages, userMsg];
+    setMessages(nextMessages);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId: latest.current.brand.brand_id,
+          messages: nextMessages,
+          pending: latest.current.pending,
+          page: latest.current.page,
+          scopes: latest.current.scopes,
+        }),
+      });
+
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => res.statusText);
+        setMessages((m) => [...m, { from: "agent", text: `Error: ${errText || res.statusText}` }]);
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      const handleEvent = (ev: ChatStreamEvent) => {
+        if (ev.type === "status") {
+          setThinking((t) => (t ? { ...t, status: ev.text } : { status: ev.text, tools: [], refs: [] }));
+        } else if (ev.type === "tool_start") {
+          setThinking((t) =>
+            t ? { ...t, tools: [...t.tools, { name: ev.name, ok: true, status: "running" }] } : null,
+          );
+        } else if (ev.type === "tool_end") {
+          setThinking((t) => {
+            if (!t) return null;
+            const tools = [...t.tools];
+            const idx = tools.findLastIndex((x) => x.name === ev.name && x.status === "running");
+            if (idx >= 0) tools[idx] = { name: ev.name, ok: ev.ok, status: "done" };
+            else tools.push({ name: ev.name, ok: ev.ok, status: "done" });
+            return { ...t, tools, refs: ev.refs };
+          });
+        } else if (ev.type === "done") {
+          if (ev.model) setModelLabel(ev.model);
+          if (ev.actions?.length) applyClientActions(ev.actions);
+          setMessages((m) => [
+            ...m,
+            { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools },
+          ]);
+        } else if (ev.type === "error") {
+          setMessages((m) => [...m, { from: "agent", text: `Error: ${ev.error}` }]);
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          handleEvent(JSON.parse(line) as ChatStreamEvent);
+        }
+      }
+      if (buffer.trim()) {
+        handleEvent(JSON.parse(buffer) as ChatStreamEvent);
+      }
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        { from: "agent", text: `Error reaching /api/chat: ${err instanceof Error ? err.message : "Network error"}` },
+      ]);
+    } finally {
+      setThinking(null);
+    }
   };
 
   // Simulated until the image agent is connected: a palette-coloured placeholder that turns into a draft.
@@ -273,13 +390,13 @@ function Workspace({ brand, onPublished, page, setPage, vw, brandsPage }: Worksp
         <Copilot
           page={page}
           messages={messages}
-          typing={typing}
+          thinking={thinking}
+          modelLabel={modelLabel}
           scopes={scopes}
           onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
           draft={draft}
           onDraft={setDraft}
           onAsk={ask}
-          onAction={runAction}
           onCollapse={() => setChatOpen(false)}
           overlay={narrow}
         />

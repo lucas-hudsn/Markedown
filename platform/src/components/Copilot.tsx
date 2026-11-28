@@ -1,32 +1,100 @@
-import { useEffect, useRef } from "react";
-import { ACTION_LABEL, type CopilotAction, type Message } from "@/lib/copilot";
+import { useEffect, useRef, useState } from "react";
+import type { LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
+import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
 
-const GENERAL = ["Which artifact is least on-brand?", "What’s missing from our brand file?", "Generate a sales proposal"];
+const GENERAL = ["Which artifact is least on-brand?", "What’s missing from our brand file?", "Check our accent color contrast"];
 const SUGGESTIONS: Partial<Record<Page, string[]>> = {
-  "Brand kit": ["What’s missing from our brand file?", "Suggest a tone of voice", "Is our accent color accessible?"],
-  Memory: ["What’s missing from our brand file?", "Is our accent color accessible?", "Generate a one-pager"],
+  "Brand kit": ["What’s missing from our brand file?", "Draft a tone of voice and target audience", "Is our accent color accessible?"],
+  Memory: ["What’s missing from our brand file?", "Add a rule to cap bullets at 4 per slide", "Show our presentation design system"],
 };
+
+function ActivityDropdown({
+  tools,
+  refs,
+  live,
+  label,
+}: {
+  tools?: ToolCallSummary[];
+  refs?: string[];
+  live?: boolean;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const toolCount = tools?.length ?? 0;
+  const refCount = refs?.length ?? 0;
+  if (!live && toolCount === 0 && refCount === 0) return null;
+
+  const parts: string[] = [];
+  if (toolCount > 0) parts.push(`${toolCount} tool${toolCount === 1 ? "" : "s"}`);
+  if (refCount > 0) parts.push(`${refCount} source${refCount === 1 ? "" : "s"}`);
+  const summary = label ?? (parts.join(" · ") || "Activity");
+
+  return (
+    <div className="trace" data-open={open}>
+      <button
+        type="button"
+        className="plain trace-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {live && <span className="thinking-spinner" aria-hidden="true" />}
+        <span className="trace-label">{summary}</span>
+        {live && parts.length > 0 && <span className="trace-meta">({parts.join(" · ")})</span>}
+        <span className="trace-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
+      </button>
+
+      {open && (
+        <div className="trace-body">
+          {toolCount > 0 && (
+            <div className="chips" style={{ gap: 4 }}>
+              {tools!.map((t, idx) => (
+                <span
+                  className={`tag ${t.status === "running" ? "tag-neutral" : t.ok ? "tag-accent-2" : "tag-accent"}`}
+                  key={`${t.name}-${idx}`}
+                >
+                  {t.status === "running" ? "…" : t.ok ? "✓" : "!"} {t.name}
+                </span>
+              ))}
+            </div>
+          )}
+          {refCount > 0 && (
+            <div className="chips" style={{ gap: 4 }}>
+              {refs!.map((r) => (
+                <span className="tag tag-neutral" key={r}>{r}</span>
+              ))}
+            </div>
+          )}
+          {live && toolCount === 0 && refCount === 0 && (
+            <div className="muted" style={{ fontSize: 11 }}>Waiting for tool calls…</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   page: Page;
   messages: Message[];
-  typing: boolean;
+  thinking: LiveThinking | null;
+  modelLabel: string;
   scopes: Record<string, boolean>;
   onToggleScope: (k: string) => void;
   draft: string;
   onDraft: (v: string) => void;
   onAsk: (q: string) => void;
-  onAction: (a: CopilotAction) => void;
   onCollapse: () => void;
   overlay: boolean;
 }
 
-export function Copilot({ page, messages, typing, scopes, onToggleScope, draft, onDraft, onAsk, onAction, onCollapse, overlay }: Props) {
+export function Copilot({ page, messages, thinking, modelLabel, scopes, onToggleScope, draft, onDraft, onAsk, onCollapse, overlay }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
+  const busy = thinking !== null;
+
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [messages, typing]);
+  }, [messages, thinking]);
 
   const keys = Object.keys(scopes);
   const on = keys.filter((k) => scopes[k]).length;
@@ -37,7 +105,7 @@ export function Copilot({ page, messages, typing, scopes, onToggleScope, draft, 
         <div className="logo-mark logo-mark-dark">m</div>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
-          <div className="muted" style={{ fontSize: 11 }}>Brand Advisor · gemini-2.5-pro</div>
+          <div className="muted" style={{ fontSize: 11 }}>Brand Advisor · {modelLabel}</div>
         </div>
         <button className="btn btn-secondary btn-icon" title="Collapse" onClick={onCollapse}>›</button>
       </div>
@@ -54,20 +122,22 @@ export function Copilot({ page, messages, typing, scopes, onToggleScope, draft, 
       <div ref={scroll} className="side-body" style={{ gap: 14 }}>
         {messages.map((m, i) => (
           <div className="msg" data-from={m.from} key={i}>
-            <div className="bubble">{m.text}</div>
-            {m.refs && m.refs.length > 0 && (
-              <div className="chips" style={{ gap: 4 }}>
-                {m.refs.map((r) => <span className="tag tag-neutral" key={r}>{r}</span>)}
-              </div>
-            )}
-            {m.action && (
-              <button className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }} onClick={() => onAction(m.action!)}>
-                {ACTION_LABEL[m.action]}
-              </button>
-            )}
+            <div className="bubble">
+              {m.from === "agent" ? <ChatMarkdown text={m.text} /> : m.text}
+            </div>
+            {m.from === "agent" && <ActivityDropdown tools={m.tools} refs={m.refs} />}
           </div>
         ))}
-        {typing && <div className="muted" style={{ fontSize: 12 }}>Reading context…</div>}
+        {thinking && (
+          <div className="msg" data-from="agent">
+            <ActivityDropdown
+              live
+              label={thinking.status}
+              tools={thinking.tools}
+              refs={thinking.refs}
+            />
+          </div>
+        )}
       </div>
 
       {messages.length < 3 && (
@@ -87,8 +157,8 @@ export function Copilot({ page, messages, typing, scopes, onToggleScope, draft, 
         }}
       >
         <div className="composer">
-          <input className="input" value={draft} onChange={(ev) => onDraft(ev.target.value)} placeholder="Ask about your brand, files, artifacts…" aria-label="Message Copilot" />
-          <button type="submit" className="btn btn-dark">Send</button>
+          <input className="input" value={draft} disabled={busy} onChange={(ev) => onDraft(ev.target.value)} placeholder="Ask about your brand, files, or request edits…" aria-label="Message Copilot" />
+          <button type="submit" className="btn btn-dark" disabled={busy || !draft.trim()}>Send</button>
         </div>
       </form>
     </aside>
