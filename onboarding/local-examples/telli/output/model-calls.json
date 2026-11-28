@@ -1,0 +1,249 @@
+{
+  "session": "068b1d53927796c0",
+  "calls": 22,
+  "failed": 0,
+  "list": [
+    {
+      "at": "2026-11-28T19:21:01.730Z",
+      "purpose": "classify sector",
+      "model": "qwen3.8:27b",
+      "ms": 2542,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"summary\": \"telli provides AI voice agents to automate sales and customer service calls for B2C companies.\",\n  \"reason\": \"SaaS provider of AI voice automation software for business communications.\",\n  \"sector\": \"Technology, media and communications\",\n  \"confidence\": 0.98\n}",
+      "prompt_chars": 4452
+    },
+    {
+      "at": "2026-11-28T19:21:04.273Z",
+      "purpose": "classify category",
+      "model": "qwen3.8:27b",
+      "ms": 1853,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n\"why\": \"AI-powered SaaS platform automating customer communications and sales calls.\",\n\"choice\": \"Software and digital products > SaaS company\"\n}",
+      "prompt_chars": 5172
+    },
+    {
+      "at": "2026-11-28T19:21:06.030Z",
+      "purpose": "label page 1 of telli.com",
+      "model": "gemma4:12b",
+      "ms": 3220,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"A screenshot of a company's marketing website homepage.\",\n  \"doc_type\": \"website\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 791
+    },
+    {
+      "at": "2026-11-28T19:21:09.250Z",
+      "purpose": "label page 1 of telli.com/brand-kit",
+      "model": "gemma4:12b",
+      "ms": 2847,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"A webpage showing a brand kit for a company.\",\n  \"doc_type\": \"brand-guideline\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 774
+    },
+    {
+      "at": "2026-11-28T19:21:06.127Z",
+      "purpose": "suggest extra documents",
+      "model": "qwen3.8:27b",
+      "ms": 6040,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"documents\": [\n    {\n      \"label\": \"API documentation\",\n      \"why\": \"Developers need technical guides to integrate voice agents.\"\n    },\n    {\n      \"label\": \"Product datasheet\",\n      \"why\": \"Summarizes features and specs for sales teams.\"\n    },\n    {\n      \"label\": \"Onboarding guide\",\n      \"why\": \"Helps new clients configure and launch their agents.\"\n    }\n  ]\n}",
+      "prompt_chars": 704
+    },
+    {
+      "at": "2026-11-28T19:21:12.172Z",
+      "purpose": "pick the logo among the candidates",
+      "model": "gemma4:12b",
+      "ms": 767,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\"note\": \"The company's logo including symbol and word mark.\", \"logo\": 1, \"confidence\": 1}",
+      "prompt_chars": 1051
+    },
+    {
+      "at": "2026-11-28T19:21:12.941Z",
+      "purpose": "say what kind of line the headline is: telli.com",
+      "model": "qwen3.5:9b",
+      "ms": 400,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"kind\": \"tagline\"\n}",
+      "prompt_chars": 364
+    },
+    {
+      "at": "2026-11-28T19:21:13.376Z",
+      "purpose": "pick the logo among the candidates",
+      "model": "gemma4:12b",
+      "ms": 980,
+      "images": 2,
+      "ok": true,
+      "error": null,
+      "answer": "{\"note\": \"The logo consists of a symbol and the word mark 'telli'.\", \"logo\": 2, \"confidence\": 1}",
+      "prompt_chars": 1112
+    },
+    {
+      "at": "2026-11-28T19:21:14.365Z",
+      "purpose": "label guide sentences: telli.com/brand-kit",
+      "model": "gemma4:12b",
+      "ms": 2281,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n\"1\": {\n\"rule\": true,\n\"pol\": \"prefer\",\n\"topic\": \"logo\",\n\"needs\": \"none\"\n},\n\"2\": {\n\"rule\": true,\n\"pol\": \"do\",\n\"topic\": \"logo\",\n\"needs\": \"none\"\n},\n\"3\": {\n\"rule\": true,\n\"pol\": \"prefer\",\n\"topic\": \"colour\",\n\"needs\": \"none\"\n},\n\"4\": {\n\"rule\": true,\n\"pol\": \"do\",\n\"topic\": \"voice\",\n\"needs\": \"none\"\n}\n}",
+      "prompt_chars": 540
+    },
+    {
+      "at": "2026-11-28T19:21:16.654Z",
+      "purpose": "find voice by quote: telli.com/brand-kit",
+      "model": "gemma4:12b",
+      "ms": 661,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"tone\": [],\n  \"audience\": 0\n}",
+      "prompt_chars": 161
+    },
+    {
+      "at": "2026-11-28T19:21:20.044Z",
+      "purpose": "label page 1 of brand.telli.com/colors",
+      "model": "gemma4:12b",
+      "ms": 1707,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"A brand guideline page showing color palettes and hex codes.\",\n  \"doc_type\": \"brand-guideline\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1378
+    },
+    {
+      "at": "2026-11-28T19:21:21.755Z",
+      "purpose": "label guide sentences: brand.telli.com/colors",
+      "model": "gemma4:12b",
+      "ms": 1868,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n\"1\": {\n\"rule\": true,\n\"pol\": \"prefer\",\n\"topic\": \"colour\",\n\"needs\": \"heading\"\n},\n\"2\": {\n\"rule\": true,\n\"pol\": \"prefer\",\n\"topic\": \"colour\",\n\"needs\": \"none\"\n},\n\"3\": {\n\"rule\": true,\n\"pol\": \"do\",\n\"topic\": \"colour\",\n\"needs\": \"none\"\n}\n}",
+      "prompt_chars": 224
+    },
+    {
+      "at": "2026-11-28T19:21:26.364Z",
+      "purpose": "label page 1 of brand.telli.com/typography",
+      "model": "gemma4:12b",
+      "ms": 1799,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"A brand typography guideline page showing typefaces and scales.\",\n  \"doc_type\": \"brand-guideline\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1391
+    },
+    {
+      "at": "2026-11-28T19:21:28.165Z",
+      "purpose": "label guide sentences: brand.telli.com/typography",
+      "model": "gemma4:12b",
+      "ms": 5538,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\n\"1\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"2\": {\"rule\": false, \"pol\": \"do\", \"topic\": \"other\", \"needs\": \"none\"},\n\"3\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"4\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"5\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"6\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"7\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"8\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"previous\"},\n\"9\": {\"rule\": false, \"pol\": \"do\", \"topic\": \"other\", \"needs\": \"none\"},\n\"10\": {\"rule\": true, \"pol\": \"dont\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"11\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"voice\", \"needs\": \"none\"},\n\"12\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"},\n\"13\": {\"rule\": false, \"pol\": \"do\", \"topic\": \"other\", \"needs\": \"previous\"},\n\"14\": {\"rule\": true, \"pol\": \"do\", \"topic\": \"typography\", \"needs\": \"none\"}\n}",
+      "prompt_chars": 861
+    },
+    {
+      "at": "2026-11-28T19:21:37.697Z",
+      "purpose": "label page 1 of brand.telli.com/story",
+      "model": "gemma4:12b",
+      "ms": 1459,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"A brand guideline page showing vision, mission, and assets.\",\n  \"doc_type\": \"brand-guideline\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1393
+    },
+    {
+      "at": "2026-11-28T19:21:39.159Z",
+      "purpose": "find voice by quote: brand.telli.com/story",
+      "model": "gemma4:12b",
+      "ms": 1255,
+      "images": 0,
+      "ok": true,
+      "error": null,
+      "answer": "{\"tone\": [\n  {\"word\": \"thoughtful\", \"n\": 2},\n  {\"word\": \"relevant\", \"n\": 2},\n  {\"word\": \"meaningful\", \"n\": 2}\n], \"audience\": 0}",
+      "prompt_chars": 585
+    },
+    {
+      "at": "2026-11-28T19:21:44.670Z",
+      "purpose": "label page 1 of telli-terms-of-service-en.pdf",
+      "model": "gemma4:12b",
+      "ms": 1144,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"Terms of service agreement for self-serve plans.\",\n  \"doc_type\": \"saas-agreement\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1316
+    },
+    {
+      "at": "2026-11-28T19:21:45.814Z",
+      "purpose": "pick the logo among the candidates",
+      "model": "gemma4:12b",
+      "ms": 865,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\"note\": \"The company's word mark and symbol together.\", \"logo\": 1, \"confidence\": 1}",
+      "prompt_chars": 1051
+    },
+    {
+      "at": "2026-11-28T19:21:46.847Z",
+      "purpose": "label page 1 of telli-data-processing-agreement-en.pdf",
+      "model": "gemma4:12b",
+      "ms": 922,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"Data Processing Agreement document page.\",\n  \"doc_type\": \"saas-agreement\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1316
+    },
+    {
+      "at": "2026-11-28T19:21:47.770Z",
+      "purpose": "pick the logo among the candidates",
+      "model": "gemma4:12b",
+      "ms": 792,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\"note\": \"The company's symbol and word mark together.\", \"logo\": 1, \"confidence\": 1}",
+      "prompt_chars": 1040
+    },
+    {
+      "at": "2026-11-28T19:21:48.733Z",
+      "purpose": "label page 1 of telli-candidate-guide.pdf",
+      "model": "gemma4:12b",
+      "ms": 1859,
+      "images": 1,
+      "ok": true,
+      "error": null,
+      "answer": "{\n  \"note\": \"Title slide for a candidate guide presentation deck.\",\n  \"doc_type\": \"presentation\",\n  \"confidence\": 1.0\n}",
+      "prompt_chars": 1341
+    },
+    {
+      "at": "2026-11-28T19:21:50.592Z",
+      "purpose": "pick the logo among the candidates",
+      "model": "gemma4:12b",
+      "ms": 1744,
+      "images": 2,
+      "ok": true,
+      "error": null,
+      "answer": "{\"note\": \"The company's logo including both symbol and word mark.\", \"logo\": 1, \"confidence\": 1}",
+      "prompt_chars": 1088
+    }
+  ]
+}

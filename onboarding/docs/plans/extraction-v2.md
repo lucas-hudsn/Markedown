@@ -1,6 +1,7 @@
 # Plan: getting the whole brand out, not only colours and typefaces
 
-Branch `onboarding-v2`, written 28 Nov 2026. A plan, nothing here is built yet.
+Branch `onboarding-v2`, written 28 Nov 2026. **Steps 0 and 1 are built** (see "Built so far" at the end);
+steps 2 to 4 are still a plan.
 
 The complaint it answers: "styles and tones and all the brand system are not fully extracted by the local models."
 That is true, and the reason is mostly not model quality. The models are barely asked. This plan says what is
@@ -160,3 +161,77 @@ last.
 Step 0, then 1, then 2 are about two and a half days and answer the complaint directly. Step 3 is the larger
 engineering piece and can run beside them, because it touches the measuring code and not the models. Step 4 waits
 for the results of step 1.
+
+## Built so far (28 Nov 2026)
+
+### Step 0: runs can be checked
+
+- Every call to a local model is kept in full, with its prompt, its answer and its error:
+  `.data/uploads/<sessionId>/model-calls.jsonl`. The session still carries only the last 60.
+  `GET /api/model-calls?sessionId=…` returns them; an example run writes them to `output/model-calls.json`.
+- `npm run score` prints, per example set, how many fields of each part of the brand are filled, what waits for
+  the owner's yes, how many model calls failed, and whether the known answers hold.
+- Each example set has an `expected.json`: what is known to be right for that company, taken from the set's own
+  README and nothing else.
+
+### Step 1: voice and story
+
+| # | What changed | Where |
+| --- | --- | --- |
+| 1a | A source's text is read for rules and voice when it is labelled a guideline, **or** sits on a site that has a guideline page, **or** is a company's own story page (voice only), **or** holds at least six directive sentences about the brand. A page labelled a guideline also gets its earlier-read neighbours read. The reason is kept on the source (`guide_text`). | `guide-reading.ts`, `engine.ts` `readGuideText` |
+| 1a | The label call for a web page now gets the page's address, its largest headline and the start of its text, as PDFs already did. The guideline label's description names voice and writing style. | `engine.ts` `webFacts`, `labelPage` |
+| 1b | Voice by quote, when ticking finds no tone word: the model returns a word and a sentence number; code keeps the word only if it is one word, stands in that sentence, and is not under a negation ("never cold", "not clever"). At most five. The audience is a sentence number; code copies the sentence. Keywords are never taken this way. | `guide-rules.ts` `voiceSentences`, `checkQuotedVoice`, `quoteVoice` |
+| 1b | What is found waits for the owner under "Rules your guide states", shown as "your tone of voice: …, from: “…”". Only after a yes does it reach `identity.tone_of_voice` / `target_audience` (status `confirmed`). Until then it is in `onboarding.voice_candidates` with its quote. A voice fact is never listed as a presentation rule. | `engine.ts` `voiceCandidateRules`, `takeVoice`, `master-brand.ts`, `cards.tsx` |
+| 1c | A statement is read whole: lines under "Mission", "Vision", "Purpose", "Values", "Tagline" (and "Unsere Mission", "Werte", "Zweck") are joined until the sentence ends, a gap opens or the next heading comes. Values given as a list are joined with commas. New: `onboarding.values`, `onboarding.purpose`. | `measure.ts` `findDeclared`, `master-brand.ts` |
+| 1c | The tagline: a website headline is used only if it is the front page's **and** the fast model read it as a tagline (a pick from tagline / news / offer / other, once, when the page is stored). Every other headline is listed in `onboarding.tagline_candidates` with what it was read as. | `engine.ts` `readHeadline`, `master-brand.ts` |
+| 1d | Firecrawl's reading of the voice is exported as `onboarding.voice_hints`, marked as a scan's guess, and used nowhere else. Its code typeface and muted text colour fill `mono_font` and `text_secondary` when nothing else does (status `brand_scan`); its spacing unit is in `onboarding.spacing_hints`. | `master-brand.ts` |
+
+Choices made while building, where the plan had left a question open:
+
+- **Where voice candidates are confirmed:** in the existing "Rules your guide states" card, not a card of their own.
+  It is where the owner already says yes or no to what a guide states.
+- **The tagline gate is a model's pick from a list**, not a rule in code. A front page's headline can be a tagline
+  or a news item, and only reading it tells which.
+
+Not built from step 1:
+
+- **Firecrawl's logo is not offered to the logo pick.** The pick needs a picture of each candidate, Firecrawl
+  hands the logo over as inline SVG, and the MuPDF build in this app cannot draw SVG ("cannot find document
+  handler"). It needs the headless browser to draw it, which is a piece of work of its own.
+
+### What the example runs show (28 Nov 2026, after steps 0 and 1)
+
+Run with `npm run example:local` against this branch, without Firecrawl, then `npm run score`.
+
+| Set | Voice before | Voice after | Known answers | Model calls |
+| --- | --- | --- | --- | --- |
+| telli | nothing | one candidate: "thoughtful, relevant, meaningful", with its sentence from the story page | 4 of 5 hold | 22, none failed |
+| Deutsche Bahn (documents only) | nothing | nothing, as it must be: no text was read from the 11 PDFs | 4 of 4 hold | 29, none failed |
+| Zalando | nothing | **not shown**: the run was incomplete (below) | the repo keeps the earlier full run: 2 of 5 | not kept in that run |
+
+- **telli, end to end.** In the app the candidate shows under "Rules your guide states" as "your tone of voice:
+  thoughtful, relevant, meaningful, from: …". After "Confirm", `identity.tone_of_voice` holds the three words with
+  status `confirmed`, and nothing was added to the presentation rules. The front page's headline "Every customer
+  call, handled by AI." was read as a tagline.
+- **telli, the one known answer that does not hold: the text colour.** The run reports `#FFFFFF` (as an open,
+  parked question) where the brand kit declares Brand black `#252525`. telli's pages are dark, and the analysis
+  takes the text colour of a dark page. This is not from steps 0 and 1 (page labels and the evidence code are
+  unchanged); the score made it visible. It needs a look of its own.
+- **Zalando, incomplete.** The brand portal refused 7 of the 9 web pages in the full run, and both voice pages
+  when they were asked for alone a few minutes later. Its README warns that it does this. So whether the voice
+  page and the writing style manual are now read is **not shown on Zalando yet**; it is shown by the tests
+  (the labelling case is in `tests/extraction/voice.test.ts`) and on telli. What the partial run did show: the
+  tagline is no longer the news headline. "Zalando and DFB kick off a five-year partnership" was read as news
+  and is listed under `onboarding.tagline_candidates`. To finish: set `EXAMPLE_SET=zalando`, run
+  `npm run example:local` when the portal answers, then `npm run score -- zalando`.
+
+Two mistakes the real runs found, both fixed and now covered by tests:
+
+- **telli:** the brand kit sits on the marketing site (`telli.com/brand-kit`), which made the front page count as
+  part of a guide. The model then took "intuitive" from a product feature, and "clean" and "approachability" from
+  sentences about the logo. Now a guide on a marketing site only extends to its own section, and a sentence can
+  carry a voice word only where the company speaks of itself and not about its logo, colours or typefaces. Nouns
+  are dropped.
+- **Zalando:** a sentence that mentions "our audiences" in passing was taken for the audience. Now the sentence
+  must name who the brand speaks to ("we write for …", "our customers expect …").
+

@@ -1,9 +1,9 @@
 {
   "schema": "markedown.design-system-index/v0.1",
-  "generated_at": "2026-11-28T15:42:11.274Z",
+  "generated_at": "2026-11-28T19:21:52.430Z",
   "brand_id": "telli",
   "brand_name": "telli",
-  "rule_set_version": 2,
+  "rule_set_version": 1,
   "count": 10,
   "documents": [
     {
@@ -15,7 +15,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "invoice",
@@ -26,7 +26,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "business-letter",
@@ -37,7 +37,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "presentation",
@@ -48,7 +48,7 @@
       "format": "16:9",
       "has_example": true,
       "drift_in_examples": 4,
-      "ready": true
+      "ready": false
     },
     {
       "id": "email-signature",
@@ -81,7 +81,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "one-pager",
@@ -92,7 +92,7 @@
       "format": "A4",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "pitch-deck",
@@ -103,7 +103,7 @@
       "format": "16:9",
       "has_example": false,
       "drift_in_examples": 0,
-      "ready": true
+      "ready": false
     },
     {
       "id": "saas-agreement",
