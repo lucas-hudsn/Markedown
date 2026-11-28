@@ -1,0 +1,67 @@
+{
+  "brand_id": "acme-corp",
+  "source_url": "https://acme.example.com",
+  "updated_at": "2026-11-28T13:23:26Z",
+  "identity": {
+    "name": "Acme Corp",
+    "tagline": "Build faster with autonomous workflows.",
+    "mission": "Empowering modern engineering and product teams to automate routine operations with verifiable AI agents.",
+    "target_audience": "B2B SaaS engineering, platform, and product leaders",
+    "tone_of_voice": [
+      "authoritative",
+      "concise",
+      "forward-looking"
+    ],
+    "keywords": [
+      "autonomous workflows",
+      "engineering velocity",
+      "enterprise-ready",
+      "zero-ops automation",
+      "verifiable reliability"
+    ]
+  },
+  "visuals": {
+    "colors": {
+      "primary": "#0F172A",
+      "secondary": "#3B82F6",
+      "accent": "#F59E0B",
+      "background": "#FFFFFF",
+      "surface": "#F8FAFC",
+      "text_primary": "#0F172A",
+      "text_secondary": "#475569"
+    },
+    "typography": {
+      "heading_font": "Inter",
+      "body_font": "Plus Jakarta Sans",
+      "mono_font": "JetBrains Mono",
+      "scale": {
+        "h1": "3.0rem",
+        "h2": "2.25rem",
+        "body": "1.125rem"
+      }
+    },
+    "assets": {
+      "logo_light": "https://acme.example.com/logo-light.svg",
+      "logo_dark": "https://acme.example.com/logo-dark.svg",
+      "favicon": "https://acme.example.com/favicon.ico",
+      "hero_images": [
+        "https://acme.example.com/hero.png"
+      ],
+      "generated_assets": []
+    },
+    "layout_preferences": {
+      "border_radius": "8px",
+      "style_archetype": "minimal-technical",
+      "density": "balanced"
+    }
+  },
+  "learned_preferences": {
+    "presentation_rules": [
+      "Always use dark primary backgrounds for title and section divider slides.",
+      "Limit bullet points to maximum 4 per slide."
+    ],
+    "visual_edit_rules": [
+      "Keep product screenshots in dark-mode browser frames with subtle accent glow."
+    ]
+  }
+}

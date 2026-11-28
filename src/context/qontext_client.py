@@ -1,0 +1,314 @@
+"""Qontext Shared Memory Adapter with Local Markdown Fallback (Step 1.2).
+
+Synchronizes `BrandMaster` into 4 structured Markdown context documents in Qontext:
+1. `brand-identity.md` — Mission, tagline, ICP, and positioning keywords
+2. `visual-tokens.md` — Color palette, CSS custom properties, typography, and layout rules
+3. `voice-guidelines.md` — Tone of voice and learned presentation/visual rules
+4. `artifact-history.md` — Living log of generated decks, visual edits, and user feedback
+
+Always writes to a local file-backed fallback (`data/qontext_memory/<brand_id>/`) so demos
+and tests remain 100% resilient when offline or if an external API hits rate limits.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from src.models.brand import BrandMaster
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_QONTEXT_LOCAL_DIR = PROJECT_ROOT / os.getenv("QONTEXT_LOCAL_DIR", "data/qontext_memory")
+
+
+class QontextClient:
+    """Adapter for Qontext shared brand memory with automatic local file fallback."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        api_url: str | None = None,
+        workspace_id: str | None = None,
+        local_dir: str | Path | None = None,
+    ) -> None:
+        self.api_key = api_key if api_key is not None else os.getenv("QONTEXT_API_KEY", "").strip()
+        self.api_url = (
+            api_url or os.getenv("QONTEXT_API_URL", "https://api.qontext.ai/v1")
+        ).rstrip("/")
+        self.workspace_id = workspace_id or os.getenv(
+            "QONTEXT_WORKSPACE_ID", "markedown-brand-brain"
+        )
+        base_dir = Path(local_dir) if local_dir else DEFAULT_QONTEXT_LOCAL_DIR
+        self.local_dir = base_dir if base_dir.is_absolute() else PROJECT_ROOT / base_dir
+
+    @property
+    def is_remote_configured(self) -> bool:
+        return bool(self.api_key and self.api_key != "your_qontext_api_key_here")
+
+    def _brand_dir(self, brand_id: str) -> Path:
+        target = self.local_dir / brand_id
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+
+    @staticmethod
+    def build_markdown_documents(brand: BrandMaster) -> dict[str, str]:
+        """Convert `BrandMaster` sections into structured Markdown documents for Qontext."""
+        identity_md = "\n".join(
+            [
+                f"# Brand Identity: {brand.identity.name}",
+                "",
+                f"- **Brand ID:** `{brand.brand_id}`",
+                f"- **Source URL:** {brand.source_url}",
+                f"- **Updated At:** {brand.updated_at}",
+                f"- **Tagline:** {brand.identity.tagline}",
+                f"- **Mission:** {brand.identity.mission}",
+                f"- **Target Audience:** {brand.identity.target_audience}",
+                f"- **Core Keywords:** {', '.join(brand.identity.keywords) or 'N/A'}",
+                "",
+            ]
+        )
+
+        colors = brand.visuals.colors
+        typo = brand.visuals.typography
+        layout = brand.visuals.layout_preferences
+        visual_tokens_md = "\n".join(
+            [
+                f"# Visual Tokens: {brand.identity.name}",
+                "",
+                "## Color Palette",
+                f"- **Primary:** `{colors.primary}` (`--brand-primary`)",
+                f"- **Secondary:** `{colors.secondary}` (`--brand-secondary`)",
+                f"- **Accent:** `{colors.accent}` (`--brand-accent`)",
+                f"- **Background:** `{colors.background}` (`--brand-background`)",
+                f"- **Surface:** `{colors.surface}` (`--brand-surface`)",
+                f"- **Text Primary:** `{colors.text_primary}` (`--brand-text-primary`)",
+                f"- **Text Secondary:** `{colors.text_secondary}` (`--brand-text-secondary`)",
+                "",
+                "## Typography",
+                f"- **Heading Font:** `{typo.heading_font}` (`{typo.scale.h1}` / `{typo.scale.h2}`)",
+                f"- **Body Font:** `{typo.body_font}` (`{typo.scale.body}`)",
+                f"- **Mono Font:** `{typo.mono_font}`",
+                "",
+                "## Layout & Assets",
+                f"- **Style Archetype:** `{layout.style_archetype}`",
+                f"- **Density:** `{layout.density}`",
+                f"- **Border Radius:** `{layout.border_radius}`",
+                f"- **Logo Light:** `{brand.visuals.assets.logo_light or 'None'}`",
+                f"- **Logo Dark:** `{brand.visuals.assets.logo_dark or 'None'}`",
+                f"- **Hero Images:** {', '.join(brand.visuals.assets.hero_images) or 'None'}",
+                "",
+            ]
+        )
+
+        pres_rules = "\n".join(
+            f"- {rule}" for rule in brand.learned_preferences.presentation_rules
+        ) or "- Keep slides concise and visually balanced."
+        vis_rules = "\n".join(
+            f"- {rule}" for rule in brand.learned_preferences.visual_edit_rules
+        ) or "- Harmonize imagery with primary and accent brand colors."
+
+        voice_guidelines_md = "\n".join(
+            [
+                f"# Voice & Learned Guidelines: {brand.identity.name}",
+                "",
+                "## Tone of Voice",
+                ", ".join(f"**{t}**" for t in brand.identity.tone_of_voice),
+                "",
+                "## Presentation Generation Rules",
+                pres_rules,
+                "",
+                "## Visual & Nano Banana 2 Editing Rules",
+                vis_rules,
+                "",
+            ]
+        )
+
+        return {
+            "brand-identity.md": identity_md,
+            "visual-tokens.md": visual_tokens_md,
+            "voice-guidelines.md": voice_guidelines_md,
+        }
+
+    def sync_brand_to_qontext(self, brand: BrandMaster) -> dict[str, Any]:
+        """Write structured Markdown blocks to local fallback and push to Qontext API if configured."""
+        brand_dir = self._brand_dir(brand.brand_id)
+        docs = self.build_markdown_documents(brand)
+
+        written_files: list[str] = []
+        for filename, content in docs.items():
+            file_path = brand_dir / filename
+            file_path.write_text(content, encoding="utf-8")
+            written_files.append(str(file_path))
+
+        history_path = brand_dir / "artifact-history.md"
+        if not history_path.exists():
+            history_path.write_text(
+                f"# Artifact & Feedback History: {brand.identity.name}\n\n"
+                f"- **{brand.updated_at}:** Initialized Qontext brand memory workspace.\n",
+                encoding="utf-8",
+            )
+            written_files.append(str(history_path))
+
+        # Save snapshot metadata
+        meta_path = brand_dir / "metadata.json"
+        meta_payload = {
+            "brand_id": brand.brand_id,
+            "workspace_id": self.workspace_id,
+            "synced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "documents": list(docs.keys()) + ["artifact-history.md"],
+        }
+
+        remote_synced = False
+        remote_error: str | None = None
+        if self.is_remote_configured:
+            try:
+                with httpx.Client(timeout=5.0) as client:
+                    response = client.post(
+                        f"{self.api_url}/workspaces/{self.workspace_id}/documents/sync",
+                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        json={
+                            "brand_id": brand.brand_id,
+                            "documents": docs,
+                        },
+                    )
+                    response.raise_for_status()
+                    remote_synced = True
+            except Exception as exc:  # Fallback cleanly on offline/rate-limit
+                remote_error = str(exc)
+
+        meta_payload["remote_synced"] = remote_synced
+        if remote_error:
+            meta_payload["fallback_reason"] = remote_error
+        meta_path.write_text(json.dumps(meta_payload, indent=2) + "\n", encoding="utf-8")
+
+        return {
+            "brand_id": brand.brand_id,
+            "workspace_id": self.workspace_id,
+            "mode": "qontext_cloud" if remote_synced else "local_fallback",
+            "files": written_files,
+            "remote_synced": remote_synced,
+        }
+
+    def query_brand_context(self, brand_id: str, query: str) -> str:
+        """Query Qontext (or local Markdown memory) for relevant brand rules and context."""
+        if self.is_remote_configured:
+            try:
+                with httpx.Client(timeout=5.0) as client:
+                    response = client.post(
+                        f"{self.api_url}/workspaces/{self.workspace_id}/query",
+                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        json={"brand_id": brand_id, "query": query, "top_k": 4},
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    if isinstance(data, dict) and data.get("context"):
+                        return str(data["context"])
+            except Exception:
+                pass
+
+        brand_dir = self._brand_dir(brand_id)
+        doc_order = [
+            "voice-guidelines.md",
+            "brand-identity.md",
+            "visual-tokens.md",
+            "artifact-history.md",
+        ]
+        query_terms = {
+            token.lower()
+            for token in query.replace(",", " ").replace(".", " ").split()
+            if len(token) > 2
+        }
+
+        scored_sections: list[tuple[int, str, str]] = []
+        for idx, doc_name in enumerate(doc_order):
+            doc_path = brand_dir / doc_name
+            if not doc_path.exists():
+                continue
+            content = doc_path.read_text(encoding="utf-8").strip()
+            lower_content = content.lower()
+            score = sum(2 for term in query_terms if term in lower_content)
+            # Prioritize voice guidelines and identity even when query is generic
+            score += max(0, 4 - idx)
+            scored_sections.append((score, doc_name, content))
+
+        scored_sections.sort(key=lambda item: item[0], reverse=True)
+        if not scored_sections:
+            return f"No Qontext memory found for brand '{brand_id}'."
+
+        blocks = [f"<!-- Qontext Memory ({doc_name}) -->\n{body}" for _, doc_name, body in scored_sections]
+        return "\n\n---\n\n".join(blocks)
+
+    def record_artifact_memory(
+        self,
+        brand_id: str,
+        artifact_type: str,
+        summary: str,
+        new_rules: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Append deck generation summary or learned visual/copy rules into `artifact-history.md`."""
+        brand_dir = self._brand_dir(brand_id)
+        history_path = brand_dir / "artifact-history.md"
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        if not history_path.exists():
+            history_path.write_text(
+                f"# Artifact & Feedback History: {brand_id}\n\n",
+                encoding="utf-8",
+            )
+
+        entry_lines = [
+            f"- **{timestamp} [{artifact_type}]:** {summary}",
+        ]
+        if new_rules:
+            for rule in new_rules:
+                entry_lines.append(f"  - *Learned Rule:* {rule}")
+
+        with history_path.open("a", encoding="utf-8") as fh:
+            fh.write("\n".join(entry_lines) + "\n")
+
+        return {
+            "brand_id": brand_id,
+            "artifact_type": artifact_type,
+            "recorded_at": timestamp,
+            "history_file": str(history_path),
+        }
+
+
+_DEFAULT_CLIENT: QontextClient | None = None
+
+
+def get_qontext_client() -> QontextClient:
+    global _DEFAULT_CLIENT
+    if _DEFAULT_CLIENT is None:
+        _DEFAULT_CLIENT = QontextClient()
+    return _DEFAULT_CLIENT
+
+
+def sync_brand_to_qontext(brand: BrandMaster) -> dict[str, Any]:
+    """Convenience function to sync `BrandMaster` to Qontext + local fallback."""
+    return get_qontext_client().sync_brand_to_qontext(brand)
+
+
+def query_brand_context(brand_id: str, query: str) -> str:
+    """Convenience function to query Qontext brand memory."""
+    return get_qontext_client().query_brand_context(brand_id, query)
+
+
+def record_artifact_memory(
+    brand_id: str,
+    artifact_type: str,
+    summary: str,
+    new_rules: list[str] | None = None,
+) -> dict[str, Any]:
+    """Convenience function to append artifact generation summaries to Qontext memory."""
+    return get_qontext_client().record_artifact_memory(
+        brand_id=brand_id,
+        artifact_type=artifact_type,
+        summary=summary,
+        new_rules=new_rules,
+    )

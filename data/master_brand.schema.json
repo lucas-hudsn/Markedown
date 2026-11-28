@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "BrandAssets": {
+      "additionalProperties": true,
+      "description": "Scraped and Nano Banana generated brand imagery & logos.",
+      "properties": {
+        "logo_light": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Logo URL/path for light backgrounds",
+          "title": "Logo Light"
+        },
+        "logo_dark": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Logo URL/path for dark backgrounds",
+          "title": "Logo Dark"
+        },
+        "favicon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Brand favicon URL/path",
+          "title": "Favicon"
+        },
+        "hero_images": {
+          "description": "Scraped product/hero image URLs",
+          "items": {
+            "type": "string"
+          },
+          "title": "Hero Images",
+          "type": "array"
+        },
+        "generated_assets": {
+          "description": "Nano Banana 2 / Pro generated or edited asset URLs/paths",
+          "items": {
+            "type": "string"
+          },
+          "title": "Generated Assets",
+          "type": "array"
+        }
+      },
+      "title": "BrandAssets",
+      "type": "object"
+    },
+    "BrandIdentity": {
+      "additionalProperties": true,
+      "description": "Core positioning, voice, and narrative identity.",
+      "properties": {
+        "name": {
+          "description": "Company or brand name",
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "tagline": {
+          "default": "",
+          "description": "Primary brand tagline or value proposition",
+          "title": "Tagline",
+          "type": "string"
+        },
+        "mission": {
+          "default": "",
+          "description": "Core mission statement",
+          "title": "Mission",
+          "type": "string"
+        },
+        "target_audience": {
+          "default": "",
+          "description": "Primary ICP / target audience",
+          "title": "Target Audience",
+          "type": "string"
+        },
+        "tone_of_voice": {
+          "description": "Adjectives defining brand voice",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tone Of Voice",
+          "type": "array"
+        },
+        "keywords": {
+          "description": "Key domain terms, differentiators, and pillar concepts",
+          "items": {
+            "type": "string"
+          },
+          "title": "Keywords",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "BrandIdentity",
+      "type": "object"
+    },
+    "BrandVisuals": {
+      "additionalProperties": true,
+      "description": "Aggregated visual design system extracted or edited for the brand.",
+      "properties": {
+        "colors": {
+          "$ref": "#/$defs/ColorPalette"
+        },
+        "typography": {
+          "$ref": "#/$defs/Typography"
+        },
+        "assets": {
+          "$ref": "#/$defs/BrandAssets"
+        },
+        "layout_preferences": {
+          "$ref": "#/$defs/LayoutPreferences"
+        }
+      },
+      "title": "BrandVisuals",
+      "type": "object"
+    },
+    "ColorPalette": {
+      "additionalProperties": true,
+      "description": "Core semantic color tokens for the brand.",
+      "properties": {
+        "primary": {
+          "default": "#0F172A",
+          "description": "Primary brand hex color",
+          "title": "Primary",
+          "type": "string"
+        },
+        "secondary": {
+          "default": "#3B82F6",
+          "description": "Secondary supporting hex color",
+          "title": "Secondary",
+          "type": "string"
+        },
+        "accent": {
+          "default": "#F59E0B",
+          "description": "Highlight/CTA accent hex color",
+          "title": "Accent",
+          "type": "string"
+        },
+        "background": {
+          "default": "#FFFFFF",
+          "description": "Default light slide/page background",
+          "title": "Background",
+          "type": "string"
+        },
+        "surface": {
+          "default": "#F8FAFC",
+          "description": "Card/elevated surface hex color",
+          "title": "Surface",
+          "type": "string"
+        },
+        "text_primary": {
+          "default": "#0F172A",
+          "description": "Primary body/heading text hex color",
+          "title": "Text Primary",
+          "type": "string"
+        },
+        "text_secondary": {
+          "default": "#475569",
+          "description": "Muted/secondary text hex color",
+          "title": "Text Secondary",
+          "type": "string"
+        }
+      },
+      "title": "ColorPalette",
+      "type": "object"
+    },
+    "LayoutPreferences": {
+      "additionalProperties": true,
+      "description": "Visual layout and density tokens.",
+      "properties": {
+        "border_radius": {
+          "default": "8px",
+          "description": "Component card border radius",
+          "title": "Border Radius",
+          "type": "string"
+        },
+        "style_archetype": {
+          "default": "minimal-technical",
+          "description": "Overall design archetype (e.g. minimal-technical, bold-editorial, corporate-modern)",
+          "title": "Style Archetype",
+          "type": "string"
+        },
+        "density": {
+          "anyOf": [
+            {
+              "enum": [
+                "compact",
+                "balanced",
+                "spacious"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "default": "balanced",
+          "description": "Content density preference",
+          "title": "Density"
+        }
+      },
+      "title": "LayoutPreferences",
+      "type": "object"
+    },
+    "LearnedPreferences": {
+      "additionalProperties": true,
+      "description": "Living brand rules accumulated from user edits and Qontext memory.",
+      "properties": {
+        "presentation_rules": {
+          "description": "Rules enforced on slide generation and critique",
+          "items": {
+            "type": "string"
+          },
+          "title": "Presentation Rules",
+          "type": "array"
+        },
+        "visual_edit_rules": {
+          "description": "Rules enforced on Nano Banana 2 image/product edits",
+          "items": {
+            "type": "string"
+          },
+          "title": "Visual Edit Rules",
+          "type": "array"
+        }
+      },
+      "title": "LearnedPreferences",
+      "type": "object"
+    },
+    "Typography": {
+      "additionalProperties": true,
+      "description": "Brand font families and size scale.",
+      "properties": {
+        "heading_font": {
+          "default": "Inter",
+          "description": "Font family for slide/section headings",
+          "title": "Heading Font",
+          "type": "string"
+        },
+        "body_font": {
+          "default": "Plus Jakarta Sans",
+          "description": "Font family for body copy",
+          "title": "Body Font",
+          "type": "string"
+        },
+        "mono_font": {
+          "default": "JetBrains Mono",
+          "description": "Font family for code/metrics",
+          "title": "Mono Font",
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/TypographyScale"
+        }
+      },
+      "title": "Typography",
+      "type": "object"
+    },
+    "TypographyScale": {
+      "additionalProperties": true,
+      "description": "Typographic size scale tokens.",
+      "properties": {
+        "h1": {
+          "default": "3.0rem",
+          "description": "Headline 1 font size",
+          "title": "H1",
+          "type": "string"
+        },
+        "h2": {
+          "default": "2.25rem",
+          "description": "Headline 2 font size",
+          "title": "H2",
+          "type": "string"
+        },
+        "body": {
+          "default": "1.125rem",
+          "description": "Body copy font size",
+          "title": "Body",
+          "type": "string"
+        }
+      },
+      "title": "TypographyScale",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "Root schema for `master_brand.json`.",
+  "properties": {
+    "brand_id": {
+      "description": "Slug identifier for the brand",
+      "minLength": 1,
+      "title": "Brand Id",
+      "type": "string"
+    },
+    "source_url": {
+      "default": "https://example.com",
+      "description": "Scraped website URL",
+      "title": "Source Url",
+      "type": "string"
+    },
+    "updated_at": {
+      "description": "ISO-8601 UTC timestamp of last update",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "identity": {
+      "$ref": "#/$defs/BrandIdentity"
+    },
+    "visuals": {
+      "$ref": "#/$defs/BrandVisuals"
+    },
+    "learned_preferences": {
+      "$ref": "#/$defs/LearnedPreferences"
+    }
+  },
+  "required": [
+    "brand_id",
+    "identity"
+  ],
+  "title": "MarkedownMasterBrand",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
