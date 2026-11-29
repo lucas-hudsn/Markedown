@@ -23,18 +23,27 @@ const hostOf = (url: string): string | null => {
   }
 };
 
+/** "Zeit für Brot" → "zeitfuerbrot" (German spelling of umlauts, as domains write them). */
+const translit = (s: string) =>
+  s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
+/** Both spellings a domain may use: "zeitfuerbrot" and "zeitfurbrot" (accents simply dropped). */
+const nameKeys = (s: string) => [...new Set([translit(s), s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "")])];
+
 /**
  * The company's own site among search results: the first one on a domain named like the company
  * ("telli" → telli.com, not telliind.com) whose title also carries the name.
  */
 export function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
-  const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (key.length < 3) return undefined;
+  const keys = nameKeys(name).filter((k) => k.length >= 3);
+  if (!keys.length) return undefined;
   const hosts: string[] = [];
   for (const r of results) {
     const host = r.url ? hostOf(r.url) : null;
-    if (!host || siteDomain(host).split(".")[0] !== key) continue;
-    if (r.title && !r.title.toLowerCase().replace(/[^a-z0-9]/g, "").includes(key)) continue;
+    if (!host || !keys.includes(siteDomain(host).split(".")[0])) continue;
+    if (r.title) {
+      const titleKeys = nameKeys(r.title);
+      if (!keys.some((k) => titleKeys.some((t) => t.includes(k)))) continue;
+    }
     hosts.push(host);
   }
   // the main site rather than jobs.sw.siemens.com, when both were found
@@ -132,7 +141,7 @@ const GENERIC = /^(bank|group|gruppe|systems?|international|global|digital|servi
  */
 function companyKeys(name: string, site?: string, more: string[] = []): string[] {
   const plain = name.replace(LEGAL, " ").trim();
-  const keys = [squash(name), squash(plain), ...more];
+  const keys = [squash(name), squash(plain), translit(name), translit(plain), ...more];
   const last = squash(plain.split(/\s+/).pop() ?? "");
   if (last.length >= 5 && !GENERIC.test(last)) keys.push(last);
   const host = site ? hostOf(site) : null;
@@ -384,7 +393,7 @@ export async function researchCompany(name: string, website?: string): Promise<C
       .map((r) => ({ title: (r.title ?? r.url ?? "").slice(0, 120), url: r.url as string, snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 400) }));
 
     // The company's own site: the one the user typed, else the search result on a domain named like the company.
-    const site = website || ownSite(name, body.results ?? []) || (await findOwnSite(name).catch(() => undefined)) || cardSite(name, body.results ?? []);
+    const site = website || ownSite(name, body.results ?? []) || cardSite(name, body.results ?? []) || (await findOwnSite(name).catch(() => undefined));
     // Read its front page (1 credit per 5 URLs), look for its brand pages and for its design system, all at once.
     // The design system is searched for even when no own site was found: it has an address of its own.
     const [page, onSite, designSystem, instagram] = await Promise.all([
