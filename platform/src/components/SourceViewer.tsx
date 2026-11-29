@@ -1,11 +1,18 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, Download, FileText, Globe, ScanText, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Globe, ScanText, Sparkle, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
+
+/** Source kind as a sentence-case label ("Web", "PDF", "Social"); pills are never all-caps. */
+export function kindLabel(kind: string): string {
+  const k = kind.trim();
+  if (/^pdf$/i.test(k)) return "PDF";
+  return k.charAt(0).toUpperCase() + k.slice(1).toLowerCase();
+}
 
 interface SourcePreviewData {
   source: BrandSource;
@@ -97,7 +104,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             <div className="modal-title-row">
               <span className="modal-title-icon"><Icon icon={isWeb ? Globe : FileText} size={14} /></span>
               <b className="modal-title ellipsis">{source.name}</b>
-              <span className="tag tag-neutral">{source.kind.toUpperCase()}</span>
+              <span className="tag tag-neutral">{kindLabel(source.kind)}</span>
               <span className="tag tag-neutral">{source.labelled_as}</span>
             </div>
             <div className="modal-sub">
@@ -107,24 +114,24 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
           </div>
 
           {data?.fileUrl && (
-            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-              <Icon icon={Download} size={14} /> Open PDF
+            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
+              <Icon icon={ArrowUpRight} size={14} /> Open PDF
             </a>
           )}
           {data?.remoteUrl && (
-            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
               <Icon icon={ArrowUpRight} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
           <button
             type="button"
-            className="btn btn-dark btn-sm"
+            className="btn btn-raised btn-sm"
             onClick={() => {
               onClose();
               onAsk(`Inspect source “${source.name}” and summarize what colors, fonts, and rules came from it.`);
             }}
           >
-            <Icon icon={Sparkles} size={14} /> Ask Copilot
+            <Icon icon={Sparkle} size={14} /> Ask Copilot
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close source preview" onClick={onClose}>
             <Icon icon={X} size={16} />
@@ -169,7 +176,10 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   <span className="thinking-spinner" /> Loading source preview…
                 </div>
               ) : error ? (
-                <div className="warn" style={{ margin: 16 }}>{error}</div>
+                <div className="stage-error" role="alert">
+                  <span className="empty-icon"><Icon icon={TriangleAlert} size={16} /></span>
+                  <div className="stage-error-title">{error}</div>
+                </div>
               ) : showEmbed ? (
                 <iframe
                   title={source.name}
@@ -205,7 +215,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                           <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <span className="tag tag-neutral">Page {l.page}</span>
-                              <span className="tag tag-accent-2">{l.doc_type}</span>
+                              <span className="tag tag-blue">{l.doc_type}</span>
                               {l.confidence !== null && (
                                 <span className="muted" style={{ fontSize: 12 }}>
                                   {Math.round(l.confidence * 100)}% confidence
@@ -283,7 +293,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             <div>
               <div className="eyebrow">Source metadata</div>
               <div className="source-meta-list">
-                <div><span className="muted">Kind</span><b>{source.kind.toUpperCase()}</b></div>
+                <div><span className="muted">Kind</span><b>{kindLabel(source.kind)}</b></div>
                 <div><span className="muted">Labelled as</span><b>{source.labelled_as}</b></div>
                 <div><span className="muted">Pages</span><b>{source.pages}</b></div>
                 <div><span className="muted">Evidence</span><b>{data?.totalEvidence ?? "—"}</b></div>
@@ -296,7 +306,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                 <div className="eyebrow" style={{ marginBottom: 8 }}>Covers document plan</div>
                 <div className="chips">
                   {data.coveredDocs.map((doc) => (
-                    <span key={doc} className="tag tag-accent-2">{doc}</span>
+                    <span key={doc} className="tag tag-neutral">{doc}</span>
                   ))}
                 </div>
               </div>
@@ -309,7 +319,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   {data.colors.map((c) => {
                     const banned = avoidColors.has(c.value.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={c.value} title={`${c.role} · ${c.count}×`}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={c.value} title={`${c.role} · ${c.count}×`}>
                         {isHex(c.value) && <span className="dot" style={{ background: c.value }} />}
                         <span className="mono">{c.value}</span>
                         {banned ? " (avoid)" : ""}
@@ -327,7 +337,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   {data.fonts.map((f) => {
                     const banned = avoidFonts.has(f.value.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={f.value} title={`${f.role} · ${f.count}×`}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f.value} title={`${f.role} · ${f.count}×`}>
                         {f.value}
                         {banned ? " (avoid)" : ""}
                       </span>

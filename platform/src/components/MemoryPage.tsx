@@ -3,6 +3,7 @@ import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
+import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
 import { TONE } from "./Overview";
 
@@ -34,10 +35,10 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
     <div className="page" data-screen-label="Memory">
       <section className="page-head">
         <div>
-          <div className="sync-line">What every agent remembers about {brand.identity.name} · stored in master_brand.json</div>
           <h1>Memory</h1>
+          <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in master_brand.json</div>
         </div>
-        <button className="btn btn-dark" onClick={addRule}>Add rule</button>
+        <button className="btn btn-accent" onClick={addRule}>Add rule</button>
       </section>
 
       <section className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
@@ -55,8 +56,8 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
           {rules.map((r, i) => {
             const off = !!paused[i];
             return (
-              <div className="memory-rule" key={i} style={{ opacity: off ? 0.55 : 1 }}>
-                <div style={{ minWidth: 0 }}>
+              <div className="memory-rule" key={i} data-paused={off}>
+                <div className="memory-rule-body" style={{ minWidth: 0 }}>
                   <div className="memory-rule-text">{r}</div>
                   <div className="muted memory-rule-meta">{off ? "Paused — agents ignore this rule" : "Scope: slides & documents"}</div>
                 </div>
@@ -73,8 +74,8 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
       </section>
 
       <section className="grid-2">
-        <div className="panel" style={{ gap: 10 }}>
-          <div className="panel-title">Avoid</div>
+        <div className="panel">
+          <div className="panel-head"><div className="panel-title">Avoid</div></div>
           <div className="divided">
             {[...new Set(ob.avoid.colors)].map((c, i) => (
               <div className="avoid-row" key={`${c}-${i}`}>
@@ -85,6 +86,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
             ))}
             {[...new Set(ob.avoid.fonts)].map((f, i) => (
               <div className="avoid-row" key={`${f}-${i}`}>
+                <Icon icon={Ban} size={12} className="avoid-icon" />
                 <b>{f}</b>
                 <span className="muted" style={{ marginLeft: "auto" }}>Font{body ? ` · use ${body}` : ""}</span>
               </div>
@@ -93,15 +95,17 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
           </div>
         </div>
 
-        <div className="panel" style={{ gap: 2 }}>
-          <div className="panel-head" style={{ marginBottom: 6 }}><div className="panel-title">Recent learning</div></div>
-          {activity.map((e, i) => (
-            <div className="activity-row" key={i}>
-              <span className="time">{e.time}</span>
-              <span className="dot" style={{ background: TONE[e.tone] }} />
-              <div><b>{e.agent}</b> <span className="activity-text">{e.text}</span></div>
-            </div>
-          ))}
+        <div className="panel">
+          <div className="panel-head"><div className="panel-title">Recent learning</div></div>
+          <div className="activity-list">
+            {activity.map((e, i) => (
+              <div className="activity-row" key={i}>
+                <span className="time">{e.time}</span>
+                <span className="dot" style={{ background: TONE[e.tone] }} />
+                <div><b>{e.agent}</b> <span className="activity-text">{e.text}</span></div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>

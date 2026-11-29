@@ -1,9 +1,10 @@
 import type { LucideIcon, LucideProps } from "lucide-react";
 
-/** Icon sizes used in the UI: 12 inside pills, 14 in rows, menus and small buttons, 16 in buttons and headers, 20 in tiles. */
-export type IconSize = 12 | 14 | 16 | 20;
+/** Icon sizes used in the UI: 10 for separators, 12 inside pills, 14 in rows, menus and small buttons, 16 in buttons and headers, 20 in tiles. */
+export type IconSize = 10 | 12 | 14 | 16 | 20;
 
-const STROKE: Record<IconSize, number> = { 12: 1.15, 14: 1.25, 16: 1.25, 20: 1.25 };
+/** Hairline strokes: about 1/12 of the icon size (1px at 12, 1.1px at 14, 1.25px at 16+). */
+const STROKE: Record<IconSize, number> = { 10: 1, 12: 1, 14: 1.1, 16: 1.25, 20: 1.25 };
 
 interface Props extends Omit<LucideProps, "ref" | "size" | "strokeWidth" | "absoluteStrokeWidth"> {
   icon: LucideIcon;

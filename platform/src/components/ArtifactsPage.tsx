@@ -1,8 +1,10 @@
+import { ArrowUpRight, FileText } from "lucide-react";
 import { useState } from "react";
 import { artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
+import { Icon } from "./Icon";
 
 const FILTERS: ("All" | ArtifactCategory)[] = ["All", "Decks", "Documents", "Visuals"];
 
@@ -29,7 +31,7 @@ export function ArtifactsPage({
           </div>
           <h1>Artifacts</h1>
         </div>
-        <button className="btn btn-dark" onClick={() => onAsk("Start a new artifact")}>New artifact</button>
+        <button className="btn btn-accent" onClick={() => onAsk("Start a new artifact")}>New artifact</button>
       </section>
 
       <div className="seg" role="radiogroup" aria-label="Filter artifacts">
@@ -43,12 +45,16 @@ export function ArtifactsPage({
       </section>
 
       {brand.onboarding.document_plan.length > 0 && (
-        <section className="plan-section">
-          <div className="panel-title">Start from your document plan</div>
-          <div className="chips">
+        <section className="panel panel-flush">
+          <div className="panel-head">
+            <div className="panel-title">Start from your document plan</div>
+          </div>
+          <div className="plan-grid">
             {brand.onboarding.document_plan.map((d) => (
-              <button key={d.id} className="btn btn-secondary btn-sm" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
-                {d.label}
+              <button key={d.id} type="button" className="plain plan-cell" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+                <Icon icon={FileText} size={14} />
+                <span>{d.label}</span>
+                <Icon icon={ArrowUpRight} size={12} className="plan-cell-arrow" />
               </button>
             ))}
           </div>

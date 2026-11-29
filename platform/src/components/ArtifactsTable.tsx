@@ -1,4 +1,4 @@
-import { Eye, FileText, Sparkles } from "lucide-react";
+import { CircleDot, Clock, Eye, FileText, Gauge, MousePointerClick, Shapes, Sparkle, type LucideIcon } from "lucide-react";
 import type { Artifact, ArtifactStatus } from "@/lib/demo";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
@@ -7,10 +7,23 @@ const STATUS_CLS: Record<ArtifactStatus, string> = {
   Approved: "tag tag-accent-2",
   "In review": "tag tag-blue",
   Draft: "tag tag-neutral",
-  "Needs fixes": "tag tag-accent",
+  "Needs fixes": "tag tag-red",
 };
 
-const scoreColor = (s: number) => (s >= 90 ? "var(--live)" : s >= 85 ? "var(--text-4)" : "var(--attention)");
+/** Score cell tint, same break points as before: 90+ green, 85–89 attention, below 85 needs work. */
+export const scoreTag = (s: number) => (s >= 90 ? "tag-accent-2" : s >= 85 ? "tag-yellow" : "tag-red");
+
+/** Table header cell: 14px label with a small column glyph (spec 4.11). */
+export function Th({ icon, children }: { icon?: LucideIcon; children: React.ReactNode }) {
+  return (
+    <th>
+      <span className="th-label">
+        {icon && <Icon icon={icon} size={14} />}
+        {children}
+      </span>
+    </th>
+  );
+}
 
 export function ArtifactsTable({
   artifacts,
@@ -23,23 +36,35 @@ export function ArtifactsTable({
 }) {
   return (
     <div className="table-wrap">
-      <table className="table" style={{ minWidth: 660 }}>
+      <table className="table table-fixed" style={{ minWidth: 900 }}>
+        <colgroup>
+          <col />
+          <col style={{ width: 176 }} />
+          <col style={{ width: 96 }} />
+          <col style={{ width: 120 }} />
+          <col style={{ width: 124 }} />
+          <col style={{ width: 200 }} />
+        </colgroup>
         <thead>
-          <tr><th>Name</th><th>Type</th><th>Critic</th><th>Updated</th><th>Status</th><th>Actions</th></tr>
+          <tr>
+            <Th icon={FileText}>Name</Th>
+            <Th icon={Shapes}>Type</Th>
+            <Th icon={Gauge}>Critic</Th>
+            <Th icon={Clock}>Updated</Th>
+            <Th icon={CircleDot}>Status</Th>
+            <Th icon={MousePointerClick}>Actions</Th>
+          </tr>
         </thead>
         <tbody>
           {artifacts.map((a) => {
             const needsFix = a.status === "Needs fixes" || a.status === "Draft";
             return (
               <tr key={a.id} className="artifact-row" onClick={() => onOpen(a)}>
-                <td className="artifact-name">{a.name}</td>
-                <td className="muted">{a.type}</td>
+                <td className="artifact-name" title={a.name}>{a.name}</td>
+                <td className="muted" title={a.type}>{a.type}</td>
                 <td>
                   <div className="score">
-                    <div className="bar">
-                      <div style={{ width: `${a.score}%`, background: scoreColor(a.score) }} />
-                    </div>
-                    {a.score}
+                    <span className={`tag tag-num ${scoreTag(a.score)}`}>{a.score}</span>
                   </div>
                 </td>
                 <td className="muted">{a.updated}</td>
@@ -48,7 +73,7 @@ export function ArtifactsTable({
                   <div className="row-buttons">
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-raised btn-sm"
                       onClick={() => onOpen(a)}
                     >
                       <Icon icon={Eye} size={14} /> Open
@@ -65,7 +90,7 @@ export function ArtifactsTable({
                         )
                       }
                     >
-                      <Icon icon={Sparkles} size={14} /> {needsFix ? "Fix" : "Copilot"}
+                      <Icon icon={Sparkle} size={14} /> {needsFix ? "Fix" : "Copilot"}
                     </button>
                   </div>
                 </td>

@@ -62,7 +62,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         const NavGlyph = NAV_ICON[label];
         const inner = (
           <>
-            <Icon icon={NavGlyph} className="nav-icon" size={16} />
+            <Icon icon={NavGlyph} className="nav-icon" size={14} />
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -105,6 +105,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
             <img
               src={(brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!}
               alt={brand.identity.name}
+              data-initial={brand.identity.name.charAt(0)}
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           ) : (

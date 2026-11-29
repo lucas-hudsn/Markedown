@@ -1,12 +1,14 @@
-import { Eye, Sparkles, X } from "lucide-react";
+import { Ban, BookOpen, Check, Eye, Fingerprint, FolderOpen, Globe, Hash, Sparkle, Tag, Tags, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
+import { Th } from "./ArtifactsTable";
 import { HealthBar } from "./HealthBar";
 import { Icon } from "./Icon";
-import { SourceViewer } from "./SourceViewer";
+import { EmptyGlyph } from "./Illustrations";
+import { kindLabel, SourceViewer } from "./SourceViewer";
 
 interface Props {
   /** Published brand (field status comes from here). */
@@ -156,16 +158,18 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                     key={opt}
                     type="button"
                     className="plain chip"
+                    data-selected={inlineVal === opt}
                     onClick={() => commitInline(p, opt)}
                   >
+                    {inlineVal === opt && <Icon icon={Check} size={12} />}
                     {opt}
                   </button>
                 ))}
               </div>
             )}
             <div className="inline-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={cancelInline}>Cancel</button>
               <button type="button" className="btn btn-accent btn-sm" onClick={() => commitInline(p)}>Save</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={cancelInline}>Cancel</button>
             </div>
           </div>
         </div>
@@ -178,7 +182,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <span className="value" data-missing={miss}>{text}</span>
         <div className="row-actions">
           <span className={cls}>{label}</span>
-          <button className="btn btn-ghost btn-sm" onClick={() => startInline(p)}>{miss ? "Fill in" : "Edit"}</button>
+          <button className="btn btn-ghost btn-xs" onClick={() => startInline(p)}>{miss ? "Fill in" : "Edit"}</button>
         </div>
       </div>
     );
@@ -192,7 +196,9 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <h1>Brand kit</h1>
         </div>
         <button className="btn btn-secondary" onClick={onOpenJson}>View JSON</button>
-        <button className="btn btn-secondary" onClick={() => onAsk("Re-sync sources")}>Re-sync sources</button>
+        <button className="btn btn-raised" onClick={() => onAsk("Re-sync sources")}>
+          <Icon icon={Sparkle} size={14} /> Re-sync sources
+        </button>
       </section>
 
       <section className="panel health-strip">
@@ -202,29 +208,28 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             <span className="health-pct">{health.pct}%</span>
             <span className="muted" style={{ fontSize: 13 }}>{health.found} of {health.total} fields have evidence</span>
           </div>
-          <div className="legend">
-            {health.segs.map((g) => (
-              <div key={g.label}>
-                <span className="dot" style={{ background: g.color }} />
-                {g.label} <b>{g.n}</b>
-              </div>
-            ))}
-          </div>
           {health.missing.length > 0 && (
             <button
-              className="btn btn-secondary btn-sm"
-              style={{ marginLeft: "auto" }}
+              className="btn btn-raised btn-sm"
               onClick={() =>
                 onAsk(
                   `Fill in and save our ${health.missing.length} missing brand fields (${health.missing.map((m) => m.label).join(", ")}) directly to master_brand.json, and generate any missing visual assets.`,
                 )
               }
             >
-              <Icon icon={Sparkles} size={14} /> Fill {health.missing.length} missing with Copilot
+              <Icon icon={Sparkle} size={14} /> Fill {health.missing.length} missing with Copilot
             </button>
           )}
         </div>
-        <HealthBar health={health} height={6} />
+        <HealthBar health={health} height={4} />
+        <div className="legend">
+          {health.segs.map((g) => (
+            <div key={g.label}>
+              <span className="dot" data-seg={g.label} />
+              {g.label} <b>{g.n}</b>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="grid-2">
@@ -262,13 +267,21 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             const [cls, tagLabel] = tag(p);
             return (
               <button className="plain role" key={k} onClick={() => onEdit(p)}>
-                <div className="role-swatch" data-empty={!hex} style={{ background: hex ?? "transparent" }}>{hex ? "" : "Add"}</div>
-                <div className="role-name">
-                  <b>{label}</b>
+                <div className="role-swatch" data-empty={!hex} style={{ background: hex ?? "transparent" }}>
+                  {hex ? "" : "Add"}
                   <span className={`${cls} tag-sm`}>{tagLabel}</span>
                 </div>
-                <div className="role-meta">
-                  <span className="mono">{hex ?? "—"}</span> · {paletteName(view, hex) ?? (hex ? "Custom" : "Not found")}
+                <div className="role-name" title={label}>
+                  <b>{label}</b>
+                </div>
+                <div className="role-meta" title={hex ? `${hex} · ${paletteName(view, hex) ?? "Custom"}` : undefined}>
+                  {hex ? (
+                    <>
+                      <span className="mono">{hex}</span> · {paletteName(view, hex) ?? "Custom"}
+                    </>
+                  ) : (
+                    "Not found"
+                  )}
                 </div>
               </button>
             );
@@ -330,7 +343,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="panel" style={{ gap: 10 }}>
           <div className="panel-head">
             <div className="panel-title">Rules</div>
-            <span className="tag tag-accent-2">Memory</span>
+            <span className="tag tag-neutral">Memory</span>
             <button className="btn btn-ghost btn-sm end" onClick={() => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "")}>
               Add rule
             </button>
@@ -349,11 +362,19 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                 {[...new Set(ob.avoid.colors)].map((a, i) => (
                   <span key={`${a}-${i}`} className="avoid-swatch">
                     <span className="dot" style={{ width: 14, height: 14, borderRadius: 4, background: a }} />
-                    <s>{a}</s>
+                    <span className="mono">{a}</span>
                   </span>
                 ))}
-                {[...new Set(ob.avoid.fonts)].map((a, i) => <s key={`${a}-${i}`}>{a}</s>)}
+                {[...new Set(ob.avoid.fonts)].map((a, i) => (
+                  <span key={`${a}-${i}`} className="avoid-item">
+                    <Icon icon={Ban} size={12} className="avoid-icon" />
+                    {a}
+                  </span>
+                ))}
               </div>
+            )}
+            {!rules.length && !ob.avoid.colors.length && !ob.avoid.fonts.length && (
+              <div className="empty-line rules-empty"><EmptyGlyph icon={BookOpen} />No rules yet.</div>
             )}
           </div>
         </div>
@@ -367,8 +388,15 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             {ob.document_plan.map((d) => (
               <Link className="plain tile" key={d.id} href={`/design-systems?doc=${encodeURIComponent(d.id)}`}>
                 <b>{d.label}</b>
-                <span className="doc-tile-meta" style={{ color: d.has_example ? "var(--tag-green-text)" : "var(--text-3)" }}>
-                  {d.has_example ? "Example on file · View spec" : "View design system"}
+                <span className="doc-tile-meta">
+                  {d.has_example ? (
+                    <>
+                      <span className="tag tag-accent-2 tag-sm">Example on file</span>
+                      <span>View spec</span>
+                    </>
+                  ) : (
+                    <span className="muted">View design system</span>
+                  )}
                 </span>
               </Link>
             ))}
@@ -384,7 +412,14 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="table-wrap">
           <table className="table" style={{ minWidth: 640 }}>
             <thead>
-              <tr><th>Source</th><th>Kind</th><th>Labelled as</th><th>Pages</th><th>Checksum</th><th>Preview</th></tr>
+              <tr>
+                <Th icon={Globe}>Source</Th>
+                <Th icon={Tag}>Kind</Th>
+                <Th icon={Tags}>Labelled as</Th>
+                <Th icon={Hash}>Pages</Th>
+                <Th icon={Fingerprint}>Checksum</Th>
+                <Th icon={Eye}>Preview</Th>
+              </tr>
             </thead>
             <tbody>
               {ob.sources.map((s, idx) => (
@@ -398,14 +433,14 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                       s.name
                     )}
                   </td>
-                  <td><span className="tag tag-neutral">{s.kind.toUpperCase()}</span></td>
+                  <td><span className="tag tag-neutral">{kindLabel(s.kind)}</span></td>
                   <td className="muted">{s.labelled_as}</td>
                   <td style={{ fontVariantNumeric: "tabular-nums" }}>{s.pages}</td>
                   <td className="mono faint" style={{ fontSize: 12 }} title={s.sha256}>{s.sha256.slice(0, 8)}</td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-ghost btn-xs row-quiet"
                       onClick={() => setPreviewSourceIdx(idx)}
                     >
                       <Icon icon={Eye} size={14} /> Preview
@@ -413,6 +448,9 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                   </td>
                 </tr>
               ))}
+              {!ob.sources.length && (
+                <tr><td colSpan={6} className="muted"><EmptyGlyph icon={FolderOpen} />No sources yet.</td></tr>
+              )}
             </tbody>
           </table>
         </div>

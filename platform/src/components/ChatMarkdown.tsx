@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Check, Copy, Download, Maximize2, X } from "lucide-react";
 import React, { useState } from "react";
 import type { MasterBrand } from "@/lib/types";
 import { Icon } from "./Icon";
@@ -123,15 +123,17 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
             HTML
           </button>
         </div>
-        <span className="ellipsis muted html-card-title">{title}</span>
         <div className="html-card-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
+          <button type="button" className="btn btn-ghost btn-sm" title="Copy HTML" onClick={copyCode}>
+            <Icon icon={copied ? Check : Copy} size={12} />
             {copied ? "Copied" : "Copy"}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={downloadHtml}>
+          <button type="button" className="btn btn-ghost btn-sm" title="Download HTML" onClick={downloadHtml}>
+            <Icon icon={Download} size={12} />
             Download
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpanded(true)}>
+          <button type="button" className="btn btn-ghost btn-sm" title="Open full preview" onClick={() => setExpanded(true)}>
+            <Icon icon={Maximize2} size={12} />
             Full
           </button>
         </div>
@@ -151,6 +153,7 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
           <code>{resolvedCode}</code>
         </pre>
       )}
+      <span className="ellipsis html-card-title" title={title}>{title}</span>
 
       {expanded && (
         <div className="dialog-backdrop" onClick={() => setExpanded(false)}>
@@ -163,7 +166,8 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
               <button type="button" className="btn btn-secondary btn-sm" onClick={copyCode}>
                 {copied ? "Copied" : "Copy HTML"}
               </button>
-              <button type="button" className="btn btn-dark btn-sm" onClick={downloadHtml}>
+              <button type="button" className="btn btn-accent btn-sm" onClick={downloadHtml}>
+                <Icon icon={Download} size={14} />
                 Download
               </button>
               <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>

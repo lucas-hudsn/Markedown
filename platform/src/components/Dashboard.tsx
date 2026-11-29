@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { ChevronRight, Sparkle } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
@@ -152,7 +152,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
           />
           <main className="main">
             <header className="topbar">
-              <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
+              <div className="crumbs">Markedown <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>Brands</b></div>
             </header>
             {children}
           </main>
@@ -728,7 +728,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         <main className="main">
           <header className="topbar">
             <div className="crumbs">
-              {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
+              {page === "Brands" ? "Markedown" : view.identity.name} <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>{page}</b>
             </div>
             <GlobalSearch
               brand={view}
@@ -741,7 +741,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             />
             {panel === "rail" && (
               <button className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
-                <Icon icon={Sparkles} size={14} />
+                <Icon icon={Sparkle} size={14} />
                 Copilot
               </button>
             )}
@@ -785,13 +785,6 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             onCollapse={() => setChatOpen(false)}
             overlay={narrow}
           />
-        )}
-
-        {panel === "rail" && !narrow && (
-          <aside className="rail">
-            <button className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>m</button>
-            <div className="rail-label">Copilot</div>
-          </aside>
         )}
 
         {jsonOpen && <JsonDialog brand={view} onClose={() => setJsonOpen(false)} />}

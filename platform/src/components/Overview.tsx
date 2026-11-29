@@ -7,7 +7,7 @@ import { ArtifactViewer } from "./ArtifactViewer";
 import { HealthBar } from "./HealthBar";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
-export const TONE: Record<Tone, string> = { sage: "var(--live)", accent: "var(--attention)", neutral: "var(--text-4)" };
+export const TONE: Record<Tone, string> = { sage: "var(--live)", accent: "var(--warning)", neutral: "var(--text-4)" };
 
 interface Props {
   brand: MasterBrand;
@@ -26,9 +26,9 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
   const approved = artifacts.filter((a) => a.status === "Approved").length;
   const kpis = [
-    { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: missing ? "var(--tag-orange-text)" : "var(--tag-green-text)" },
+    { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: "var(--text-3)" },
     { label: "Artifacts", value: String(artifacts.length), delta: `${approved} approved`, color: "var(--text-3)" },
-    { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--tag-green-text)" },
+    { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--text-3)" },
     { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--text-3)" },
   ];
 
@@ -44,7 +44,7 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
           <div className="lede">{brand.identity.tagline ?? ob.summary}</div>
         </div>
         <button className="btn btn-secondary" onClick={onOpenBrand}>Open brand kit</button>
-        <button className="btn btn-dark" onClick={() => onAsk("What should I generate first?")}>
+        <button className="btn btn-accent" onClick={() => onAsk("What should I generate first?")}>
           New artifact
         </button>
       </section>
@@ -91,24 +91,26 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
               <span className="muted">Completeness</span>
               <b>{health.pct}%</b>
             </div>
-            <HealthBar health={health} height={6} />
+            <HealthBar health={health} height={4} />
             <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>
               {missing ? `${missing} fields missing — ${health.missing.slice(0, 3).map((m) => m.label.toLowerCase()).join(", ")}${missing > 3 ? " and more" : ""}` : "All fields filled"}
             </div>
           </div>
         </div>
 
-        <div className="panel" style={{ gap: 2 }}>
-          <div className="panel-head" style={{ marginBottom: 6 }}><div className="panel-title">Agent activity</div></div>
-          {activity.map((e, i) => (
-            <div className="activity-row" key={i}>
-              <span className="time">{e.time}</span>
-              <span className="dot" style={{ background: TONE[e.tone] }} />
-              <div>
-                <b>{e.agent}</b> <span className="activity-text">{e.text}</span>
+        <div className="panel">
+          <div className="panel-head"><div className="panel-title">Agent activity</div></div>
+          <div className="activity-list">
+            {activity.map((e, i) => (
+              <div className="activity-row" key={i}>
+                <span className="time">{e.time}</span>
+                <span className="dot" style={{ background: TONE[e.tone] }} />
+                <div>
+                  <b>{e.agent}</b> <span className="activity-text">{e.text}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 

@@ -20,7 +20,7 @@ const ORBIT: { scope: string; icon: LucideIcon; hue: Hue; ring: "a" | "b"; angle
 export function EmptyGlyph({ icon: Glyph }: { icon: LucideIcon }) {
   return (
     <span className="empty-glyph" aria-hidden="true">
-      <Glyph size={14} strokeWidth={1.25} absoluteStrokeWidth aria-hidden focusable={false} />
+      <Glyph size={14} strokeWidth={1.1} absoluteStrokeWidth aria-hidden focusable={false} />
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { Sparkles, X } from "lucide-react";
+import { CircleAlert, Sparkle, X } from "lucide-react";
 import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -28,7 +28,8 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
 
   const warns: string[] = [];
   if (e.type === "color" && avoid.colors.some((c) => c.toLowerCase() === text.toLowerCase())) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
-  if (e.type === "color" && !isHex(text)) warns.push("Enter a 6-digit hex like #004FE1.");
+  // shown as a field error under the hex input, not in the attention callout
+  const hexError = e.type === "color" && !isHex(text) ? "Enter a 6-digit hex like #004FE1." : null;
   if (e.type === "font" && avoid.fonts.some((f) => text.toLowerCase().includes(f.toLowerCase()))) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
 
   const suggest = suggestionsFor(brand, e.path).filter((x) => e.type !== "list" || !list.includes(x));
@@ -48,16 +49,18 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
     <aside className="side" data-overlay={overlay} data-screen-label="Field editor">
       <div className="side-head">
         <div className="side-head-text">
-          <div className="eyebrow">Edit field</div>
           <div className="side-title-lg">{e.label}</div>
-          <div className="mono faint side-path">{e.path}</div>
         </div>
         <button className="btn btn-secondary btn-icon" title="Close" aria-label="Close editor" onClick={onClose}>
-          <Icon icon={X} size={16} />
+          <Icon icon={X} size={14} />
         </button>
       </div>
 
       <div className="side-body">
+        <div className="side-intro">
+          <div className="eyebrow">Edit field</div>
+          <div className="mono side-path" title={e.path}>{e.path}</div>
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className={tagCls}>{tagLabel}</span>
@@ -75,10 +78,23 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
             </label>
             <div className="field">
               <label htmlFor="hex">Hex</label>
-              <input id="hex" className="input mono" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+              <input
+                id="hex"
+                className="input mono"
+                value={text}
+                aria-invalid={hexError ? true : undefined}
+                aria-describedby={hexError ? "hex-error" : undefined}
+                onChange={(ev) => onChange({ value: ev.target.value })}
+              />
+              {hexError && (
+                <div className="field-error" id="hex-error">
+                  <Icon icon={CircleAlert} size={12} />
+                  {hexError}
+                </div>
+              )}
             </div>
             {contrastRows.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div className="contrast-list" data-invalid={!!hexError}>
                 <div className="eyebrow">Contrast</div>
                 {contrastRows.map(([label, bg]) => {
                   const r = contrast(hex, bg);
@@ -87,7 +103,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
                       <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
                       <b style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{r.toFixed(1)}:1</b>
-                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-accent"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
+                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
                     </div>
                   );
                 })}
@@ -160,11 +176,11 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       </div>
 
       <div className="side-foot">
-        <button className="btn btn-ghost btn-sm" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>
-          <Icon icon={Sparkles} size={14} />
+        <button className="btn btn-raised btn-sm" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>
+          <Icon icon={Sparkle} size={14} />
           Ask Copilot
         </button>
-        <button className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
         <button className="btn btn-accent btn-sm" disabled={unchanged} onClick={onSave}>Save</button>
       </div>
     </aside>

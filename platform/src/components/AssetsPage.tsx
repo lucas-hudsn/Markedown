@@ -1,4 +1,4 @@
-import { Check, Images } from "lucide-react";
+import { Check, Images, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
@@ -59,8 +59,8 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
     <div className="page" data-screen-label="Assets">
       <section className="page-head">
         <div>
-          <div className="sync-line">Logos, imagery and generated visuals every agent can use</div>
           <h1>Assets</h1>
+          <div className="page-sub">Logos, imagery and generated visuals every agent can use</div>
         </div>
       </section>
 
@@ -76,9 +76,11 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             return (
               <div key={k} className="mark-cell">
                 {busy ? (
-                  <div className="mark-slot" data-empty={false}>
-                    <span className="loading-line">
-                      <span className="thinking-spinner" /> Generating…
+                  <div className="mark-slot mark-slot-busy" data-empty={false}>
+                    <span className="tag tag-purple busy-pill">
+                      <span className="loading-line">
+                        <span className="thinking-spinner" /> Generating…
+                      </span>
                     </span>
                   </div>
                 ) : v && isImageRef(v) ? (
@@ -94,15 +96,15 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                   </div>
                 )}
                 <div className="mark-cell-foot">
-                  <b>{label}</b>
+                  <b className="ellipsis">{label}</b>
                   <button
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-raised btn-xs"
                     disabled={busy}
                     onClick={() => onGenerate("", k)}
                   >
                     {busy ? "Generating…" : "Generate"}
                   </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => onEdit(`visuals.assets.${k}`, label)}>
+                  <button className="btn btn-ghost btn-xs" onClick={() => onEdit(`visuals.assets.${k}`, label)}>
                     {v ? "Edit" : "URL"}
                   </button>
                 </div>
@@ -118,7 +120,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
           <span className="tag tag-neutral">Nano Banana Pro · Gemini 3 Pro Image</span>
         </div>
 
-        <div className="chips">
+        <div className="seg" role="group" aria-label="What to generate">
           {(
             [
               ["visual", "Brand visual"],
@@ -141,7 +143,6 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
 
         <form
           className="composer"
-          style={{ maxWidth: 760 }}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -183,18 +184,23 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                     <ImagePreview
                       src={imgSrc}
                       alt={t.title}
-                      badge={t.status}
                       darkBg={/logo_dark/i.test(imgSrc)}
                       className="visual-preview"
                     />
                   ) : (
-                    <div className="visual" style={{ background: t.bg, color: fg, opacity: t.status === "Generating" ? 0.65 : 1 }}>
+                    <div
+                      className={`visual${t.status === "Generating" ? " visual-busy" : ""}${t.status === "Error" ? " visual-failed" : ""}`}
+                      style={{ background: t.status === "Generating" ? "var(--bg-muted)" : t.bg, color: fg }}
+                    >
                       {t.status === "Generating" ? (
-                        <span className="loading-line">
-                          <span className="thinking-spinner" /> Generating…
+                        <span className="tag tag-purple busy-pill">
+                          <span className="loading-line">
+                            <span className="thinking-spinner" /> Generating…
+                          </span>
                         </span>
                       ) : t.status === "Error" ? (
                         <span className="visual-error">
+                          <span className="error-tile"><Icon icon={TriangleAlert} size={14} /></span>
                           {t.error || "Generation failed"}
                         </span>
                       ) : (
@@ -211,7 +217,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                     {t.model ? ` · ${t.model}` : ""}
                   </div>
                   {imgSrc && t.status !== "Generating" && (
-                    <div className="chips">
+                    <div className="chips chips-tight assign-chips">
                       {(
                         [
                           ["logo_light", "Light logo", "Logo"],

@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CircleCheck, Download, Sparkles, TriangleAlert, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Download, Sparkle, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { isHex } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
+import { scoreTag } from "./ArtifactsTable";
 import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 
@@ -13,6 +14,17 @@ interface Props {
   brand: MasterBrand;
   onClose: () => void;
   onFixWithCopilot: (prompt: string) => void;
+}
+
+/** Critic text marks paths and tokens with backticks; show those as inline code instead of raw marks. */
+function withInlineCode(text: string): React.ReactNode[] {
+  return text.split(/(`[^`\n]+`)/g).map((part, i) =>
+    part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
+      <code key={i} className="inline-code">{part.slice(1, -1)}</code>
+    ) : (
+      part
+    ),
+  );
 }
 
 function esc(s: string): string {
@@ -261,28 +273,30 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="modal-title-row">
               <b className="modal-title">{artifact.name}</b>
-              <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-accent" : "tag tag-neutral"}>
+              <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-red" : "tag tag-neutral"}>
                 {artifact.status}
               </span>
-              <span className="tag tag-neutral">Critic {artifact.score}/100</span>
+              <span className="muted modal-score">
+                Critic <span className={`tag tag-num ${scoreTag(artifact.score)}`}>{artifact.score}</span>/100
+              </span>
             </div>
             <div className="modal-sub">
               {artifact.type} · Updated {artifact.updated}
             </div>
           </div>
 
-          <button type="button" className="btn btn-secondary btn-sm" onClick={downloadHtml}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={downloadHtml}>
             <Icon icon={Download} size={14} /> Export HTML
           </button>
           <button
             type="button"
-            className="btn btn-dark btn-sm"
+            className="btn btn-raised btn-sm"
             onClick={() => {
               onClose();
               onFixWithCopilot(fixPrompt);
             }}
           >
-            <Icon icon={Sparkles} size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
+            <Icon icon={Sparkle} size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close" onClick={onClose}>
             <Icon icon={X} size={16} />
@@ -340,7 +354,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   {artifact.usedTokens.colors?.map((hex) => {
                     const banned = avoidColors.has(hex.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={hex}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={hex}>
                         {isHex(hex) && <span className="dot" style={{ background: hex }} />}
                         {hex}
                         {banned ? " (avoid)" : ""}
@@ -350,7 +364,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   {artifact.usedTokens.fonts?.map((f) => {
                     const banned = avoidFonts.has(f.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={f}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f}>
                         {f}
                         {banned ? " (avoid)" : ""}
                       </span>
@@ -369,7 +383,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   {artifact.criticFindings.map((f, i) => (
                     <div key={i} className="finding-card">
                       <Icon icon={TriangleAlert} size={14} className="finding-warn" />
-                      <span>{f}</span>
+                      <span>{withInlineCode(f)}</span>
                     </div>
                   ))}
                 </div>

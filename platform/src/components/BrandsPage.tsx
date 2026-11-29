@@ -38,6 +38,7 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                       <img
                         src={(b.visuals.assets.favicon || b.visuals.assets.logo_light || b.visuals.assets.logo_dark)!}
                         alt={b.identity.name}
+                        data-initial={b.identity.name.charAt(0)}
                         style={{ width: "100%", height: "100%", objectFit: "cover" }}
                       />
                     ) : (
@@ -45,12 +46,14 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                     )}
                   </div>
                   <div className="brand-card-text">
-                    <b className="brand-card-name">{b.identity.name}</b>
-                    <div className="muted brand-card-meta ellipsis">
+                    <div className="brand-card-title">
+                      <b className="brand-card-name">{b.identity.name}</b>
+                      <span className="tag tag-neutral">{h.pct}% complete</span>
+                    </div>
+                    <div className="muted brand-card-meta ellipsis" title={host(b.source_url) ?? undefined}>
                       {[host(b.source_url), `v${ob.rule_set_version}`, `${ob.sources.length} sources`].filter(Boolean).join(" · ")}
                     </div>
                   </div>
-                  <span className="tag tag-neutral">{h.pct}% complete</span>
                 </div>
               </button>
             );
@@ -66,7 +69,7 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
       )}
 
       {loadErrors.length > 0 && (
-        <section className="warn">
+        <section className="warn warn-danger">
           <b>Some brand files could not be read:</b>
           <ul>
             {loadErrors.map((e) => <li key={e} className="mono">{e}</li>)}

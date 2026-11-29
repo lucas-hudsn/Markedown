@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, FileText, FolderOpen, Layers, Palette, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { BookMarked, FileText, FolderOpen, Layers, Palette, Search, SlidersHorizontal, Sparkle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmt, get, isHex, LABEL } from "@/lib/brand";
@@ -35,7 +35,7 @@ function GroupIcon({ group }: { group: SearchHit["group"] }) {
   if (group === "Artifact") return <Icon icon={FileText} size={14} />;
   if (group === "Rule") return <Icon icon={BookMarked} size={14} />;
   if (group === "Source") return <Icon icon={FolderOpen} size={14} />;
-  if (group === "Copilot") return <Icon icon={Sparkles} size={14} />;
+  if (group === "Copilot") return <Icon icon={Sparkle} size={14} />;
   return <Icon icon={SlidersHorizontal} size={14} />;
 }
 
