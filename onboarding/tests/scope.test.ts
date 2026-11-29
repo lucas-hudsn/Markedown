@@ -50,3 +50,10 @@ test("scope: pdfMeta reads Producer and Creator only", () => {
   const m = pdfMeta("<< /Producer (Skia/PDF m120) /Creator (Chrome) /Author (Someone) /CreationDate (D:20240102) >>");
   assert.deepEqual(m, { producer: "Skia/PDF m120", creator: "Chrome", date: "20240102" });
 });
+
+test("tagSource: image sizes in a file name are not a date", () => {
+  assert.equal(tagSource({ name: "brand_1920x1080.pdf" }).source_date, undefined);
+  assert.equal(tagSource({ name: "poster-2000x3000.pdf" }).source_date, undefined);
+  assert.equal(tagSource({ name: "clip_1080x1920.pdf" }).source_date, undefined);
+  assert.equal(tagSource({ name: "Guidelines_2023-05.pdf" }).source_date, "2023-05");
+});

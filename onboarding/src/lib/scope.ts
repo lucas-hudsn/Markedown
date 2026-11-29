@@ -113,7 +113,7 @@ export function tagSource(input: TagInput): Tagged {
   // date: metadata, then a year or month in the file name, then the text
   const meta = input.meta;
   const fromMeta = meta?.date?.match(/(?:D:)?((?:19|20)\d{2})[-:]?(\d{2})?/);
-  const fromName = input.name.match(/(?:^|[^0-9])((?:19|20)\d{2})(?:[-_.](0[1-9]|1[0-2]))?(?![0-9])/);
+  const fromName = input.name.match(/(?:^|[^0-9])(?<![0-9xX])((?:19|20)\d{2})(?:[-_.](0[1-9]|1[0-2]))?(?![0-9xXpP])/);
   const fromText = text.match(/(?:©|copyright|stand|version|as of|edition)\D{0,12}((?:19|20)\d{2})/i);
   const pick = fromMeta ?? fromName ?? fromText;
   if (pick) out.source_date = pick[2] && /^(0[1-9]|1[0-2])$/.test(pick[2]) ? `${pick[1]}-${pick[2]}` : pick[1];
