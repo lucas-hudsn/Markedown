@@ -49,3 +49,14 @@ test("a handle that only shares a short first word is not the company's", () => 
   assert.equal(namedLike("zeit.online", "Zeit für Brot"), false);
   assert.ok(namedLike("rewe", "Rewe Group"));
 });
+
+test("plainWords keeps dates and year ranges but still drops phone numbers", async () => {
+  const { plainWords } = await import("../src/lib/social/instagram");
+  assert.equal(plainWords("Since 2015-2020 we grew"), "Since 2015-2020 we grew");
+  assert.equal(plainWords("Opened 12/03/2024 in Berlin"), "Opened 12/03/2024 in Berlin");
+  assert.equal(plainWords("Drop on 2026-11-29 for all"), "Drop on 2026-11-29 for all");
+  assert.equal(plainWords("Call +49 30 1234567 today"), "Call today");
+  assert.equal(plainWords("Call 030 1234567 today"), "Call today");
+  assert.equal(plainWords("Call (030) 123456 today"), "Call today");
+  assert.equal(plainWords("Call 555 123 4567 today"), "Call today");
+});

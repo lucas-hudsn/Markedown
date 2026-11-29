@@ -120,6 +120,17 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /** A run of digits with the usual separators; only runs of seven or more digits count as a phone number. */
 const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().\-/]{5,}\d(?![\p{L}\p{N}])/gu;
 
+const DATE_LIKE = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}\s*[-–]\s*\d{4})$/;
+
+/** A run counts as a phone number only if it starts with + or 0, has a bracketed area code, or has nine or more digits; dates and year ranges never do. */
+function isPhoneNumber(run: string): boolean {
+  const t = run.trim();
+  if (DATE_LIKE.test(t)) return false;
+  const digits = t.replace(/\D/g, "").length;
+  if (digits < 7) return false;
+  return t.startsWith("+") || t.startsWith("0") || /\(\d+\)/.test(t) || digits >= 9;
+}
+
 /** Stands in for a removed @name while the sentence around it is tidied. */
 const MENTION = "\uE000";
 const M = MENTION;
@@ -150,7 +161,7 @@ export function plainWords(text: string): string {
       line
         .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
         .replace(EMAIL, " ")
-        .replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 7 ? " " : m))
+        .replace(PHONE, (m) => (isPhoneNumber(m) ? " " : m))
         .replaceAll(MENTION, " ")
         .replace(/(^|\s)#[\p{L}\p{N}._]+/gu, "$1")
         .replace(/(^|[\s(\[])@[\p{L}\p{N}._]*[\p{L}\p{N}_]/gu, `$1${MENTION}`)
