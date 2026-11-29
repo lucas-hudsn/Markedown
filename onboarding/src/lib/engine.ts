@@ -24,7 +24,7 @@ import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
 import { measurePdf, samePages, type Measurement } from "./measure";
 import { isOfficeFile, measureOffice } from "./office";
 import { applyRuleDecision, decisionSentence, guideRulesByState, type RuleAction } from "./rule-decisions";
-import { geminiModels, getModelProvider, sparkChat } from "./spark";
+import { geminiModels, getModelProvider, SparkError, sparkChat } from "./spark";
 import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
@@ -121,6 +121,23 @@ export async function start(): Promise<EngineResult> {
 
 // ------------------------------------------------------------------------------------ company
 
+/**
+ * What the owner reads when a model step fails. Only a failed model call blames the models, and it names the
+ * provider that is really in use; any other error gets a neutral line, so nobody checks the Spark for nothing.
+ */
+export function modelFailureMessage(err: unknown, what: { company: string } | "answer"): string {
+  if (err instanceof SparkError) {
+    const gemini = getModelProvider() === "gemini";
+    const fix = gemini ? "Check the connection, then try again." : "Check that the Spark is on and reachable, then try again.";
+    return what === "answer"
+      ? `Sorry, I couldn't reach ${gemini ? "Gemini" : "the local model on the Spark"} that understands answers. You can use the buttons on the page instead.`
+      : `I couldn't reach ${gemini ? "Gemini" : "the local models on the Spark"}, so I can't classify ${what.company} yet. ${fix}`;
+  }
+  return what === "answer"
+    ? "Sorry, something went wrong on my side. You can use the buttons on the page instead."
+    : "Something went wrong while reading your company. Try again, or tell me in one sentence what you do.";
+}
+
 export async function setCompany(
   session: Session,
   input: { name: string; website?: string; description?: string },
@@ -190,9 +207,7 @@ export async function setCompany(
     if (siteUnread) say.push(`I couldn't open ${site!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "")}, so I have nothing from your website yet.`);
     say.push(toPlan ? planPitch(session) : uploadPitch(session.files.length > 0, !!(await exampleSetOf(session))));
   } catch (err) {
-    say.push(
-      `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, then try again.`,
-    );
+    say.push(modelFailureMessage(err, { company: name }));
     console.error("[engine] setCompany failed:", err);
   }
   return reply(session, say);
@@ -1373,7 +1388,7 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
     return await hearUpload(session, said);
   } catch (err) {
     console.error("[engine] hear failed:", err);
-    return reply(session, ["Sorry, I couldn't reach the local model that understands answers. You can use the buttons on the page instead."]);
+    return reply(session, [modelFailureMessage(err, "answer")]);
   }
 }
 
