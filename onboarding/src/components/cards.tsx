@@ -4,7 +4,10 @@ import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
 import { buildPlatformHandoffUrl, buildStudioHandoffUrl, resolveBrandId, resolveDesignMdFilename } from "@/lib/handoff";
-import { guideRulesByState, voiceFact, type RuleAction } from "@/lib/rule-decisions";
+import { fetchFileText } from "@/lib/fetch-file-text";
+import { contextsVisible, sourceLabels } from "@/lib/scope";
+import { eachPromise } from "@/lib/context-question";
+import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
 import { ExampleSets } from "./example-sets";
@@ -12,6 +15,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
+import { warningSentence } from "@/lib/advisor/thin";
 
 type Example = Health["example"] | undefined;
 
@@ -221,6 +225,7 @@ export function UploadCard(props: {
   social?: Health["social"];
 }) {
   const { files, id, step } = props.session;
+  const showLabels = contextsVisible(props.session);
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   // The way on from this card, whatever is or is not in it. What the button says is what the guide will do.
@@ -262,8 +267,8 @@ export function UploadCard(props: {
         <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
         <SourceList session={props.session} busy={props.busy} onRead={props.onRead} social={props.social} />
         <p className="hint">
-          Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; the vision model only labels what each one is. An Instagram profile is the
-          exception: it is read by Apify, a service outside this laptop, which is sent the profile&rsquo;s name and nothing else.
+          Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is. An Instagram profile is the
+          exception: it is read by Apify, an outside service that is not on this laptop. It is sent the profile&rsquo;s name and nothing else.
         </p>
       </div>
       {step === "upload" && (
@@ -304,15 +309,20 @@ export function UploadCard(props: {
             </h3>
             <p>
               {f.kind === "social"
-                ? `Instagram profile, ${f.social?.specimen ? "an invented specimen" : f.social?.via === "recording" ? "from a recorded answer" : "read through Apify"} · social content, not a brand guide`
+                ? `Instagram profile, ${f.social?.specimen ? "example profile, not a real account" : f.social?.via === "recording" ? "from a recorded answer" : "read from Instagram"} · social content, not a brand guide`
                 : f.kind === "web"
                 ? f.read_by === "firecrawl"
-                  ? "your own site, as Firecrawl's brand scan reads it (experiment)"
+                  ? "your own site, as the scan of your website reads it (experiment)"
                   : f.found_by_guide
                   ? "your own site, found by the web research and read live"
                   : "web page, read live"
                 : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}
             </p>
+            {showLabels && sourceLabels(f).length > 0 && (
+              <p className="hint source-labels" title={Object.values(f.scope_why ?? {}).join("; ")}>
+                {sourceLabels(f).join(" · ")}
+              </p>
+            )}
             <ul>
               {/* a profile has no pages, typefaces or stated values: it lists what it has instead */}
               {f.kind === "social" && f.social && <SocialFacts file={f} />}
@@ -407,7 +417,7 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   );
 }
 
-export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "ask") => void }) {
+export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "each" | "ask") => void }) {
   const { step } = props.session;
   const parked = props.session.questions.filter((q) => q.status === "parked");
   const questions = props.session.questions.filter((q) => q.status !== "parked");
@@ -420,26 +430,34 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
         const isCurrent = q === current;
         const done = q.status !== "open";
         const choice = q.answer?.choice;
+        const promise = eachPromise(q);
         return (
           <div className={`q ${isCurrent ? "current" : ""} ${done ? "done" : ""}`} key={q.id}>
             <h3>{q.title}</h3>
             <p className="reason">{q.reason}</p>
+            {q.context && <p className="reason sides">{q.context.says}</p>}
             <div className="opts">
               {q.options.map((o) => (
                 <OptionTile
                   key={o.key}
                   q={q}
                   o={o}
-                  chosen={choice === o.key || choice === "both"}
-                  rejected={done && choice !== o.key && choice !== "both"}
+                  chosen={choice === o.key || choice === "both" || choice === "each"}
+                  rejected={done && choice !== o.key && choice !== "both" && choice !== "each"}
                   disabled={props.busy || !isCurrent}
                   theme={theme}
                   onPick={() => props.onChoose(q.id, o.key)}
                 />
               ))}
             </div>
+            {isCurrent && promise && <p className="reason sides">Both, on purpose: {promise}.</p>}
             {isCurrent && (
               <div className="row end">
+                {promise && (
+                  <button disabled={props.busy} onClick={() => props.onChoose(q.id, "each")} title={`Keeps both: ${promise}.`}>
+                    Both, on purpose
+                  </button>
+                )}
                 <button disabled={props.busy} onClick={() => props.onChoose(q.id, "both")}>
                   Both are fine
                 </button>
@@ -450,7 +468,8 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
             )}
             {done && (
               <p className="verdict">
-                {choice === "both" && "Both are fine: kept flexible, not checked."}
+                {choice === "both" && "Either is fine: kept flexible, not checked."}
+                {choice === "each" && `Both are right, each in its place: ${eachPromise(q) ?? "kept for each context"}. Nothing is flagged.`}
                 {choice === "neither" && "Neither: sent to the review list."}
                 {(choice === "A" || choice === "B") && (
                   <>
@@ -574,9 +593,46 @@ function GuideRuleRow({ rule: r, busy, onDecide }: { rule: Rule; busy: boolean; 
  * Sentences from a brand guide's own text that read as rules. The owner says yes, no or "unsure" to each; nothing
  * counts before a yes. Unsure rules get their own group and do not hold up the end of the onboarding.
  */
+/**
+ * Every rule that is in force, in a small window that scrolls: the ones your decisions made ("use this
+ * colour, avoid that one") and the confirmed sentences of your guide. Before, the whole card was hidden when
+ * the sources stated no rule in words, and the rules from your decisions were shown nowhere.
+ */
+function RulesWindow({ rules }: { rules: Rule[] }) {
+  const made = rules.filter((r) => !isGuideRule(r) && r.status === "confirmed");
+  const stated = rules.filter((r) => isGuideRule(r) && r.status === "confirmed" && !voiceFact(r));
+  const all = [...made.map((r) => ({ r, from: "from your decision" })), ...stated.map((r) => ({ r, from: `from ${String(r.check_spec.source_name ?? "your guide")}` }))];
+  return (
+    <section className="rules-window" aria-label="Rules in force">
+      <h3 className="sub">Rules in force · {all.length}</h3>
+      {all.length ? (
+        <ol>
+          {all.map(({ r, from }) => (
+            <li key={r.id}>
+              <span>{r.statement}</span>
+              <em>{from}</em>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="hint">None yet. A rule appears here when you answer a decision above or confirm a sentence of your guide.</p>
+      )}
+    </section>
+  );
+}
+
 export function GuideRulesCard(props: { session: Session; busy: boolean; onDecide: DecideRules }) {
-  const { undecided, unsure, confirmed } = guideRulesByState(props.session.rules);
-  const count = [undecided.length ? `${undecided.length} to decide` : "", unsure.length ? `${unsure.length} to review` : ""].filter(Boolean).join(", ") || `${confirmed.length} confirmed`;
+  const { all, undecided, unsure, confirmed } = guideRulesByState(props.session.rules);
+  const count = [undecided.length ? `${undecided.length} to decide` : "", unsure.length ? `${unsure.length} to review` : ""].filter(Boolean).join(", ") || `${props.session.rules.filter((r) => r.status === "confirmed").length} in force`;
+  if (!all.length)
+    return (
+      <Card n={5} title="Your rules" state="past" aside={<span className="count">{count}</span>}>
+        <p className="reason">
+          Your sources state no rules in words: that needs a brand guide, a style page or a writing manual, and I read none. Add one in card 2 and its sentences are listed here for you to confirm.
+        </p>
+        <RulesWindow rules={props.session.rules} />
+      </Card>
+    );
   const groups = [
     { title: "To decide", note: "", rules: undecided },
     { title: "To review", note: "You marked these unsure. They are kept, and they are not used or exported as rules. Decide them whenever you can.", rules: unsure },
@@ -606,6 +662,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
           )}
         </section>
       ))}
+      <RulesWindow rules={props.session.rules} />
     </Card>
   );
 }
@@ -629,10 +686,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
   const [designMdLoading, setDesignMdLoading] = useState(false);
   const [designMdError, setDesignMdError] = useState<string | null>(null);
   const [designMdCopied, setDesignMdCopied] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncState, setSyncState] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const brandId = resolveBrandId(session);
   const platformUrl = buildPlatformHandoffUrl(session);
@@ -675,11 +729,9 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
 
   const showJsonExport = async (which: Exclude<keyof typeof EXPORTS, "md">) => {
     if (open === which) return setOpen(null);
-    const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
-    setJson(await res.text());
+    setJson(await fetchFileText(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`));
     setOpen(which);
   };
-
   const toggleDesignMd = () => {
     setDesignMdOpen((prev) => !prev);
   };
@@ -723,52 +775,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
     } catch {}
   };
 
-  const syncToEngine = async () => {
-    setSyncing(true);
-    setSyncState({ text: "Syncing to Agentic Engine & Qontext…", tone: "warn" });
-    try {
-      const masterRes = await fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`);
-      const payload = await masterRes.json();
-      const syncRes = await fetch("http://localhost:8000/api/brand/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
-      const data = await syncRes.json();
-      const syncedId = data.brand?.brand_id ?? brandId;
-      setSyncState({
-        text: `Synced ‘${syncedId}’ to Qontext & compiled Brand Design Kit.`,
-        tone: "ok",
-      });
-      try {
-        if (typeof window !== "undefined" && window.parent && window.parent !== window) {
-          window.parent.postMessage(
-            {
-              type: "markedown:onboarding-updated",
-              sessionId: session.id,
-              brand_id: syncedId,
-              brandId: syncedId,
-              brandName: session.company?.name,
-              step: session.step,
-              source: "engine-sync",
-            },
-            "*",
-          );
-        }
-      } catch {}
-    } catch {
-      setSyncState({
-        text: "Saved locally. Start the FastAPI server (port 8000) for live Qontext & presentation generation.",
-        tone: "warn",
-      });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const designMdLineCount = designMdText ? designMdText.split("\n").length : 0;
-
   return (
     <Card
       n={8}
@@ -782,6 +789,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <b>{session.files.length ? "No colour and no typeface could be taken from what I read." : "No file or web page was measured."}</b> This brand file holds your company, your
           sector and your document plan. Colours, typefaces{session.files.length ? "" : ", logo"} and design systems are missing, and the file says so instead of guessing. Add a file
           or a web page on card 2 and they fill in.
+          {session.advisor && <> {warningSentence(session.advisor.thin)}</>}
         </p>
       )}
       <BrandSheet session={session} />
@@ -829,12 +837,6 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           >
             {designMdOpen ? "Hide DESIGN.md" : "Preview / Copy DESIGN.md"}
           </button>
-          <button type="button" className="handoff-sync" disabled={syncing} onClick={() => void syncToEngine()}>
-            {syncing ? "Syncing …" : "Sync to Agentic Engine"}
-          </button>
-        </div>
-        <div role="status" aria-live="polite" aria-atomic="true">
-          {syncState && <p className={`handoff-status ${syncState.tone}`}>{syncState.text}</p>}
         </div>
 
         {designMdOpen && (

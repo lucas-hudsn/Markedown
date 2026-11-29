@@ -136,23 +136,27 @@ export type SocialImportErrorCode =
   | "PROFILE_NOT_FOUND"
   | "PRIVATE_PROFILE"
   | "RESTRICTED_PROFILE"
+  | "EMPTY_PROFILE" // a profile with no posts, no bio and no followers: nothing to read, nothing worth remembering
   | "ACTOR_NOT_FOUND" // APIFY_INSTAGRAM_ACTOR names an actor Apify does not have
+  | "LIVE_LIMIT" // this session already read its share of profiles live
   | "NOT_RECORDED" // APIFY_MOCK is on and no recording exists for this handle
   | "UNKNOWN";
 
 /** One sentence per code, for the row in card 2 and for the guide: what happened and what to do next. */
 export const SOCIAL_ERROR_MESSAGES: Record<SocialImportErrorCode, string> = {
-  NOT_CONFIGURED: "No Apify key on this server. Add APIFY_API_KEY to onboarding/.env.local and restart the server, then try again.",
-  KEY_REFUSED: "Apify refused the key in onboarding/.env.local. Check APIFY_API_KEY in the Apify console (Settings → API & Integrations) and that the key may run Actors.",
-  NO_CREDITS: "The Apify account is out of credits or over its monthly limit. Top it up in the Apify console, then try again.",
-  RATE_LIMITED: "Apify is taking too many requests right now. Try again in a minute.",
-  TIMEOUT: "Apify did not answer in time. Try again in a minute.",
+  NOT_CONFIGURED: "Reading Instagram is not switched on for this setup yet. Ask the person who runs your Markedown setup to turn it on, or drop in a file instead.",
+  KEY_REFUSED: "The connection that reads Instagram was turned down, so I cannot read the profile right now. Ask the person who runs your Markedown setup to check it, or drop in a file instead.",
+  NO_CREDITS: "The service that reads Instagram has run out of its allowance. Ask the person who runs your Markedown setup to top it up, then try again.",
+  RATE_LIMITED: "Instagram is getting too many requests right now. Try again in a minute.",
+  TIMEOUT: "Instagram did not answer in time. Try again in a minute.",
   INVALID_HANDLE: "That is not an Instagram profile name. Use the name as it stands in the profile's address, like @yourcompany.",
   PROFILE_NOT_FOUND: "Instagram has no public profile with that name. Check the spelling.",
   PRIVATE_PROFILE: "That profile is private, so its posts cannot be read.",
   RESTRICTED_PROFILE: "Instagram shows that profile only to signed-in or adult visitors, so it cannot be read from here.",
-  ACTOR_NOT_FOUND: "Apify does not know the Instagram reader named in APIFY_INSTAGRAM_ACTOR. Remove that line from onboarding/.env.local to use the default.",
-  NOT_RECORDED: "APIFY_MOCK is on and nothing is recorded for that profile. Set APIFY_MOCK=false in onboarding/.env.local (and add a key) to read it live.",
+  EMPTY_PROFILE: "That Instagram account has no posts and no description yet, so there is nothing to read.",
+  ACTOR_NOT_FOUND: "The tool set up to read Instagram could not be found. Ask the person who runs your Markedown setup to fix it, or drop in a file instead.",
+  LIVE_LIMIT: "You have reached the limit of 5 new Instagram profiles for this session. Profiles already read are kept; drop in a file for anything else.",
+  NOT_RECORDED: "This setup is running in demo mode, and I have no saved copy of that profile. Ask the person who runs your Markedown setup to switch to live reading, or try another address.",
   UNKNOWN: "The Instagram profile could not be read. Try again in a minute.",
 };
 
@@ -174,7 +178,7 @@ export class SocialImportError extends Error {
   }
 }
 
-/** The sentence for the owner, for any error. Never Apify's own words: they may name the account or a run. */
+/** The sentence for the owner, for any error. Plain words only, never a service's own words: they may name the account or a run. */
 export function socialFailure(err: unknown): string {
   return SOCIAL_ERROR_MESSAGES[err instanceof SocialImportError ? err.code : "UNKNOWN"];
 }

@@ -36,6 +36,9 @@ export type Company = {
   category: string;
   confidence: number;
   reason: string;
+  // How big the company is, only where a page or the search answer says so (a head count in a sentence, found by text search).
+  // Missing: unknown. `quote` is the sentence, `source` the address (or "the web search") it stands in.
+  size?: { band: "micro" | "small" | "medium" | "large"; employees?: number; founded?: number; quote: string; source: string };
   research: {
     provider: "tavily";
     mode: "key" | "keyless" | "unavailable";
@@ -95,6 +98,9 @@ export type SourceFile = {
   // web: the largest headline of the page and what kind of line a local model takes it for. Only a home page's
   // headline that reads as a tagline is used as one; a news headline never is.
   headline?: { text: string; home: boolean; kind: "tagline" | "news" | "offer" | "other" | "unknown" };
+  // A front page or a cover page: its style and density as picked by a local vision model and the density code
+  // measured. Used for the brand file only where the two densities agree. Not confirmed by a person.
+  look?: import("./look").Look;
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {
@@ -111,6 +117,11 @@ export type SourceFile = {
     confirmed?: boolean; // the owner confirmed it with "looks right"
   };
   favicon?: string; // web: the icon the page names in its head
+  // Where the source applies, as far as its address, name, text and metadata say (scope.ts). Missing axis: no signal.
+  scope?: { unit?: string; audience?: string; channel?: string; locale?: string };
+  scope_why?: Partial<Record<"unit" | "audience" | "channel" | "locale", string>>; // one plain sentence per tag
+  source_date?: string; // "2023" or "2023-05", from the file name, the text or the file's metadata
+  made_with?: string; // the program that made the file (PDF producer or creator)
 };
 
 export type Evidence = {
@@ -135,6 +146,8 @@ export type Evidence = {
   approx: boolean; // true for pixel counts: a picture gives the colour to within compression noise
   visible: boolean;
   authority: number; // from the page label: guideline 0.9, other documents 0.4
+  scope?: { unit?: string; audience?: string; channel?: string; locale?: string }; // reserved: copied from the source in a later step
+  source_date?: string; // reserved: copied from the source in a later step
 };
 
 export type Candidate = {
@@ -184,12 +197,21 @@ export type Question = {
   title: string;
   spoken: string; // what the guide says
   reason: string; // "asking because ..."
+  // Why the two sides disagree, from the tags of the sources behind each side (context-question.ts). Wording only: no value changes.
+  context?: {
+    verdict: "context" | "age" | "either" | "none"; // the sides belong to different contexts, one is newer, both, or neither
+    axis?: "unit" | "audience" | "channel" | "locale";
+    says: string; // one plain sentence about the two sides, shown under the reason
+    override?: "A" | "B"; // the side confined to a context
+    scopes?: { unit?: string; audience?: string; channel?: string; locale?: string }[];
+    exceptions: string[]; // sources named as the one exception to the pattern
+  };
   options: [QuestionOption, QuestionOption];
   // parked: not asked, because the answer would change little or the budget of questions is used up
   status: "open" | "answered" | "review" | "parked";
   priority?: number; // 0..1: how much the answer changes what gets made (role × how undecided × how visible)
   answer?: {
-    choice: "A" | "B" | "both" | "neither";
+    choice: "A" | "B" | "both" | "neither" | "each"; // each: both are right, each in its context (see Variant)
     via: "voice" | "click" | "text";
     heard?: string;
     at: string;
@@ -200,7 +222,8 @@ export type Rule = {
   id: string;
   statement: string;
   rationale: string;
-  scope: { doc_types: string[]; medium: string[] };
+  // optional unit, audience, channel and locale narrow a rule to one context (a scoped rule lives in session.scoped_rules)
+  scope: { doc_types: string[]; medium: string[]; unit?: string[]; audience?: string[]; channel?: string[]; locale?: string[] };
   severity: "blocking" | "warning" | "advisory";
   check_kind: "exact" | "judge" | "human_first";
   check_spec: Record<string, unknown>;
@@ -408,6 +431,26 @@ export type DesignChoice = {
   replaced?: { value: string; status: string }; // what stood there when the pick was made
 };
 
+/**
+ * A value the owner confirmed for one context ("each" answer): the master keeps its value, this one applies where
+ * `scope` says. Never part of session.tokens. See docs/plans/brand-variants.md.
+ */
+export type Variant = {
+  id: string;
+  scope: { unit?: string; audience?: string; channel?: string; locale?: string };
+  kind: "token";
+  path: string; // token path when it was made, e.g. "color.text"
+  field: string; // contract path, e.g. "visuals.colors.text_primary"
+  value: string;
+  replaces: string; // the master value it stands in for
+  status: "observed" | "confirmed" | "declared";
+  sources: string[];
+  question_id?: string;
+  confirmed_by?: string;
+  confirmed_at?: string;
+  needs_review?: boolean; // after a new analysis no token knows `replaces` any more: kept, listed, never applied silently
+};
+
 export type Session = {
   id: string;
   created_at: string;
@@ -421,6 +464,10 @@ export type Session = {
   sources_done?: boolean;
   // Instagram profiles a page of the company's own site links to. Proposed as rows in card 2; read only when the owner says so.
   social_links?: SocialLink[];
+  /** Instagram names the app already tried to read on its own: one try per name, so a failure is not paid for twice */
+  social_tried?: string[];
+  /** Instagram profiles read live (paid) in this session. Recordings and stored copies do not count. Capped, see SOCIAL_LIVE_READS_MAX. */
+  social_live_reads?: number;
   files: SourceFile[];
   evidence: Evidence[];
   tokens: Token[];
@@ -428,12 +475,18 @@ export type Session = {
   rules: Rule[];
   exemplars: Exemplar[];
   rule_set_version: number;
+  /** Values confirmed for one context only. Left unset until an "each" answer. */
+  variants?: Variant[];
+  /** Rules that hold in one context only. session.rules stays the master's. */
+  scoped_rules?: Rule[];
   // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
   // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
   voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
   enrichment?: BrandEnrichment;
   /** Card 6: values picked by hand. Key: a plan item id, or "*" for every document. A document's own pick wins over "*". Tokens and answers stay as measured. */
   design_overrides?: Record<string, Partial<Record<DesignSlot, DesignChoice>>>;
+  /** The brand advisor for a company with little brand material (docs/plans/brand-advisor.md). Set by wrapUp when the brand is thin. */
+  advisor?: import("./advisor/types").AdvisorState;
   transcript: Turn[];
   model_calls: ModelCall[];
 };

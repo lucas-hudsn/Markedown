@@ -1,4 +1,4 @@
-import { bad, json, sessionFrom } from "@/lib/http";
+import { StoreDownError, bad, json, sessionFrom, withStore } from "@/lib/http";
 import { loadModelCalls } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -9,12 +9,15 @@ export const dynamic = "force-dynamic";
  *   &full=1               the whole prompt
  * For checking a run afterwards: why a step found nothing, and which model said what.
  */
-export async function GET(req: Request) {
+async function get(req: Request) {
   const url = new URL(req.url);
   const session = await sessionFrom(url.searchParams.get("sessionId"));
   if (!session) return bad("session not found", 404);
   const full = !!url.searchParams.get("full");
-  const calls = (await loadModelCalls(session.id)).map((c) => ({
+  const stored = await loadModelCalls(session.id).catch((err) => {
+    throw new StoreDownError(err instanceof Error ? err.message : "store down");
+  });
+  const calls = stored.map((c) => ({
     at: c.at,
     purpose: c.purpose,
     model: c.model,
@@ -28,3 +31,5 @@ export async function GET(req: Request) {
   }));
   return json({ session: session.id, calls: calls.length, failed: calls.filter((c) => !c.ok).length, list: calls });
 }
+
+export const GET = withStore(get);

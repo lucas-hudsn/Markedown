@@ -50,14 +50,51 @@ export function notAProfile(url: string): string | undefined {
 /** Letters and digits only, lower case: "Northwind Labs GmbH" and "northwind.labs" compare as "northwindlabs…". */
 const squash = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
-/** A profile name that reads like the company's name: "telli" for telli, "zalando_official" for Zalando SE. For the proposal rows of card 2. */
+/** Same, but German letters are spelled out first (ä→ae, ö→oe, ü→ue, ß→ss): "Zeit für Brot" compares as "zeitfuerbrot". */
+const squashDe = (s: string) => squash(s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss"));
+
+// Legal forms and a trailing "Group": a handle may leave them out ("zalando" for "Zalando SE").
+const LEGAL = new Set(["se", "ag", "gmbh", "mbh", "kg", "ug", "ohg", "gbr", "ev", "eg", "co", "inc", "ltd", "llc", "corp", "plc", "sa", "sas", "bv", "nv", "ab", "as", "oy", "srl", "spa", "group", "gruppe", "holding"]);
+
+// What a handle commonly adds to a name: "telli.hq", "zalando_official", "thetelli", "telli_de".
+const AFFIXES = ["official", "hq", "app", "ai", "group", "the", "de", "germany", "deutschland", "at", "ch", "uk", "us", "eu"];
+
+/** The name without its legal form ("Northwind Labs GmbH & Co. KG" → "Northwind Labs"); the name itself when nothing else is left. */
+function withoutLegalForm(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => w !== "&");
+  while (words.length > 1 && LEGAL.has(squash(words[words.length - 1]))) words.pop();
+  return words.join(" ");
+}
+
+/** true when `h` is `base` plus at most two common affixes in front or behind. */
+function baseWithAffixes(h: string, base: string): boolean {
+  if (base.length < 3) return false;
+  if (h === base) return true;
+  return AFFIXES.some((a) => (h.startsWith(a) && baseWithAffixes(h.slice(a.length), base)) || (h.endsWith(a) && baseWithAffixes(h.slice(0, -a.length), base)));
+}
+
+/**
+ * A profile name that reads like the company's name, for the proposal rows of card 2. Squashed (letters and digits
+ * only), the handle must be the name, the name without its legal form, or one of those plus a common affix
+ * ("official", "hq", "app", "ai", "group", "the", a country). A part of the name never counts: not its first
+ * word ("zeit" of "Zeit für Brot"), not a handle that only contains the name ("tellishop", "deutschebahnfans").
+ */
 export function namedLike(handle: string, companyName: string | undefined): boolean {
   const h = squash(handle);
-  // the first word of the name is what a handle usually keeps ("zalando" of "Zalando SE")
-  const first = squash((companyName ?? "").split(/\s+/)[0] ?? "");
-  const whole = squash(companyName ?? "");
   if (h.length < 3) return false;
-  return (first.length >= 3 && h.includes(first)) || (whole.length >= 3 && (h.includes(whole) || whole.includes(h)));
+  const name = companyName ?? "";
+  // two spellings: plain ("muller") and with German letters spelled out ("mueller")
+  return [squash, squashDe].some((fold) => {
+    const bases = [fold(name), fold(withoutLegalForm(name))];
+    return bases.some((base) => baseWithAffixes(h, base));
+  });
+}
+
+/** true when the handle is the company's name itself, squashed, without any affix: "zeitfuerbrot" yes, "zeitfuerbrot.uk" no. */
+export function isNameItself(handle: string, companyName: string | undefined): boolean {
+  const h = squash(handle);
+  const name = companyName ?? "";
+  return h.length >= 3 && [squash, squashDe].some((fold) => h === fold(name) || h === fold(withoutLegalForm(name)));
 }
 
 // first words of company names that are also everyday words: "our Instagram is great" names no profile, also for Great Lakes Brewing
@@ -69,10 +106,14 @@ const EVERYDAY = new Set(["best", "continue", "first", "good", "great", "next", 
  * four letters and is not an everyday word.
  */
 function spokenLike(word: string, companyName: string | undefined): boolean {
-  const h = squash(word);
-  const whole = squash(companyName ?? "");
-  const first = squash((companyName ?? "").trim().split(/\s+/)[0] ?? "");
-  return (whole.length >= 3 && h.startsWith(whole)) || (first.length >= 4 && !EVERYDAY.has(first) && h.startsWith(first));
+  const name = (companyName ?? "").trim();
+  // two spellings, as in namedLike: "zeitfurbrot" and "zeitfuerbrot" both match "Zeit für Brot"
+  return [squash, squashDe].some((fold) => {
+    const h = fold(word);
+    const whole = fold(name);
+    const first = fold(name.split(/\s+/)[0] ?? "");
+    return (whole.length >= 3 && h.startsWith(whole)) || (first.length >= 4 && !EVERYDAY.has(first) && h.startsWith(first));
+  });
 }
 
 /**

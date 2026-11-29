@@ -2,6 +2,7 @@
 // Object and field names follow BUILD_PLAN §4.
 
 import { designChoicesExport } from "./design-overrides";
+import { sourceTags } from "./scope";
 import { slug, taxonomyMeta } from "./taxonomy";
 import type { Session } from "./types";
 
@@ -49,6 +50,7 @@ export function buildProfile(session: Session) {
       pages: f.pages,
       uploaded_at: f.uploaded_at,
       labels: f.labels.map((l) => ({ page: l.page, doc_type: l.doc_type, confidence: l.confidence, note: l.note })),
+      ...sourceTags(f),
     })),
     tokens: session.tokens,
     rules: session.rules,

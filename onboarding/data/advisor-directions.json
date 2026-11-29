@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "version": 1,
+    "updated": "2026-11-29",
+    "note": "hand-written, our judgement, no colour values, no dataset file/palette/pairing copied"
+  },
+  "axes": {
+    "temperature": ["cool", "warm"],
+    "letterform": ["sans", "serif"],
+    "density": ["airy", "dense"],
+    "volume": ["quiet", "loud"],
+    "corners": ["sharp", "round"],
+    "address": ["formal", "casual"],
+    "energy": ["matter-of-fact", "lively"]
+  },
+  "directions": [
+    {
+      "id": "clear",
+      "name": "Clear",
+      "description": "Light, cool and easy to read, with a calm and tidy feel.",
+      "axes": { "temperature": "cool", "letterform": "sans", "density": "airy", "volume": "quiet", "corners": "middle", "address": "formal", "energy": "matter-of-fact" },
+      "pairing": { "heading": "Inter", "body": "Inter" }
+    },
+    {
+      "id": "plain-ink",
+      "name": "Plain ink",
+      "description": "Black and white, with nothing extra and sharp edges.",
+      "axes": { "temperature": "middle", "letterform": "sans", "density": "airy", "volume": "quiet", "corners": "sharp", "address": "middle", "energy": "matter-of-fact" },
+      "pairing": { "heading": "Public Sans", "body": "Public Sans" }
+    },
+    {
+      "id": "bold",
+      "name": "Bold",
+      "description": "A strong colour, big headings and a lively, friendly voice.",
+      "axes": { "temperature": "middle", "letterform": "sans", "density": "dense", "volume": "loud", "corners": "round", "address": "casual", "energy": "lively" },
+      "pairing": { "heading": "Space Grotesk", "body": "Source Sans 3" }
+    },
+    {
+      "id": "warm",
+      "name": "Warm",
+      "description": "Soft, friendly and welcoming, like a chat across the counter.",
+      "axes": { "temperature": "warm", "letterform": "sans", "density": "airy", "volume": "middle", "corners": "round", "address": "casual", "energy": "middle" },
+      "pairing": { "heading": "Manrope", "body": "Manrope" }
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "description": "Like a good magazine: a serif heading, lots of space, a calm voice.",
+      "axes": { "temperature": "warm", "letterform": "serif", "density": "airy", "volume": "quiet", "corners": "middle", "address": "formal", "energy": "middle" },
+      "pairing": { "heading": "Newsreader", "body": "Source Sans 3" }
+    },
+    {
+      "id": "workshop",
+      "name": "Workshop",
+      "description": "Precise and technical, with tight spacing and sharp edges.",
+      "axes": { "temperature": "cool", "letterform": "sans", "density": "dense", "volume": "quiet", "corners": "sharp", "address": "middle", "energy": "matter-of-fact" },
+      "pairing": { "heading": "IBM Plex Sans", "body": "IBM Plex Sans" }
+    }
+  ],
+  "groups": [
+    {
+      "id": "care-and-people",
+      "name": "Care and people",
+      "sectors": [
+        "Beauty, fitness and wellness",
+        "Health and medical",
+        "Education and childcare",
+        "Community, religious and public services",
+        "Personal and household services"
+      ],
+      "order": ["warm", "clear", "editorial"],
+      "reason": "Judgement: people in these fields want to feel welcome and calm first."
+    },
+    {
+      "id": "food-and-places",
+      "name": "Food, places and fun",
+      "sectors": [
+        "Food and drink",
+        "Events and celebrations",
+        "Travel, lodging and tourism",
+        "Sports, recreation and outdoors",
+        "Shopping and retail",
+        "Agriculture, animals and environment"
+      ],
+      "order": ["warm", "bold", "editorial"],
+      "reason": "Judgement: these businesses sell a mood, so a warm or lively look suits them."
+    },
+    {
+      "id": "culture-and-media",
+      "name": "Culture and media",
+      "sectors": [
+        "Arts, culture and entertainment",
+        "Technology, media and communications",
+        "Places, landmarks and infrastructure"
+      ],
+      "order": ["editorial", "bold", "plain-ink"],
+      "reason": "Judgement: these fields tell stories, so a strong voice or a magazine look fits."
+    },
+    {
+      "id": "trade-and-industry",
+      "name": "Trade and industry",
+      "sectors": [
+        "Automotive and vehicle services",
+        "Home, building and property services",
+        "Manufacturing, wholesale and industrial",
+        "Transportation and logistics"
+      ],
+      "order": ["workshop", "clear", "bold"],
+      "reason": "Judgement: customers here value precision and a plain, solid look."
+    },
+    {
+      "id": "money-and-advice",
+      "name": "Money and advice",
+      "sectors": [
+        "Finance, insurance and legal",
+        "Professional and business services",
+        "Real estate and housing"
+      ],
+      "order": ["clear", "plain-ink", "editorial"],
+      "reason": "Judgement: trust and clarity matter most, so quiet and formal looks lead."
+    }
+  ],
+  "default_order": {
+    "order": ["clear", "editorial", "bold"],
+    "reason": "Judgement: one common look, one with a serif heading and one loud look, so a single pick says a lot."
+  }
+}

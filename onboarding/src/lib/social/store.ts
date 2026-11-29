@@ -14,6 +14,8 @@ import type { InstagramProfile } from "./types";
 
 const SCOPE = "social-import";
 const useMemoryFallback = () => process.env.ONBOARDING_MEMORY_FALLBACK === "1";
+/** The function that stores a file; a test swaps it to make the write fail. */
+export const saver = { save: chSaveFile };
 const memCache = new Map<string, Buffer>();
 
 /** A picture of a post: which post (index in profile.posts), the stored copy and the colours counted in the original. */
@@ -44,7 +46,11 @@ async function writeBlob(name: string, data: Uint8Array | string, contentType: s
     memCache.set(name, buf);
     return;
   }
-  await chSaveFile(SCOPE, name, buf, contentType).catch(() => {});
+  // a failed save is not fatal (the profile is read again next time, and paid for again), but it is not silent: code only, never the key
+  await saver.save(SCOPE, name, buf, contentType).catch((err: unknown) => {
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error(`[social-import] cache write failed (${typeof code === "string" || typeof code === "number" ? code : "unknown"})`);
+  });
 }
 
 async function readEntry(handle: string): Promise<CacheEntry | null> {

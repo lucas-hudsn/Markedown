@@ -1,6 +1,6 @@
 import { brandDesignMd, documentDesignMd, type DesignSystemJson, type MasterBrandJson } from "@/lib/design-md";
 import { assignArchetypes, buildDesignSystems } from "@/lib/design-system";
-import { bad, sessionFrom } from "@/lib/http";
+import { bad, sessionFrom, withStore } from "@/lib/http";
 import { buildMasterBrand } from "@/lib/master-brand";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  *   ?sessionId=…&doc=<id>      one planned document's DESIGN.md, from its design system
  *   add &download=1 for a file
  */
-export async function GET(req: Request) {
+async function get(req: Request) {
   const url = new URL(req.url);
   const session = await sessionFrom(url.searchParams.get("sessionId"));
   if (!session) return bad("session not found", 404);
@@ -28,3 +28,5 @@ export async function GET(req: Request) {
   if (url.searchParams.get("download")) headers["Content-Disposition"] = `attachment; filename="${doc ? `${doc}.DESIGN.md` : "DESIGN.md"}"`;
   return new Response(body, { headers });
 }
+
+export const GET = withStore(get);

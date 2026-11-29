@@ -33,7 +33,7 @@ import type { LogoCandidate } from "../logo";
 import type { Measurement } from "../measure";
 import type { PageLabel } from "../types";
 import { fetchInstagramProfile, type FetchedProfile, type FetchProfileOptions } from "./apify";
-import { MAX_POSTS, apifyMock } from "./config";
+import { MAX_POSTS, SOCIAL_LIVE_READS_MAX, apifyMock } from "./config";
 import { instagramUrl, normalizeHandle, onOwnSite } from "./handle";
 import { PICTURE_MAX_BYTES, colorsOfPicture, downloadPicture, instagramPictureUrl, pictureKind, toThumb } from "./images";
 import { readCachedProfile, writeCachedProfile, writeMissingProfile, type PostPicture, type ProfilePictures } from "./store";
@@ -116,19 +116,90 @@ export function normalizeProfile(raw: RawInstagramProfile, meta: Pick<FetchedPro
 
 const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu;
 
-/** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no emoji. Line breaks stay. */
+const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+/** A run of digits with the usual separators; only runs of seven or more digits count as a phone number. */
+const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().\-/]{5,}\d(?![\p{L}\p{N}])/gu;
+
+const DATE_LIKE = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}\s*[-–]\s*\d{4})$/;
+
+/** A run counts as a phone number only if it starts with + or 0, has a bracketed area code, or has nine or more digits; dates and year ranges never do. */
+function isPhoneNumber(run: string): boolean {
+  const t = run.trim();
+  if (DATE_LIKE.test(t)) return false;
+  const digits = t.replace(/\D/g, "").length;
+  if (digits < 7) return false;
+  return t.startsWith("+") || t.startsWith("0") || /\(\d+\)/.test(t) || digits >= 9;
+}
+
+/** Stands in for a removed @name while the sentence around it is tidied. */
+const MENTION = "\uE000";
+const M = MENTION;
+const JOIN = "(?:,|&|(?<![\\p{L}])(?:and|or|und|oder)(?![\\p{L}]))";
+const PREP = "(?<![\\p{L}])(?:with|w/|by|from|to|for|via|feat\\.?|ft\\.?|mit|von|bei|an|für|zu)";
+const TAIL = "(?=\\s*(?:[.,!?;:)\\]]|$))";
+
+/** One sentence after its @names were taken out: no "with and", no "by .", no "()", no leftover joiner; null when under three words remain. */
+function tidyMentions(sentence: string): string | null {
+  const t = sentence
+    .replace(new RegExp(`${M}(?:\\s*${JOIN}\\s*${M})+`, "giu"), M) // "@a, @b and @c" is one gap
+    .replace(new RegExp(`[(\\[]\\s*${M}\\s*[)\\]]`, "gu"), " ") // "(@a)" leaves no empty brackets
+    .replace(new RegExp(`(?:${PREP}\\s+)+${M}(?:\\s+${JOIN}(?![\\p{L}]))?`, "giu"), " ") // "with @a." / "photo by @a" / "with @a and the crew": the word that pointed at the name goes too
+    .replace(new RegExp(`^\\s*${M}\\s+${JOIN}\\s+`, "iu"), "") // "@a and I met"
+    .replace(new RegExp(`(?<![\\p{L}])(?:and|or|und|oder|&)\\s*${M}${TAIL}`, "giu"), " ") // "..., and @a."
+    .replace(new RegExp(M, "gu"), " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,!?;:])/g, "$1")
+    .trim();
+  return t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length >= 3 ? t : null;
+}
+
+/**
+ * Certificate and register codes: "DE-ÖKO-006", "DE-123456", "HRB 12345", "USt-IdNr. DE123456789". Upper-case groups joined
+ * by hyphens with a number of three digits (or three groups, one of them a number); ordinary hyphenated words such as
+ * "Bio-Qualität", "E-Mail", "4-Tage-Woche" or "COVID-19" stay.
+ */
+const CODE_GROUPS = /(?<![\p{L}\p{N}-])[\p{Lu}\p{N}]+(?:-[\p{Lu}\p{N}]+)+(?![\p{L}\p{N}-])/gu;
+const REGISTER = /(?<![\p{L}\p{N}])(?:HR[AB]|USt-?IdNr\.?|St\.?-?Nr\.?|VAT(?:\s+ID)?)\s*:?\s*(?:[A-Z]{2}\s*)?\d[\d\s./]*\d(?![\p{L}\p{N}])/gu;
+function isCode(t: string): boolean {
+  const groups = t.split("-");
+  if (!/\p{L}/u.test(t)) return false; // "2015-2020", "10-20-30" are numbers, not codes
+  const digits = groups.filter((g) => /^\d+$/.test(g) || (/\d/.test(g) && /^[\p{Lu}\p{N}]+$/u.test(g)));
+  return digits.some((g) => (g.match(/\d/g) ?? []).length >= 3) || (groups.length >= 3 && digits.length > 0);
+}
+const DASH = "[—–\\-•·*|]";
+/** A label that ends in a colon with nothing after it: a whole line ("Jobs:", "— Jobs:", "• Kontakt:") or the end of a line after a dash or sentence. */
+const LABEL_LINE = new RegExp(`^(?:${DASH}\\s*[^\\s:]+(?:\\s+[^\\s:]+){0,3}|[\\p{L}][\\p{L}\\p{N}]*)\\s*:$`, "u");
+const LABEL_TAIL = new RegExp(`(?:\\s+${DASH}\\s*[^\\s:.!?]+(?:\\s+[^\\s:.!?]+){0,3}|(?<=[.!?])\\s+[\\p{L}][\\p{L}\\p{N}]*):$`, "u");
+function dropEmptyLabel(line: string): string {
+  const l = line.trim();
+  if (LABEL_LINE.test(l)) return "";
+  return l.replace(LABEL_TAIL, "").trim();
+}
+
+/** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no email addresses, no phone numbers, no emoji. Line breaks stay. */
 export function plainWords(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) =>
       line
         .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
-        .replace(/(^|\s)[#@][\p{L}\p{N}._]+/gu, "$1")
+        .replace(EMAIL, " ")
+        .replace(PHONE, (m) => (isPhoneNumber(m) ? " " : m))
+        .replaceAll(MENTION, " ")
+        .replace(/(^|\s)#[\p{L}\p{N}._]+/gu, "$1")
+        .replace(/(^|[\s(\[])@[\p{L}\p{N}._]*[\p{L}\p{N}_]/gu, `$1${MENTION}`)
         .replace(EMOJI, " ")
+        .replace(REGISTER, " ")
+        .replace(CODE_GROUPS, (m) => (isCode(m) ? " " : m))
         .replace(/\s+/g, " ")
         .replace(/\s+([.,!?;:])/g, "$1")
-        .trim(),
+        .trim()
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => (sentence.includes(MENTION) ? tidyMentions(sentence) : sentence))
+        .filter((sentence): sentence is string => !!sentence)
+        .join(" "),
     )
+    .map(dropEmptyLabel)
     .filter((line) => /\p{L}/u.test(line))
     .join("\n");
 }
@@ -210,11 +281,22 @@ export function summarize(profile: InstagramProfile, pictures: ProfilePictures, 
  * The profile in the shape every source has, so it goes through the one analysis. A picture is a "page"; its
  * flat colours are the only measured values. No text runs and no shapes: a picture gives neither typeface nor size.
  */
+/**
+ * Near-white and near-black tones in a picture are paper, sky and shadow, not brand colours: a photo has plenty
+ * of both. Measured, not judged: every channel above 235 or below 20.
+ */
+export function isPaperOrShadow(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const ch = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  return ch.every((v) => v >= 236) || ch.every((v) => v <= 19);
+}
+
 export function profileToMeasurement(profile: InstagramProfile, pictures: ProfilePictures): Measurement {
   const n = Math.max(1, pictures.posts.length);
   const pixels = pictures.posts.flatMap((p, i) =>
     // a post has no paper: its largest flat colour is a colour block like the others, not a page background
-    p.colors.map((c) => ({ page: i + 1, color: c.color, share: c.share, role: "fill" as const })),
+    p.colors.filter((c) => !isPaperOrShadow(c.color)).map((c) => ({ page: i + 1, color: c.color, share: c.share, role: "fill" as const })),
   );
   return {
     pages: n,
@@ -315,7 +397,7 @@ async function loadPictures(profile: InstagramProfile, get: (which: "avatar" | n
  * Live: one Apify run per profile name in seven days (about $0.003), the pictures copied at once.
  * Recorded (APIFY_MOCK=true, or no key): only a recording for exactly this name is used; nothing is called.
  */
-export async function instagramSource(input: unknown, opts: FetchProfileOptions & { company?: Parameters<typeof onOwnSite>[1] } = {}): Promise<InstagramSource> {
+export async function instagramSource(input: unknown, opts: FetchProfileOptions & { company?: Parameters<typeof onOwnSite>[1]; session?: { social_live_reads?: number } } = {}): Promise<InstagramSource> {
   const handle = normalizeHandle(input);
   if (!handle) throw new SocialImportError("INVALID_HANDLE");
   const mock = opts.mock ?? apifyMock();
@@ -324,6 +406,11 @@ export async function instagramSource(input: unknown, opts: FetchProfileOptions 
   if (cached === "missing") throw new SocialImportError("PROFILE_NOT_FOUND", "Apify said so within the last hour");
   if (cached) return toSource(cached.profile, cached.pictures, { company: opts.company, fromCache: true });
 
+  // a paid read is about to happen: a session gets a few, so a typed list cannot run up the bill
+  if (!mock && opts.session) {
+    if ((opts.session.social_live_reads ?? 0) >= SOCIAL_LIVE_READS_MAX) throw new SocialImportError("LIVE_LIMIT");
+    opts.session.social_live_reads = (opts.session.social_live_reads ?? 0) + 1; // counted before the call: a miss is charged too
+  }
   let fetched: FetchedProfile;
   try {
     fetched = await fetchInstagramProfile(handle, { ...opts, mock });

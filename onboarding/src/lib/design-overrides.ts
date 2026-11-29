@@ -12,6 +12,7 @@
 // Pure code without server imports: the browser uses it for the names of the click targets and for the
 // preview between a click and the server's answer; design-system.ts uses it to apply the picks.
 
+import { scanLogo } from "./logo-choice";
 import type { Candidate, DesignChoice, DesignSlot, Session, Token } from "./types";
 
 export const ALL_DOCUMENTS = "*";
@@ -125,8 +126,17 @@ function ruledOut(session: Session, kind: "color" | "font"): string[] {
  */
 export function candidatePool(session: Session, slot: DesignSlot, scaleFonts: string[] = []): PoolEntry[] {
   const kind = slotKind(slot);
-  if (kind === "logo")
-    return session.files
+  if (kind === "logo") {
+    // the logo the brand scan named comes last: offered by its address, not cropped, never confirmed
+    const scanned: PoolEntry[] = session.files
+      .filter((f) => !f.logo && scanLogo(f))
+      .map((f) => ({
+        value: f.id, name: f.name, origin: "logo" as const, token: null, share: null, declared: false,
+        where: "named by Firecrawl's brand scan of the website, not cropped here, not confirmed",
+        sources: [f.name], source_count: 1,
+        logo: { image: scanLogo(f)!.url, background: "#FFFFFF", tone: null },
+      }));
+    return [...session.files
       .filter((f) => f.logo)
       .map((f) => ({
         value: f.id,
@@ -139,7 +149,8 @@ export function candidatePool(session: Session, slot: DesignSlot, scaleFonts: st
         sources: [f.name],
         source_count: 1,
         logo: { image: `/api/file?sessionId=${session.id}&name=${f.logo!.image}`, background: f.logo!.background ?? "#FFFFFF", tone: f.logo!.tone ?? null },
-      }));
+      })), ...scanned];
+  }
 
   const out: PoolEntry[] = [];
   const seen = new Set<string>();

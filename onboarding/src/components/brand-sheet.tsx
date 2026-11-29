@@ -56,7 +56,7 @@ const WHERE: Record<string, string> = {
   picked_by_model: "picked by the vision model, not yet confirmed",
   ai_synthesized: "synthesized by Gemini, review to confirm",
   guide_text: "in the words of your brand guide, not yet confirmed",
-  brand_scan: "read by Firecrawl's brand scan only, not yet confirmed",
+  brand_scan: "read by the scan of your website only, not yet confirmed",
   website_headline: "the headline of your front page, not yet confirmed",
   open_question: "waiting for your answer",
   derived: "worked out from your other values",

@@ -75,7 +75,7 @@ test("no key: NOT_CONFIGURED, and nothing is sent", async () => {
   const f = fakeFetch([ok]);
   assert.equal(await codeOf(fetchInstagramProfile("acme.tools", live(f, { apiKey: "" }))), "NOT_CONFIGURED");
   assert.equal(f.calls.length, 0);
-  assert.match(SOCIAL_ERROR_MESSAGES.NOT_CONFIGURED, /Add APIFY_API_KEY to onboarding\/\.env\.local and restart/);
+  assert.match(SOCIAL_ERROR_MESSAGES.NOT_CONFIGURED, /not switched on/);
 });
 
 test("not a profile name: INVALID_HANDLE, and nothing is sent", async () => {
@@ -150,6 +150,10 @@ test("201 with no usable profile: unknown, private and age-gated accounts each g
   assert.equal(await answer([{ fullName: "No name" }]), "PROFILE_NOT_FOUND");
   // a restricted profile that still shows posts is read
   assert.equal(readItems([{ ...profile, isRestrictedProfile: true }], "acme.tools").username, "acme.tools");
+  // a fully empty account is refused (and never cached); a bio or followers without posts still passes
+  assert.equal(await answer([{ username: "telli.ai", biography: null, followersCount: 0, latestPosts: [] }]), "EMPTY_PROFILE");
+  assert.equal(readItems([{ username: "telli.ai", biography: "Hello", followersCount: 0, latestPosts: [] }], "telli.ai").username, "telli.ai");
+  assert.equal(readItems([{ username: "telli.ai", biography: null, followersCount: 5, latestPosts: [] }], "telli.ai").username, "telli.ai");
   // the row for the asked name is taken, not just the first one
   assert.equal(readItems([{ username: "other" }, profile], "acme.tools").fullName, "Acme Tools");
 });
@@ -183,6 +187,11 @@ test("no error carries the key, and the owner never sees Apify's own words", asy
     assert.equal(socialFailure(err), SOCIAL_ERROR_MESSAGES.KEY_REFUSED);
   }
   assert.equal(socialFailure(new Error("anything else")), SOCIAL_ERROR_MESSAGES.UNKNOWN);
+});
+
+test("owner sentences use plain words, no developer terms", () => {
+  const jargon = /apify|actor|http|token|api|\.env|env\.local|mock|console|server|credit|key\b|[A-Z]{3,}_[A-Z_]+/i;
+  for (const [code, text] of Object.entries(SOCIAL_ERROR_MESSAGES)) assert.equal(jargon.test(text), false, `${code}: ${text}`);
 });
 
 test("every code has a sentence that says what to do", () => {

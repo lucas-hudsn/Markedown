@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AdvisorCard } from "@/components/advisor-card";
+import { AdvisorCard as AlignmentAdvisorCard } from "@/components/advisor-card";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
+import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -94,19 +95,22 @@ export default function Page() {
     } catch {}
     if (id)
       fetch(`/api/session?id=${encodeURIComponent(id)}`)
-        .then((r) => {
-          if (r.status === 404) {
+        .then(async (r) => {
+          if (r.ok) {
+            const d = (await r.json()) as EngineResult;
+            setSession(d.session);
+          } else if (r.status === 404) {
+            // The session is really gone: forget the stale id.
             try {
               localStorage.removeItem(STORE_KEY);
             } catch {}
-            return null;
+          } else {
+            // Store down (503) or another failure: keep the id so a retry can pick the work up.
+            const d = (await r.json().catch(() => null)) as { error?: string } | null;
+            setError(d?.error ?? "Something went wrong. Try again.");
           }
-          return r.ok ? r.json() : null;
         })
-        .then((d: EngineResult | null) => {
-          if (d?.session) setSession(d.session);
-        })
-        .catch(() => {});
+        .catch(() => setError("The onboarding server did not answer."));
   }, []);
 
   useEffect(() => {
@@ -136,7 +140,7 @@ export default function Page() {
         try {
           data = body ? JSON.parse(body) : null;
         } catch {}
-        if (!res.ok) throw new Error(data?.error ?? `The onboarding server failed (HTTP ${res.status}). ${res.status >= 500 ? "Its session store may be down: is ClickHouse running?" : ""}`.trim());
+        if (!res.ok) throw new Error(data?.error ?? "Something went wrong. Try again.");
         if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
         onResult?.(result);
@@ -437,8 +441,11 @@ export default function Page() {
       session &&
       run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "each" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // the brand advisor: start, "Not now", or a pick among the three directions. No model, so no waiting label.
+    advisor: (action: "start" | "decline" | "answer", choice?: "A" | "B" | "C") =>
+      session && run(null, post("/api/advisor", { sessionId: session.id, action, choice })),
     // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
     chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
       if (!session) return false;
@@ -481,7 +488,7 @@ export default function Page() {
         {!isEmbedded && (
           <div className="brand">
             <span className="logo" aria-hidden>
-              m
+              M<i>↓</i>
             </span>
             <span className="wordmark">Markedown</span>
             <span className="tag">Onboarding</span>
@@ -572,12 +579,15 @@ export default function Page() {
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
-            {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.plan_confirmed && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
             {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
                 With nothing measured the brand file is still shown at the end: it says what is missing. The design
                 systems and the proof slide need at least one measured value and stay away until there is one. */}
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
+            {session.advisor && session.step === "done" && (
+              <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
+            )}
             {session.plan_confirmed && (
               <IdentityDepthCard
                 session={session}
@@ -586,7 +596,7 @@ export default function Page() {
               />
             )}
             {session.company && (session.tokens.length > 0 || session.plan_confirmed) && (
-              <AdvisorCard
+              <AlignmentAdvisorCard
                 session={session}
                 busy={!!busy}
                 onSessionChange={handleSessionUpdate}

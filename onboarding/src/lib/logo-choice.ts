@@ -19,7 +19,29 @@ export type LogoRef = {
   /** the colour behind the mark where it was found: the crop carries it */
   background: string;
   vector: boolean;
+  /** only for a logo the brand scan named: its address. There is no crop of it, `image` is empty. */
+  url?: string;
+  /** "scan": found by Firecrawl's brand scan, not cropped by this app; never confirmed */
+  found_by?: "scan";
+  /** a scan's logo is never a confirmed one */
+  confirmed?: false;
 };
+
+/**
+ * The logo Firecrawl's brand scan named for a website, as an address. Only a real logo counts (not the site's
+ * browser icon or share picture, which the scan falls back to), and only a web address or an inline picture:
+ * anything else is not offered. MuPDF cannot draw SVG, so this app has no crop of it: it is offered by address.
+ */
+export function scanLogo(f: SourceFile): { url: string; vector: boolean } | null {
+  const a = f.read_by === "firecrawl" ? f.scan?.assets : undefined;
+  const url = a?.logoUrl?.trim();
+  if (!url || (a!.logoSource !== "logo" && a!.logoSource !== "images.logo")) return null;
+  if (!/^(https?:\/\/|data:image\/(svg\+xml|png|jpe?g|webp|gif)[;,])/i.test(url)) return null;
+  return { url, vector: /^data:image\/svg|^https?:\/\/[^?#]*\.svg(?:[?#]|$)/i.test(url) };
+}
+
+/** What the scan's logo costs in the ranking: more than any crop of the app's own that fits the background. */
+const SCAN_PENALTY = 24;
 
 export type LogoPosition = "top left" | "top centre" | "top right" | "bottom left" | "bottom centre" | "bottom right";
 
@@ -50,6 +72,11 @@ function penalty(f: SourceFile, want: "light" | "dark", prefer: Set<string>): nu
   } else if (l.tone !== "light") p += 30;
   return p;
 }
+
+const scanRef = (f: SourceFile): LogoRef | null => {
+  const s = scanLogo(f);
+  return s ? { file_id: f.id, image: "", source: f.name, how: "named by the brand scan of the website; not cropped here", tone: null, background: "#FFFFFF", vector: s.vector, url: s.url, found_by: "scan", confirmed: false } : null;
+};
 
 const ref = (f: SourceFile): LogoRef => ({
   file_id: f.id,
@@ -96,13 +123,19 @@ export function chooseLogos(
   const withLogo = files.filter((f) => f.logo);
   // `forced`: the source whose crop the owner picked by hand for one background (card 6). A source that has
   // no logo any more forces nothing: the ranking below decides again.
+  const scanned = files.filter((f) => !f.logo && scanLogo(f));
   const picked = (id: string | undefined) => {
     const f = id ? withLogo.find((x) => x.id === id) : undefined;
-    return f ? ref(f) : null;
+    const s = id ? scanned.find((x) => x.id === id) : undefined;
+    return f ? ref(f) : s ? scanRef(s) : null;
   };
   const best = (want: "light" | "dark") => {
-    const ranked = withLogo.map((f) => ({ f, p: penalty(f, want, prefer) })).sort((a, b) => a.p - b.p);
-    return ranked[0] && ranked[0].p < 30 ? ref(ranked[0].f) : null;
+    const ranked: { r: LogoRef; p: number }[] = withLogo.map((f) => ({ r: ref(f), p: penalty(f, want, prefer) }));
+    // The scan names one logo without saying what colour it is: it is offered for light backgrounds only, and
+    // only where no crop of the app's own fits.
+    if (want === "light") for (const f of scanned) ranked.push({ r: scanRef(f)!, p: SCAN_PENALTY });
+    ranked.sort((a, b) => a.p - b.p);
+    return ranked[0] && ranked[0].p < 30 ? ranked[0].r : null;
   };
   const tally = (list: SourceFile[]) => {
     const counts = new Map<LogoPosition, number>();
