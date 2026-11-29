@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdvisorCard as AlignmentAdvisorCard } from "@/components/advisor-card";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
+import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
 import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
@@ -9,14 +11,17 @@ import { ArrowRight, Check, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
+import { hasUnsafeUrlScheme, normalizeQuickStartInput, QUICKSTART_PRESETS, type QuickStartPreset } from "@/lib/quickstart";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
 import type { RuleAction } from "@/lib/rule-decisions";
 
-const STEPS: { id: Step; label: string }[] = [
+type VisualStep = Step | "enrich";
+const STEPS: { id: VisualStep; label: string }[] = [
   { id: "company", label: "Company" },
   { id: "upload", label: "Files" },
   { id: "plan", label: "Documents" },
   { id: "decide", label: "Decisions" },
+  { id: "enrich", label: "Identity & Depth" },
   { id: "done", label: "Brand file" },
 ];
 const VOICE_KEY = "markedown.onboarding.voice";
@@ -29,6 +34,14 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
   const [switchingProvider, setSwitchingProvider] = useState(false);
+  const [isEmbedded, setIsEmbedded] = useState(false);
+  const [quickStartName, setQuickStartName] = useState("");
+  const [quickStartWebsite, setQuickStartWebsite] = useState("");
+  const [pendingLookup, setPendingLookup] = useState<{
+    sessionId: string;
+    companyName: string;
+    website?: string;
+  } | null>(null);
   const engine = useMemo(() => new VoiceEngine(), []);
   const [voice, setVoice] = useState<VoiceState>(engine.state);
   const sessionRef = useRef<Session | null>(null);
@@ -38,6 +51,35 @@ export default function Page() {
   useEffect(() => () => engine.stopMic(), [engine]);
 
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      setIsEmbedded(params.get("embed") === "1" || window.self !== window.top);
+    } catch {
+      // Cross-origin frame access throws SecurityError when embedded in an iframe.
+      setIsEmbedded(true);
+    }
+  }, []);
+
+  const notifyParentFrame = useCallback((nextSession: Session, source: string) => {
+    try {
+      if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          {
+            type: "markedown:onboarding-updated",
+            sessionId: nextSession.id,
+            brandName: nextSession.company?.name,
+            step: nextSession.step,
+            ruleSetVersion: nextSession.rule_set_version,
+            updatedAt: nextSession.updated_at,
+            source,
+          },
+          "*",
+        );
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     fetch("/api/health")
       .then((r) => r.json())
       .then(setHealth)
@@ -45,7 +87,12 @@ export default function Page() {
     // pick up where we left off after a reload
     let id: string | null = null;
     try {
-      id = localStorage.getItem(STORE_KEY);
+      const storedId = localStorage.getItem(STORE_KEY);
+      if (storedId !== null && !storedId.trim()) {
+        localStorage.removeItem(STORE_KEY);
+      } else {
+        id = storedId?.trim() || null;
+      }
       if (localStorage.getItem(VOICE_KEY) === "off") setVoiceOn(false);
     } catch {}
     if (id)
@@ -100,6 +147,7 @@ export default function Page() {
         const result = data as EngineResult;
         onResult?.(result);
         setSession(result.session);
+        notifyParentFrame(result.session, result.session.step === "done" ? "onboarding-complete" : "onboarding-step");
         try {
           localStorage.setItem(STORE_KEY, result.session.id);
         } catch {}
@@ -114,7 +162,7 @@ export default function Page() {
         setBusy(null);
       }
     },
-    [engine],
+    [engine, notifyParentFrame],
   );
 
   const post = (path: string, body: unknown) => () =>
@@ -127,10 +175,80 @@ export default function Page() {
       localStorage.setItem(VOICE_KEY, on ? "on" : "off");
     } catch {}
   };
-  const begin = async () => {
-    await engine.unlock();
-    if (voiceOn && engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
+  const beginVoice = async (wantVoice = true) => {
+    changeVoice(wantVoice);
+    if (health) {
+      engine.configure({
+        gradium: health.gradium.configured,
+        language: health.gradium.language,
+        voiceId: health.gradium.voice_id,
+        enabled: wantVoice,
+      });
+    }
+    if (wantVoice) {
+      await engine.unlock();
+      if (engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
+    } else {
+      engine.stopSpeaking();
+      engine.stopMic();
+    }
     await run("Starting", () => fetch("/api/session", { method: "POST" }));
+  };
+  const beginWithText = async (name: string, website?: string) => {
+    const normalized = normalizeQuickStartInput(name, website);
+    if (normalized.error) {
+      setError(normalized.error);
+      return;
+    }
+    const { companyName: cleanName, website: cleanWebsite } = normalized;
+    setQuickStartName(cleanName);
+    setQuickStartWebsite(cleanWebsite ?? "");
+    setPendingLookup(null);
+    changeVoice(false);
+    if (health) {
+      engine.configure({
+        gradium: health.gradium.configured,
+        language: health.gradium.language,
+        voiceId: health.gradium.voice_id,
+        enabled: false,
+      });
+    }
+    engine.stopSpeaking();
+    engine.stopMic();
+    let created: Session | null = null;
+    const started = await run(
+      `Starting session for ${cleanName}`,
+      () => fetch("/api/session", { method: "POST" }),
+      (result) => {
+        created = result.session;
+      },
+    );
+    if (!started || !created) return;
+    const sessionId = (created as Session).id;
+    const m = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+    const where = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
+    const lookupOk = await run(
+      `Looking up ${cleanName} · Tavily, then ${m?.reason.name ?? "the model"} ${where}`,
+      post("/api/company", { sessionId, name: cleanName, website: cleanWebsite }),
+    );
+    if (lookupOk) {
+      setPendingLookup(null);
+    } else {
+      setPendingLookup({ sessionId, companyName: cleanName, website: cleanWebsite });
+    }
+  };
+  const retryCompanyLookup = async () => {
+    if (!pendingLookup || busy) return;
+    const { sessionId, companyName: cleanName, website: cleanWebsite } = pendingLookup;
+    const m = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+    const where = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
+    const lookupOk = await run(
+      `Looking up ${cleanName} · Tavily, then ${m?.reason.name ?? "the model"} ${where}`,
+      post("/api/company", { sessionId, name: cleanName, website: cleanWebsite }),
+    );
+    if (lookupOk) {
+      setPendingLookup(null);
+    }
   };
   /** The one mic button: interrupt the guide, turn the microphone on, or mute it. */
   const pressMic = async () => {
@@ -149,6 +267,11 @@ export default function Page() {
     try {
       localStorage.removeItem(STORE_KEY);
     } catch {}
+    if (session?.company) {
+      setQuickStartName("");
+      setQuickStartWebsite("");
+    }
+    setPendingLookup(null);
     setSession(null);
     setError(null);
   };
@@ -197,12 +320,33 @@ export default function Page() {
   }, [engine, sayToGuide]);
 
   const actions = {
-    company: (name: string, website?: string, description?: string) =>
-      session &&
-      run(
-        `Looking up ${name} · Tavily, then ${activeModels?.reason.name ?? "the model"} ${providerPlace}`,
-        post("/api/company", { sessionId: session.id, name, website, description }),
-      ),
+    company: async (name: string, website?: string, description?: string) => {
+      if (!session) return false;
+      const normalized = normalizeQuickStartInput(name, website);
+      if (normalized.error) {
+        setError(normalized.error);
+        return false;
+      }
+      const ok = await run(
+        `Looking up ${normalized.companyName} · Tavily, then ${activeModels?.reason.name ?? "the model"} ${providerPlace}`,
+        post("/api/company", {
+          sessionId: session.id,
+          name: normalized.companyName,
+          website: normalized.website,
+          description,
+        }),
+      );
+      if (ok) {
+        setPendingLookup(null);
+      } else if (!session.company) {
+        setPendingLookup({
+          sessionId: session.id,
+          companyName: normalized.companyName,
+          website: normalized.website,
+        });
+      }
+      return ok;
+    },
     togglePlan: (id: string, selected: boolean) => {
       if (!session) return;
       setSession({ ...session, plan: session.plan.map((p) => (p.id === id ? { ...p, selected } : p)) });
@@ -317,44 +461,76 @@ export default function Page() {
     },
   };
 
-  const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
+  const handleSessionUpdate = useCallback(
+    (nextSession: Session, sayLines?: string[]) => {
+      setSession(nextSession);
+      notifyParentFrame(nextSession, "onboarding-save");
+      if (sayLines?.length) void engine.speak(sayLines);
+    },
+    [engine, notifyParentFrame],
+  );
+
+  const enrichmentConfirmed = Boolean(
+    session?.enrichment?.provenance &&
+      Object.values(session.enrichment.provenance).some((p) => p === "confirmed"),
+  );
+  const visualStep: VisualStep | null = session
+    ? session.step === "done" && !enrichmentConfirmed
+      ? "enrich"
+      : session.step
+    : null;
+  const stepIndex = visualStep ? STEPS.findIndex((s) => s.id === visualStep) : -1;
+  const canRetryLookup = Boolean(
+    pendingLookup && session && pendingLookup.sessionId === session.id && !session.company,
+  );
 
   return (
-    <div className="shell">
-      <header className="top">
-        <div className="brand">
-          {/* the Markedown mark: the same paths as platform/src/components/Logo.tsx */}
-          <svg className="logo-mark" viewBox="3.5 5 17 14" width={(18 * 17) / 14} height={18} aria-hidden focusable={false}>
-            <g fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round">
-              <path d="M4 5.5h2.4v13H4z" />
-              <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
-              <path d="M17.6 5.5H20v13h-2.4z" />
-            </g>
-          </svg>
-          <span className="wordmark">Markedown</span>
-          <span className="tag">Onboarding · draft</span>
-        </div>
-        <div className="chips">
-          <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
-          {session && (
-            <>
-              <span className="vsep" aria-hidden />
-              <button className="link" onClick={restart}>
-                <RotateCcw size={14} />
-                Start over
-              </button>
-            </>
+    <div className={`shell${isEmbedded ? " is-embedded" : ""}`}>
+      {(!isEmbedded || session) && (
+        <header className={isEmbedded ? "top top-embedded" : "top"}>
+          {!isEmbedded && (
+            <div className="brand">
+              {/* the Markedown mark: the same paths as platform/src/components/Logo.tsx */}
+              <svg className="logo-mark" viewBox="3.5 5 17 14" width={(18 * 17) / 14} height={18} aria-hidden focusable={false}>
+                <g fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round">
+                  <path d="M4 5.5h2.4v13H4z" />
+                  <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
+                  <path d="M17.6 5.5H20v13h-2.4z" />
+                </g>
+              </svg>
+              <span className="wordmark">Markedown</span>
+              <span className="tag">Onboarding</span>
+            </div>
           )}
-        </div>
-      </header>
+          <div className="chips">
+            {!isEmbedded && <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />}
+            {session && (
+              <>
+                {!isEmbedded && <span className="vsep" aria-hidden />}
+                <button type="button" className="link restart-btn" onClick={restart}>
+                  <RotateCcw size={14} />
+                  Start over
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+      )}
 
       {!session ? (
         <Welcome
           health={health}
           voiceOn={voiceOn}
           setVoiceOn={changeVoice}
-          onStart={begin}
+          companyName={quickStartName}
+          companyWebsite={quickStartWebsite}
+          onChangeName={setQuickStartName}
+          onChangeWebsite={setQuickStartWebsite}
+          onClearError={() => setError(null)}
+          onStartVoice={beginVoice}
+          onStartText={beginWithText}
           busy={!!busy}
+          busyLabel={busy}
           error={error}
           switching={switchingProvider}
           onProvider={changeProvider}
@@ -377,8 +553,26 @@ export default function Page() {
               ))}
             </ol>
             {error && (
-              <div className="alert" role="alert">
-                {error}
+              <div className={canRetryLookup ? "alert alert-with-action" : "alert"} role="alert">
+                <div className="alert-body">
+                  <span>{error}</span>
+                  {canRetryLookup && pendingLookup && (
+                    <span className="alert-meta">
+                      Saved input: <strong>{pendingLookup.companyName}</strong>
+                      {pendingLookup.website ? ` (${pendingLookup.website})` : ""}
+                    </span>
+                  )}
+                </div>
+                {canRetryLookup && (
+                  <button
+                    type="button"
+                    className="alert-retry"
+                    disabled={!!busy}
+                    onClick={retryCompanyLookup}
+                  >
+                    {busy ? "Retrying …" : "Retry lookup"}
+                  </button>
+                )}
               </div>
             )}
             <CompanyCard session={session} busy={!!busy} sets={health?.examples ?? []} onSubmit={actions.company} />
@@ -410,6 +604,20 @@ export default function Page() {
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.advisor && session.step === "done" && (
               <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
+            )}
+            {session.plan_confirmed && (
+              <IdentityDepthCard
+                session={session}
+                busy={!!busy}
+                onUpdate={handleSessionUpdate}
+              />
+            )}
+            {session.company && (session.tokens.length > 0 || session.plan_confirmed) && (
+              <AlignmentAdvisorCard
+                session={session}
+                busy={!!busy}
+                onSessionChange={handleSessionUpdate}
+              />
             )}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
@@ -446,20 +654,20 @@ function ProviderToggle({
       <button
         type="button"
         role="radio"
-        aria-checked={provider === "spark"}
-        disabled={disabled}
-        onClick={() => onChange("spark")}
-      >
-        Local (Spark)
-      </button>
-      <button
-        type="button"
-        role="radio"
         aria-checked={provider === "gemini"}
         disabled={disabled}
         onClick={() => onChange("gemini")}
       >
         Gemini
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={provider === "spark"}
+        disabled={disabled}
+        onClick={() => onChange("spark")}
+      >
+        Local (Spark)
       </button>
     </div>
   );
@@ -514,13 +722,6 @@ function StatusChips({
         <i />
         {modelLabel}
       </span>
-      {/* only shown when it is down: without the session store no onboarding can start or be saved */}
-      {health.clickhouse && !health.clickhouse.reachable && (
-        <span className="chip bad" title={`Sessions are kept in ClickHouse, which does not answer at ${health.clickhouse.url}. Start it with: docker compose up -d clickhouse (in the repo root).`}>
-          <i />
-          Session store · ClickHouse down
-        </span>
-      )}
       <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
         {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
@@ -529,7 +730,6 @@ function StatusChips({
         <i />
         {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
       </span>
-      {/* experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan of the company's site, as one more source */}
       {health.brand_import?.enabled && (
         <span
           className={`chip ${health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn"}`}
@@ -545,7 +745,6 @@ function StatusChips({
           {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
         </span>
       )}
-      {/* a company's Instagram profile as one more source in card 2, read through Apify */}
       {health.social && (
         <span
           className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
@@ -564,13 +763,19 @@ function StatusChips({
     </>
   );
 }
-
 function Welcome(props: {
   health: Health | null;
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
-  onStart: () => void;
+  companyName: string;
+  companyWebsite: string;
+  onChangeName: (v: string) => void;
+  onChangeWebsite: (v: string) => void;
+  onClearError: () => void;
+  onStartVoice: (wantVoice: boolean) => void;
+  onStartText: (name: string, website?: string) => void;
   busy: boolean;
+  busyLabel: string | null;
   error: string | null;
   switching: boolean;
   onProvider: (p: "spark" | "gemini") => void;
@@ -578,6 +783,34 @@ function Welcome(props: {
   const h = props.health;
   const isGemini = h?.provider === "gemini";
   const modelReady = h ? (isGemini ? h.gemini.configured && h.gemini.reachable : h.spark.reachable) : false;
+  const [explicitMute, setExplicitMute] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const presets = useMemo<QuickStartPreset[]>(() => {
+    const merged: QuickStartPreset[] = [...QUICKSTART_PRESETS];
+    const seen = new Set(merged.map((p) => p.companyName.toLowerCase()));
+    for (const s of h?.examples ?? []) {
+      if (!s.company?.name) continue;
+      const key = s.company.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        id: `example-${s.id}`,
+        label: s.company.name,
+        companyName: s.company.name,
+        website: s.company.website,
+      });
+    }
+    return merged;
+  }, [h?.examples]);
+
+  const liveUnsafeError =
+    hasUnsafeUrlScheme(props.companyName) || hasUnsafeUrlScheme(props.companyWebsite)
+      ? normalizeQuickStartInput(props.companyName, props.companyWebsite).error
+      : null;
+  const inlineError = validationError ?? liveUnsafeError;
+  const hasInput = Boolean(props.companyName.trim() || props.companyWebsite.trim());
+
   return (
     <section className="welcome">
       <HeroWash />
@@ -586,93 +819,210 @@ function Welcome(props: {
       <h1>
         Get your <span className="nw">brand in.</span>{" "}
         <em>
-          <span className="nw">By talking,</span> <span className="nw">not by filling in forms.</span>
+          <span className="nw">By link, file, or voice</span> — <span className="nw">zero forms.</span>
         </em>
       </h1>
       <p className="lede">
-        Tell the guide your company name. It looks you up, works out which documents a company like yours needs, measures the files you drop in, and asks
-        only where they disagree. You leave with one brand file every agent can read.
+        Start with your company name and website URL, or talk live with the voice guide. Markedown researches your sector, measures your files and
+        pages, asks only where they disagree, and leaves you with one brand file every agent can read.
       </p>
-      <div className="start-row">
-        <button className={`primary big ${props.busy ? "busy" : ""}`} onClick={props.onStart} disabled={props.busy || !h}>
-          {/* busy: the spinner leads, the arrow goes; the button keeps its width */}
-          {props.busy && <span className="spinner" aria-hidden />}
-          {props.busy ? "Starting …" : "Start onboarding"}
-          {!props.busy && <ArrowRight size={16} />}
-        </button>
-        <label className="switch">
-          <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
-          <span>Talk with the guide (voice and microphone)</span>
-        </label>
+
+      <div className="welcome-paths">
+        <div className="welcome-path welcome-path-text">
+          <div className="welcome-path-head">
+            <span className="welcome-pill accent">No mic needed</span>
+            <h2>Text &amp; Website Link</h2>
+            <p>Jump straight in with a company name or website URL — voice stays off unless you turn it on later.</p>
+          </div>
+          <form
+            className="welcome-form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (props.busy || !h) return;
+              const normalized = normalizeQuickStartInput(props.companyName, props.companyWebsite);
+              if (normalized.error) {
+                setValidationError(normalized.error);
+                return;
+              }
+              setValidationError(null);
+              props.onClearError();
+              props.onStartText(normalized.companyName, normalized.website);
+            }}
+          >
+            <input
+              type="text"
+              placeholder="Company name or website URL (e.g. https://telli.com)"
+              value={props.companyName}
+              onChange={(e) => {
+                props.onChangeName(e.target.value);
+                setValidationError(null);
+              }}
+              aria-label="Company name or website URL"
+              aria-invalid={Boolean(inlineError)}
+              aria-describedby={inlineError ? "welcome-validation-error" : undefined}
+              disabled={props.busy}
+            />
+            <input
+              type="text"
+              inputMode="url"
+              placeholder="Website URL (optional, e.g. https://acme.com)"
+              value={props.companyWebsite}
+              onChange={(e) => {
+                props.onChangeWebsite(e.target.value);
+                setValidationError(null);
+              }}
+              aria-label="Website URL (optional)"
+              aria-invalid={Boolean(inlineError)}
+              aria-describedby={inlineError ? "welcome-validation-error" : undefined}
+              disabled={props.busy}
+            />
+            {inlineError && (
+              <p id="welcome-validation-error" className="welcome-validation" role="alert">
+                {inlineError}
+              </p>
+            )}
+            <button type="submit" className={`primary big welcome-submit ${props.busy ? "busy" : ""}`} disabled={props.busy || !h || !hasInput}>
+              {props.busy && <span className="spinner" aria-hidden />}
+              {props.busy ? (props.busyLabel || "Starting …") : "Start with Text & URL"}
+              {!props.busy && <ArrowRight size={16} />}
+            </button>
+          </form>
+          <div className="welcome-presets" role="group" aria-label="Example companies">
+            <span className="welcome-presets-label">Try example:</span>
+            <div className="welcome-preset-chips">
+              {presets.map((preset) => {
+                const active =
+                  props.companyName.trim().toLowerCase() === preset.companyName.toLowerCase() &&
+                  props.companyWebsite.trim().toLowerCase() === (preset.website ?? "").toLowerCase();
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`welcome-preset-chip${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    disabled={props.busy}
+                    onClick={() => {
+                      props.onChangeName(preset.companyName);
+                      props.onChangeWebsite(preset.website ?? "");
+                      setValidationError(null);
+                      props.onClearError();
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="welcome-path welcome-path-voice">
+          <div className="welcome-path-head">
+            <span className="welcome-pill sage">Spoken conversation</span>
+            <h2>Voice-Guided Onboarding</h2>
+            <p>Talk with the guide out loud — it asks what matters, opens your mic, and walks through every decision with you.</p>
+          </div>
+          <div className="welcome-voice-actions">
+            <button
+              type="button"
+              className={`big welcome-voice-btn ${props.busy ? "busy" : ""}`}
+              onClick={() => props.onStartVoice(!explicitMute)}
+              disabled={props.busy || !h}
+            >
+              {props.busy && <span className="spinner" aria-hidden />}
+              {props.busy ? "Starting …" : "Start with Voice Guide"}
+              {!props.busy && <ArrowRight size={16} />}
+            </button>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={props.voiceOn}
+                onChange={(e) => {
+                  setExplicitMute(!e.target.checked);
+                  props.setVoiceOn(e.target.checked);
+                }}
+              />
+              <span>Talk with the guide (voice and microphone)</span>
+            </label>
+          </div>
+        </div>
       </div>
-      {props.error && <div className="alert">{props.error}</div>}
-      {h?.clickhouse && !h.clickhouse.reachable && (
-        <p className="note warn store-down" role="status">
-          <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
-          <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
-        </p>
+
+      <p className="welcome-step2-note">
+        <b>In Step 2 (“Your files and pages”):</b> paste <b>website links</b>, <b>brand guidelines URLs</b>, or <b>Instagram @handles</b>, drop{" "}
+        <b>PDF, PPTX, or DOCX</b> files — or click <b>Continue without files</b>.
+      </p>
+
+      {props.error && (
+        <div className="alert" role="alert">
+          {props.error}
+        </div>
       )}
       {h && (
-        <ul className="setup">
-          <li className={modelReady ? "ok" : "bad"}>
-            <b>Models</b>
-            <div className="setup-models">
-              <ProviderToggle provider={h.provider} disabled={props.switching} onChange={props.onProvider} />
-              {isGemini ? (
-                h.gemini.configured && h.gemini.reachable ? (
+        <details className="devs">
+          <summary>Model &amp; connection settings</summary>
+          <ul className="setup">
+            <li className={modelReady ? "ok" : "bad"}>
+              <b>Models</b>
+              <div className="setup-models">
+                <ProviderToggle provider={h.provider} disabled={props.switching} onChange={props.onProvider} />
+                {isGemini ? (
+                  h.gemini.configured && h.gemini.reachable ? (
+                    <span>
+                      Google Gemini API — {Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}.
+                    </span>
+                  ) : (
+                    <span>
+                      {h.gemini.error || "Gemini API is not configured."} Add <code>GEMINI_API_KEY</code> to <code>onboarding/.env.local</code> (or <code>.env</code>) and restart, or switch to Local (Spark).
+                    </span>
+                  )
+                ) : h.spark.reachable ? (
                   <span>
-                    Google Gemini API ({Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}).
+                    Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
+                    {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
+                  </span>
+                ) : (
+                  <span>The Spark does not answer at {h.spark.url}. Check Tailscale and <code>SPARK_OLLAMA_URL</code> in <code>.env.local</code>, or switch to Gemini.</span>
+                )}
+              </div>
+            </li>
+            <li className={h.gradium.configured ? "ok" : "warn"}>
+              <b>Voice</b>
+              {h.gradium.configured ? (
+                <span>Gradium realtime speech-to-text and text-to-speech.</span>
+              ) : (
+                <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add <code>GRADIUM_API_KEY</code> to <code>onboarding/.env.local</code> and restart.</span>
+              )}
+            </li>
+            <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
+              <b>Web research</b>
+              {h.tavily.mode === "key" ? (
+                <span>Tavily search with your API key.</span>
+              ) : (
+                <span>No Tavily key: keyless mode, which has a small daily cap per network. Add <code>TAVILY_API_KEY</code> to <code>onboarding/.env.local</code>.</span>
+              )}
+            </li>
+            {h.social && (
+              <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
+                <b>Social media</b>
+                {h.social.mode === "live" && h.social.key ? (
+                  <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
+                ) : h.social.key ? (
+                  <span>
+                    <code>APIFY_MOCK</code> is on: only Instagram profiles recorded in <code>fixtures/instagram</code> are read. Set <code>APIFY_MOCK=false</code> in <code>onboarding/.env.local</code> to read
+                    real ones.
                   </span>
                 ) : (
                   <span>
-                    {h.gemini.error || "Gemini API is not configured."} Add <code>GEMINI_API_KEY</code> to <code>onboarding/.env.local</code> (or <code>.env</code>) and restart.
+                    No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add <code>APIFY_API_KEY</code> to{" "}
+                    <code>onboarding/.env.local</code> and restart.
                   </span>
-                )
-              ) : h.spark.reachable ? (
-                <span>
-                  Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
-                  {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
-                </span>
-              ) : (
-                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and <code>SPARK_OLLAMA_URL</code> in <code>.env.local</code>, or switch to Gemini.</span>
-              )}
-            </div>
-          </li>
-          <li className={h.gradium.configured ? "ok" : "warn"}>
-            <b>Voice</b>
-            {h.gradium.configured ? (
-              <span>Gradium realtime speech-to-text and text-to-speech.</span>
-            ) : (
-              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add <code>GRADIUM_API_KEY</code> to <code>onboarding/.env.local</code> and restart.</span>
+                )}
+              </li>
             )}
-          </li>
-          <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
-            <b>Web research</b>
-            {h.tavily.mode === "key" ? (
-              <span>Tavily search with your API key.</span>
-            ) : (
-              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add <code>TAVILY_API_KEY</code> to <code>onboarding/.env.local</code>.</span>
-            )}
-          </li>
-          {h.social && (
-            <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
-              <b>Social media</b>
-              {h.social.mode === "live" && h.social.key ? (
-                <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
-              ) : h.social.key ? (
-                <span>
-                  <code>APIFY_MOCK</code> is on: only Instagram profiles recorded in <code>fixtures/instagram</code> are read. Set <code>APIFY_MOCK=false</code> in <code>onboarding/.env.local</code> to read
-                  real ones.
-                </span>
-              ) : (
-                <span>
-                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add <code>APIFY_API_KEY</code> to{" "}
-                  <code>onboarding/.env.local</code> and restart.
-                </span>
-              )}
-            </li>
-          )}
-        </ul>
+          </ul>
+        </details>
       )}
     </section>
   );

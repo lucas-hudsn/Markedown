@@ -17,12 +17,11 @@ CIEDE2000 compliance across all 4 real brands (`telli`, `Mustermann`, `Zalando`,
 
 from __future__ import annotations
 
-import defusedxml.ElementTree as ET
 from pathlib import Path
 
+import defusedxml.ElementTree as ET
 import pytest
 from fastapi.testclient import TestClient
-
 from src.agents.tool_use_engine import (
     invoke_generate_branded_svg_tool,
     invoke_generate_merch_item_tool,

@@ -32,3 +32,11 @@ class PresentationState(TypedDict, total=False):
     rendered_artifacts: dict[str, Any]
     qontext_sync_receipt: dict[str, Any]
     events: list[dict[str, Any]]
+    review_mode: str
+    vision_reports: list[dict[str, Any]]
+    market_appeal: dict[str, Any]
+    figma_eval: dict[str, Any]
+    adaptive_theme_summary: dict[str, Any]
+    decision_verdict: dict[str, Any]
+    human_feedback_history: list[dict[str, Any]]
+    targeted_slide_ids: list[str]

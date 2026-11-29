@@ -23,7 +23,6 @@ import base64
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from src.api.server import app
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,

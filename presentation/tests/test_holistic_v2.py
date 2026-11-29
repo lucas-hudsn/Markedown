@@ -18,11 +18,9 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-
 from src.agents.nodes import market_appeal_critic as mac_mod
 from src.agents.nodes.market_appeal_critic import (
     AppealDimensionScores,

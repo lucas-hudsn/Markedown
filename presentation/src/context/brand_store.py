@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.context.clickhouse_store import get_brand_from_db, upsert_brand_to_db
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.security import resolve_safe_brand_path, validate_safe_slug
 
@@ -26,6 +27,7 @@ LIVE_MASTER_BRAND_PATH = (
     else PROJECT_ROOT / "data" / "master_brand.json"
 )
 SAMPLE_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "sample_master_brand.json"
+TELLI_MASTER_BRAND_PATH = PROJECT_ROOT / "data" / "telli_master_brand.json"
 
 
 def _resolve_default_brand_path() -> Path:
@@ -360,14 +362,48 @@ def load_brand(path: str | Path | None = None) -> BrandMaster:
     return BrandMaster.model_validate(raw)
 
 
+def load_brand_by_id(brand_id: str) -> BrandMaster | None:
+    """Resolve a `BrandMaster` by `brand_id`, checking ClickHouse first then local fixtures."""
+    safe_id = validate_safe_slug(brand_id, "brand_id")
+    db_row = get_brand_from_db(safe_id)
+    if isinstance(db_row, dict):
+        try:
+            return BrandMaster.model_validate(db_row)
+        except Exception:
+            pass
+
+    candidates = [
+        LIVE_MASTER_BRAND_PATH,
+        REPO_ROOT / "onboarding" / "local-examples" / safe_id / "output" / "master_brand.json",
+        PROJECT_ROOT / "data" / f"{safe_id}_master_brand.json",
+        TELLI_MASTER_BRAND_PATH,
+        SAMPLE_MASTER_BRAND_PATH,
+        ONBOARDING_EXAMPLE_BRAND_PATH,
+    ]
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        try:
+            loaded = load_brand(candidate)
+            if loaded.brand_id == safe_id:
+                return loaded
+        except Exception:
+            continue
+    return None
+
+
 def save_brand(brand: BrandMaster, path: str | Path | None = None) -> Path:
-    """Validate and write `BrandMaster` to disk with an updated timestamp."""
+    """Validate and write `BrandMaster` to disk with an updated timestamp and mirror to ClickHouse."""
     validate_safe_slug(brand.brand_id, "brand_id")
     target = resolve_safe_brand_path(path, allow_missing=True) if path else DEFAULT_BRAND_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
     brand.updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = brand.model_dump(mode="json")
     target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    try:
+        upsert_brand_to_db(brand)
+    except Exception:
+        pass
     return target
 
 

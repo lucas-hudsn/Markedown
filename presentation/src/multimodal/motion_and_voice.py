@@ -36,13 +36,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from src.security import (
-    SVG_XML_PARSE_ERROR,
-    parse_svg_xml_safely,
-    sanitize_svg_security,
-    svg_xml_tostring,
-)
-
 from src.agents.gemini_client import generate_structured, is_gemini_configured
 from src.agents.nodes.visual_editor import ensure_brand_logo_assets
 from src.context.qontext_client import record_artifact_memory
@@ -71,6 +64,12 @@ from src.design_tools.sebastian_tokens import (
 )
 from src.models.brand import BrandMaster
 from src.multimodal.model_registry import GENIE_4_WORLD_MODEL
+from src.security import (
+    SVG_XML_PARSE_ERROR,
+    parse_svg_xml_safely,
+    sanitize_svg_security,
+    svg_xml_tostring,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MOTION_DIR = PROJECT_ROOT / os.getenv("OUTPUT_DIR", "outputs") / "motion"
@@ -130,6 +129,23 @@ class VeoMotionRequest(BaseModel):
         default=False,
         description="If true (or motion_mode='genie_4_world_stage'), routes to Genie 4 (`genie-4`) interactive 3D world simulator",
     )
+
+
+class MotionStoryboard(BaseModel):
+    """Structured motion storyboard for checkpoint preview & keyframe approval before Veo 3 / Genie 4 rendering."""
+
+    motion_mode: MotionModeType
+    aspect_ratio: Literal["16:9", "9:16", "1:1"]
+    duration_seconds: int = Field(default=5, ge=3, le=8)
+    headline: str
+    subheadline: str
+    camera_archetype: str
+    easing_css: str
+    source_asset_url: str | None = None
+    prompt_enforced: str
+    use_genie_world: bool = False
+    keyframe_ready: bool = True
+    beats: list[str] = Field(default_factory=list)
 
 
 class VeoMotionResult(BaseModel):
@@ -676,6 +692,9 @@ def _render_title_slide_loop_svg(
     sanitized_prompt: str,
     width: int,
     height: int,
+    *,
+    headline_override: str | None = None,
+    subheadline_override: str | None = None,
 ) -> str:
     c = brand.visuals.colors
     dur = request.duration_seconds
@@ -687,8 +706,10 @@ def _render_title_slide_loop_svg(
         {"value": "100%", "label": "Verified Brand System"},
         {"value": f"{dur}s", "label": "Seamless Motion Loop"},
     ]
-    headline_src = brand.identity.tagline or sanitized_prompt or brand.identity.name
-    sub_src = sanitized_prompt if sanitized_prompt.lower() != headline_src.lower() else (brand.identity.mission or brand.identity.name)
+    headline_src = (headline_override or "").strip() or brand.identity.tagline or sanitized_prompt or brand.identity.name
+    sub_src = (subheadline_override or "").strip() or (
+        sanitized_prompt if sanitized_prompt.lower() != headline_src.lower() else (brand.identity.mission or brand.identity.name)
+    )
     kicker_text = (
         f"{brand.identity.name.upper()} · MOTION COVER"
         if brand.identity.name.lower() != "telli"
@@ -704,6 +725,13 @@ def _render_title_slide_loop_svg(
         muted_on_canvas = (
             c.text_secondary if contrast_ratio(c.text_secondary, ctx.canvas_hex) >= 4.5 else ink_on_canvas
         )
+        primary_on_canvas = (
+            c.primary if contrast_ratio(c.primary, ctx.canvas_hex) >= 4.5 else ink_on_canvas
+        )
+        card_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+        card_heading = c.primary if contrast_ratio(c.primary, c.surface) >= 4.5 else card_ink
+        card_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.surface) >= 4.5 else card_ink
+        tint_on_dark = tint if contrast_ratio(tint, ctx.dark_surface_hex) >= 4.5 else ink_on_dark
 
         if request.aspect_ratio == "16:9":
             split_x = 796
@@ -744,7 +772,7 @@ def _render_title_slide_loop_svg(
 
   <!-- Floating Brand SVG Lockup -->
   {logo_svg}
-  <text x="64" y="136" font-family="{_esc(fonts['heading'])}" font-size="13" font-weight="600" letter-spacing="0.10em" fill="{c.primary}">{_esc(kicker_text)}</text>
+  <text x="64" y="136" font-family="{_esc(fonts['heading'])}" font-size="13" font-weight="600" letter-spacing="0.10em" fill="{primary_on_canvas}">{_esc(kicker_text)}</text>
 
   <!-- Kinetic Editorial Headline & Serif Subhead Reveal -->
   <g>
@@ -776,22 +804,22 @@ def _render_title_slide_loop_svg(
   </g>
 
   <!-- Right Brand-Black Editorial Anchor Panel: Verified Brand Proof Cards -->
-  <text x="{split_x + 48}" y="82" font-family="{_esc(fonts['mono'])}" font-size="12" font-weight="600" letter-spacing="0.10em" fill="{tint}">{_esc(motion['camera_archetype'].upper())}</text>
+  <text x="{split_x + 48}" y="82" font-family="{_esc(fonts['mono'])}" font-size="12" font-weight="600" letter-spacing="0.10em" fill="{tint_on_dark}">{_esc(motion['camera_archetype'].upper())}</text>
   <line x1="{split_x + 48}" y1="102" x2="{width - 48}" y2="102" stroke="{ink_on_dark}" stroke-opacity="0.18" stroke-width="1" />
 
   <g>
     <animateTransform attributeName="transform" type="translate" values="0,0; 0,-6; 0,0" keyTimes="0;0.5;1" calcMode="spline" keySplines="{spline_pair}" dur="{dur}s" repeatCount="indefinite" />
     <rect x="{split_x + 48}" y="138" width="{dark_w - 96}" height="176" rx="{card_rx}" fill="{c.surface}" />
-    <text x="{split_x + 76}" y="176" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" letter-spacing="0.08em" fill="{c.primary}">01 · PROOF POINT</text>
-    <text x="{split_x + 76}" y="238" font-family="{_esc(fonts['heading'])}" font-size="44" font-weight="600" fill="{best_contrast_text(c.surface, brand)}">{_esc(m0['value'])}</text>
-    {_render_svg_text_lines(m0_lbl, x=split_x + 76, y=268, line_height=21, font_family=fonts['body'], font_size=15, font_weight=400, fill=c.text_secondary)}
+    <text x="{split_x + 76}" y="176" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" letter-spacing="0.08em" fill="{card_heading}">01 · PROOF POINT</text>
+    <text x="{split_x + 76}" y="238" font-family="{_esc(fonts['heading'])}" font-size="44" font-weight="600" fill="{card_ink}">{_esc(m0['value'])}</text>
+    {_render_svg_text_lines(m0_lbl, x=split_x + 76, y=268, line_height=21, font_family=fonts['body'], font_size=15, font_weight=400, fill=card_muted)}
   </g>
 
   <g>
     <rect x="{split_x + 48}" y="340" width="{dark_w - 96}" height="176" rx="{card_rx}" fill="{ctx.dark_surface_hex}" stroke="{ink_on_dark}" stroke-opacity="0.22" stroke-width="1.2" />
-    <text x="{split_x + 76}" y="378" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" letter-spacing="0.08em" fill="{tint}">02 · BENCHMARK</text>
+    <text x="{split_x + 76}" y="378" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" letter-spacing="0.08em" fill="{tint_on_dark}">02 · BENCHMARK</text>
     <text x="{split_x + 76}" y="440" font-family="{_esc(fonts['heading'])}" font-size="44" font-weight="600" fill="{ink_on_dark}">{_esc(m1['value'])}</text>
-    {_render_svg_text_lines(m1_lbl, x=split_x + 76, y=470, line_height=21, font_family=fonts['body'], font_size=15, font_weight=400, fill=tint)}
+    {_render_svg_text_lines(m1_lbl, x=split_x + 76, y=470, line_height=21, font_family=fonts['body'], font_size=15, font_weight=400, fill=tint_on_dark)}
   </g>
 
   <!-- Quiet Loop Progress Hairline -->
@@ -799,7 +827,7 @@ def _render_title_slide_loop_svg(
   <rect x="{split_x + 48}" y="636" width="48" height="3" fill="{c.accent}">
     <animate attributeName="width" values="24;{dark_w - 96};24" keyTimes="0;0.92;1" calcMode="spline" keySplines="{spline};0 0 1 1" dur="{dur}s" repeatCount="indefinite" />
   </rect>
-  <text x="{split_x + 48}" y="666" font-family="{_esc(fonts['mono'])}" font-size="11.5" fill="{tint}">{_esc(brand.identity.name)} · {dur}s LOOP · {request.aspect_ratio}</text>
+  <text x="{split_x + 48}" y="666" font-family="{_esc(fonts['mono'])}" font-size="11.5" fill="{tint_on_dark}">{_esc(brand.identity.name)} · {dur}s LOOP · {request.aspect_ratio}</text>
 </svg>
 """
 
@@ -829,7 +857,7 @@ def _render_title_slide_loop_svg(
   <rect x="0" y="{split_y}" width="{width}" height="{dark_h}" fill="{ctx.dark_surface_hex}" />
 
   {logo_svg}
-  <text x="48" y="148" font-family="{_esc(fonts['heading'])}" font-size="14" font-weight="600" letter-spacing="0.10em" fill="{c.primary}">{_esc(kicker_text)}</text>
+  <text x="48" y="148" font-family="{_esc(fonts['heading'])}" font-size="14" font-weight="600" letter-spacing="0.10em" fill="{primary_on_canvas}">{_esc(kicker_text)}</text>
   <g>
     <animate attributeName="opacity" values="0.72;1;1" keyTimes="0;0.24;1" calcMode="spline" keySplines="{spline};0 0 1 1" dur="{dur}s" repeatCount="indefinite" />
     {h_block}
@@ -855,20 +883,20 @@ def _render_title_slide_loop_svg(
 
   <!-- Dark Anchor Metrics Band -->
   <rect x="48" y="{split_y + 44}" width="298" height="220" rx="{card_rx}" fill="{c.surface}" />
-  <text x="72" y="{split_y + 84}" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" fill="{c.primary}">01 · PROOF</text>
-  <text x="72" y="{split_y + 150}" font-family="{_esc(fonts['heading'])}" font-size="40" font-weight="600" fill="{best_contrast_text(c.surface, brand)}">{_esc(m0['value'])}</text>
-  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 22, 2), x=72, y=split_y + 184, line_height=22, font_family=fonts['body'], font_size=15, font_weight=400, fill=c.text_secondary)}
+  <text x="72" y="{split_y + 84}" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" fill="{card_heading}">01 · PROOF</text>
+  <text x="72" y="{split_y + 150}" font-family="{_esc(fonts['heading'])}" font-size="40" font-weight="600" fill="{card_ink}">{_esc(m0['value'])}</text>
+  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 22, 2), x=72, y=split_y + 184, line_height=22, font_family=fonts['body'], font_size=15, font_weight=400, fill=card_muted)}
 
   <rect x="374" y="{split_y + 44}" width="298" height="220" rx="{card_rx}" fill="{ctx.dark_surface_hex}" stroke="{ink_on_dark}" stroke-opacity="0.24" stroke-width="1.2" />
-  <text x="398" y="{split_y + 84}" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" fill="{tint}">02 · BENCHMARK</text>
+  <text x="398" y="{split_y + 84}" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="600" fill="{tint_on_dark}">02 · BENCHMARK</text>
   <text x="398" y="{split_y + 150}" font-family="{_esc(fonts['heading'])}" font-size="40" font-weight="600" fill="{ink_on_dark}">{_esc(m1['value'])}</text>
-  {_render_svg_text_lines(_wrap_svg_lines(m1['label'], 22, 2), x=398, y=split_y + 184, line_height=22, font_family=fonts['body'], font_size=15, font_weight=400, fill=tint)}
+  {_render_svg_text_lines(_wrap_svg_lines(m1['label'], 22, 2), x=398, y=split_y + 184, line_height=22, font_family=fonts['body'], font_size=15, font_weight=400, fill=tint_on_dark)}
 
   <rect x="48" y="{height - 84}" width="{width - 96}" height="3" fill="{ink_on_dark}" fill-opacity="0.20" />
   <rect x="48" y="{height - 84}" width="64" height="3" fill="{c.accent}">
     <animate attributeName="width" values="32;{width - 96};32" keyTimes="0;0.92;1" calcMode="spline" keySplines="{spline};0 0 1 1" dur="{dur}s" repeatCount="indefinite" />
   </rect>
-  <text x="48" y="{height - 50}" font-family="{_esc(fonts['mono'])}" font-size="13" fill="{tint}">{_esc(brand.identity.name)} · {dur}s VERTICAL REEL · {request.aspect_ratio}</text>
+  <text x="48" y="{height - 50}" font-family="{_esc(fonts['mono'])}" font-size="13" fill="{tint_on_dark}">{_esc(brand.identity.name)} · {dur}s VERTICAL REEL · {request.aspect_ratio}</text>
 </svg>
 """
 
@@ -894,7 +922,7 @@ def _render_title_slide_loop_svg(
   </defs>
   <rect width="{width}" height="{height}" fill="{ctx.canvas_hex}" />
   {logo_svg}
-  <text x="{width - 56}" y="76" text-anchor="end" font-family="{_esc(fonts['mono'])}" font-size="12" font-weight="600" letter-spacing="0.08em" fill="{c.primary}">{dur}s · {request.aspect_ratio}</text>
+  <text x="{width - 56}" y="76" text-anchor="end" font-family="{_esc(fonts['mono'])}" font-size="12" font-weight="600" letter-spacing="0.08em" fill="{primary_on_canvas}">{dur}s · {request.aspect_ratio}</text>
   <g>
     <animate attributeName="opacity" values="0.72;1;1" keyTimes="0;0.24;1" calcMode="spline" keySplines="{spline};0 0 1 1" dur="{dur}s" repeatCount="indefinite" />
     {h_block}
@@ -918,14 +946,14 @@ def _render_title_slide_loop_svg(
   </g>
 
   <rect x="56" y="656" width="410" height="224" rx="{card_rx}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />
-  <text x="84" y="698" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="600" fill="{c.primary}">01 · PROOF POINT</text>
-  <text x="84" y="766" font-family="{_esc(fonts['heading'])}" font-size="46" font-weight="600" fill="{best_contrast_text(c.surface, brand)}">{_esc(m0['value'])}</text>
-  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 30, 2), x=84, y=800, line_height=22, font_family=fonts['body'], font_size=16, font_weight=400, fill=c.text_secondary)}
+  <text x="84" y="698" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="600" fill="{card_heading}">01 · PROOF POINT</text>
+  <text x="84" y="766" font-family="{_esc(fonts['heading'])}" font-size="46" font-weight="600" fill="{card_ink}">{_esc(m0['value'])}</text>
+  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 30, 2), x=84, y=800, line_height=22, font_family=fonts['body'], font_size=16, font_weight=400, fill=card_muted)}
 
   <rect x="494" y="656" width="410" height="224" rx="{card_rx}" fill="{ctx.dark_surface_hex}" />
-  <text x="522" y="698" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="600" fill="{tint}">02 · BENCHMARK</text>
+  <text x="522" y="698" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="600" fill="{tint_on_dark}">02 · BENCHMARK</text>
   <text x="522" y="766" font-family="{_esc(fonts['heading'])}" font-size="46" font-weight="600" fill="{ink_on_dark}">{_esc(m1['value'])}</text>
-  {_render_svg_text_lines(_wrap_svg_lines(m1['label'], 30, 2), x=522, y=800, line_height=22, font_family=fonts['body'], font_size=16, font_weight=400, fill=tint)}
+  {_render_svg_text_lines(_wrap_svg_lines(m1['label'], 30, 2), x=522, y=800, line_height=22, font_family=fonts['body'], font_size=16, font_weight=400, fill=tint_on_dark)}
 
   <rect x="56" y="914" width="848" height="3" fill="{ctx.border_hex}" />
   <rect x="56" y="914" width="60" height="3" fill="{c.accent}">
@@ -944,6 +972,9 @@ def _render_title_slide_loop_svg(
     heading_color = (
         c.primary if contrast_ratio(c.primary, ctx.canvas_hex) >= 4.5 else ink_on_canvas
     )
+    card_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    card_heading = c.primary if contrast_ratio(c.primary, c.surface) >= 4.5 else card_ink
+    card_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.surface) >= 4.5 else card_ink
     ink_on_dark = ctx.on_dark_surface_hex
     on_accent = ctx.on_accent_hex
     m0 = metrics[0]
@@ -1100,9 +1131,9 @@ def _render_title_slide_loop_svg(
 
   <rect x="52" y="486" width="414" height="278" rx="{card_rx}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />
   <line x1="52" y1="486" x2="466" y2="486" stroke="{c.primary}" stroke-width="4" />
-  <text x="80" y="532" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="700" fill="{muted_on_canvas}">01 · PROOF POINT</text>
-  <text x="80" y="610" font-family="{_esc(fonts['heading'])}" font-size="46" font-weight="700" fill="{heading_color}">{_esc(m0['value'])}</text>
-  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 28, 2), x=80, y=648, line_height=24, font_family=fonts['body'], font_size=16, font_weight=400, fill=ink_on_canvas)}
+  <text x="80" y="532" font-family="{_esc(fonts['mono'])}" font-size="11.5" font-weight="700" fill="{card_muted}">01 · PROOF POINT</text>
+  <text x="80" y="610" font-family="{_esc(fonts['heading'])}" font-size="46" font-weight="700" fill="{card_heading}">{_esc(m0['value'])}</text>
+  {_render_svg_text_lines(_wrap_svg_lines(m0['label'], 28, 2), x=80, y=648, line_height=24, font_family=fonts['body'], font_size=16, font_weight=400, fill=card_ink)}
 
   <rect x="494" y="486" width="414" height="278" rx="{card_rx}" fill="{ctx.dark_surface_hex}" />
   <line x1="494" y1="486" x2="908" y2="486" stroke="{c.accent}" stroke-width="4" />
@@ -1190,7 +1221,11 @@ def _render_merch_vector_silhouette(
         """
     elif product_type == "tote":
         # Structured heavyweight architectural canvas tote bag
-        tote_fill = c.surface if relative_luminance(c.surface) > 0.7 else c.background
+        tote_fill = (
+            c.surface
+            if relative_luminance(c.surface) > 0.7
+            else (ctx.canvas_hex if relative_luminance(ctx.canvas_hex) > 0.7 else c.background)
+        )
         tote_stroke = best_contrast_text(tote_fill, brand, min_ratio=4.5)
         logo_on_bag = _load_inline_logo_group(
             brand, ctx, fonts, target_bg_hex=tote_fill, kind="lockup", x=-84, y=-18, max_width=168, max_height=46, center_in_box=True
@@ -1264,17 +1299,27 @@ def _render_merch_product_reel_svg(
     sanitized_prompt: str,
     width: int,
     height: int,
+    *,
+    headline_override: str | None = None,
+    subheadline_override: str | None = None,
 ) -> str:
     c = brand.visuals.colors
     dur = request.duration_seconds
     spline_pair = motion["spline_pair"]
     card_rx = _parse_border_radius_px(ctx.border_radius)
-    product_type, product_title, finish_callout = _infer_merch_silhouette(sanitized_prompt, ctx)
+    product_type, inferred_title, finish_callout = _infer_merch_silhouette(sanitized_prompt, ctx)
+    product_title = (headline_override or "").strip() or inferred_title
+    if (subheadline_override or "").strip():
+        sanitized_prompt = subheadline_override.strip()
 
     ink_on_canvas = best_contrast_text(ctx.canvas_hex, brand, min_ratio=4.5)
     muted_on_canvas = (
         c.text_secondary if contrast_ratio(c.text_secondary, ctx.canvas_hex) >= 4.5 else ink_on_canvas
     )
+    card_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    card_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.surface) >= 4.5 else card_ink
+    stage_ink = best_contrast_text(c.background, brand, min_ratio=4.5)
+    stage_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.background) >= 4.5 else stage_ink
     swatches = ctx.print_swatches[:3] or [
         {"name": "Primary", "hex": c.primary, "cmyk": resolve_print_cmyk(c.primary), "spot": "CMYK Process"},
         {"name": "Accent", "hex": c.accent, "cmyk": resolve_print_cmyk(c.accent), "spot": "CMYK Process"},
@@ -1284,7 +1329,11 @@ def _render_merch_product_reel_svg(
     # Pick studio garment/item color respecting prompt intent & brand tokens
     low_prompt = sanitized_prompt.lower()
     if any(k in low_prompt for k in ("white", "cream", "offwhite", "light")):
-        body_hex = c.surface
+        body_hex = (
+            c.surface
+            if relative_luminance(c.surface) >= 0.35
+            else (ctx.canvas_hex if relative_luminance(ctx.canvas_hex) >= 0.35 else "#FFFFFF")
+        )
     elif any(k in low_prompt for k in ("blue", "red", "orange", "primary")) and contrast_ratio(c.primary, ctx.canvas_hex) >= 2.6:
         body_hex = c.primary
     else:
@@ -1324,10 +1373,10 @@ def _render_merch_product_reel_svg(
   </ellipse>
 
   <!-- Calibrated Turntable Angle Markers (0°, 90°, 180°, 270°) -->
-  <text x="{stage_cx:.1f}" y="{stage_cy + ry_outer + 26:.1f}" text-anchor="middle" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="700" fill="{muted_on_canvas}">0° FRONT</text>
-  <text x="{stage_cx + rx_outer + 12:.1f}" y="{stage_cy + 4:.1f}" text-anchor="start" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{muted_on_canvas}">90°</text>
-  <text x="{stage_cx:.1f}" y="{stage_cy - ry_outer - 10:.1f}" text-anchor="middle" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{muted_on_canvas}">180°</text>
-  <text x="{stage_cx - rx_outer - 12:.1f}" y="{stage_cy + 4:.1f}" text-anchor="end" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{muted_on_canvas}">270°</text>
+  <text x="{stage_cx:.1f}" y="{stage_cy + ry_outer + 26:.1f}" text-anchor="middle" font-family="{_esc(fonts['mono'])}" font-size="11" font-weight="700" fill="{stage_muted}">0° FRONT</text>
+  <text x="{stage_cx + rx_outer + 12:.1f}" y="{stage_cy + 4:.1f}" text-anchor="start" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{stage_muted}">90°</text>
+  <text x="{stage_cx:.1f}" y="{stage_cy - ry_outer - 10:.1f}" text-anchor="middle" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{stage_muted}">180°</text>
+  <text x="{stage_cx - rx_outer - 12:.1f}" y="{stage_cy + 4:.1f}" text-anchor="end" font-family="{_esc(fonts['mono'])}" font-size="10.5" font-weight="600" fill="{stage_muted}">270°</text>
 
   <!-- Animated Orbital Azimuth Marker -->
   <circle cx="{stage_cx:.1f}" cy="{stage_cy + ry_outer:.1f}" r="5.5" fill="{c.accent}">
@@ -1352,9 +1401,9 @@ def _render_merch_product_reel_svg(
                 items.append(
                     f'<rect x="{x0:.1f}" y="{sy:.1f}" width="{col_w:.1f}" height="74" rx="{min(8, card_rx)}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />'
                     f'<rect x="{x0 + 10:.1f}" y="{sy + 10:.1f}" width="26" height="54" rx="{min(4, card_rx)}" fill="{sw_hex}" stroke="{ctx.border_hex}" stroke-width="0.8" />'
-                    f'<text x="{x0 + 46:.1f}" y="{sy + 26:.1f}" font-family="{_esc(fonts["heading"])}" font-size="12" font-weight="700" fill="{best_contrast_text(c.surface, brand)}">{_esc(sw["name"][:14])}</text>'
-                    f'<text x="{x0 + 46:.1f}" y="{sy + 44:.1f}" font-family="{_esc(fonts["mono"])}" font-size="10.5" fill="{c.text_secondary}">{sw_hex}</text>'
-                    f'<text x="{x0 + 46:.1f}" y="{sy + 60:.1f}" font-family="{_esc(fonts["mono"])}" font-size="9.5" fill="{c.text_secondary}">CMYK {_esc(sw["cmyk"])}</text>'
+                    f'<text x="{x0 + 46:.1f}" y="{sy + 26:.1f}" font-family="{_esc(fonts["heading"])}" font-size="12" font-weight="700" fill="{card_ink}">{_esc(sw["name"][:14])}</text>'
+                    f'<text x="{x0 + 46:.1f}" y="{sy + 44:.1f}" font-family="{_esc(fonts["mono"])}" font-size="10.5" fill="{card_muted}">{sw_hex}</text>'
+                    f'<text x="{x0 + 46:.1f}" y="{sy + 60:.1f}" font-family="{_esc(fonts["mono"])}" font-size="9.5" fill="{card_muted}">CMYK {_esc(sw["cmyk"])}</text>'
                 )
         else:
             for idx, sw in enumerate(swatches):
@@ -1363,8 +1412,8 @@ def _render_merch_product_reel_svg(
                 items.append(
                     f'<rect x="{sx:.1f}" y="{y0:.1f}" width="{row_w:.1f}" height="60" rx="{min(8, card_rx)}" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />'
                     f'<rect x="{sx + 10:.1f}" y="{y0 + 10:.1f}" width="40" height="40" rx="{min(4, card_rx)}" fill="{sw_hex}" stroke="{ctx.border_hex}" stroke-width="0.8" />'
-                    f'<text x="{sx + 62:.1f}" y="{y0 + 26:.1f}" font-family="{_esc(fonts["heading"])}" font-size="13" font-weight="700" fill="{best_contrast_text(c.surface, brand)}">{_esc(sw["name"][:22])} · {sw_hex}</text>'
-                    f'<text x="{sx + 62:.1f}" y="{y0 + 44:.1f}" font-family="{_esc(fonts["mono"])}" font-size="10.5" fill="{c.text_secondary}">CMYK {_esc(sw["cmyk"])} · {_esc(sw["spot"][:18])}</text>'
+                    f'<text x="{sx + 62:.1f}" y="{y0 + 26:.1f}" font-family="{_esc(fonts["heading"])}" font-size="13" font-weight="700" fill="{card_ink}">{_esc(sw["name"][:22])} · {sw_hex}</text>'
+                    f'<text x="{sx + 62:.1f}" y="{y0 + 44:.1f}" font-family="{_esc(fonts["mono"])}" font-size="10.5" fill="{card_muted}">CMYK {_esc(sw["cmyk"])} · {_esc(sw["spot"][:18])}</text>'
                 )
         return "\n  ".join(items)
 
@@ -1515,11 +1564,10 @@ def _render_genie_world_stage_svg(
     muted_on_canvas = (
         c.text_secondary if contrast_ratio(c.text_secondary, ctx.canvas_hex) >= 4.5 else ink_on_canvas
     )
-    ink_on_surface = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    card_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    card_heading = c.primary if contrast_ratio(c.primary, c.surface) >= 4.5 else card_ink
+    card_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.surface) >= 4.5 else card_ink
     ink_on_dark = ctx.on_dark_surface_hex
-    accent_title_on_light = (
-        c.primary if contrast_ratio(c.primary, c.surface) >= 4.5 else ink_on_surface
-    )
 
     # Ground the 2 spatial showroom placards in real brand messaging pillars & verified metrics
     pillars = brand.identity.messaging_pillars
@@ -1652,10 +1700,10 @@ def _render_genie_world_stage_svg(
 
     def _spatial_placard(px: float, py: float, pw: float, ph: float, *, dark: bool, index_tag: str, metric: str, title: str, desc: str) -> str:
         bg = ctx.dark_surface_hex if dark else c.surface
-        fg = ink_on_dark if dark else ink_on_surface
-        sub_fg = ink_on_dark if dark else muted_on_canvas
+        fg = ink_on_dark if dark else card_ink
+        sub_fg = ink_on_dark if dark else card_muted
         sub_op = 0.84 if dark else 1.0
-        tag_fg = c.accent if (dark and contrast_ratio(c.accent, bg) >= 4.5) else (ink_on_dark if dark else accent_title_on_light)
+        tag_fg = c.accent if (dark and contrast_ratio(c.accent, bg) >= 4.5) else (ink_on_dark if dark else card_heading)
         top_bar = c.accent if dark else c.primary
         title_lines = _wrap_svg_lines(title, max(16, int(pw / 11)), 1)
         desc_lines = _wrap_svg_lines(desc, max(20, int(pw / 8.5)), 2)
@@ -1833,6 +1881,10 @@ def _build_brand_motion_player_html(
     btn_bg = ctx.dark_surface_hex
     btn_fg = ctx.on_dark_surface_hex
     accent_fg = ctx.on_accent_hex
+    canvas_ink = best_contrast_text(ctx.canvas_hex, brand, min_ratio=4.5)
+    canvas_muted = c.text_secondary if contrast_ratio(c.text_secondary, ctx.canvas_hex) >= 4.5 else canvas_ink
+    surface_ink = best_contrast_text(c.surface, brand, min_ratio=4.5)
+    surface_muted = c.text_secondary if contrast_ratio(c.text_secondary, c.surface) >= 4.5 else surface_ink
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1851,6 +1903,10 @@ def _build_brand_motion_player_html(
       --brand-surface: {c.surface};
       --brand-text-primary: {c.text_primary};
       --brand-text-secondary: {c.text_secondary};
+      --player-canvas-ink: {canvas_ink};
+      --player-canvas-muted: {canvas_muted};
+      --player-surface-ink: {surface_ink};
+      --player-surface-muted: {surface_muted};
       --brand-dark-surface: {ctx.dark_surface_hex};
       --brand-on-dark-surface: {ctx.on_dark_surface_hex};
       --brand-on-primary: {ctx.on_primary_hex};
@@ -1870,7 +1926,7 @@ def _build_brand_motion_player_html(
       margin: 0;
       min-height: 100vh;
       background-color: var(--brand-canvas);
-      color: var(--brand-text-primary);
+      color: var(--player-canvas-ink);
       font-family: var(--brand-font-body);
       display: flex;
       flex-direction: column;
@@ -1904,7 +1960,7 @@ def _build_brand_motion_player_html(
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--brand-text-secondary);
+      color: var(--player-canvas-muted);
     }}
     h1 {{
       margin: 0;
@@ -1912,7 +1968,7 @@ def _build_brand_motion_player_html(
       font-size: 1.45rem;
       font-weight: 700;
       letter-spacing: -0.02em;
-      color: var(--brand-text-primary);
+      color: var(--player-canvas-ink);
     }}
     .controls {{
       display: flex;
@@ -1923,7 +1979,7 @@ def _build_brand_motion_player_html(
       appearance: none;
       border: 1px solid var(--brand-border);
       background-color: var(--brand-surface);
-      color: var(--brand-text-primary);
+      color: var(--player-surface-ink);
       font-family: var(--brand-font-heading);
       font-size: 0.85rem;
       font-weight: 600;
@@ -1962,6 +2018,7 @@ def _build_brand_motion_player_html(
     }}
     .spec-card {{
       background-color: var(--brand-surface);
+      color: var(--player-surface-ink);
       border: 1px solid var(--brand-border);
       border-top: 2px solid var(--brand-primary);
       border-radius: var(--brand-border-radius);
@@ -1972,14 +2029,14 @@ def _build_brand_motion_player_html(
       font-size: 0.68rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--brand-text-secondary);
+      color: var(--player-surface-muted);
       margin-bottom: 4px;
     }}
     .spec-value {{
       font-family: var(--brand-font-heading);
       font-size: 0.9rem;
       font-weight: 600;
-      color: var(--brand-text-primary);
+      color: var(--player-surface-ink);
       word-break: break-word;
     }}
     .receipt-bar {{
@@ -1990,6 +2047,7 @@ def _build_brand_motion_player_html(
       gap: 12px;
       padding: 12px 16px;
       background-color: var(--brand-surface);
+      color: var(--player-surface-ink);
       border: 1px solid var(--brand-border);
       border-radius: var(--brand-border-radius);
       font-size: 0.85rem;
@@ -2004,7 +2062,7 @@ def _build_brand_motion_player_html(
       border-radius: var(--brand-border-radius);
     }}
     .prompt-text {{
-      color: var(--brand-text-secondary);
+      color: var(--player-surface-muted);
       font-family: var(--brand-font-body);
     }}
   </style>
@@ -2098,6 +2156,32 @@ def _build_brand_motion_player_html(
     return _sanitize_brand_markup(brand, html_doc)
 
 
+def _apply_storyboard_motion_overrides(
+    motion: dict[str, Any],
+    storyboard: MotionStoryboard | None,
+) -> dict[str, Any]:
+    """Merge edited storyboard camera/easing overrides into extracted motion DNA cleanly."""
+    if storyboard is None:
+        return motion
+    updated = dict(motion)
+    if storyboard.camera_archetype.strip():
+        updated["camera_archetype"] = storyboard.camera_archetype.strip()
+    if storyboard.easing_css.strip():
+        updated["easing_css"] = storyboard.easing_css.strip()
+        match = CUBIC_BEZIER_RE.search(updated["easing_css"])
+        if match:
+            coords = [float(match.group(i)) for i in range(1, 5)]
+            allow_spring = bool(updated.get("allow_overshoot_spring", False))
+            x1 = max(0.0, min(1.0, coords[0]))
+            x2 = max(0.0, min(1.0, coords[2]))
+            y1 = max(0.0, min(1.0, coords[1])) if not allow_spring else max(-0.2, min(1.2, coords[1]))
+            y2 = max(0.0, min(1.0, coords[3])) if not allow_spring else max(-0.2, min(1.2, coords[3]))
+            spline_single = f"{x1:.2f} {y1:.2f} {x2:.2f} {y2:.2f}"
+            updated["spline"] = spline_single
+            updated["spline_pair"] = f"{spline_single};{spline_single}"
+    return updated
+
+
 def _render_animated_veo_svg_and_player(
     brand: BrandMaster,
     motion_id: str,
@@ -2108,12 +2192,13 @@ def _render_animated_veo_svg_and_player(
     active_model: str | None = None,
     sanitized_prompt: str | None = None,
     mp4_url: str | None = None,
+    storyboard: MotionStoryboard | None = None,
 ) -> tuple[Path, Path, dict[str, Any]]:
     """Generate a zero-AI-slop animated SVG motion reel and brand-native HTML5 player with full lint metadata."""
     DEFAULT_MOTION_DIR.mkdir(parents=True, exist_ok=True)
     brand_ctx = ctx or build_brand_design_context(brand, query=request.prompt)
     fonts = _resolve_safe_font_stacks(brand, brand_ctx)
-    motion = _extract_motion_dna(brand, brand_ctx)
+    motion = _apply_storyboard_motion_overrides(_extract_motion_dna(brand, brand_ctx), storyboard)
     clean_prompt = (sanitized_prompt or request.prompt).strip()
     model_id = active_model or (
         GENIE_4_WORLD_MODEL
@@ -2122,17 +2207,39 @@ def _render_animated_veo_svg_and_player(
     )
     width, height = ASPECT_DIMENSIONS.get(request.aspect_ratio, (1280, 720))
 
+    sb_headline = storyboard.headline if storyboard is not None else None
+    sb_subheadline = storyboard.subheadline if storyboard is not None else None
+
     if request.motion_mode == "merch_product_reel":
         raw_svg = _render_merch_product_reel_svg(
-            brand, brand_ctx, fonts, motion, request, clean_prompt, width, height
+            brand,
+            brand_ctx,
+            fonts,
+            motion,
+            request,
+            clean_prompt,
+            width,
+            height,
+            headline_override=sb_headline,
+            subheadline_override=sb_subheadline,
         )
     elif request.motion_mode == "genie_4_world_stage":
+        stage_prompt = (sb_subheadline or clean_prompt).strip()
         raw_svg = _render_genie_world_stage_svg(
-            brand, brand_ctx, fonts, motion, request, clean_prompt, width, height
+            brand, brand_ctx, fonts, motion, request, stage_prompt, width, height
         )
     else:
         raw_svg = _render_title_slide_loop_svg(
-            brand, brand_ctx, fonts, motion, request, clean_prompt, width, height
+            brand,
+            brand_ctx,
+            fonts,
+            motion,
+            request,
+            clean_prompt,
+            width,
+            height,
+            headline_override=sb_headline,
+            subheadline_override=sb_subheadline,
         )
 
     svg_code = _sanitize_brand_markup(brand, raw_svg)
@@ -2201,16 +2308,13 @@ def _render_animated_veo_svg_and_player(
     return svg_path, player_path, meta
 
 
-def generate_veo_motion_asset(
+def plan_motion_storyboard(
     brand: BrandMaster,
     request: VeoMotionRequest,
-) -> VeoMotionResult:
-    """Generate a Veo 3 (`veo-3.0-generate-001`) or Genie 4 (`genie-4`) animated cover, 3D stage, or 5s rotating merch reel."""
+) -> MotionStoryboard:
+    """Build a reviewable `MotionStoryboard` so checkpoints can approve copy & keyframe before Veo 3 / Genie 4 render."""
     use_genie = request.use_genie_world or request.motion_mode == "genie_4_world_stage"
     active_model = GENIE_4_WORLD_MODEL if use_genie else VEO_3_MODEL
-    prefix = "genie4" if use_genie else "veo3"
-    motion_id = f"{prefix}-{brand.brand_id}-{uuid.uuid4().hex[:8]}"
-
     ctx = build_brand_design_context(brand, query=request.prompt)
     motion = _extract_motion_dna(brand, ctx)
     enriched = build_enriched_visual_prompt(brand, request.prompt, kind="motion")
@@ -2219,6 +2323,101 @@ def generate_veo_motion_asset(
         f"{active_model} ({request.motion_mode}, {request.duration_seconds}s, {request.aspect_ratio}, "
         f"easing={motion['easing_css']}, camera={motion['camera_archetype']}): "
         f"{enriched['enforced_prompt']}"
+    )
+
+    dur = request.duration_seconds
+    t1 = max(1, round(dur * 0.25))
+    t2 = max(t1 + 1, min(dur - 1, round(dur * 0.72)))
+
+    if request.motion_mode == "merch_product_reel":
+        _product_type, product_title, finish_callout = _infer_merch_silhouette(sanitized_prompt, ctx)
+        headline = product_title
+        subheadline = sanitized_prompt or finish_callout
+        beats = [
+            f"0.0s–{t1}.0s: Establish {headline} centered on calibrated {ctx.style_archetype} studio turntable.",
+            f"{t1}.0s–{t2}.0s: Smooth 360° orbital sweep under {motion['camera_archetype']} highlighting logo finish ({finish_callout}).",
+            f"{t2}.0s–{dur}.0s: Settle on hero front angle with CMYK/spot swatch spec lock and seamless loop reset.",
+        ]
+    elif request.motion_mode == "genie_4_world_stage":
+        preset_title = motion["genie_world_preset"].replace("-", " ").title()
+        headline = brand.identity.tagline or f"{brand.identity.name} — {preset_title}"
+        subheadline = sanitized_prompt or brand.identity.mission or preset_title
+        beats = [
+            f"0.0s–{t1}.0s: Open isometric {preset_title} showroom with flat brand monolith walls.",
+            f"{t1}.0s–{t2}.0s: Levitate brand emblem over central plinth as datum beam and spatial proof placards lock.",
+            f"{t2}.0s–{dur}.0s: Complete architectural glide ({motion['easing_css']}) into seamless loop hold.",
+        ]
+    else:
+        headline = brand.identity.tagline or sanitized_prompt or brand.identity.name
+        subheadline = (
+            sanitized_prompt
+            if sanitized_prompt.lower() != headline.lower()
+            else (brand.identity.mission or brand.identity.name)
+        )
+        beats = [
+            f"0.0s–{t1}.0s: Reveal {brand.identity.name} SVG lockup and headline '{headline[:48]}' ({motion['easing_css']}).",
+            f"{t1}.0s–{t2}.0s: Animate brand horizon/datum geometry and surface verified proof metrics.",
+            f"{t2}.0s–{dur}.0s: Complete accent progress hairline sweep and reset cleanly for infinite loop.",
+        ]
+
+    if request.source_asset_url:
+        keyframe_ready = (
+            resolve_local_asset_path(request.source_asset_url) is not None
+            or request.source_asset_url.startswith(("https://", "http://"))
+        )
+    else:
+        keyframe_ready = True
+
+    return MotionStoryboard(
+        motion_mode=request.motion_mode,
+        aspect_ratio=request.aspect_ratio,
+        duration_seconds=request.duration_seconds,
+        headline=headline,
+        subheadline=subheadline,
+        camera_archetype=motion["camera_archetype"],
+        easing_css=motion["easing_css"],
+        source_asset_url=request.source_asset_url,
+        prompt_enforced=enforced_prompt,
+        use_genie_world=use_genie,
+        keyframe_ready=keyframe_ready,
+        beats=beats,
+    )
+
+
+def render_motion_from_storyboard(
+    brand: BrandMaster,
+    storyboard: MotionStoryboard,
+    request: VeoMotionRequest | None = None,
+    record_memory: bool = True,
+) -> VeoMotionResult:
+    """Execute Veo 3 / Genie 4 (or studio animated SVG fallback) directly from an approved `MotionStoryboard`."""
+    use_genie = storyboard.use_genie_world or storyboard.motion_mode == "genie_4_world_stage"
+    active_model = GENIE_4_WORLD_MODEL if use_genie else VEO_3_MODEL
+    prefix = "genie4" if use_genie else "veo3"
+    motion_id = f"{prefix}-{brand.brand_id}-{uuid.uuid4().hex[:8]}"
+
+    base_prompt = (
+        request.prompt
+        if request is not None and request.prompt.strip()
+        else (storyboard.subheadline or storyboard.headline or f"{brand.identity.name} motion asset")
+    )
+    effective_request = VeoMotionRequest(
+        prompt=base_prompt if len(base_prompt.strip()) >= 3 else f"{brand.identity.name} motion",
+        motion_mode=storyboard.motion_mode,
+        duration_seconds=storyboard.duration_seconds,
+        aspect_ratio=storyboard.aspect_ratio,
+        source_asset_url=storyboard.source_asset_url,
+        slide_id=request.slide_id if request is not None else None,
+        use_genie_world=use_genie,
+    )
+
+    ctx = build_brand_design_context(brand, query=effective_request.prompt)
+    enriched = build_enriched_visual_prompt(brand, effective_request.prompt, kind="motion")
+    sanitized_prompt = enriched["sanitized_prompt"]
+    enforced_prompt = storyboard.prompt_enforced or (
+        f"{active_model} ({effective_request.motion_mode}, {effective_request.duration_seconds}s, "
+        f"{effective_request.aspect_ratio}, easing={storyboard.easing_css}, "
+        f"camera={storyboard.camera_archetype}): {enriched['enforced_prompt']}"
     )
 
     if is_gemini_configured() and not use_genie:
@@ -2241,30 +2440,32 @@ def generate_veo_motion_asset(
                         _, player_path, meta = _render_animated_veo_svg_and_player(
                             brand=brand,
                             motion_id=motion_id,
-                            request=request,
+                            request=effective_request,
                             enforced_prompt=enforced_prompt,
                             ctx=ctx,
                             active_model=active_model,
                             sanitized_prompt=sanitized_prompt,
                             mp4_url=mp4_url,
+                            storyboard=storyboard,
                         )
-                        record_artifact_memory(
-                            brand_id=brand.brand_id,
-                            artifact_type="veo_3_motion",
-                            summary=(
-                                f"Generated live {request.duration_seconds}s {active_model} "
-                                f"{request.motion_mode} ({request.aspect_ratio}) -> {mp4_path.name}"
-                            ),
-                        )
+                        if record_memory:
+                            record_artifact_memory(
+                                brand_id=brand.brand_id,
+                                artifact_type="veo_3_motion",
+                                summary=(
+                                    f"Generated live {effective_request.duration_seconds}s {active_model} "
+                                    f"{effective_request.motion_mode} ({effective_request.aspect_ratio}) -> {mp4_path.name}"
+                                ),
+                            )
                         return VeoMotionResult(
                             motion_id=motion_id,
                             brand_id=brand.brand_id,
                             model=active_model,
                             mode="veo_3_live",
-                            motion_mode=request.motion_mode,
-                            duration_seconds=request.duration_seconds,
-                            aspect_ratio=request.aspect_ratio,
-                            source_asset_url=request.source_asset_url,
+                            motion_mode=effective_request.motion_mode,
+                            duration_seconds=effective_request.duration_seconds,
+                            aspect_ratio=effective_request.aspect_ratio,
+                            source_asset_url=effective_request.source_asset_url,
                             prompt_applied=enforced_prompt,
                             motion_asset_path=str(mp4_path),
                             motion_asset_url=mp4_url,
@@ -2282,30 +2483,32 @@ def generate_veo_motion_asset(
     svg_path, player_path, meta = _render_animated_veo_svg_and_player(
         brand=brand,
         motion_id=motion_id,
-        request=request,
+        request=effective_request,
         enforced_prompt=enforced_prompt,
         ctx=ctx,
         active_model=active_model,
         sanitized_prompt=sanitized_prompt,
+        storyboard=storyboard,
     )
-    record_artifact_memory(
-        brand_id=brand.brand_id,
-        artifact_type="veo_3_motion",
-        summary=(
-            f"Generated {request.duration_seconds}s {active_model} {request.motion_mode} "
-            f"({request.aspect_ratio}, {ctx.style_archetype}) -> {svg_path.name}"
-        ),
-    )
+    if record_memory:
+        record_artifact_memory(
+            brand_id=brand.brand_id,
+            artifact_type="veo_3_motion",
+            summary=(
+                f"Generated {effective_request.duration_seconds}s {active_model} {effective_request.motion_mode} "
+                f"({effective_request.aspect_ratio}, {ctx.style_archetype}) -> {svg_path.name}"
+            ),
+        )
 
     return VeoMotionResult(
         motion_id=motion_id,
         brand_id=brand.brand_id,
         model=active_model,
         mode="studio_animated_svg_fallback",
-        motion_mode=request.motion_mode,
-        duration_seconds=request.duration_seconds,
-        aspect_ratio=request.aspect_ratio,
-        source_asset_url=request.source_asset_url,
+        motion_mode=effective_request.motion_mode,
+        duration_seconds=effective_request.duration_seconds,
+        aspect_ratio=effective_request.aspect_ratio,
+        source_asset_url=effective_request.source_asset_url,
         prompt_applied=enforced_prompt,
         motion_asset_path=str(svg_path),
         motion_asset_url=f"/outputs/motion/{svg_path.name}",
@@ -2316,6 +2519,21 @@ def generate_veo_motion_asset(
         design_md_lint=meta["design_md_lint"],
         player_lint=meta["player_lint"],
         sebastian_rules_passed=meta["sebastian_rules_passed"],
+    )
+
+
+def generate_veo_motion_asset(
+    brand: BrandMaster,
+    request: VeoMotionRequest,
+    record_memory: bool = True,
+) -> VeoMotionResult:
+    """Generate a Veo 3 (`veo-3.0-generate-001`) or Genie 4 (`genie-4`) animated cover, 3D stage, or 5s rotating merch reel."""
+    storyboard = plan_motion_storyboard(brand, request)
+    return render_motion_from_storyboard(
+        brand,
+        storyboard,
+        request=request,
+        record_memory=record_memory,
     )
 
 

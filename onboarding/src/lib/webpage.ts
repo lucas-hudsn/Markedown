@@ -5,7 +5,7 @@
 // No model is involved: code measures. The page is untrusted: nothing it says is executed or obeyed.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -22,6 +22,37 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
 ];
+
+function findChromeBinary(): string | undefined {
+  const direct = [process.env.CHROME_PATH ?? "", ...CHROME_CANDIDATES].find((p) => p && existsSync(p));
+  if (direct) return direct;
+  // Auto-discover Playwright-cached Chromium on macOS / Linux so live site capture works out of the box.
+  const cacheDirs = [
+    path.join(os.homedir(), "Library", "Caches", "ms-playwright"),
+    path.join(os.homedir(), ".cache", "ms-playwright"),
+  ];
+  for (const dir of cacheDirs) {
+    if (!existsSync(/*turbopackIgnore: true*/ dir)) continue;
+    try {
+      const entries = readdirSync(/*turbopackIgnore: true*/ dir).filter((e) => /^chromium/i.test(e)).sort().reverse();
+      for (const entry of entries) {
+        const sub = path.join(dir, entry);
+        const candidates = [
+          path.join(sub, "chrome-headless-shell-mac-arm64", "chrome-headless-shell"),
+          path.join(sub, "chrome-headless-shell-mac-x64", "chrome-headless-shell"),
+          path.join(sub, "chrome-headless-shell-linux64", "chrome-headless-shell"),
+          path.join(sub, "chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"),
+          path.join(sub, "chrome-linux", "chrome"),
+        ];
+        const hit = candidates.find((p) => existsSync(p));
+        if (hit) return hit;
+      }
+    } catch {
+      // Ignore unreadable cache dirs.
+    }
+  }
+  return undefined;
+}
 
 const VIEW = { width: 1440, height: 900 };
 
@@ -83,7 +114,7 @@ export type PageSession = {
  */
 export async function openPage<T>(input: string, fn: (page: PageSession) => Promise<T>): Promise<T> {
   const url = checkPublicUrl(input);
-  const chrome = CHROME_CANDIDATES.find((p) => p && existsSync(p));
+  const chrome = findChromeBinary();
   if (!chrome) throw new Error("No Chrome found on this machine. Set CHROME_PATH to read web pages.");
 
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), "markedown-chrome-"));

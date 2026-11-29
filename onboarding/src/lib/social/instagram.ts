@@ -362,7 +362,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 async function recordedPicture(dir: string | undefined, name: string): Promise<Uint8Array | null> {
   if (!dir) return null;
   for (const ext of ["png", "jpg", "jpeg"]) {
-    const data = await fs.readFile(path.join(dir, `${name}.${ext}`)).catch(() => null);
+    const data = await fs.readFile(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, `${name}.${ext}`)).catch(() => null);
     if (data && data.byteLength <= PICTURE_MAX_BYTES && pictureKind(data)) return new Uint8Array(data);
   }
   return null;

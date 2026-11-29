@@ -152,7 +152,25 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 ---
 
-## Quickstart — 1-Command Local Setup (Docker + ClickHouse)
+## Quickstart (Unified Demo App — One Command)
+
+Start **all three tracks** (`onboarding/` on `:3100`, `platform/` on `:3200`, and `presentation/` Unified App + Agentic Engine on `:8000`) together and open **one streamlined URL**:
+
+```bash
+./start.sh --install   # first time (installs missing node_modules if needed)
+./start.sh             # subsequent runs
+```
+
+Then open **`http://localhost:8000`** for the unified **Markedown Command Hub** connecting:
+1. **Track 1 · Voice Onboarding** (`onboarding/` embedded live + 1-click Sync to Engine)
+2. **Track 2 · Brand Platform & Copilot** (`platform/` embedded live with route tabs)
+3. **Track 3 · Creation Studio** (LangGraph SSE Slide Decks, Business Documents, A4 Collateral, Landing Pages, Merch Lookbooks, Neon SVG Studio, Nano Banana Visuals, Motion Reels)
+4. **Artifacts Gallery** (live preview modal with per-slide AI regeneration & Market Appeal Critic)
+5. **Governance & Memory** (5-Pillar Brand Audit with 1-click patches, `DESIGN.md` Workbench, 4-Gate Compliance Firewall, and Qontext Memory)
+
+---
+
+## Quickstart — Local Docker + ClickHouse Setup
 
 Everything (brands, design systems, sources, artifacts, chatbot history, onboarding sessions, activity & LLM telemetry) runs locally with free **ClickHouse** and auto-seeds the example brands on first boot:
 

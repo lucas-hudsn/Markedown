@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ import statistics
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.models.brand import (
     BrandMaster,
@@ -34,6 +35,9 @@ from src.models.brand import (
     SpatialAndSurfaceTokens,
     TypeStyleToken,
 )
+
+if TYPE_CHECKING:
+    from src.models.presentation import Slide, SlideDeck
 
 REFERENCE_WIDTH = 1440.0
 REFERENCE_HEIGHT = 810.0
@@ -938,6 +942,339 @@ def audit_deck_layout_consistency(brand: BrandMaster, html_content: str) -> dict
         "missing_root_vars": missing_root_vars,
         "mismatched_values": mismatched_values,
         "unbound_vars": unbound_vars,
+    }
+
+
+_SECTION_OPEN_RE = re.compile(r"<section\b([^>]*)>", re.IGNORECASE | re.DOTALL)
+_ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+_INLINE_SIZE_STYLE_RE = re.compile(
+    r"(?:^|[;\s])(?:min-height|max-height|height|min-width|max-width|width)\s*:",
+    re.IGNORECASE,
+)
+
+
+def _estimate_slide_content_height_px(
+    slide: Slide,
+    page_w: int,
+    page_h: int,
+    *,
+    editorial_mode: bool,
+) -> float:
+    """Conservatively estimate rendered vertical content height inside a slide stage."""
+    hl_chars_per_line = 34 if editorial_mode else 46
+    hl_lines = max(1, math.ceil(len(slide.headline or "") / hl_chars_per_line))
+    est = hl_lines * (56.0 if editorial_mode else 48.0)
+
+    if slide.subheadline:
+        sub_lines = max(1, math.ceil(len(slide.subheadline) / 68))
+        est += sub_lines * 30.0 + 18.0
+
+    layout = slide.layout_type
+    if layout == "comparison_table" and slide.comparison_rows:
+        est += 48.0
+        for row in slide.comparison_rows:
+            widest = max(
+                len(row.dimension or ""),
+                len(row.brand_value or ""),
+                len(row.status_quo_value or ""),
+            )
+            row_lines = max(1, math.ceil(widest / 40))
+            est += max(44.0, row_lines * 24.0 + 22.0)
+    elif layout == "bento_grid" and slide.cards:
+        rows = max(1, math.ceil(min(len(slide.cards), 6) / 3))
+        max_card_body = max((len(c.body or "") for c in slide.cards[:6]), default=0)
+        tile_h = max(190.0, 90.0 + math.ceil(max_card_body / 34) * 22.0)
+        est += rows * (tile_h + 22.0)
+    elif slide.contrast_left_bullets or slide.contrast_right_bullets:
+        left_h = sum(max(1, math.ceil(len(b) / 42)) * 25.0 + 14.0 for b in slide.contrast_left_bullets)
+        right_h = sum(max(1, math.ceil(len(b) / 42)) * 25.0 + 14.0 for b in slide.contrast_right_bullets)
+        est += 72.0 + max(left_h, right_h)
+    elif slide.cards:
+        max_card_h = 0.0
+        for card in slide.cards[:4]:
+            card_h = 92.0
+            if card.body:
+                card_h += math.ceil(len(card.body) / 34) * 24.0
+            if card.bullets:
+                card_h += sum(max(1, math.ceil(len(pt) / 32)) * 24.0 + 10.0 for pt in card.bullets)
+            if card.footer_note:
+                card_h += 38.0
+            max_card_h = max(max_card_h, card_h)
+        est += max_card_h
+        if slide.footnote_columns:
+            est += 96.0
+    elif slide.body_blocks:
+        chars_per_bullet = 56 if layout in {"hero_title", "split_feature"} else 76
+        est += sum(
+            max(1, math.ceil(len(b) / chars_per_bullet)) * 26.0 + 18.0
+            for b in slide.body_blocks
+        )
+
+    if slide.cta_label:
+        est += 64.0
+    if slide.footer_note:
+        est += 38.0
+
+    # Normalize gently for narrower 1280px stages where text wraps slightly tighter
+    if page_w < 1360:
+        est *= 1.04
+    return round(est, 1)
+
+
+def audit_slide_dimensions_and_uniformity(
+    brand: BrandMaster,
+    html_content: str,
+    deck: SlideDeck | None = None,
+) -> dict[str, Any]:
+    """Deterministically verify that every slide in a rendered deck shares the exact canonical size.
+
+    Checks:
+    1. Canonical `--slide-width` / `--slide-height` in `:root` match brand geometry & valid aspect ratio.
+    2. `@page` PDF print size matches canonical dimensions.
+    3. Every `<section class="...slide-section...">` declares identical `data-slide-width` & `data-slide-height`.
+    4. Zero per-slide inline `width`/`height`/`min-height` overrides and zero variable-height Swiss CSS.
+    5. Every slide wraps its stage in `.ed-stage` or `.swiss-stage` with locked CSS `aspect-ratio` & runtime scaler.
+    6. Optional content-height budget check per slide when `deck` is provided.
+    """
+    from src.renderers.html_deck import (
+        MAX_SLIDE_ASPECT_RATIO,
+        MIN_SLIDE_ASPECT_RATIO,
+        resolve_canonical_slide_dimensions,
+    )
+
+    expected_w, expected_h = resolve_canonical_slide_dimensions(brand)
+    issues: list[dict[str, str]] = []
+
+    # 1. Verify `:root` --slide-width / --slide-height match canonical dimensions & valid aspect ratio
+    w_match = re.search(r"--slide-width\s*:\s*(\d+)px\s*;", html_content)
+    h_match = re.search(r"--slide-height\s*:\s*(\d+)px\s*;", html_content)
+    root_w = int(w_match.group(1)) if w_match else None
+    root_h = int(h_match.group(1)) if h_match else None
+
+    if root_w is None or root_h is None:
+        issues.append(
+            {
+                "code": "SLIDE_SIZE_MISMATCH",
+                "severity": "error",
+                "location": "deck.html:style",
+                "message": "Rendered deck is missing canonical `--slide-width` or `--slide-height` CSS tokens.",
+                "remediation": f"Emit `--slide-width: {expected_w}px;` and `--slide-height: {expected_h}px;` in `:root`.",
+            }
+        )
+    else:
+        aspect = root_w / root_h if root_h > 0 else 0.0
+        if aspect < MIN_SLIDE_ASPECT_RATIO or aspect > MAX_SLIDE_ASPECT_RATIO:
+            issues.append(
+                {
+                    "code": "SLIDE_ASPECT_RATIO_INVALID",
+                    "severity": "error",
+                    "location": "deck.html:style",
+                    "message": (
+                        f"Deck canvas {root_w}x{root_h}px has aspect ratio {aspect:.2f}, outside valid "
+                        f"presentation range [{MIN_SLIDE_ASPECT_RATIO:.2f}, {MAX_SLIDE_ASPECT_RATIO:.2f}]."
+                    ),
+                    "remediation": f"Lock deck canvas to canonical 16:9 ({expected_w}x{expected_h}px).",
+                }
+            )
+        if root_w != expected_w or root_h != expected_h:
+            issues.append(
+                {
+                    "code": "SLIDE_SIZE_MISMATCH",
+                    "severity": "error",
+                    "location": "deck.html:style",
+                    "message": (
+                        f"Deck `:root` slide dimensions ({root_w}x{root_h}px) differ from canonical "
+                        f"brand slide size ({expected_w}x{expected_h}px)."
+                    ),
+                    "remediation": f"Bind `--slide-width: {expected_w}px` and `--slide-height: {expected_h}px`.",
+                }
+            )
+
+    # 2. Verify @page print size matches canonical dimensions
+    page_re = re.compile(rf"@page\s*\{{[^}}]*size\s*:\s*{expected_w}px\s+{expected_h}px\s*;", re.DOTALL)
+    if not page_re.search(html_content):
+        issues.append(
+            {
+                "code": "SLIDE_SIZE_MISMATCH",
+                "severity": "error",
+                "location": "deck.html:@page",
+                "message": f"Print `@page` geometry does not match canonical slide size {expected_w}x{expected_h}px.",
+                "remediation": f"Set `@page {{ size: {expected_w}px {expected_h}px; margin: 0; }}`.",
+            }
+        )
+
+    # 3. Inspect every `<section class="...slide-section...">`
+    slide_records: list[dict[str, Any]] = []
+    for match in _SECTION_OPEN_RE.finditer(html_content):
+        attr_str = match.group(1)
+        attrs = {k.lower(): (v1 if v1 is not None else v2) for k, v1, v2 in _ATTR_RE.findall(attr_str)}
+        cls_tokens = set((attrs.get("class") or "").split())
+        if "slide-section" not in cls_tokens:
+            continue
+        sid = attrs.get("data-slide-id") or attrs.get("id") or f"slide-{len(slide_records) + 1}"
+        sw = attrs.get("data-slide-width")
+        sh = attrs.get("data-slide-height")
+        inline_style = attrs.get("style") or ""
+        slide_records.append(
+            {
+                "slide_id": sid,
+                "width": int(sw) if (sw and sw.isdigit()) else None,
+                "height": int(sh) if (sh and sh.isdigit()) else None,
+                "has_inline_size_override": bool(_INLINE_SIZE_STYLE_RE.search(inline_style)),
+            }
+        )
+
+        if sw != str(expected_w) or sh != str(expected_h):
+            issues.append(
+                {
+                    "code": "SLIDE_SIZE_MISMATCH",
+                    "severity": "error",
+                    "location": f"deck:{sid}",
+                    "message": (
+                        f"Slide '{sid}' declared dimensions ({sw}x{sh}) do not match canonical "
+                        f"deck size ({expected_w}x{expected_h})."
+                    ),
+                    "remediation": (
+                        f"Set `data-slide-width=\"{expected_w}\"` and `data-slide-height=\"{expected_h}\"` "
+                        "uniformly on every slide section."
+                    ),
+                }
+            )
+        if _INLINE_SIZE_STYLE_RE.search(inline_style):
+            issues.append(
+                {
+                    "code": "SLIDE_INLINE_SIZE_OVERRIDE",
+                    "severity": "error",
+                    "location": f"deck:{sid}",
+                    "message": f"Slide '{sid}' defines an inline width/height style override that breaks uniform sizing.",
+                    "remediation": "Remove inline width/height styles on `.slide-section` so all slides share canonical geometry.",
+                }
+            )
+
+    if deck is not None and len(slide_records) != len(deck.slides):
+        issues.append(
+            {
+                "code": "SLIDE_SIZE_MISMATCH",
+                "severity": "error",
+                "location": "deck.html:slides",
+                "message": (
+                    f"Rendered HTML has {len(slide_records)} slide sections but SlideDeck AST defines "
+                    f"{len(deck.slides)} slides."
+                ),
+                "remediation": "Render one canonical `.slide-section` per slide in `SlideDeck`.",
+            }
+        )
+
+    # 4. Verify every slide uses a fixed scaled stage wrapper & locked CSS
+    stage_count = len(re.findall(r'class="[^"]*\b(?:ed-stage|swiss-stage)\b[^"]*"', html_content))
+    if slide_records and stage_count != len(slide_records):
+        issues.append(
+            {
+                "code": "SLIDE_STAGE_WRAPPER_MISSING",
+                "severity": "error",
+                "location": "deck.html:stage",
+                "message": (
+                    f"Found {stage_count} fixed stage wrappers (`.ed-stage`/`.swiss-stage`) for "
+                    f"{len(slide_records)} slides; every slide must render inside a canonical scaled stage."
+                ),
+                "remediation": "Wrap every `.slide-section` body inside `.ed-stage` or `.swiss-stage`.",
+            }
+        )
+
+    if "aspect-ratio:" not in html_content or "STAGE_WIDTH" not in html_content or "STAGE_HEIGHT" not in html_content:
+        issues.append(
+            {
+                "code": "SLIDE_STAGE_WRAPPER_MISSING",
+                "severity": "error",
+                "location": "deck.html:style",
+                "message": "Rendered deck is missing fixed `aspect-ratio` CSS or uniform `STAGE_WIDTH`/`STAGE_HEIGHT` scaling.",
+                "remediation": "Lock `.slide-section` aspect-ratio and scale all stages uniformly via `scaleAllSlides()`.",
+            }
+        )
+
+    if re.search(r"\.swiss-deck-body\s+\.slide-section\s*\{[^}]*min-height\s*:\s*680px", html_content, re.DOTALL):
+        issues.append(
+            {
+                "code": "SLIDE_VARIABLE_HEIGHT_CSS",
+                "severity": "error",
+                "location": "deck.html:style",
+                "message": "Swiss slide CSS uses variable `min-height: 680px`, causing slides to render at different heights.",
+                "remediation": "Lock `.swiss-deck-body .slide-section` to canonical `aspect-ratio` and fixed `.swiss-stage`.",
+            }
+        )
+
+    # 5. Optional vertical content budget check per slide to prevent severe overflow inside fixed stages
+    overflow_risks: list[dict[str, Any]] = []
+    if deck is not None:
+        editorial_mode = "editorial-deck-body" in html_content
+        avail_h = max(320.0, float(expected_h) - (130.0 if editorial_mode else 160.0))
+        for slide in deck.slides:
+            est_h = _estimate_slide_content_height_px(
+                slide,
+                expected_w,
+                expected_h,
+                editorial_mode=editorial_mode,
+            )
+            ratio = est_h / avail_h
+            if ratio > 1.25:
+                overflow_risks.append(
+                    {"slide_id": slide.slide_id, "estimated_px": est_h, "available_px": avail_h, "ratio": round(ratio, 2)}
+                )
+                issues.append(
+                    {
+                        "code": "SLIDE_CONTENT_OVERFLOW_RISK",
+                        "severity": "error",
+                        "location": f"deck:{slide.slide_id}",
+                        "message": (
+                            f"Slide '{slide.slide_id}' content estimate (~{int(est_h)}px) exceeds canonical "
+                            f"{expected_w}x{expected_h}px safe content budget ({int(avail_h)}px)."
+                        ),
+                        "remediation": (
+                            f"Tighten copy, bullets, or rows on '{slide.slide_id}' so it fits naturally inside "
+                            f"the canonical {expected_w}x{expected_h}px slide frame."
+                        ),
+                    }
+                )
+            elif ratio > 1.12:
+                overflow_risks.append(
+                    {"slide_id": slide.slide_id, "estimated_px": est_h, "available_px": avail_h, "ratio": round(ratio, 2)}
+                )
+                issues.append(
+                    {
+                        "code": "SLIDE_CONTENT_OVERFLOW_RISK",
+                        "severity": "warning",
+                        "location": f"deck:{slide.slide_id}",
+                        "message": (
+                            f"Slide '{slide.slide_id}' copy density (~{int(est_h)}px) approaches the vertical limit "
+                            f"of canonical {expected_w}x{expected_h}px stage ({int(avail_h)}px); runtime auto-fit will compress it."
+                        ),
+                        "remediation": f"Consider trimming 1–2 verbose phrases on '{slide.slide_id}' for ideal breathing room.",
+                    }
+                )
+
+    distinct_sizes = {
+        (rec["width"], rec["height"])
+        for rec in slide_records
+        if rec["width"] is not None and rec["height"] is not None
+    }
+    uniform = (
+        len(slide_records) > 0
+        and distinct_sizes == {(expected_w, expected_h)}
+        and not any(rec["has_inline_size_override"] for rec in slide_records)
+    )
+    has_blocking = any(iss["severity"] == "error" for iss in issues)
+
+    return {
+        "passed": not has_blocking,
+        "uniform": uniform,
+        "canonical_width_px": expected_w,
+        "canonical_height_px": expected_h,
+        "aspect_ratio": round(expected_w / expected_h, 4) if expected_h else 0.0,
+        "slide_count": len(slide_records),
+        "stage_count": stage_count,
+        "distinct_sizes": [f"{w}x{h}" for w, h in sorted(distinct_sizes)],
+        "overflow_risks": overflow_risks,
+        "issues": issues,
     }
 
 

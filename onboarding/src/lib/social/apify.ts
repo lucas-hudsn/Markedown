@@ -127,12 +127,12 @@ export async function recording(handle: string, dir: string = fixturesDir()): Pr
   }
   const raw = readItems(body.items, handle);
   const recordedAt = typeof body._fixture?.recorded_at === "string" && Number.isFinite(Date.parse(body._fixture.recorded_at)) ? body._fixture.recorded_at : new Date().toISOString();
-  return { raw, via: "recording", specimen: body._fixture?.handwritten !== false, picturesDir: path.join(dir, handle), fetchedAt: recordedAt };
+  return { raw, via: "recording", specimen: body._fixture?.handwritten !== false, picturesDir: path.join(/*turbopackIgnore: true*/ dir, handle), fetchedAt: recordedAt };
 }
 
 /** The profile names that have a recording: the page uses it to say up front which ones can be read without a key. */
 export async function recordedHandles(dir: string = fixturesDir()): Promise<string[]> {
-  const names = await fs.readdir(dir).catch(() => [] as string[]);
+  const names = await fs.readdir(/*turbopackIgnore: true*/ dir).catch(() => [] as string[]);
   return names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)).filter((n) => normalizeHandle(n) === n).sort();
 }
 

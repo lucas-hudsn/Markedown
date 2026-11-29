@@ -33,27 +33,29 @@ export function GuidePanel(props: {
 
   const hasVoice = voice.mode !== "text";
   const state = busy ? "thinking" : voice.speaking ? "speaking" : voice.listening ? "listening" : "idle";
+
   // One button does everything: talk, interrupt, mute.
   const headline = busy
-    ? "One moment"
+    ? "Thinking …"
     : voice.speaking
       ? "Speaking"
       : voice.listening
-        ? "Listening. Just talk."
+        ? "Listening · just talk"
         : voice.micOn
-          ? "Microphone on"
-          : "Press the mic and talk";
+          ? "Microphone ready"
+          : "Tap the orb to talk";
   const hint = busy
     ? busy
     : voice.speaking
-      ? "Press the mic to interrupt."
+      ? "Tap the orb to interrupt."
       : voice.listening
-        ? "I answer when you stop. Press the mic to mute."
-        : "You don't need to press anything to send.";
+        ? "I answer when you pause. Tap to mute."
+        : "Hands-free turn-taking — no need to press send.";
   const showTyping = !hasVoice || typing || !!voice.error;
+  const clampedLevel = Math.max(0, Math.min(1, Number.isFinite(voice.level) ? voice.level : 0));
 
   return (
-    <section className="guide">
+    <section className={`guide state-${state}`}>
       <div className="guide-head">
         <span className="guide-mark" aria-hidden>
           <AudioLines size={14} />
@@ -71,7 +73,7 @@ export function GuidePanel(props: {
       <div className="talk" ref={log}>
         {earlier.map((t, i) => (
           <p key={i} className={`turn from-${t.who}`}>
-            {t.who === "user" && t.via === "voice" && <span className="via">said</span>}
+            {t.who === "user" && t.via === "voice" && <span className="via">Voice</span>}
             {t.text}
           </p>
         ))}
@@ -100,7 +102,7 @@ export function GuidePanel(props: {
           <button
             type="button"
             className={`mic-big ${state} ${voice.micOn ? "on" : ""}`}
-            style={{ ["--level" as string]: voice.level }}
+            style={{ ["--level" as string]: clampedLevel }}
             onClick={props.onMic}
             aria-pressed={voice.micOn}
             aria-label={voice.speaking ? "Interrupt the guide" : voice.micOn ? "Mute the microphone" : "Turn the microphone on"}
@@ -136,12 +138,12 @@ export function GuidePanel(props: {
         </form>
       ) : (
         <div className="guide-links">
-          <button className="link" onClick={() => setTyping(true)}>
+          <button type="button" className="link" onClick={() => setTyping(true)}>
             <Keyboard size={14} />
             Type instead
           </button>
           {!voice.speaking && latest.length > 0 && !busy && (
-            <button className="link" onClick={() => props.onReplay(latest)}>
+            <button type="button" className="link" onClick={() => props.onReplay(latest)}>
               <RotateCcw size={14} />
               Say that again
             </button>
@@ -170,8 +172,12 @@ function MicIcon({ off }: { off?: boolean }) {
 export function Inspector({ session, health }: { session: Session; health: Health | null }) {
   const calls = [...session.model_calls].reverse();
   const total = calls.reduce((s, c) => s + c.ms, 0);
+  const totalTokens = calls.reduce((s, c) => s + (c.eval_tokens ?? 0), 0);
   const hostSummary =
-    health?.provider === "gemini" ? "via Gemini" : `on the Spark${health ? ` (${health.spark.url})` : ""}`;
+    health?.provider === "spark"
+      ? `on the Spark${health ? ` (${health.spark.url})` : ""}`
+      : "via Gemini";
+
   return (
     <section className="inspector">
       {/* the count as a badge, then where the models run and how long they took, as quiet meta */}
@@ -179,7 +185,7 @@ export function Inspector({ session, health }: { session: Session; health: Healt
         <h2>Model calls</h2>
         <span className="count">{calls.length}</span>
         <span className="insp-meta">
-          {hostSummary} · {(total / 1000).toFixed(1)} s
+          {hostSummary} · {(total / 1000).toFixed(1)} s{totalTokens > 0 ? ` · ${totalTokens.toLocaleString()} tok` : ""}
         </span>
       </header>
       {calls.length === 0 && <p className="hint">Every model call shows up here: which model, how long, the prompt and the raw answer.</p>}
@@ -202,8 +208,8 @@ function Call({ c }: { c: ModelCall }) {
         <dt>Ran on</dt>
         <dd>
           {c.host} · {new Date(c.at).toLocaleTimeString()}
-          {c.load_ms ? ` · model load ${(c.load_ms / 1000).toFixed(1)} s` : ""}
-          {c.eval_tokens ? ` · ${c.eval_tokens} tokens out` : ""}
+          {c.load_ms ? ` · model load ${Math.round(c.load_ms).toLocaleString()} ms` : ""}
+          {c.eval_tokens ? ` · ${c.eval_tokens.toLocaleString()} tokens out` : ""}
           {c.images ? ` · ${c.images} page image` : ""}
         </dd>
         {c.system && (

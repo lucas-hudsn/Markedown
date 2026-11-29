@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import DashboardShell from "@/components/Dashboard";
 import { loadBrands } from "@/lib/load-brand";
 import "./globals.css";
-
-// Inter is variable (wght 100–900); the opsz axis (14–32) gives the Display cut used for headings.
-const sans = Inter({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-inter", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains-mono", display: "swap" });
+import "@/components/embed.css";
 
 export const metadata: Metadata = {
   title: "Markedown · Platform",
@@ -16,10 +12,21 @@ export const metadata: Metadata = {
 // Read the files on every request, so a new onboarding export shows up on reload.
 export const dynamic = "force-dynamic";
 
+const EMBED_PREPAINT_SCRIPT = `try{if(window.self!==window.top||/[?&]embed=1(?:&|$)/.test(window.location.search)||window.sessionStorage.getItem("markedown:embed")==="1"){document.documentElement.dataset.embedded="true";}}catch(e){document.documentElement.dataset.embedded="true";}`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { brands, errors } = await loadBrands();
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&family=JetBrains+Mono:wght@400..700&display=swap"
+        />
+        <script dangerouslySetInnerHTML={{ __html: EMBED_PREPAINT_SCRIPT }} />
+      </head>
       <body>
         <DashboardShell brands={brands} loadErrors={errors}>
           {children}

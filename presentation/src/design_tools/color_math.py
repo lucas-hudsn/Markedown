@@ -303,3 +303,303 @@ def derive_oklch_companion_tokens(
             "surface": hex_to_oklch(surface_hex),
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# HSLuv Perceptual Colour Space (used by DB UX Theme Builder 15-step ramps)
+# Reference: https://www.hsluv.org/math/ (CIE 1931 XYZ D65 -> L*u*v* -> LCHuv)
+# ---------------------------------------------------------------------------
+
+_HSLUV_M: tuple[tuple[float, float, float], ...] = (
+    (3.240969941904521, -1.537383177570093, -0.498610760293),
+    (-0.96924363628087, 1.87596750150772, 0.041555057407175),
+    (0.055630079696993, -0.20397695888897, 1.056971514242878),
+)
+_HSLUV_M_INV: tuple[tuple[float, float, float], ...] = (
+    (0.41239079926595, 0.35758433938387, 0.18048078840183),
+    (0.21263900587151, 0.71516867876775, 0.072192315360733),
+    (0.019330818715591, 0.11919477979462, 0.95053215224966),
+)
+_HSLUV_REF_U = 0.19783000664283
+_HSLUV_REF_V = 0.46831999493879
+_HSLUV_KAPPA = 903.2962962
+_HSLUV_EPSILON = 0.0088564516
+
+
+def _hsluv_y_to_l(y: float) -> float:
+    if y <= _HSLUV_EPSILON:
+        return y * _HSLUV_KAPPA
+    return 116.0 * (y ** (1.0 / 3.0)) - 16.0
+
+
+def _hsluv_l_to_y(l_val: float) -> float:
+    if l_val <= 8.0:
+        return l_val / _HSLUV_KAPPA
+    return ((l_val + 16.0) / 116.0) ** 3
+
+
+def _hsluv_bounds(l_val: float) -> list[tuple[float, float]]:
+    sub1 = ((l_val + 16.0) ** 3) / 1560896.0
+    sub2 = sub1 if sub1 > _HSLUV_EPSILON else l_val / _HSLUV_KAPPA
+    lines: list[tuple[float, float]] = []
+    for m1, m2, m3 in _HSLUV_M:
+        for t in (0.0, 1.0):
+            top1 = (284517.0 * m1 - 94839.0 * m3) * sub2
+            top2 = (
+                (838422.0 * m3 + 769860.0 * m2 + 731718.0 * m1) * l_val * sub2
+                - 769860.0 * t * l_val
+            )
+            bottom = (632260.0 * m3 - 126452.0 * m2) * sub2 + 126452.0 * t
+            if abs(bottom) > 1e-12:
+                lines.append((top1 / bottom, top2 / bottom))
+    return lines
+
+
+def _hsluv_max_chroma_for_lh(l_val: float, h_deg: float) -> float:
+    hrad = math.radians(h_deg)
+    sin_h = math.sin(hrad)
+    cos_h = math.cos(hrad)
+    min_len = float("inf")
+    for slope, intercept in _hsluv_bounds(l_val):
+        denom = sin_h - slope * cos_h
+        if abs(denom) < 1e-12:
+            continue
+        length = intercept / denom
+        if length >= 0.0:
+            min_len = min(min_len, length)
+    return 0.0 if min_len == float("inf") else min_len
+
+
+def hex_to_hsluv(hex_str: str) -> tuple[float, float, float]:
+    """Convert `#RRGGBB` to perceptually uniform HSLuv `(H: 0..360, S: 0..100, L: 0..100)`."""
+    r, g, b = (_lin(c) for c in hex_to_rgb(hex_str))
+    x = _HSLUV_M_INV[0][0] * r + _HSLUV_M_INV[0][1] * g + _HSLUV_M_INV[0][2] * b
+    y = _HSLUV_M_INV[1][0] * r + _HSLUV_M_INV[1][1] * g + _HSLUV_M_INV[1][2] * b
+    z = _HSLUV_M_INV[2][0] * r + _HSLUV_M_INV[2][1] * g + _HSLUV_M_INV[2][2] * b
+
+    l_val = _hsluv_y_to_l(y)
+    denom = x + 15.0 * y + 3.0 * z
+    if l_val <= 1e-8 or denom <= 1e-12:
+        return (0.0, 0.0, 0.0)
+    if l_val >= 99.999999:
+        return (0.0, 0.0, 100.0)
+
+    var_u = (4.0 * x) / denom
+    var_v = (9.0 * y) / denom
+    u = 13.0 * l_val * (var_u - _HSLUV_REF_U)
+    v = 13.0 * l_val * (var_v - _HSLUV_REF_V)
+
+    c = math.hypot(u, v)
+    if c < 1e-8:
+        h = 0.0
+    else:
+        h = math.degrees(math.atan2(v, u))
+        if h < 0.0:
+            h += 360.0
+
+    max_c = _hsluv_max_chroma_for_lh(l_val, h)
+    s = (c / max_c) * 100.0 if max_c > 1e-9 else 0.0
+    return (round(h, 4), round(min(100.0, max(0.0, s)), 4), round(min(100.0, max(0.0, l_val)), 4))
+
+
+def hsluv_to_hex(h: float, s: float, l_val: float) -> str:
+    """Convert HSLuv `(H: 0..360, S: 0..100, L: 0..100)` to a gamut-safe `#RRGGBB` hex string."""
+    h_norm = h % 360.0
+    s_clamped = min(100.0, max(0.0, s))
+    l_clamped = min(100.0, max(0.0, l_val))
+    if l_clamped >= 99.999999:
+        return "#FFFFFF"
+    if l_clamped <= 1e-8:
+        return "#000000"
+
+    max_c = _hsluv_max_chroma_for_lh(l_clamped, h_norm)
+    c = (max_c / 100.0) * s_clamped
+    hrad = math.radians(h_norm)
+    u = math.cos(hrad) * c
+    v = math.sin(hrad) * c
+
+    var_u = u / (13.0 * l_clamped) + _HSLUV_REF_U
+    var_v = v / (13.0 * l_clamped) + _HSLUV_REF_V
+    y = _hsluv_l_to_y(l_clamped)
+    x = -(9.0 * y * var_u) / ((var_u - 4.0) * var_v - var_u * var_v)
+    z = (9.0 * y - 15.0 * var_v * y - var_v * x) / (3.0 * var_v)
+
+    r_lin = _HSLUV_M[0][0] * x + _HSLUV_M[0][1] * y + _HSLUV_M[0][2] * z
+    g_lin = _HSLUV_M[1][0] * x + _HSLUV_M[1][1] * y + _HSLUV_M[1][2] * z
+    b_lin = _HSLUV_M[2][0] * x + _HSLUV_M[2][1] * y + _HSLUV_M[2][2] * z
+    return rgb_to_hex((_delin(r_lin), _delin(g_lin), _delin(b_lin)))
+
+
+# ---------------------------------------------------------------------------
+# APCA W3 Perceptual Lightness Contrast (informational alongside WCAG 2.2)
+# ---------------------------------------------------------------------------
+
+
+def apca_contrast_lc(text_hex: str, bg_hex: str) -> float:
+    """Compute signed APCA W3 0.0.98G-4g lightness contrast `Lc` (-108..+106).
+
+    Positive values indicate dark text on a light background; negative values indicate
+    light text on a dark background. `abs(Lc) >= 60` is recommended for body copy
+    and `abs(Lc) >= 45` for large display headings.
+    """
+    def _apca_y(hx: str) -> float:
+        r, g, b = hex_to_rgb(hx)
+        y = 0.2126729 * (r**2.4) + 0.7151522 * (g**2.4) + 0.0721750 * (b**2.4)
+        if y < 0.022:
+            y += (0.022 - y) ** 1.414
+        return y
+
+    y_txt = _apca_y(text_hex)
+    y_bg = _apca_y(bg_hex)
+    if abs(y_bg - y_txt) < 0.0005:
+        return 0.0
+
+    if y_bg > y_txt:
+        sapc = ((y_bg**0.56) - (y_txt**0.57)) * 1.14
+        if sapc < 0.1:
+            return 0.0
+        return round((sapc - 0.027) * 100.0, 1)
+
+    sapc = ((y_bg**0.65) - (y_txt**0.62)) * 1.14
+    if sapc > -0.1:
+        return 0.0
+    return round((sapc + 0.027) * 100.0, 1)
+
+
+# ---------------------------------------------------------------------------
+# Empirical OKLCH Role & Typographic Derivation Helpers (Public Standards)
+# ---------------------------------------------------------------------------
+
+
+def derive_secondary_text_oklch(
+    text_hex: str,
+    bg_hex: str,
+    *,
+    min_contrast: float = 4.5,
+) -> str:
+    """Derive muted/secondary text interpolated 38% toward `bg_hex` in OKLCH, clamped to >= `min_contrast`."""
+    t_ok = hex_to_oklch(text_hex)
+    b_ok = hex_to_oklch(bg_hex)
+    l_target = t_ok["L"] + 0.38 * (b_ok["L"] - t_ok["L"])
+    c_target = t_ok["C"] * 0.75
+    candidate = oklch_to_hex(l_target, c_target, t_ok["h"])
+    if wcag_contrast(candidate, bg_hex) >= min_contrast:
+        return candidate
+
+    # Monotonically pull back toward text_hex until WCAG contrast passes
+    step_dir = -0.02 if b_ok["L"] > t_ok["L"] else 0.02
+    cur_l = l_target
+    for _ in range(45):
+        cur_l = min(0.99, max(0.01, cur_l + step_dir))
+        candidate = oklch_to_hex(cur_l, c_target, t_ok["h"])
+        if wcag_contrast(candidate, bg_hex) >= min_contrast:
+            return candidate
+    return text_hex.upper()
+
+
+def derive_hairline_border_oklch(text_hex: str, bg_hex: str) -> str:
+    """Derive subtle architectural hairline border (`L = L_text + 0.88 * (L_bg - L_text)`, ~1.25-1.5:1)."""
+    t_ok = hex_to_oklch(text_hex)
+    b_ok = hex_to_oklch(bg_hex)
+    l_border = min(0.96, max(0.08, t_ok["L"] + 0.88 * (b_ok["L"] - t_ok["L"])))
+    c_border = min(0.016, max(b_ok["C"], t_ok["C"] * 0.35))
+    return oklch_to_hex(l_border, c_border, t_ok["h"])
+
+
+def derive_interactive_state_tokens(
+    origin_hex: str,
+    *,
+    surface_mode: str = "light",
+    avoid_colors: list[str] | None = None,
+) -> dict[str, str]:
+    """Derive hover, pressed, soft-tint, and disabled tokens in OKLCH space while avoiding rejected colors."""
+    banned = {c.strip().upper() for c in (avoid_colors or []) if c}
+    ok = hex_to_oklch(origin_hex)
+    is_dark_mode = surface_mode.lower() == "dark"
+
+    # Light mode darkens on hover/press; dark mode lightens slightly unless already very bright
+    delta_hover = 0.05 if (is_dark_mode or ok["L"] < 0.25) else -0.06
+    delta_press = 0.09 if (is_dark_mode or ok["L"] < 0.25) else -0.09
+
+    def _safe_hex(l_val: float, c_val: float, h_val: float) -> str:
+        l_try = min(0.97, max(0.06, l_val))
+        cand = oklch_to_hex(l_try, max(0.0, c_val), h_val)
+        for _ in range(8):
+            if cand not in banned and all(delta_e_00(cand, b) > 2.5 for b in banned):
+                return cand
+            l_try = min(0.97, max(0.06, l_try + (0.03 if l_try < 0.5 else -0.03)))
+            cand = oklch_to_hex(l_try, max(0.0, c_val), h_val)
+        return cand
+
+    hovered = _safe_hex(ok["L"] + delta_hover, ok["C"] * 1.02, ok["h"])
+    pressed = _safe_hex(ok["L"] + delta_press, ok["C"] * 0.96, ok["h"])
+    soft_tint = _safe_hex(
+        min(0.96, ok["L"] + 0.31) if not is_dark_mode else max(0.18, ok["L"] - 0.28),
+        ok["C"] * 0.26,
+        ok["h"],
+    )
+    disabled = _safe_hex(
+        min(0.84, max(0.68, ok["L"] + 0.24)) if not is_dark_mode else max(0.26, min(0.40, ok["L"] - 0.16)),
+        ok["C"] * 0.22,
+        ok["h"],
+    )
+    return {
+        "default": origin_hex.upper(),
+        "hovered": hovered,
+        "pressed": pressed,
+        "soft_tint": soft_tint,
+        "disabled": disabled,
+    }
+
+
+def derive_type_scale_ladder(
+    h1_px: float = 48.0,
+    body_px: float = 16.0,
+) -> dict[str, dict[str, Any]]:
+    """Derive a standards-aligned typographic scale ladder (`h2 = 0.75 * h1`, size-calibrated line-height & tracking)."""
+    def _line_height_for_px(px: float) -> float:
+        if px <= 14.0:
+            return 1.4
+        if px <= 18.0:
+            return 1.5
+        if px <= 28.0:
+            return 1.33
+        if px <= 48.0:
+            return 1.2
+        return 1.08
+
+    def _tracking_for_px(px: float) -> str:
+        if px >= 32.0:
+            return "-0.02em"
+        if px >= 22.0:
+            return "-0.01em"
+        if px <= 12.0:
+            return "0.06em"
+        return "0em"
+
+    h1 = max(24.0, float(h1_px))
+    body = max(12.0, float(body_px))
+    h2 = round(max(body * 1.35, h1 * 0.75), 1)
+    h3 = round(max(body * 1.15, h2 * 0.75), 1)
+    caption = round(max(11.0, body * 0.8), 1)
+
+    roles = {
+        "display_lg": (round(h1 * 1.25, 1), 700),
+        "headline_lg": (round(h1, 1), 700),
+        "headline_md": (h2, 600),
+        "headline_sm": (h3, 600),
+        "body_lg": (round(body * 1.125, 1), 400),
+        "body_md": (round(body, 1), 400),
+        "body_sm": (round(max(12.0, body * 0.875), 1), 400),
+        "label_sm": (caption, 600),
+    }
+    return {
+        role: {
+            "fontSize": f"{px:g}px",
+            "fontSizeRem": f"{round(px / 16.0, 4):g}rem",
+            "fontWeight": weight,
+            "lineHeight": _line_height_for_px(px),
+            "letterSpacing": _tracking_for_px(px),
+        }
+        for role, (px, weight) in roles.items()
+    }

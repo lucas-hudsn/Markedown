@@ -2,7 +2,7 @@
 // Every call is recorded so the page can show which model ran, where, how long, and what it said.
 
 import { chDeleteFile, chReadFile, chSaveFile } from "./clickhouse";
-import { config, type ModelProvider } from "./config";
+import { config, resolveDefaultProvider, type ModelProvider } from "./config";
 import type { ModelCall } from "./types";
 
 type ChatOptions = {
@@ -38,10 +38,7 @@ let providerLoaded = false;
 let providerOverride: ModelProvider | null = null;
 
 function envProvider(): ModelProvider {
-  const raw = process.env.MODEL_PROVIDER?.trim().toLowerCase();
-  if (raw === "gemini") return "gemini";
-  if (raw === "spark") return "spark";
-  return config.modelProvider;
+  return resolveDefaultProvider(process.env);
 }
 
 export function getModelProvider(): ModelProvider {
@@ -82,7 +79,7 @@ export async function setModelProvider(provider: ModelProvider | null, opts: { p
 }
 
 export function geminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY ?? config.gemini.apiKey ?? "").trim();
+  return (process.env.GEMINI_API_KEY ?? "").trim();
 }
 
 export function geminiModels(): { reason: string; fast: string; vision: string } {
@@ -118,6 +115,7 @@ const GEMINI_SCHEMA_KEYS = new Set([
 /** Convert standard JSON Schema (e.g. with additionalProperties: false) to Gemini's OpenAPI responseSchema subset. */
 export function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  let numericEnumBounds: { min: number; max: number } | null = null;
   for (const [k, v] of Object.entries(schema)) {
     if (v === undefined) continue;
     if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
@@ -130,9 +128,25 @@ export function toGeminiSchema(schema: Record<string, unknown>): Record<string, 
       out.properties = props;
     } else if (k === "items" && v && typeof v === "object" && !Array.isArray(v)) {
       out.items = toGeminiSchema(v as Record<string, unknown>);
+    } else if (k === "enum" && Array.isArray(v)) {
+      // Gemini's OpenAPI responseSchema rejects non-string enum arrays (e.g. integer enums).
+      const isNumericType = schema.type === "integer" || schema.type === "number";
+      const allNumbers = v.length > 0 && v.every((item) => typeof item === "number" && Number.isFinite(item));
+      if (isNumericType || allNumbers) {
+        const nums = v.filter((item): item is number => typeof item === "number" && Number.isFinite(item));
+        if (nums.length > 0) {
+          numericEnumBounds = { min: Math.min(...nums), max: Math.max(...nums) };
+        }
+      } else {
+        out.enum = v.map((item) => String(item));
+      }
     } else if (GEMINI_SCHEMA_KEYS.has(k)) {
       out[k] = v;
     }
+  }
+  if (numericEnumBounds) {
+    out.minimum = out.minimum !== undefined ? Math.max(Number(out.minimum), numericEnumBounds.min) : numericEnumBounds.min;
+    out.maximum = out.maximum !== undefined ? Math.min(Number(out.maximum), numericEnumBounds.max) : numericEnumBounds.max;
   }
   return out;
 }
@@ -164,7 +178,7 @@ type RawGeminiResponse = {
 
 async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> {
   const apiKey = geminiApiKey();
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set in onboarding/.env.local.");
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set in root .env (linked to onboarding/.env.local).");
 
   const primary = resolveGeminiModel(opts.model);
   const candidates = [primary, ...GEMINI_FALLBACKS].filter((m, i, arr) => arr.indexOf(m) === i);
@@ -174,10 +188,12 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   }
   parts.push({ text: opts.user });
 
-  const maxOutputTokens = Math.max(opts.maxTokens ?? 400, 1024);
+  // Gemini 4 / 2.5 thinking models count internal reasoning tokens against maxOutputTokens.
+  // Use a 4096-token floor so structured JSON calls never starve on thinking tokens, and retry up to 8192 on MAX_TOKENS.
+  const baseMaxOutputTokens = Math.min(8192, Math.max(opts.maxTokens ?? 400, 4096));
   const baseGenConfig: Record<string, unknown> = {
     temperature: 0,
-    maxOutputTokens,
+    maxOutputTokens: baseMaxOutputTokens,
   };
   if (opts.schema) {
     baseGenConfig.responseMimeType = "application/json";
@@ -189,12 +205,23 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   for (const model of candidates) {
     call.model = model;
     const url = `https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const wantsNoThink = /flash|hydrogen|2\.5/i.test(model);
+    const wantsNoThink = /flash|hydrogen|neon|fast|2\.5|gemini-4/i.test(model);
 
-    for (const disableThinking of wantsNoThink ? [true, false] : [false]) {
-      const generationConfig = disableThinking
-        ? { ...baseGenConfig, thinkingConfig: { thinkingBudget: 0 } }
-        : { ...baseGenConfig };
+    const attempts: Array<{ disableThinking: boolean; maxTokens: number }> = wantsNoThink
+      ? [
+          { disableThinking: true, maxTokens: baseMaxOutputTokens },
+          { disableThinking: false, maxTokens: Math.max(baseMaxOutputTokens, 8192) },
+        ]
+      : [
+          { disableThinking: false, maxTokens: baseMaxOutputTokens },
+          { disableThinking: false, maxTokens: 8192 },
+        ];
+
+    for (let ai = 0; ai < attempts.length; ai++) {
+      const attempt = attempts[ai];
+      const generationConfig = attempt.disableThinking
+        ? { ...baseGenConfig, maxOutputTokens: attempt.maxTokens, thinkingConfig: { thinkingBudget: 0 } }
+        : { ...baseGenConfig, maxOutputTokens: attempt.maxTokens };
       const body: Record<string, unknown> = {
         contents: [{ role: "user", parts }],
         generationConfig,
@@ -221,9 +248,16 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
         call.output = opts.schema ? stripJsonFence(text) : text;
         call.eval_tokens = data.usageMetadata?.candidatesTokenCount;
         if (cand?.finishReason === "MAX_TOKENS") {
-          throw new Error(`the model ran past its limit of ${maxOutputTokens} tokens without finishing`);
+          lastError = `the model ran past its limit of ${attempt.maxTokens} tokens without finishing`;
+          // Retry with higher output budget or fall back to the next Gemini model alias (e.g. gemini-4-hydrogen).
+          if (ai + 1 < attempts.length) continue;
+          break;
         }
-        if (!call.output.trim()) throw new Error("the model returned an empty answer");
+        if (!call.output.trim()) {
+          lastError = "the model returned an empty answer";
+          if (ai + 1 < attempts.length) continue;
+          break;
+        }
         call.ok = true;
         return;
       }
@@ -232,7 +266,7 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
       lastError = `Gemini ${model} (HTTP ${res.status}): ${errText.slice(0, 200)}`;
 
       // Retry the same model without thinkingConfig if that parameter isn't accepted.
-      if (disableThinking && res.status === 400 && /thinking/i.test(errText)) {
+      if (attempt.disableThinking && res.status === 400 && /thinking/i.test(errText)) {
         continue;
       }
       // Fall back to the next Gemini model alias only when the model itself isn't found or available.

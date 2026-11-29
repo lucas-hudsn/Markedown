@@ -76,6 +76,7 @@ class DesignMdLintReport(BaseModel):
     sections_found: list[str]
     missing_sections: list[str]
     issues: list[DesignMdLintIssue] = Field(default_factory=list)
+    designspecs_audit: dict[str, Any] | None = None
 
 
 class ArtifactLintReport(BaseModel):
@@ -466,6 +467,14 @@ def compile_design_md(
                 company_extra_lines.append(
                     f"| **{off.name}** | `{off.drawing_or_sku}` | {mats} | {specs} | {ref_pl} |"
                 )
+    if ob and ob.advisor and isinstance(ob.advisor, dict):
+        answers = ob.advisor.get("answers") or []
+        if isinstance(answers, list) and answers:
+            latest_pick = answers[-1] if isinstance(answers[-1], dict) else None
+            if latest_pick and latest_pick.get("choice"):
+                company_extra_lines.append(
+                    f"- **Onboarding Direction Preference:** `{latest_pick.get('choice')}` (picked via `{latest_pick.get('via', 'click')}`; recorded preference alongside measured tokens)"
+                )
     company_extra_block = ("\n" + "\n".join(company_extra_lines) + "\n") if company_extra_lines else ""
 
     # 2. Cross-medium print color codes (CMYK / Pantone / RAL / OKLCH), tonal scales, dark mode & rationing
@@ -767,6 +776,24 @@ def compile_design_md(
         )
         extra_sections.append("\n".join(s11))
 
+    if brand.variants and isinstance(brand.variants, dict):
+        overlays = [
+            ov for ov in (brand.variants.get("overlays") or [])
+            if isinstance(ov, dict) and ov.get("status") in ("confirmed", "declared")
+        ]
+        scoped_rules = brand.variants.get("rules") or []
+        if overlays or scoped_rules:
+            s_var: list[str] = ["\n### Contextual Brand Variants (`markedown.variants/v0.1`)"]
+            for ov in overlays:
+                scope_str = ", ".join(f"{k}={v}" for k, v in (ov.get("scope") or {}).items() if v)
+                changes = ", ".join(f"`{k}` → `{v}`" for k, v in (ov.get("set") or {}).items())
+                if scope_str and changes:
+                    s_var.append(f"- **Context ({scope_str}):** {changes}")
+            for sr in scoped_rules:
+                if isinstance(sr, dict) and sr.get("statement"):
+                    s_var.append(f"- **Scoped Rule:** {sr['statement']}")
+            extra_sections.append("\n".join(s_var))
+
     extra_sections_block = ("\n" + "\n".join(extra_sections)) if extra_sections else ""
 
     return f"""---
@@ -986,6 +1013,10 @@ def lint_design_md(
     warning_count = sum(1 for i in issues if i.severity == "warning")
     score = max(0, 100 - error_count * 15 - warning_count * 5)
 
+    from src.design_tools.designspecs_validator import audit_design_md_designspecs
+
+    ds_audit = audit_design_md_designspecs(design_md_text, brand=brand)
+
     return DesignMdLintReport(
         brand_id=brand_id,
         valid=error_count == 0,
@@ -995,6 +1026,7 @@ def lint_design_md(
         sections_found=sections_found,
         missing_sections=missing_sections,
         issues=issues,
+        designspecs_audit=ds_audit.model_dump(mode="json"),
     )
 
 
@@ -1241,36 +1273,55 @@ def lint_artifact_against_design_md(
                     )
                 )
 
-        # Verify editorial decks bind all JSON-driven `--slide-*` spacing & layout tokens consistently
-        if "editorial-deck-body" in html_content:
+        # Verify uniform canonical slide dimensions, stage wrapping, and overflow safety across ALL rendered decks
+        is_rendered_deck_html = any(
+            marker in html_content
+            for marker in ("slide-section", "slides-container", "editorial-deck-body", "swiss-deck-body")
+        )
+        if is_rendered_deck_html:
             from src.design_tools.slide_layout_extractor import (
                 audit_deck_layout_consistency,
+                audit_slide_dimensions_and_uniformity,
             )
 
-            layout_audit = audit_deck_layout_consistency(brand, html_content)
-            if not layout_audit["passed"]:
-                details: list[str] = []
-                if layout_audit["missing_root_vars"]:
-                    details.append(f"missing: {', '.join(layout_audit['missing_root_vars'][:4])}")
-                if layout_audit["mismatched_values"]:
-                    details.append(
-                        "mismatched: "
-                        + ", ".join(m["variable"] for m in layout_audit["mismatched_values"][:4])
-                    )
-                if layout_audit["unbound_vars"]:
-                    details.append(f"unbound: {', '.join(layout_audit['unbound_vars'][:4])}")
+            size_audit = audit_slide_dimensions_and_uniformity(brand, html_content, deck=deck)
+            for sz_iss in size_audit["issues"]:
                 issues.append(
                     DesignMdLintIssue(
-                        code="LAYOUT_TOKEN_DRIFT",
-                        severity="error",
-                        location="deck.html:style",
-                        message=(
-                            "Rendered editorial HTML drifted from JSON `presentation_layout` spacing tokens "
-                            f"({'; '.join(details)})."
-                        ),
-                        remediation="Bind slide margins, gaps, heights, and typography to `var(--slide-*)` exported from `master_brand.json`.",
+                        code=sz_iss["code"],
+                        severity=sz_iss["severity"],  # type: ignore[arg-type]
+                        location=sz_iss["location"],
+                        message=sz_iss["message"],
+                        remediation=sz_iss["remediation"],
                     )
                 )
+
+            # Verify editorial decks bind all JSON-driven `--slide-*` spacing & layout tokens consistently
+            if "editorial-deck-body" in html_content:
+                layout_audit = audit_deck_layout_consistency(brand, html_content)
+                if not layout_audit["passed"]:
+                    details: list[str] = []
+                    if layout_audit["missing_root_vars"]:
+                        details.append(f"missing: {', '.join(layout_audit['missing_root_vars'][:4])}")
+                    if layout_audit["mismatched_values"]:
+                        details.append(
+                            "mismatched: "
+                            + ", ".join(m["variable"] for m in layout_audit["mismatched_values"][:4])
+                        )
+                    if layout_audit["unbound_vars"]:
+                        details.append(f"unbound: {', '.join(layout_audit['unbound_vars'][:4])}")
+                    issues.append(
+                        DesignMdLintIssue(
+                            code="LAYOUT_TOKEN_DRIFT",
+                            severity="error",
+                            location="deck.html:style",
+                            message=(
+                                "Rendered editorial HTML drifted from JSON `presentation_layout` spacing tokens "
+                                f"({'; '.join(details)})."
+                            ),
+                            remediation="Bind slide margins, gaps, heights, and typography to `var(--slide-*)` exported from `master_brand.json`.",
+                        )
+                    )
 
         # Verify no broken local filesystem paths in `<img src="/Users/..."`
         if re.search(r'<img[^>]+src=["\']/(?:Users|home|var|tmp)/', html_content):

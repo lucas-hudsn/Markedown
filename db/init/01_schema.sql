@@ -129,3 +129,19 @@ CREATE TABLE IF NOT EXISTS markedown.files (
     data_base64 String CODEC(ZSTD(3))
 ) ENGINE = ReplacingMergeTree(updated_ms)
 ORDER BY (scope, file_key);
+
+-- 9. Durable LangGraph 8-pipeline workflow runs & HITL review state
+CREATE TABLE IF NOT EXISTS markedown.workflow_runs (
+    run_id String,
+    brand_id LowCardinality(String),
+    pipeline_type LowCardinality(String),
+    status LowCardinality(String),
+    review_mode LowCardinality(String),
+    current_stage LowCardinality(String),
+    composite_score UInt8,
+    updated_at DateTime64(3, 'UTC'),
+    updated_ms UInt64,
+    payload String CODEC(ZSTD(3))
+) ENGINE = ReplacingMergeTree(updated_ms)
+ORDER BY (run_id);
+

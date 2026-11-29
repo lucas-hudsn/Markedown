@@ -35,10 +35,13 @@ from pydantic import BaseModel, Field
 from src.context.qontext_client import record_artifact_memory
 from src.design_tools.brand_context import (
     BrandDesignContext,
+    best_contrast_text,
     build_brand_design_context,
+    is_cnc_machining_brand,
+    is_telli_voice_ai_brand,
     resolve_local_asset_path,
 )
-from src.design_tools.consistency_tools import contrast_ratio
+from src.design_tools.consistency_tools import contrast_ratio, suggest_accessible_hex
 from src.design_tools.design_md import (
     MUSTERMANN_LEAK_PATTERNS,
     SLOP_DARK_HEXES,
@@ -144,7 +147,17 @@ def _is_architecture_or_structural(brand: BrandMaster) -> bool:
         blob += f" {brand.onboarding.summary}".lower()
     return any(
         k in blob
-        for k in ("architecture", "structural", "tragwerk", "bridge", "sia 260", "seismic", "civil engineering")
+        for k in (
+            "architecture",
+            "structural engineering",
+            "structural calculation",
+            "structural design",
+            "tragwerk",
+            "bridge",
+            "sia 260",
+            "seismic",
+            "civil engineering",
+        )
     )
 
 
@@ -205,12 +218,208 @@ class RenderedPlannedDocument(BaseModel):
     json_path: str
     slot_data: PlannedDocumentSlotData
     design_md_lint: dict[str, Any] = Field(default_factory=dict)
+    commercial_integrity: dict[str, Any] = Field(default_factory=dict)
     sibling_design_system_used: bool = False
     style_archetype: str = "swiss-editorial-specimen"
 
 
 def _esc(val: str | None) -> str:
     return html.escape(val or "")
+
+
+_TRAILING_TRIM_PUNCT_DOC = " ,;:-—–/&(·|["
+_DANGLING_TAIL_WORDS_DOC = frozenset(
+    {
+        "and",
+        "or",
+        "with",
+        "for",
+        "of",
+        "to",
+        "in",
+        "on",
+        "at",
+        "by",
+        "from",
+        "as",
+        "per",
+        "via",
+        "the",
+        "a",
+        "an",
+        "&",
+    }
+)
+
+
+def _smart_trim_doc(text: str | None, max_chars: int) -> str:
+    """Trim document display text strictly on word boundaries without mid-word cuts or dangling connectors."""
+    limit = max(4, int(max_chars))
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if len(cleaned) <= limit:
+        return cleaned
+
+    words = cleaned.split(" ")
+    out = ""
+    for word in words:
+        candidate = f"{out} {word}".strip() if out else word
+        if len(candidate) <= limit:
+            out = candidate
+        else:
+            break
+
+    if out:
+        # Strip any unclosed trailing parenthetical introduced by trimming
+        if out.count("(") > out.count(")"):
+            out = out[: out.rfind("(")].rstrip()
+        tokens = [tok for tok in out.rstrip(_TRAILING_TRIM_PUNCT_DOC).split(" ") if tok]
+        while len(tokens) > 1:
+            cleaned_last = tokens[-1].rstrip(_TRAILING_TRIM_PUNCT_DOC)
+            if not cleaned_last or cleaned_last.lower() in _DANGLING_TAIL_WORDS_DOC:
+                tokens.pop()
+            else:
+                tokens[-1] = cleaned_last
+                break
+        if tokens:
+            tokens[-1] = tokens[-1].rstrip(_TRAILING_TRIM_PUNCT_DOC)
+            trimmed = " ".join(tok for tok in tokens if tok).rstrip(_TRAILING_TRIM_PUNCT_DOC)
+            if trimmed:
+                return trimmed
+
+    # Single leading token exceeds limit: split only on internal punctuation boundaries
+    first = words[0]
+    parts = [p for p in re.split(r"([-/:_·—–])", first) if p]
+    seg = ""
+    for part in parts:
+        if len(seg) + len(part) <= limit:
+            seg += part
+        else:
+            break
+    seg = seg.rstrip(f"{_TRAILING_TRIM_PUNCT_DOC}_")
+    return seg or first
+
+
+def _resolve_metric_label_doc(brand: BrandMaster, raw_label: str | None, max_chars: int = 78) -> str:
+    """Recover full brand KPI/proof label when upstream pre-sliced it at 64 chars, then word-trim cleanly."""
+    cleaned = re.sub(r"\s+", " ", (raw_label or "").strip())
+    if cleaned:
+        candidates: list[str] = []
+        for pillar in brand.identity.messaging_pillars or []:
+            candidates.append(pillar.title)
+            candidates.extend(pillar.proof_points or [])
+        for persona in brand.identity.personas or []:
+            candidates.extend(persona.evaluation_metrics or [])
+        for cand in candidates:
+            cand_clean = re.sub(r"\s+", " ", (cand or "").strip())
+            if len(cand_clean) > len(cleaned) and cand_clean.startswith(cleaned):
+                cleaned = cand_clean
+                break
+    return _smart_trim_doc(cleaned, max_chars)
+
+
+def _compose_document_title(base: str, focus: str, brand_name: str, doc_type: str) -> str:
+    """Combine document base heading with `custom_focus` cleanly, preventing double-dash or redundant prefixes."""
+    base_clean = re.sub(r"\s+", " ", (base or "").strip())
+    focus_clean = _smart_trim_doc(focus, 68)
+    if not focus_clean:
+        return base_clean
+
+    if " — " in base_clean:
+        base_prefix, base_subject = [p.strip() for p in base_clean.split(" — ", 1)]
+    else:
+        base_prefix, base_subject = base_clean, ""
+
+    low_focus = focus_clean.lower()
+    low_prefix = base_prefix.lower()
+    low_brand = (brand_name or "").strip().lower()
+
+    # Already carries the document prefix or datasheet title — do not prepend again
+    if low_focus.startswith(low_prefix):
+        return focus_clean
+    if doc_type in {"datasheet", "product-sheet"} and low_focus.startswith(
+        ("product datasheet", "technical datasheet", "product specification")
+    ):
+        return focus_clean
+
+    # Prevent double em-dash if custom_focus itself contains an em-dash
+    if " — " in focus_clean:
+        if low_prefix in low_focus or (low_brand and low_focus.startswith(low_brand)):
+            return focus_clean
+        focus_clean = focus_clean.replace(" — ", " · ")
+        low_focus = focus_clean.lower()
+
+    # When base already had `Prefix — Default Subject`, replace Default Subject with focus cleanly
+    if base_subject:
+        if low_brand and low_prefix == low_brand and low_focus.startswith(low_brand):
+            if doc_type in {"datasheet", "product-sheet"}:
+                return f"Product Datasheet — {focus_clean}"
+            return focus_clean
+        if (
+            doc_type in {"datasheet", "product-sheet"}
+            and low_brand
+            and low_prefix.startswith(low_brand)
+            and low_focus.startswith(low_brand)
+        ):
+            return f"Technical Datasheet — {focus_clean}"
+        return f"{base_prefix} — {focus_clean}"
+
+    return f"{base_prefix} — {focus_clean}"
+
+
+def _extract_logo_aspect_ratio(logo_html: str) -> float:
+    """Return `width / height` ratio parsed from inline SVG `viewBox` or numeric attributes."""
+    vb_m = re.search(r'viewBox=["\']\s*[-0-9.]+\s+[-0-9.]+\s+([0-9.]+)\s+([0-9.]+)\s*["\']', logo_html, re.IGNORECASE)
+    if vb_m:
+        try:
+            w = float(vb_m.group(1))
+            h = float(vb_m.group(2))
+            if w > 0 and h > 0:
+                return w / h
+        except ValueError:
+            pass
+    w_m = re.search(r'\bwidth=["\']([0-9.]+)["\']', logo_html, re.IGNORECASE)
+    h_m = re.search(r'\bheight=["\']([0-9.]+)["\']', logo_html, re.IGNORECASE)
+    if w_m and h_m:
+        try:
+            w = float(w_m.group(1))
+            h = float(h_m.group(1))
+            if w > 0 and h > 0:
+                return w / h
+        except ValueError:
+            pass
+    return 3.5
+
+
+def _build_priced_meta_rows(
+    doc_type: str,
+    slots: PlannedDocumentSlotData,
+    sender_name: str,
+) -> str:
+    """Build strictly paired 2-column DIN 5008 metadata rows with accurate Reference vs. Validity labels."""
+    rows: list[tuple[str, str]] = [
+        ("Doc no.", slots.doc_number),
+        ("Date", slots.date_label),
+    ]
+    ref_val = (slots.valid_until_or_ref or "").strip()
+    if ref_val:
+        if doc_type == "invoice" or re.search(
+            r"\b(?:order|ref\.?|waybill|cim|contract|dn|asn|po-|ab-|ls-)\b",
+            ref_val,
+            re.IGNORECASE,
+        ):
+            ref_label = "Reference"
+        elif re.search(r"\b(?:valid|days|weeks|months)\b", ref_val, re.IGNORECASE):
+            ref_label = "Validity"
+        else:
+            ref_label = "Valid until"
+        rows.append((ref_label, ref_val))
+    if sender_name:
+        rows.append(("Contact", sender_name))
+    return "\n".join(
+        f'      <div class="kv-row meta-row"><span class="k">{_esc(k)}</span><span class="v">{_esc(v)}</span></div>'
+        for k, v in rows
+        if v
+    )
 
 
 def _hex_to_rgb_tuple(hex_color: str) -> tuple[int, int, int]:
@@ -315,6 +524,19 @@ def _sanitize_inline_svg(
     for slop_hex in SLOP_DARK_HEXES:
         if slop_hex not in brand_upper:
             cleaned = re.sub(rf"{re.escape(slop_hex)}\b", c.text_primary, cleaned, flags=re.IGNORECASE)
+    try:
+        from src.generators.svg_studio import enforce_svg_geometry
+
+        cleaned = enforce_svg_geometry(cleaned)
+    except Exception:  # noqa: BLE001
+        if "<svg" in cleaned and "preserveAspectRatio" not in cleaned:
+            cleaned = re.sub(
+                r"<svg\b([^>]*)>",
+                r'<svg\1 preserveAspectRatio="xMidYMid meet">',
+                cleaned,
+                count=1,
+                flags=re.IGNORECASE,
+            )
     return cleaned
 
 
@@ -347,6 +569,7 @@ def _extract_brand_contact_identity(
         or (brand.source_url if brand.source_url and "example.com" not in brand.source_url else f"https://www.{host}")
     )
 
+    is_cnc = is_cnc_machining_brand(brand)
     if lg and lg.managing_directors:
         sender_name = lg.managing_directors[0]
     elif ctx.is_voice_ai:
@@ -356,10 +579,11 @@ def _extract_brand_contact_identity(
     elif ctx.is_transport:
         sender_name = "Dr. Katrin Richter"
     elif _is_architecture_or_structural(brand):
-        first_word = name.split()[0] if name.split() else "Studio"
-        sender_name = f"Dipl. Ing. ETH Lukas {first_word}"
-    elif ctx.is_industrial:
+        sender_name = "Structural Engineering Office"
+    elif is_cnc:
         sender_name = "Technical Sales & Engineering"
+    elif ctx.is_industrial:
+        sender_name = "Commercial Engineering Team"
     else:
         sender_name = f"{name} Commercial Desk"
 
@@ -371,8 +595,10 @@ def _extract_brand_contact_identity(
         sender_role = "Director, Intermodal Rail & Corridor Logistics"
     elif _is_architecture_or_structural(brand):
         sender_role = "Managing Partner, Structural Engineering SIA"
-    elif ctx.is_industrial:
+    elif is_cnc:
         sender_role = "Managing Director"
+    elif ctx.is_industrial:
+        sender_role = "Commercial & Technical Operations"
     else:
         sender_role = "Head of Commercial Operations"
 
@@ -419,7 +645,11 @@ def _extract_brand_contact_identity(
 
 def _extract_spec_badges(brand: BrandMaster, ctx: BrandDesignContext) -> list[str]:
     if brand.identity.company_profile and brand.identity.company_profile.certifications:
-        return [c.split("(")[0].strip()[:44] for c in brand.identity.company_profile.certifications[:5]]
+        return [
+            _smart_trim_doc(c.split("(")[0].strip(), 68)
+            for c in brand.identity.company_profile.certifications[:5]
+            if c and c.strip()
+        ]
     if ctx.is_voice_ai:
         return ["EU Hosting", "GDPR DPA", "SOC 2 Type II", "EU AI Act Ready", "DORA Addendum"]
     if ctx.is_retail:
@@ -428,8 +658,10 @@ def _extract_spec_badges(brand: BrandMaster, ctx: BrandDesignContext) -> list[st
         return ["CIM / UIC Waybill", "ISO 14083 CO₂", "ETCS Corridor Telemetry", "RID Safety Compliant"]
     if _is_architecture_or_structural(brand):
         return ["SIA 260 / 261", "SIA 265 Timber", "Eurocode 2 / 5", "BIM IFC 4.3"]
-    if ctx.is_industrial:
+    if is_cnc_machining_brand(brand):
         return ["ISO 9001:2015", "EN 10204 3.1", "DIN ISO 2768-mK", "3D CMM Zeiss FAI"]
+    if ctx.is_industrial:
+        return ["ISO 9001 Aligned", "Field-Verified Telemetry", "Safety & Compliance Audited", "Turnkey SLA"]
     return ["ISO Quality Governed", "WCAG 2.2 AA", "Verified Partner Standard"]
 
 
@@ -438,10 +670,10 @@ def _extract_key_metrics(brand: BrandMaster, ctx: BrandDesignContext) -> list[di
     seen: set[str] = set()
     for m in ctx.verified_metrics:
         val = (m.get("value") or "").strip()
-        lbl = (m.get("label") or "").strip()
+        lbl = _resolve_metric_label_doc(brand, m.get("label"), max_chars=78)
         if val and val.lower() not in seen:
             seen.add(val.lower())
-            out.append({"value": val, "label": lbl[:46]})
+            out.append({"value": val, "label": lbl})
         if len(out) >= 4:
             break
     if len(out) < 3 and _is_architecture_or_structural(brand):
@@ -494,10 +726,10 @@ def build_default_document_slots(
     )
 
     def _title_with_focus(base: str) -> str:
-        return f"{base} — {focus[:52]}" if focus else base
+        return _compose_document_title(base, focus, name, doc_type)
 
-    # ── 1. INDUSTRIAL / MANUFACTURING (e.g. Mustermann Präzisionstechnik) ────────────────
-    if ctx.is_industrial:
+    # ── 1. CNC PRECISION MACHINING (e.g. Mustermann Präzisionstechnik) ───────────────────
+    if is_cnc_machining_brand(brand):
         rec_org = "Beispiel Antriebstechnik AG"
         rec_contact = "Purchasing, Ms Erika Beispiel"
         rec_addr = "Beispielweg 12 · 54321 Beispielstadt"
@@ -803,7 +1035,7 @@ def build_default_document_slots(
         )
 
     # ── 2. VOICE AI / SAAS (e.g. telli) ──────────────────────────────────────────────────
-    if ctx.is_voice_ai:
+    if is_telli_voice_ai_brand(brand):
         rec_org = "Nordic Energy Services GmbH"
         rec_contact = "Anna Lindholm, VP Customer Operations"
         rec_addr = "Friedrichstraße 114 · 10117 Berlin"
@@ -1167,7 +1399,7 @@ def build_default_document_slots(
                         pos="03",
                         description="Brand Marketing Services — Seasonal Capsule Launch",
                         specification="High-intent collection placement & weekly conversion analytics",
-                        quantity="1 Campaign",
+                        quantity="1 Pack",
                         unit_price=f"{cur} 6,000.00",
                         total=f"{cur} 6,000.00",
                     ),
@@ -1202,7 +1434,7 @@ def build_default_document_slots(
                         pos="02",
                         description="Seasonal Capsule Launch Campaign Delivery",
                         specification="Verified impressions & attribution report attached",
-                        quantity="1 Campaign",
+                        quantity="1 Pack",
                         unit_price=f"{cur} 6,000.00",
                         total=f"{cur} 6,000.00",
                     ),
@@ -1710,6 +1942,387 @@ def build_default_document_slots(
             **common,
         )
 
+    # ── 4B. NON-CNC INDUSTRIAL / ENERGY / ROBOTICS / ENGINEERING ─────────────────────────
+    if ctx.is_industrial:
+        rec_org = "Enterprise Operations Partner"
+        rec_contact = "Procurement & Asset Management"
+        rec_addr = "Partner Operations Headquarters"
+        common = {
+            "sender_name": contact["sender_name"],
+            "sender_role": contact["sender_role"],
+            "sender_email": contact["sender_email"],
+            "sender_phone": contact["sender_phone"],
+            "sender_website": contact["website"],
+            "footer_text": contact["footer_text"],
+            "key_metrics": metrics,
+            "spec_badges": badges,
+        }
+        offerings = list(cp.flagship_offerings) if cp and cp.flagship_offerings else []
+        sector_cat = (
+            (brand.onboarding.sector.category if brand.onboarding and brand.onboarding.sector and brand.onboarding.sector.category else "")
+            or (brand.identity.keywords[0] if brand.identity.keywords else name)
+        ).strip()
+        primary_offering = (
+            (offerings[0].name if offerings and offerings[0].name else "")
+            or (pillars[0].title if pillars and pillars[0].title else f"{sector_cat} Core System")
+        )
+        primary_spec = (
+            (offerings[0].key_specs[0] if offerings and offerings[0].key_specs else "")
+            or (pillars[0].value_claim if pillars and pillars[0].value_claim else summary_text)
+        )
+        secondary_offering = (
+            (offerings[1].name if len(offerings) > 1 and offerings[1].name else "")
+            or (pillars[1].title if len(pillars) > 1 and pillars[1].title else f"{sector_cat} Diagnostics & Telemetry")
+        )
+        secondary_spec = (
+            (offerings[1].key_specs[0] if len(offerings) > 1 and offerings[1].key_specs else "")
+            or (
+                pillars[1].value_claim
+                if len(pillars) > 1 and pillars[1].value_claim
+                else "Calibrated field analytics, auditable reporting & technical integration"
+            )
+        )
+        tertiary_offering = (
+            (offerings[2].name if len(offerings) > 2 and offerings[2].name else "")
+            or (pillars[2].title if len(pillars) > 2 and pillars[2].title else "Field Commissioning & Quality Handover")
+        )
+        tertiary_spec = (
+            (offerings[2].key_specs[0] if len(offerings) > 2 and offerings[2].key_specs else "")
+            or (
+                pillars[2].value_claim
+                if len(pillars) > 2 and pillars[2].value_claim
+                else "Site acceptance testing, operator enablement & compliance dossier"
+            )
+        )
+        m0_val = metrics[0]["value"] if metrics else "99.5%"
+        m0_lbl = metrics[0]["label"] if metrics else "Operational Reliability"
+        m1_val = metrics[1]["value"] if len(metrics) > 1 else "ISO-Aligned"
+        m2_val = metrics[2]["value"] if len(metrics) > 2 else "Turnkey"
+
+        if doc_type in {"offer", "sales-proposal", "order-form", "freight-quote"}:
+            prefix = {"offer": "OF", "sales-proposal": "SP", "order-form": "OR", "freight-quote": "FQ"}[doc_type]
+            base_title = {
+                "offer": f"{name} Commercial Offer",
+                "sales-proposal": f"{name} Technical & Commercial Proposal",
+                "order-form": f"{name} Deployment Order Form",
+                "freight-quote": f"{name} Field Mobilization & Dispatch Quote",
+            }[doc_type]
+            focus_clause = f" scoped to {_smart_trim_doc(focus, 72)}" if focus else ""
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number=f"{prefix}-2026-0418",
+                valid_until_or_ref="28 December 2026",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus(base_title),
+                lead_paragraph=(
+                    f"Thank you for your enquiry. Below is our structured commercial offer from {name}{focus_clause}, "
+                    f"covering {_smart_trim_doc(primary_offering, 56)}, technical verification, and turnkey field handover."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description=_smart_trim_doc(f"{primary_offering} — Core Deployment", 72),
+                        specification=_smart_trim_doc(primary_spec, 96),
+                        quantity="1",
+                        unit_price=f"{cur} 28,500.00",
+                        total=f"{cur} 28,500.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description=_smart_trim_doc(secondary_offering, 72),
+                        specification=_smart_trim_doc(secondary_spec, 96),
+                        quantity="1",
+                        unit_price=f"{cur} 14,000.00",
+                        total=f"{cur} 14,000.00",
+                    ),
+                    DocumentLineItem(
+                        pos="03",
+                        description=_smart_trim_doc(tertiary_offering, 72),
+                        specification=_smart_trim_doc(tertiary_spec, 96),
+                        quantity="1",
+                        unit_price=f"{cur} 6,500.00",
+                        total=f"{cur} 6,500.00",
+                    ),
+                ],
+                net_total=f"{cur} 49,000.00",
+                vat_breakdown=f"Net {cur} 49,000.00 · Plus 19 % VAT {cur} 9,310.00 · Gross {cur} 58,310.00",
+                amber_callout_note=(
+                    "Offer Validity: Valid for 30 days. Deployment timeline and mobilization milestones "
+                    "confirmed upon purchase order receipt."
+                ),
+                terms_paragraph=(
+                    f"Payment within 30 days net without deduction. Scope, field verification checkpoints, "
+                    f"and operational handover follow {name}'s standard commercial and quality governance terms."
+                ),
+                **common,
+            )
+
+        if doc_type == "invoice":
+            return PlannedDocumentSlotData(
+                doc_type="invoice",
+                doc_number="INV-2026-1108",
+                valid_until_or_ref="Order OF-2026-0418 · DN-2026-0418",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Commercial Invoice"),
+                lead_paragraph=(
+                    f"Milestone invoice for commissioned {name} systems and verification deliverables "
+                    "per Commercial Offer OF-2026-0418."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description=_smart_trim_doc(f"{primary_offering} — Milestone 1 Deployment", 72),
+                        specification="Commissioned & accepted per Ref. OF-2026-0418",
+                        quantity="1",
+                        unit_price=f"{cur} 28,500.00",
+                        total=f"{cur} 28,500.00",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description=_smart_trim_doc(f"{secondary_offering} — Verification Package", 72),
+                        specification="Signed calibration & diagnostics handover dossier",
+                        quantity="1",
+                        unit_price=f"{cur} 14,000.00",
+                        total=f"{cur} 14,000.00",
+                    ),
+                ],
+                net_total=f"{cur} 50,575.00",
+                vat_breakdown=f"Net {cur} 42,500.00 · 19 % VAT {cur} 8,075.00 · Gross Total {cur} 50,575.00",
+                amber_callout_note="Payment Due: Within 30 days net without deduction (by 28 December 2026).",
+                terms_paragraph=(
+                    f"Performance date equals site acceptance date. Please quote Invoice INV-2026-1108 "
+                    f"on all remittances to {contact['legal_name']}."
+                ),
+                **common,
+            )
+
+        if doc_type in {"datasheet", "product-sheet"}:
+            return PlannedDocumentSlotData(
+                doc_type=doc_type,
+                doc_number="DS-2026-01",
+                valid_until_or_ref=f"Rev. 1.0 · {_smart_trim_doc(sector_cat, 28)}",
+                recipient_org=rec_org,
+                recipient_contact="Technical Engineering & Asset Integrity",
+                recipient_address=rec_addr,
+                title=_title_with_focus(f"Technical Datasheet — {_smart_trim_doc(primary_offering, 48)}"),
+                lead_paragraph=summary_text,
+                line_items=[
+                    DocumentLineItem(
+                        pos="P-01",
+                        description=_smart_trim_doc(primary_offering, 56),
+                        specification=_smart_trim_doc(primary_spec, 80),
+                        quantity=m0_val,
+                        unit_price="Field Spec",
+                        total="Verified",
+                    ),
+                    DocumentLineItem(
+                        pos="P-02",
+                        description=_smart_trim_doc(secondary_offering, 56),
+                        specification=_smart_trim_doc(secondary_spec, 80),
+                        quantity=m1_val,
+                        unit_price="Auditable QA",
+                        total="Certified",
+                    ),
+                    DocumentLineItem(
+                        pos="P-03",
+                        description=_smart_trim_doc(tertiary_offering, 56),
+                        specification=_smart_trim_doc(tertiary_spec, 80),
+                        quantity=m2_val,
+                        unit_price="Site Ready",
+                        total="Released",
+                    ),
+                    DocumentLineItem(
+                        pos="P-04",
+                        description="Data Handover & Telemetry Export",
+                        specification="Structured diagnostic reports, timestamped logs & API integration",
+                        quantity="100% Traceable",
+                        unit_price="ISO Aligned",
+                        total="Compliant",
+                    ),
+                ],
+                net_total=f"{name} · Field-Ready Technical Specification",
+                amber_callout_note=(
+                    f"Engineering Standard: Every {_smart_trim_doc(sector_cat.lower(), 36)} deployment "
+                    f"completes pre-handover calibration and documented acceptance verification."
+                ),
+                terms_paragraph=(
+                    f"Integration blueprints, telemetry schemas, and site-readiness checklists available "
+                    f"via {contact['sender_email']} · {contact['website']}."
+                ),
+                **common,
+            )
+
+        if doc_type == "delivery-note":
+            return PlannedDocumentSlotData(
+                doc_type="delivery-note",
+                doc_number="DN-2026-0418",
+                valid_until_or_ref="Order OF-2026-0418 · Field Dispatch",
+                recipient_org=rec_org,
+                recipient_contact="Site Operations & Logistics Receiving",
+                recipient_address=rec_addr,
+                title=_title_with_focus("Equipment Dispatch & Handover Manifest"),
+                lead_paragraph=(
+                    f"Shipment accompanies Order OF-2026-0418. All {name} field systems and diagnostic "
+                    "packages have passed pre-dispatch calibration and acceptance verification."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="01",
+                        description=_smart_trim_doc(f"{primary_offering} — Field Unit Assembly", 64),
+                        specification="Serialised & calibrated · Pre-dispatch checklist enclosed",
+                        quantity="1 System",
+                        unit_price="1 System",
+                        total="QA Released",
+                    ),
+                    DocumentLineItem(
+                        pos="02",
+                        description=_smart_trim_doc(f"{secondary_offering} — Commissioning Kit", 64),
+                        specification="Sensor calibration dossier + operator handover manual",
+                        quantity="1 Kit",
+                        unit_price="1 Kit",
+                        total="QA Released",
+                    ),
+                ],
+                net_total="2 Calibrated Packages · Pre-Dispatch Verified",
+                amber_callout_note=(
+                    "Receiving Notice: Calibration certificates and site acceptance checklists are "
+                    "enclosed in Dispatch Pouch #1."
+                ),
+                terms_paragraph=(
+                    "Inspect transit cases upon delivery and report any shipping discrepancy within "
+                    "5 business days of site receipt."
+                ),
+                **common,
+            )
+
+        if doc_type == "quality-plan":
+            return PlannedDocumentSlotData(
+                doc_type="quality-plan",
+                doc_number="QP-2026-01",
+                valid_until_or_ref="ISO-Aligned · Field QA Control",
+                recipient_org=rec_org,
+                recipient_contact="Quality Assurance & Technical Operations",
+                recipient_address=rec_addr,
+                title=_title_with_focus(f"{name} — Quality Assurance & Acceptance Plan"),
+                lead_paragraph=(
+                    f"Verification and release control plan governing {name} hardware, diagnostics, "
+                    "and field execution prior to operational handover."
+                ),
+                line_items=[
+                    DocumentLineItem(
+                        pos="Q-01",
+                        description=_smart_trim_doc(f"{primary_offering} Functional Verification", 56),
+                        specification="Pre-deployment diagnostic bench & calibration test",
+                        quantity=m0_val,
+                        unit_price="Zero critical faults",
+                        total="Verified · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-02",
+                        description="Environmental & Operational Endurance Check",
+                        specification="Field readiness, safety interlocks & telemetry link audit",
+                        quantity="100% Units",
+                        unit_price="Documented Spec",
+                        total="Cleared · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-03",
+                        description=_smart_trim_doc(secondary_offering, 56),
+                        specification="Independent technical review & report accuracy audit",
+                        quantity="100% Scope",
+                        unit_price="ISO Aligned",
+                        total="Approved · PASS",
+                    ),
+                    DocumentLineItem(
+                        pos="Q-04",
+                        description="Site Acceptance & Handover Sign-Off",
+                        specification="Joint commissioning walkthrough & archive release",
+                        quantity="Signed Gate",
+                        unit_price="Full Traceability",
+                        total="Released · PASS",
+                    ),
+                ],
+                net_total="100% Released for Field Deployment",
+                amber_callout_note=(
+                    "Verification Lock: All field units and diagnostic packages pass documented "
+                    "pre-deployment calibration prior to release."
+                ),
+                terms_paragraph=(
+                    "Digital calibration logs and acceptance protocols are archived under full "
+                    "partner audit traceability."
+                ),
+                **common,
+            )
+
+        if doc_type == "business-letter":
+            return PlannedDocumentSlotData(
+                doc_type="business-letter",
+                doc_number="BL-2026-0418",
+                valid_until_or_ref=f"Ref: {_smart_trim_doc(sector_cat, 30)} Scope",
+                recipient_org=rec_org,
+                recipient_contact=rec_contact,
+                recipient_address=rec_addr,
+                title=_title_with_focus("Deployment Readiness & Technical Scope Confirmation"),
+                salutation="Dear Operations & Procurement Team,",
+                body_paragraphs=[
+                    f"Thank you for sharing your operational requirements with {name}. Our engineering team has reviewed the site brief and confirmed readiness for {_smart_trim_doc(primary_offering, 64)}.",
+                    f"{summary_text} Our delivery scope integrates {_smart_trim_doc(secondary_offering, 56)} and {_smart_trim_doc(tertiary_offering, 56)} under single-point accountability with clear verification checkpoints.",
+                    "Please confirm your preferred mobilization window so we can finalize engineering resource allocation and issue the detailed site-readiness schedule.",
+                ],
+                closing_signoff="Yours sincerely,",
+                amber_callout_note=(
+                    "Mobilization Window: Confirm target deployment dates to lock engineering team "
+                    "and calibrated hardware allocation."
+                ),
+                **common,
+            )
+
+        if doc_type == "email-signature":
+            return PlannedDocumentSlotData(
+                doc_type="email-signature",
+                doc_number="SIG-01",
+                title=f"{name} — Email Signature",
+                lead_paragraph=brand.identity.tagline or _smart_trim_doc(summary_text, 96),
+                **common,
+            )
+
+        # one-pager / brochure
+        pillar_items = [
+            DocumentLineItem(
+                pos=f"0{idx + 1}",
+                description=p.title,
+                specification=p.value_claim,
+                total=p.example_metric or (metrics[idx]["value"] if idx < len(metrics) else "Verified"),
+            )
+            for idx, p in enumerate(pillars[:3])
+        ]
+        if not pillar_items:
+            pillar_items = [
+                DocumentLineItem(pos="01", description=primary_offering, specification=_smart_trim_doc(primary_spec, 110), total=m0_val),
+                DocumentLineItem(pos="02", description=secondary_offering, specification=_smart_trim_doc(secondary_spec, 110), total=m1_val),
+                DocumentLineItem(pos="03", description=tertiary_offering, specification=_smart_trim_doc(tertiary_spec, 110), total=m2_val),
+            ]
+        return PlannedDocumentSlotData(
+            doc_type=doc_type,
+            doc_number="OP-2026-01",
+            valid_until_or_ref=f"{_smart_trim_doc(sector_cat, 26)} Capability Brief",
+            title=_title_with_focus(f"{name} — {_smart_trim_doc(brand.identity.tagline or primary_offering, 54)}"),
+            lead_paragraph=summary_text,
+            line_items=pillar_items,
+            amber_callout_note=(
+                f"Engineering Standard: {m0_val} {m0_lbl} · {m1_val} QA · {m2_val} Field Execution."
+            ),
+            terms_paragraph=(
+                f"Contact {contact['sender_email']} · {contact['website']} for a scoped technical "
+                "briefing and commercial proposal."
+            ),
+            **common,
+        )
+
     # ── 5. STRUCTURAL ENGINEERING / ARCHITECTURE (e.g. Kessler) OR GENERAL ENTERPRISE ───
     is_arch = _is_architecture_or_structural(brand)
     kw = brand.identity.keywords or []
@@ -1717,7 +2330,13 @@ def build_default_document_slots(
     kw2 = kw[1] if len(kw) > 1 else "Engineering & Technical Verification"
     kw3 = kw[2] if len(kw) > 2 else "Execution Review & Quality Assurance"
 
-    rec_org = "Kantonales Tiefbauamt Zürich" if is_arch else f"{(brand.identity.target_audience or 'Enterprise Partner Organization')[:54]}"
+    raw_aud = (brand.identity.target_audience or "").strip()
+    primary_aud = re.split(r"[,;(]", raw_aud)[0].strip() if len(raw_aud) > 48 else raw_aud
+    rec_org = (
+        "Kantonales Tiefbauamt Zürich"
+        if is_arch
+        else _smart_trim_doc(primary_aud or "Enterprise Partner Organization", 48)
+    )
     rec_contact = "Dipl. Ing. Martin Keller, Infrastructure Projects" if is_arch else "Executive & Procurement Office"
     rec_addr = "Walcheplatz 2 · 8090 Zürich" if is_arch else "Partner Operations Headquarters"
 
@@ -1767,28 +2386,61 @@ def build_default_document_slots(
             callout = "Fee Validity: Valid for 60 days per SIA 103 fee schedule. BIM IFC 4.3 coordination model included."
             terms = "Invoicing per completed SIA project phase; payment within 30 days net. All calculations executed to SIA 260 standards."
         else:
+            offerings = list(cp.flagship_offerings) if cp and cp.flagship_offerings else []
+            item1_desc = (
+                (offerings[0].name if offerings and offerings[0].name else "")
+                or (pillars[0].title if pillars and pillars[0].title else f"{name} — {kw1}")
+            )
+            item1_spec = (
+                (offerings[0].key_specs[0] if offerings and offerings[0].key_specs else "")
+                or (pillars[0].value_claim if pillars and pillars[0].value_claim else f"Scoped to {name} verified delivery standards")
+            )
+            item2_desc = (
+                (offerings[1].name if len(offerings) > 1 and offerings[1].name else "")
+                or (pillars[1].title if len(pillars) > 1 and pillars[1].title else f"{name} — {kw2}")
+            )
+            item2_spec = (
+                (offerings[1].key_specs[0] if len(offerings) > 1 and offerings[1].key_specs else "")
+                or (
+                    pillars[1].value_claim
+                    if len(pillars) > 1 and pillars[1].value_claim
+                    else "Dedicated program setup, quality alignment & partner review"
+                )
+            )
+            item3_desc = (
+                (offerings[2].name if len(offerings) > 2 and offerings[2].name else "")
+                or (pillars[2].title if len(pillars) > 2 and pillars[2].title else f"Quality Assurance & {kw3}")
+            )
+            item3_spec = (
+                (offerings[2].key_specs[0] if len(offerings) > 2 and offerings[2].key_specs else "")
+                or (
+                    pillars[2].value_claim
+                    if len(pillars) > 2 and pillars[2].value_claim
+                    else "Verified quality checks, onboarding & recurring delivery support"
+                )
+            )
             items = [
                 DocumentLineItem(
                     pos="01",
-                    description=f"{name} — {kw1}",
-                    specification=f"Scoped to {name} verified delivery standards",
-                    quantity="1",
+                    description=_smart_trim_doc(item1_desc, 72),
+                    specification=_smart_trim_doc(item1_spec, 96),
+                    quantity="1 Program",
                     unit_price=f"{cur} 12,000.00",
                     total=f"{cur} 12,000.00",
                 ),
                 DocumentLineItem(
                     pos="02",
-                    description=f"Dedicated {kw2} Workstream",
-                    specification="Architecture, implementation & stakeholder review",
-                    quantity="1",
+                    description=_smart_trim_doc(item2_desc, 72),
+                    specification=_smart_trim_doc(item2_spec, 96),
+                    quantity="1 Lot",
                     unit_price=f"{cur} 16,500.00",
                     total=f"{cur} 16,500.00",
                 ),
                 DocumentLineItem(
                     pos="03",
-                    description=f"Verification & {kw3}",
-                    specification="Full QA sign-off and production handover dossier",
-                    quantity="1",
+                    description=_smart_trim_doc(item3_desc, 72),
+                    specification=_smart_trim_doc(item3_spec, 96),
+                    quantity="1 Pack",
                     unit_price=f"{cur} 4,500.00",
                     total=f"{cur} 4,500.00",
                 ),
@@ -1937,7 +2589,7 @@ def build_default_document_slots(
             doc_type="email-signature",
             doc_number="SIG-01",
             title=f"{name} — Email Signature",
-            lead_paragraph=brand.identity.tagline or summary_text[:96],
+            lead_paragraph=brand.identity.tagline or _smart_trim_doc(summary_text, 96),
             **common,
         )
 
@@ -1987,13 +2639,14 @@ def _render_document_logo(
     # Crisp inline SVG wordmark fallback (never an empty square div!)
     c = brand.visuals.colors
     mark_fill = ctx.on_dark_surface_hex if dark_surface else c.primary
-    text_fill = ctx.on_dark_surface_hex if dark_surface else c.text_primary
+    text_fill = ctx.on_dark_surface_hex if dark_surface else best_contrast_text(c.background, brand, min_ratio=4.5)
     initial = _esc((brand.identity.name[:1] or "M").upper())
     mark_text_fill = ctx.dark_surface_hex if dark_surface else ctx.on_primary_hex
     rx = "8" if ctx.is_editorial_modern else "0"
     width = max(160, 56 + len(brand.identity.name) * 14)
     svg_fallback = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" width="{width}" height="40" role="img" aria-label="{_esc(brand.identity.name)}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" width="{width}" height="40" '
+        f'preserveAspectRatio="xMidYMid meet" role="img" aria-label="{_esc(brand.identity.name)}">'
         f'<rect x="2" y="4" width="32" height="32" rx="{rx}" fill="{mark_fill}"/>'
         f'<text x="18" y="25.5" text-anchor="middle" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="18" font-weight="700" fill="{mark_text_fill}">{initial}</text>'
         f'<text x="44" y="27" font-family="{_esc(eff_heading)}, Inter, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em" fill="{text_fill}">{_esc(brand.identity.name)}</text>'
@@ -2039,16 +2692,19 @@ def _render_datasheet_schematic_svg(
     pri = c.primary
     sec = c.secondary
     acc = c.accent
-    ink = c.text_primary
-    muted = c.text_secondary
+    avoid_set = {hx.strip().upper() for hx in ctx.avoid_colors if hx and hx.strip()}
+    ink = best_contrast_text(panel, brand, min_ratio=4.5)
+    muted = _ensure_accessible_muted_ink(c.text_secondary, panel, ink, avoid_set)
+    if contrast_ratio(muted, bg) < 4.5:
+        muted = _ensure_accessible_muted_ink(muted, bg, ink, avoid_set)
     border = ctx.border_hex
     on_pri = ctx.on_primary_hex
     on_acc = ctx.on_accent_hex
     rx = "10" if ctx.is_editorial_modern else "0"
     font = _esc(eff_heading)
 
-    if ctx.is_industrial:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Precision CNC Assembly Schematic">
+    if is_cnc_machining_brand(brand):
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Precision CNC Assembly Schematic">
   <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <line x1="20" y1="78" x2="455" y2="78" stroke="{pri}" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>
   <!-- Outer Housing Envelope -->
@@ -2074,7 +2730,7 @@ def _render_datasheet_schematic_svg(
   <text x="564" y="119.5" text-anchor="middle" font-family="{font}, Inter, sans-serif" font-size="8.5" font-weight="700" fill="{on_acc}">TOLERANCE LOCK: ± 0.01 mm</text>
 </svg>"""
     elif ctx.is_voice_ai:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" role="img" aria-label="Parallel Voice and Reasoning Architecture">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 156" width="680" height="156" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Parallel Voice and Reasoning Architecture">
   <rect x="0.5" y="0.5" width="679" height="155" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <!-- Node 1: Live Caller -->
   <rect x="20" y="36" width="136" height="84" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
@@ -2101,7 +2757,7 @@ def _render_datasheet_schematic_svg(
   <text x="504" y="98" font-family="{font}, Inter, sans-serif" font-size="9" fill="{muted}">GDPR · SOC 2 II · EU Host</text>
 </svg>"""
     elif ctx.is_transport:
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Intermodal Rail Corridor Flow">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Intermodal Rail Corridor Flow">
   <rect x="0.5" y="0.5" width="679" height="143" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <line x1="68" y1="72" x2="612" y2="72" stroke="{pri}" stroke-width="3"/>
   <rect x="24" y="42" width="136" height="60" fill="{panel}" stroke="{ink}" stroke-width="1.4"/>
@@ -2117,10 +2773,10 @@ def _render_datasheet_schematic_svg(
 </svg>"""
     else:
         labels = [
-            (slots.line_items[i].description[:24] if i < len(slots.line_items) else f"Stage 0{i+1}")
+            (_smart_trim_doc(slots.line_items[i].description, 24) if i < len(slots.line_items) else f"Stage 0{i+1}")
             for i in range(3)
         ]
-        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" role="img" aria-label="Technical System Overview">
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 144" width="680" height="144" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Technical System Overview">
   <rect x="0.5" y="0.5" width="679" height="143" rx="{rx}" fill="{bg}" stroke="{border}" stroke-width="1"/>
   <rect x="24" y="32" width="184" height="80" rx="{rx}" fill="{panel}" stroke="{border}" stroke-width="1.2"/>
   <rect x="24" y="32" width="184" height="6" fill="{pri}"/>
@@ -2141,6 +2797,9 @@ def _render_datasheet_schematic_svg(
 
 def _extract_page_margins(ctx: BrandDesignContext, doc_type: str) -> tuple[str, str, str, str]:
     """Honor Sebastian's sibling `design-systems/<doc_type>.json` page margins when present."""
+    if doc_type in {"datasheet", "product-sheet"}:
+        # Keep A4 datasheets cleanly on a single page so the DIN legal footer never overflows onto page 2
+        return "16mm", "18mm", "14mm", "18mm"
     ds = ctx.sibling_design_system
     if isinstance(ds, dict):
         page = (ds.get("document") or {}).get("page") or {}
@@ -2160,6 +2819,29 @@ def _extract_page_margins(ctx: BrandDesignContext, doc_type: str) -> tuple[str, 
     return "24mm", "20mm", "22mm", "25mm"
 
 
+def _ensure_accessible_muted_ink(
+    base_muted: str,
+    bg_hex: str,
+    fallback_ink: str,
+    avoid_colors: set[str],
+) -> str:
+    """Ensure muted text on `bg_hex` passes WCAG AA (>= 4.5:1) without touching avoided/slop hexes."""
+    norm = _normalize_hex(base_muted)
+    if contrast_ratio(norm, bg_hex) >= 4.5 and norm not in avoid_colors and norm not in SLOP_DARK_HEXES:
+        return norm
+    try:
+        cand = _normalize_hex(suggest_accessible_hex(norm, bg_hex, target_ratio=4.6))
+        if (
+            cand not in avoid_colors
+            and cand not in SLOP_DARK_HEXES
+            and contrast_ratio(cand, bg_hex) >= 4.5
+        ):
+            return cand
+    except (ValueError, TypeError) as exc:
+        logger.debug("Falling back from accessible muted ink derivation for %s on %s: %s", norm, bg_hex, exc)
+    return _normalize_hex(fallback_ink)
+
+
 def _build_css_vars_block(
     brand: BrandMaster,
     ctx: BrandDesignContext,
@@ -2171,6 +2853,7 @@ def _build_css_vars_block(
 ) -> tuple[str, dict[str, str]]:
     """Build sanitized, contrast-verified CSS custom properties exporting both `--token-*` and `--brand-*`."""
     c = brand.visuals.colors
+    avoid_set = {_normalize_hex(hx) for hx in ctx.avoid_colors if hx and hx.strip()}
     css_vars: dict[str, str] = {}
     for k, v in ctx.css_variables.items():
         if isinstance(k, str) and isinstance(v, str):
@@ -2208,14 +2891,8 @@ def _build_css_vars_block(
     css_vars["--brand-dark-surface"] = ctx.dark_surface_hex
     css_vars["--brand-on-dark-surface"] = ctx.on_dark_surface_hex
 
-    # Compute WCAG-safe heading ink on page background (e.g. Zalando #FF6900 on #FFFFFF is 2.89:1 -> use #000000!)
+    # Resolve page & desk surfaces first so every text/heading token is contrast-checked against the actual sheet/card
     sheet_bg = c.background
-    if contrast_ratio(c.primary, sheet_bg) >= 4.5:
-        doc_heading_ink = c.primary
-    else:
-        doc_heading_ink = c.text_primary
-
-    # Brand-native desk preview canvas (NEVER hardcoded #E2E8F0 or #0F172A!)
     if ctx.is_editorial_modern:
         desk_bg = css_vars.get("--brand-canvas", c.surface)
         if desk_bg.upper() == sheet_bg.upper():
@@ -2226,6 +2903,16 @@ def _build_css_vars_block(
             sheet_bg = c.surface
     else:
         desk_bg = c.background
+
+    card_bg = c.surface if c.surface.upper() != sheet_bg.upper() else c.background
+
+    # Guarantee WCAG AA (>= 4.5:1) inks on both `sheet_bg` and `card_bg` (handles light & dark-theme brands!)
+    sheet_ink = best_contrast_text(sheet_bg, brand, min_ratio=4.5)
+    sheet_muted = _ensure_accessible_muted_ink(c.text_secondary, sheet_bg, sheet_ink, avoid_set)
+    card_ink = best_contrast_text(card_bg, brand, min_ratio=4.5)
+    card_muted = _ensure_accessible_muted_ink(c.text_secondary, card_bg, card_ink, avoid_set)
+    doc_heading_ink = c.primary if contrast_ratio(c.primary, sheet_bg) >= 4.5 else sheet_ink
+    card_heading_ink = c.primary if contrast_ratio(c.primary, card_bg) >= 4.5 else card_ink
 
     # Print-calibrated corner radius respecting `brand.visuals.layout_preferences.border_radius`
     raw_radius = (ctx.border_radius or "0px").strip()
@@ -2244,8 +2931,13 @@ def _build_css_vars_block(
         {
             "--doc-desk-bg": desk_bg,
             "--doc-sheet-bg": sheet_bg,
-            "--doc-card-bg": c.surface if c.surface.upper() != sheet_bg.upper() else c.background,
+            "--doc-sheet-ink": sheet_ink,
+            "--doc-sheet-muted": sheet_muted,
+            "--doc-card-bg": card_bg,
+            "--doc-card-ink": card_ink,
+            "--doc-card-muted": card_muted,
             "--doc-heading-ink": doc_heading_ink,
+            "--doc-card-heading-ink": card_heading_ink,
             "--doc-radius": doc_radius,
             "--doc-card-radius": doc_card_radius,
             "--doc-shadow": sheet_shadow,
@@ -2299,7 +2991,7 @@ def render_planned_document_html(
             ctx.css_variables.setdefault(k, v)
 
     eff_heading, eff_body, h_stack, b_stack = _resolve_effective_fonts(brand, ctx)
-    css_vars_block, _ = _build_css_vars_block(
+    css_vars_block, css_vars_map = _build_css_vars_block(
         brand=brand,
         ctx=ctx,
         doc_type=slots.doc_type,
@@ -2314,8 +3006,23 @@ def render_planned_document_html(
     archetype_cls = "theme-editorial-modern" if ctx.is_editorial_modern else "theme-swiss-specimen"
     gfonts = ctx.google_fonts_link
 
-    logo_light_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=False, compact=(doc_type == "email-signature"))
-    logo_dark_html = _render_document_logo(brand, ctx, eff_heading, dark_surface=True, compact=False)
+    sheet_bg = css_vars_map["--doc-sheet-bg"]
+    sheet_is_dark = contrast_ratio("#FFFFFF", sheet_bg) > contrast_ratio("#1F2933", sheet_bg)
+    hero_is_dark = contrast_ratio("#FFFFFF", ctx.dark_surface_hex) > contrast_ratio("#1F2933", ctx.dark_surface_hex)
+    logo_light_html = _render_document_logo(
+        brand,
+        ctx,
+        eff_heading,
+        dark_surface=sheet_is_dark,
+        compact=(doc_type == "email-signature"),
+    )
+    logo_dark_html = _render_document_logo(
+        brand,
+        ctx,
+        eff_heading,
+        dark_surface=hero_is_dark,
+        compact=False,
+    )
 
     sender_name = slots.sender_name or contact["sender_name"]
     sender_role = slots.sender_role or contact["sender_role"]
@@ -2337,8 +3044,10 @@ def render_planned_document_html(
     margin: 0;
     padding: 0;
     background: var(--doc-desk-bg);
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }}
   body {{
     font-family: var(--brand-font-body);
@@ -2351,12 +3060,23 @@ def render_planned_document_html(
     min-height: 297mm;
     margin: 0 auto;
     background: var(--doc-sheet-bg);
+    color: var(--doc-sheet-ink);
     padding: var(--doc-margin-top) var(--doc-margin-right) var(--doc-margin-bottom) var(--doc-margin-left);
     position: relative;
     border: 1px solid var(--brand-border);
     box-shadow: var(--doc-shadow);
     display: flex;
     flex-direction: column;
+    overflow-wrap: break-word;
+  }}
+  .doc-header > *,
+  .meta-grid > *,
+  .kpi-card,
+  .pillar-card,
+  .signoff-box,
+  footer > * {{
+    min-width: 0;
+    overflow-wrap: break-word;
   }}
   .din-tick {{
     position: absolute;
@@ -2382,7 +3102,7 @@ def render_planned_document_html(
     font-weight: 700;
     letter-spacing: 0.11em;
     text-transform: uppercase;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     text-align: right;
   }}
   .doc-kicker strong {{
@@ -2393,33 +3113,36 @@ def render_planned_document_html(
     letter-spacing: 0.04em;
   }}
   .logo.logo-svg svg {{
-    height: 11.5mm;
+    height: 10.5mm;
     width: auto;
-    max-width: 68mm;
+    max-width: 92mm;
     display: block;
   }}
   .logo.logo-svg img {{
-    height: 11.5mm;
+    height: 10.5mm;
     width: auto;
-    max-width: 68mm;
+    max-width: 92mm;
     display: block;
     object-fit: contain;
   }}
   .logo.logo-compact svg,
   .logo.logo-compact img {{
-    height: 30px;
+    height: 34px;
     width: auto;
-    max-width: 120px;
+    max-width: 146px;
+    max-height: 44px;
+    display: block;
+    object-fit: contain;
   }}
   .meta-grid {{
     display: grid;
-    grid-template-columns: 1fr 66mm;
-    gap: 10mm;
+    grid-template-columns: 1fr 74mm;
+    gap: 8mm;
     margin-top: 9mm;
   }}
   .return-micro {{
     font-size: 7pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     border-bottom: 0.25mm solid var(--brand-border);
     padding-bottom: 1.5mm;
     margin-bottom: 3mm;
@@ -2432,28 +3155,40 @@ def render_planned_document_html(
   .recipient-block strong {{
     font-family: var(--brand-font-heading);
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   .meta-kv {{
-    font-size: 8.5pt;
-    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2mm;
+    font-size: 8.3pt;
+    line-height: 1.42;
     border-left: 0.5mm solid var(--brand-primary);
     padding-left: 3.5mm;
   }}
   .meta-kv .kv-row {{
-    display: flex;
-    justify-content: space-between;
-    gap: 3mm;
+    display: grid;
+    grid-template-columns: 19mm minmax(0, 1fr);
+    gap: 2px 10px;
+    align-items: baseline;
   }}
   .meta-kv .k {{
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
+    white-space: nowrap;
+    font-weight: 500;
   }}
   .meta-kv .v {{
     font-family: var(--brand-font-mono);
     font-variant-numeric: tabular-nums;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     font-weight: 600;
     text-align: right;
+    overflow-wrap: break-word;
+    word-break: normal;
+    min-width: 0;
+  }}
+  .meta-kv .v.v-email {{
+    overflow-wrap: anywhere;
   }}
   h1 {{
     font-family: var(--brand-font-title);
@@ -2463,6 +3198,9 @@ def render_planned_document_html(
     letter-spacing: -0.02em;
     margin: 10mm 0 2.5mm;
     color: var(--doc-heading-ink);
+    overflow-wrap: break-word;
+    break-after: avoid;
+    page-break-after: avoid;
   }}
   .theme-editorial-modern h1 {{
     font-weight: 500;
@@ -2474,21 +3212,34 @@ def render_planned_document_html(
     letter-spacing: -0.01em;
     margin: 7mm 0 2.5mm;
     color: var(--doc-heading-ink);
+    overflow-wrap: break-word;
+    break-after: avoid;
+    page-break-after: avoid;
   }}
   .lead {{
     font-size: var(--doc-size-lead, 10.2pt);
     line-height: 1.52;
     margin: 0 0 4mm;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
+    overflow-wrap: break-word;
   }}
   p {{
     margin: 0 0 3.5mm;
+    overflow-wrap: break-word;
   }}
   table {{
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     margin-top: 2mm;
     font-size: var(--doc-size-small, 9pt);
+  }}
+  thead {{
+    display: table-header-group;
+  }}
+  tr {{
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   th {{
     font-family: var(--brand-font-heading);
@@ -2497,29 +3248,45 @@ def render_planned_document_html(
     color: var(--brand-on-primary);
     background: var(--brand-primary);
     padding: 2.5mm 2.8mm;
+    overflow-wrap: anywhere;
+    word-break: normal;
   }}
   td {{
     padding: 2.5mm 2.8mm;
     border-bottom: 0.25mm solid var(--brand-border);
     vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: normal;
   }}
   td.n, th.n {{
     text-align: right;
-    white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }}
+  th.col-qty, td.col-qty {{
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
   }}
   .spec-sub {{
     font-size: 7.8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
     margin-top: 0.8mm;
+    overflow-wrap: anywhere;
   }}
   .totals-box {{
     margin-top: 4mm;
     margin-left: auto;
     width: 82mm;
+    max-width: 100%;
     border-top: 0.6mm solid var(--brand-primary);
     padding-top: 2.8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .totals-row {{
     display: flex;
@@ -2534,8 +3301,9 @@ def render_planned_document_html(
   .totals-vat {{
     margin-top: 1.5mm;
     font-size: 8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     font-family: var(--brand-font-mono);
+    font-variant-numeric: tabular-nums;
     text-align: right;
   }}
   .note {{
@@ -2546,74 +3314,196 @@ def render_planned_document_html(
     font-size: 9.2pt;
     font-weight: 600;
     border-radius: var(--doc-radius);
+    overflow-wrap: break-word;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-strip {{
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(36mm, 1fr));
     gap: 3.5mm;
     margin: 5mm 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-card {{
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border: 0.3mm solid var(--brand-border);
     border-top: 0.7mm solid var(--brand-primary);
     border-radius: var(--doc-radius);
     padding: 3.2mm 3.6mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .kpi-val {{
     font-family: var(--brand-font-heading);
     font-weight: 700;
     font-size: 14pt;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
   }}
   .kpi-lbl {{
-    font-size: 7.6pt;
-    color: var(--brand-text-secondary);
-    margin-top: 1mm;
-    line-height: 1.3;
+    font-size: 7.5pt;
+    color: var(--doc-card-muted);
+    margin-top: 1.2mm;
+    line-height: 1.38;
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: none;
   }}
   .badge-strip {{
     display: flex;
     flex-wrap: wrap;
-    gap: 2.2mm;
+    gap: 1.8mm 2.2mm;
     margin: 4mm 0 2mm;
   }}
   .spec-badge {{
     display: inline-block;
-    padding: 1.2mm 2.6mm;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.32;
+    padding: 1.1mm 2.4mm;
     border: 0.3mm solid var(--brand-border);
     background: var(--doc-card-bg);
     border-radius: var(--doc-radius);
     font-family: var(--brand-font-mono);
-    font-size: 7.5pt;
+    font-size: 7.3pt;
     font-weight: 600;
-    color: var(--brand-text-primary);
+    color: var(--doc-card-ink);
   }}
   .schematic-frame {{
     margin: 4.5mm 0 3mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .schematic-frame svg {{
     width: 100%;
     height: auto;
     display: block;
   }}
+  /* Compact Single-Page A4 Rhythm for Technical Datasheets & Product Sheets */
+  .page[data-doc-type="datasheet"] .doc-header,
+  .page[data-doc-type="product-sheet"] .doc-header {{
+    padding-bottom: 3.5mm;
+  }}
+  .page[data-doc-type="datasheet"] .logo.logo-svg svg,
+  .page[data-doc-type="product-sheet"] .logo.logo-svg svg,
+  .page[data-doc-type="datasheet"] .logo.logo-svg img,
+  .page[data-doc-type="product-sheet"] .logo.logo-svg img {{
+    height: 9.5mm;
+    max-width: 88mm;
+  }}
+  .page[data-doc-type="datasheet"] h1,
+  .page[data-doc-type="product-sheet"] h1 {{
+    margin: 5mm 0 1.8mm;
+    font-size: 17.5pt;
+    line-height: 1.15;
+  }}
+  .page[data-doc-type="datasheet"] .lead,
+  .page[data-doc-type="product-sheet"] .lead {{
+    font-size: 9.4pt;
+    line-height: 1.44;
+    margin: 0 0 3.2mm;
+  }}
+  .page[data-doc-type="datasheet"] .kpi-strip,
+  .page[data-doc-type="product-sheet"] .kpi-strip {{
+    gap: 3mm;
+    margin: 3mm 0 3.5mm;
+  }}
+  .page[data-doc-type="datasheet"] .kpi-card,
+  .page[data-doc-type="product-sheet"] .kpi-card {{
+    padding: 2.6mm 3mm;
+  }}
+  .page[data-doc-type="datasheet"] .kpi-val,
+  .page[data-doc-type="product-sheet"] .kpi-val {{
+    font-size: 12.8pt;
+  }}
+  .page[data-doc-type="datasheet"] .kpi-lbl,
+  .page[data-doc-type="product-sheet"] .kpi-lbl {{
+    font-size: 7.3pt;
+    line-height: 1.38;
+  }}
+  .page[data-doc-type="datasheet"] .schematic-frame,
+  .page[data-doc-type="product-sheet"] .schematic-frame {{
+    margin: 3mm 0 2.5mm;
+  }}
+  .page[data-doc-type="datasheet"] .schematic-frame svg,
+  .page[data-doc-type="product-sheet"] .schematic-frame svg {{
+    max-height: 36mm;
+  }}
+  .page[data-doc-type="datasheet"] h2,
+  .page[data-doc-type="product-sheet"] h2 {{
+    margin: 4mm 0 1.6mm;
+    font-size: 10.2pt;
+  }}
+  .page[data-doc-type="datasheet"] table,
+  .page[data-doc-type="product-sheet"] table {{
+    margin-top: 1.2mm;
+    font-size: 8.4pt;
+  }}
+  .page[data-doc-type="datasheet"] th,
+  .page[data-doc-type="product-sheet"] th,
+  .page[data-doc-type="datasheet"] td,
+  .page[data-doc-type="product-sheet"] td {{
+    padding: 2mm 2.4mm;
+  }}
+  .page[data-doc-type="datasheet"] .spec-sub,
+  .page[data-doc-type="product-sheet"] .spec-sub {{
+    font-size: 7.3pt;
+    margin-top: 0.5mm;
+  }}
+  .page[data-doc-type="datasheet"] .badge-strip,
+  .page[data-doc-type="product-sheet"] .badge-strip {{
+    margin: 3.2mm 0 1.8mm;
+    gap: 1.6mm 2mm;
+  }}
+  .page[data-doc-type="datasheet"] .spec-badge,
+  .page[data-doc-type="product-sheet"] .spec-badge {{
+    padding: 1mm 2.2mm;
+    font-size: 7.1pt;
+  }}
+  .page[data-doc-type="datasheet"] .note,
+  .page[data-doc-type="product-sheet"] .note {{
+    margin-top: 3mm;
+    padding: 2.5mm 3.6mm;
+    font-size: 8.6pt;
+    line-height: 1.38;
+  }}
+  .page[data-doc-type="datasheet"] .terms-note,
+  .page[data-doc-type="product-sheet"] .terms-note {{
+    font-size: 8.4pt;
+    line-height: 1.4;
+    margin: 0 0 2mm;
+  }}
+  .page[data-doc-type="datasheet"] footer,
+  .page[data-doc-type="product-sheet"] footer {{
+    margin-top: 4mm;
+    padding-top: 2.4mm;
+    font-size: 7.2pt;
+  }}
   .signoff-grid {{
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8mm;
     margin-top: 8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .signoff-box {{
     border: 0.3mm solid var(--brand-border);
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border-radius: var(--doc-radius);
     padding: 3.5mm 4mm;
     min-height: 24mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .signoff-label {{
     font-family: var(--brand-font-heading);
@@ -2621,13 +3511,13 @@ def render_planned_document_html(
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
   }}
   .signoff-line {{
     border-top: 0.25mm solid var(--brand-border);
     padding-top: 1.5mm;
     font-size: 8pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
     margin-top: 9mm;
   }}
   /* Editorial / Executive One-Pager Hero & Pillars */
@@ -2671,39 +3561,42 @@ def render_planned_document_html(
   }}
   .pillar-card {{
     background: var(--doc-card-bg);
+    color: var(--doc-card-ink);
     border: 0.3mm solid var(--brand-border);
     border-radius: var(--doc-card-radius);
     padding: 4.5mm 4.2mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .pillar-num {{
     font-family: var(--brand-font-mono);
     font-size: 8.5pt;
     font-weight: 700;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     margin-bottom: 2mm;
   }}
   .pillar-title {{
     font-family: var(--brand-font-heading);
     font-size: 10.5pt;
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-card-ink);
     margin-bottom: 2mm;
     line-height: 1.25;
   }}
   .pillar-body {{
     font-size: 8.6pt;
     line-height: 1.45;
-    color: var(--brand-text-secondary);
+    color: var(--doc-card-muted);
     margin-bottom: 3mm;
   }}
   .pillar-metric {{
     font-family: var(--brand-font-mono);
     font-size: 8.5pt;
     font-weight: 700;
-    color: var(--doc-heading-ink);
+    color: var(--doc-card-heading-ink);
     border-top: 0.25mm solid var(--brand-border);
     padding-top: 2mm;
   }}
@@ -2720,6 +3613,8 @@ def render_planned_document_html(
   }}
   .letter-closing {{
     margin-top: 8mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }}
   .letter-sig-space {{
     height: 12mm;
@@ -2730,15 +3625,16 @@ def render_planned_document_html(
   .letter-sender-name {{
     font-family: var(--brand-font-heading);
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
   }}
   .letter-sender-role {{
     font-size: 8.6pt;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
   }}
-  /* Compact 600px Email Signature Layout */
+  /* Compact 560px Centered Email Signature Layout (Zero Horizontal Overflow) */
   .sig-stage {{
-    max-width: 648px;
+    width: 100%;
+    max-width: 592px;
     margin: 28px auto;
     padding: 0 16px;
   }}
@@ -2748,54 +3644,103 @@ def render_planned_document_html(
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     margin-bottom: 10px;
   }}
   .sig-card {{
-    max-width: 600px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
     background: var(--doc-sheet-bg);
+    color: var(--doc-sheet-ink);
     border: 1px solid var(--brand-border);
     border-radius: var(--doc-card-radius);
     padding: 24px;
     box-shadow: var(--doc-shadow);
+    overflow-wrap: anywhere;
+    overflow: hidden;
   }}
   .sig-main {{
     display: flex;
     align-items: center;
     gap: 20px;
+    max-width: 100%;
   }}
   .sig-logo-col {{
-    flex: 0 0 auto;
+    flex: 0 0 168px;
+    width: 168px;
+    max-width: 100%;
     padding-right: 18px;
     border-right: 3px solid var(--brand-primary);
+    display: flex;
+    align-items: center;
+  }}
+  .sig-main.sig-wide-lockup {{
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }}
+  .sig-main.sig-wide-lockup .sig-logo-col {{
+    flex: 0 0 auto;
+    width: 100%;
+    padding-right: 0;
+    padding-bottom: 13px;
+    border-right: none;
+    border-bottom: 3px solid var(--brand-primary);
+  }}
+  .sig-main.sig-wide-lockup .logo.logo-compact svg,
+  .sig-main.sig-wide-lockup .logo.logo-compact img {{
+    height: 30px;
+    width: auto;
+    max-width: min(100%, 380px);
+    max-height: 36px;
+    display: block;
   }}
   .sig-info-col {{
     flex: 1 1 auto;
     min-width: 0;
+    overflow-wrap: anywhere;
   }}
   .sig-name {{
     font-family: var(--brand-font-heading);
     font-size: 16px;
     font-weight: 700;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
     line-height: 1.25;
   }}
   .sig-role {{
     font-size: 13px;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
     margin-top: 2px;
   }}
   .sig-links {{
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
+    flex-direction: column;
+    gap: 3px;
     margin-top: 10px;
     font-size: 12.5px;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+  }}
+  .sig-link-row {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    min-width: 0;
+  }}
+  .sig-link-meta {{
+    color: var(--doc-sheet-muted);
+  }}
+  .sig-sep {{
+    color: var(--doc-sheet-muted);
+    opacity: 0.7;
   }}
   .sig-links a {{
     color: var(--doc-heading-ink);
     text-decoration: none;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }}
   .sig-tagline {{
     margin-top: 16px;
@@ -2803,13 +3748,35 @@ def render_planned_document_html(
     border-top: 1px solid var(--brand-border);
     font-family: var(--brand-font-editorial);
     font-size: 12.5px;
-    color: var(--brand-text-primary);
+    color: var(--doc-sheet-ink);
+    overflow-wrap: break-word;
   }}
   .sig-legal {{
     margin-top: 8px;
     font-size: 10.5px;
     line-height: 1.4;
-    color: var(--brand-text-secondary);
+    color: var(--doc-sheet-muted);
+    overflow-wrap: anywhere;
+  }}
+  @media (max-width: 480px) {{
+    .sig-main {{
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }}
+    .sig-logo-col {{
+      flex: 0 0 auto;
+      padding-right: 0;
+      padding-bottom: 12px;
+      border-right: none;
+      border-bottom: 3px solid var(--brand-primary);
+      width: 100%;
+    }}
+    .sig-main.sig-wide-lockup .logo.logo-compact svg,
+    .sig-main.sig-wide-lockup .logo.logo-compact img {{
+      height: auto;
+      max-width: 100%;
+    }}
   }}
   .page-spacer {{
     flex: 1 1 auto;
@@ -2819,14 +3786,49 @@ def render_planned_document_html(
     padding-top: 2.8mm;
     border-top: 0.3mm solid var(--brand-border);
     font-size: var(--doc-size-caption, 7.5pt);
-    color: var(--brand-text-secondary);
+    line-height: 1.4;
+    color: var(--doc-sheet-muted);
     display: flex;
     justify-content: space-between;
-    gap: 6mm;
+    align-items: flex-start;
+    gap: 3mm 6mm;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }}
+  footer .footer-legal {{
+    flex: 1 1 auto;
+    min-width: 0;
+  }}
+  footer .footer-ref {{
+    flex: 0 0 auto;
+    text-align: right;
+    white-space: nowrap;
+    font-family: var(--brand-font-mono);
+    font-variant-numeric: tabular-nums;
   }}
   @media print {{
-    html, body {{ background: var(--doc-sheet-bg); padding: 0; }}
-    .page {{ box-shadow: none; border: none; margin: 0; }}
+    html, body {{
+      background: var(--doc-sheet-bg);
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }}
+    .page {{
+      width: 210mm;
+      min-height: 297mm;
+      box-shadow: none;
+      border: none;
+      margin: 0;
+    }}
+    .sig-stage {{
+      margin: 0 auto;
+      padding: 0;
+    }}
+    .sig-card {{
+      box-shadow: none;
+    }}
   }}
 """
 
@@ -2841,19 +3843,31 @@ def render_planned_document_html(
             if safe_website
             else ""
         )
+        logo_aspect = _extract_logo_aspect_ratio(logo_light_html)
+        sig_main_cls = "sig-main sig-wide-lockup" if logo_aspect > 5.0 else "sig-main"
+        contact_rows: list[str] = []
+        if sender_email:
+            contact_rows.append(
+                f'          <div class="sig-link-row"><a href="mailto:{_esc(sender_email)}">{_esc(sender_email)}</a></div>'
+            )
+        if sender_phone:
+            contact_rows.append(
+                f'          <div class="sig-link-row sig-link-meta">{_esc(sender_phone)}</div>'
+            )
+        if web_link_html:
+            contact_rows.append(f'          <div class="sig-link-row">{web_link_html}</div>')
+        contact_rows_html = "\n".join(contact_rows)
         body_html = f"""
 <main class="sig-stage" data-doc-type="email-signature" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
-  <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 600px</div>
+  <div class="sig-eyebrow">{_esc(brand.identity.name)} · Email Signature · 560px</div>
   <section class="sig-card">
-    <div class="sig-main">
+    <div class="{sig_main_cls}">
       <div class="sig-logo-col">{logo_light_html}</div>
       <div class="sig-info-col">
         <div class="sig-name">{_esc(sender_name)}</div>
         <div class="sig-role">{_esc(sender_role)} · {_esc(brand.identity.name)}</div>
         <div class="sig-links">
-          <a href="mailto:{_esc(sender_email)}">{_esc(sender_email)}</a>
-          <span>{_esc(sender_phone)}</span>
-          {web_link_html}
+{contact_rows_html}
         </div>
       </div>
     </div>
@@ -2890,10 +3904,10 @@ def render_planned_document_html(
       {_esc(slots.recipient_address)}
     </div>
     <div class="meta-kv">
-      <div class="kv-row"><span class="k">Date</span><span class="v">{_esc(slots.date_label)}</span></div>
-      <div class="kv-row"><span class="k">Ref.</span><span class="v">{_esc(slots.valid_until_or_ref or slots.doc_number)}</span></div>
-      <div class="kv-row"><span class="k">Contact</span><span class="v">{_esc(sender_name)}</span></div>
-      <div class="kv-row"><span class="k">Email</span><span class="v">{_esc(sender_email)}</span></div>
+      <div class="kv-row meta-row"><span class="k">Date</span><span class="v">{_esc(slots.date_label)}</span></div>
+      <div class="kv-row meta-row"><span class="k">Reference</span><span class="v">{_esc(slots.valid_until_or_ref or slots.doc_number)}</span></div>
+      <div class="kv-row meta-row"><span class="k">Contact</span><span class="v">{_esc(sender_name)}</span></div>
+      <div class="kv-row meta-row"><span class="k">Email</span><span class="v v-email">{_esc(sender_email)}</span></div>
     </div>
   </div>
 
@@ -2915,14 +3929,14 @@ def render_planned_document_html(
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(sender_website.replace('https://', ''))}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(sender_website.replace('https://', ''))}</span>
   </footer>
 </section>"""
 
     elif doc_type in {"one-pager", "brochure"}:
         kpi_html = "\n".join(
-            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(m.get("label"))}</div></div>'
+            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(_resolve_metric_label_doc(brand, m.get("label"), 78))}</div></div>'
             for m in metrics[:4]
         )
         pillar_source = slots.line_items[:3]
@@ -2942,7 +3956,11 @@ def render_planned_document_html(
     </article>"""
             for item in pillar_source
         )
-        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        badges_html = "\n".join(
+            f'    <span class="spec-badge">{_esc(_smart_trim_doc(b, 68))}</span>'
+            for b in badges[:5]
+            if b and b.strip()
+        )
         note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
         body_html = f"""
 <section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
@@ -2976,14 +3994,14 @@ def render_planned_document_html(
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(sender_email)} · {_esc(sender_website.replace('https://', ''))}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(sender_email)} · {_esc(sender_website.replace('https://', ''))}</span>
   </footer>
 </section>"""
 
     elif doc_type in {"datasheet", "product-sheet"}:
         kpi_html = "\n".join(
-            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(m.get("label"))}</div></div>'
+            f'    <div class="kpi-card"><div class="kpi-val">{_esc(m.get("value"))}</div><div class="kpi-lbl">{_esc(_resolve_metric_label_doc(brand, m.get("label"), 78))}</div></div>'
             for m in metrics[:4]
         )
         schematic_svg = _render_datasheet_schematic_svg(brand, ctx, slots, eff_heading)
@@ -2997,8 +4015,15 @@ def render_planned_document_html(
       </tr>"""
             for item in slots.line_items
         )
-        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        badges_html = "\n".join(
+            f'    <span class="spec-badge">{_esc(_smart_trim_doc(b, 68))}</span>'
+            for b in badges[:5]
+            if b and b.strip()
+        )
         note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        terms_text = (slots.terms_paragraph or "").strip()
+        if slots.net_total and slots.net_total.lower() not in terms_text.lower():
+            terms_text = f"{terms_text} · {slots.net_total}" if terms_text else slots.net_total
         body_html = f"""
 <section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
   <header class="doc-header">
@@ -3022,6 +4047,13 @@ def render_planned_document_html(
 
   <h2>Technical Parameters &amp; Verification Matrix</h2>
   <table>
+    <colgroup>
+      <col style="width:10%;" />
+      <col style="width:38%;" />
+      <col style="width:17%;" />
+      <col style="width:17%;" />
+      <col style="width:18%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>Code</th>
@@ -3043,12 +4075,12 @@ def render_planned_document_html(
 {note_html}
 
   <h2>Engineering &amp; Integration Notes</h2>
-  <p>{_esc(slots.terms_paragraph)}</p>
+  <p class="terms-note">{_esc(terms_text)}</p>
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(slots.net_total or slots.doc_number)}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(brand.identity.name)} · {_esc(slots.doc_number)}</span>
   </footer>
 </section>"""
 
@@ -3064,6 +4096,16 @@ def render_planned_document_html(
             for item in slots.line_items
         )
         note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        dn_meta_rows = "\n".join(
+            f'      <div class="kv-row meta-row"><span class="k">{_esc(k)}</span><span class="v">{_esc(v)}</span></div>'
+            for k, v in (
+                ("Dispatch", slots.doc_number),
+                ("Date", slots.date_label),
+                ("Reference", slots.valid_until_or_ref),
+                ("Shipment", _smart_trim_doc(slots.net_total, 48)),
+            )
+            if v
+        )
         body_html = f"""
 <section class="page" data-doc-type="delivery-note" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
   <header class="doc-header">
@@ -3082,10 +4124,7 @@ def render_planned_document_html(
       {_esc(slots.recipient_address)}
     </div>
     <div class="meta-kv">
-      <div class="kv-row"><span class="k">Dispatch No.</span><span class="v">{_esc(slots.doc_number)}</span></div>
-      <div class="kv-row"><span class="k">Dispatch Date</span><span class="v">{_esc(slots.date_label)}</span></div>
-      <div class="kv-row"><span class="k">Order / Ref</span><span class="v">{_esc(slots.valid_until_or_ref)}</span></div>
-      <div class="kv-row"><span class="k">Shipment</span><span class="v">{_esc(slots.net_total[:34])}</span></div>
+{dn_meta_rows}
     </div>
   </div>
 
@@ -3094,6 +4133,13 @@ def render_planned_document_html(
 
   <h2>Packing Manifest &amp; Lot Traceability</h2>
   <table>
+    <colgroup>
+      <col style="width:8%;" />
+      <col style="width:34%;" />
+      <col style="width:26%;" />
+      <col style="width:13%;" />
+      <col style="width:19%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>Pos.</th>
@@ -3126,8 +4172,8 @@ def render_planned_document_html(
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(slots.net_total)}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(slots.doc_number)}</span>
   </footer>
 </section>"""
 
@@ -3143,7 +4189,11 @@ def render_planned_document_html(
       </tr>"""
             for item in slots.line_items
         )
-        badges_html = "\n".join(f'    <span class="spec-badge">{_esc(b)}</span>' for b in badges[:5])
+        badges_html = "\n".join(
+            f'    <span class="spec-badge">{_esc(_smart_trim_doc(b, 68))}</span>'
+            for b in badges[:5]
+            if b and b.strip()
+        )
         note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
         body_html = f"""
 <section class="page" data-doc-type="quality-plan" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
@@ -3164,6 +4214,14 @@ def render_planned_document_html(
 
   <h2>Control Characteristics &amp; Verification Gates</h2>
   <table>
+    <colgroup>
+      <col style="width:8%;" />
+      <col style="width:24%;" />
+      <col style="width:24%;" />
+      <col style="width:14%;" />
+      <col style="width:15%;" />
+      <col style="width:15%;" />
+    </colgroup>
     <thead>
       <tr>
         <th>ID</th>
@@ -3197,8 +4255,8 @@ def render_planned_document_html(
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(slots.doc_number)}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(slots.doc_number)}</span>
   </footer>
 </section>"""
 
@@ -3211,7 +4269,7 @@ def render_planned_document_html(
           <strong>{_esc(item.description)}</strong>
           {f'<div class="spec-sub">{_esc(item.specification)}</div>' if item.specification else ''}
         </td>
-        <td class="n">{_esc(item.quantity)}</td>
+        <td class="{'n col-qty' if len((item.quantity or '').strip()) <= 16 else 'n'}">{_esc(item.quantity)}</td>
         <td class="n">{_esc(item.unit_price)}</td>
         <td class="n">{_esc(item.total)}</td>
       </tr>"""
@@ -3220,6 +4278,7 @@ def render_planned_document_html(
         total_label = "Gross Total" if doc_type == "invoice" else "Net Total"
         vat_html = f'    <div class="totals-vat">{_esc(slots.vat_breakdown)}</div>' if slots.vat_breakdown else ""
         note_html = f'  <div class="note">{_esc(slots.amber_callout_note)}</div>' if slots.amber_callout_note else ""
+        priced_meta_rows = _build_priced_meta_rows(doc_type, slots, sender_name)
         body_html = f"""
 <section class="page" data-doc-type="{_esc(doc_type)}" data-brand-id="{_esc(brand.brand_id)}" data-archetype="{_esc(ctx.style_archetype)}">
   <div class="din-tick fold-1" aria-hidden="true"></div>
@@ -3242,10 +4301,7 @@ def render_planned_document_html(
       {_esc(slots.recipient_address)}
     </div>
     <div class="meta-kv">
-      <div class="kv-row"><span class="k">Doc no.</span><span class="v">{_esc(slots.doc_number)}</span></div>
-      <div class="kv-row"><span class="k">Date</span><span class="v">{_esc(slots.date_label)}</span></div>
-      <div class="kv-row"><span class="k">Ref / Valid</span><span class="v">{_esc(slots.valid_until_or_ref)}</span></div>
-      <div class="kv-row"><span class="k">Contact</span><span class="v">{_esc(sender_name)}</span></div>
+{priced_meta_rows}
     </div>
   </div>
 
@@ -3254,11 +4310,18 @@ def render_planned_document_html(
 
   <h2>Items &amp; Commercial Breakdown</h2>
   <table>
+    <colgroup>
+      <col style="width:9%;" />
+      <col style="width:41%;" />
+      <col style="width:15%;" />
+      <col style="width:17%;" />
+      <col style="width:18%;" />
+    </colgroup>
     <thead>
       <tr>
-        <th>Pos.</th>
+        <th style="white-space:nowrap;">Pos.</th>
         <th>Description &amp; Specification</th>
-        <th class="n">Qty</th>
+        <th class="n col-qty">Qty</th>
         <th class="n">Unit price</th>
         <th class="n">Total</th>
       </tr>
@@ -3283,8 +4346,8 @@ def render_planned_document_html(
 
   <div class="page-spacer"></div>
   <footer>
-    <span>{_esc(footer_text)}</span>
-    <span>{_esc(brand.identity.name)} · {_esc(slots.doc_number)}</span>
+    <span class="footer-legal">{_esc(footer_text)}</span>
+    <span class="footer-ref">{_esc(brand.identity.name)} · {_esc(slots.doc_number)}</span>
   </footer>
 </section>"""
 
@@ -3352,7 +4415,7 @@ def _sanitize_and_enrich_slots(
 ) -> PlannedDocumentSlotData:
     """Lint generated slot copy against cross-brand Mustermann leakage, banned clichés, and missing essential slots."""
     blob = slots.model_dump_json().lower()
-    if not ctx.is_industrial:
+    if not is_cnc_machining_brand(brand):
         for leak in MUSTERMANN_LEAK_PATTERNS:
             if leak in blob:
                 return fallback_slots
@@ -3392,6 +4455,429 @@ def _sanitize_and_enrich_slots(
         if val:
             setattr(slots, field_name, _sanitize_css_value(val, brand, ctx, eff_heading))
     return slots
+
+
+_PLACEHOLDER_TOKEN_RE = re.compile(r"\b(?:TODO|TBD)\b|lorem\s+ipsum", re.IGNORECASE)
+_NUMBER_TOKEN_RE = re.compile(
+    r"-?\d{1,3}(?:[ \u00a0'\u2019]\d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,'\u2019]\d+)*"
+)
+_VAT_PCT_RE = re.compile(
+    r"(?:(\d+(?:[.,]\d+)?)\s*%\s*(?:vat|mwst|ust|tax)|(?:vat|mwst|ust|tax)\s*(\d+(?:[.,]\d+)?)\s*%)",
+    re.IGNORECASE,
+)
+_VAT_AMT_RE = re.compile(
+    r"(?:vat|mwst|ust|tax)\s*(?:[€$£]|CHF|EUR|USD|GBP)?\s*("
+    r"\d{1,3}(?:[., \u00a0'\u2019]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _parse_money_amount(raw: str | None) -> float | None:
+    """Parse commercial quantities and monetary amounts across US/EU/Swiss formats cleanly.
+
+    Handles `1,234.50`, `1.234,50`, `€ 38.40`, `CHF 120.00`, `5,000 units`, `12 mo`, `1'234.50`, etc.
+    Returns `None` for non-numeric strings such as `"Included"` or empty values.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None
+    match = _NUMBER_TOKEN_RE.search(text)
+    if not match:
+        return None
+    token = re.sub(r"[ \u00a0'\u2019]", "", match.group(0))
+    if not token:
+        return None
+
+    has_dot = "." in token
+    has_comma = "," in token
+
+    if has_dot and has_comma:
+        if token.rfind(",") > token.rfind("."):
+            # European: 1.234,50 -> 1234.50
+            normalized = token.replace(".", "").replace(",", ".")
+        else:
+            # US/UK: 1,234.50 -> 1234.50
+            normalized = token.replace(",", "")
+    elif has_comma:
+        parts = token.split(",")
+        if len(parts) == 2 and len(parts[1]) in {1, 2}:
+            normalized = f"{parts[0]}.{parts[1]}"
+        else:
+            normalized = token.replace(",", "")
+    elif has_dot:
+        parts = token.split(".")
+        if len(parts) > 2:
+            normalized = token.replace(".", "")
+        elif len(parts[1]) == 3 and len(parts[0].lstrip("-")) <= 3 and parts[0].lstrip("-") != "0":
+            normalized = f"{parts[0]}{parts[1]}"
+        else:
+            normalized = token
+    else:
+        normalized = token
+
+    try:
+        return float(normalized)
+    except ValueError:
+        return None
+
+
+def verify_document_commercial_integrity(
+    brand: BrandMaster,
+    slots: PlannedDocumentSlotData,
+) -> dict[str, Any]:
+    """Deterministically validate required document fields, placeholder cleanliness, and priced line-item math."""
+    issues: list[dict[str, Any]] = []
+
+    required_fields = ("title", "doc_number", "footer_text", "sender_email")
+    for field_name in required_fields:
+        val = str(getattr(slots, field_name, "") or "").strip()
+        if not val:
+            issues.append(
+                {
+                    "code": "MISSING_REQUIRED_FIELD",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Required document field `{field_name}` is empty for {brand.identity.name} ({slots.doc_type}).",
+                }
+            )
+        elif _PLACEHOLDER_TOKEN_RE.search(val):
+            issues.append(
+                {
+                    "code": "PLACEHOLDER_TOKEN_FOUND",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Field `{field_name}` contains unresolved placeholder text: '{val[:80]}'.",
+                }
+            )
+
+    extra_text_fields = ("lead_paragraph", "terms_paragraph", "amber_callout_note", "net_total", "vat_breakdown")
+    for field_name in extra_text_fields:
+        val = str(getattr(slots, field_name, "") or "").strip()
+        if val and _PLACEHOLDER_TOKEN_RE.search(val):
+            issues.append(
+                {
+                    "code": "PLACEHOLDER_TOKEN_FOUND",
+                    "severity": "error",
+                    "field": field_name,
+                    "message": f"Field `{field_name}` contains unresolved placeholder text.",
+                }
+            )
+
+    for idx, item in enumerate(slots.line_items):
+        for sub_name in ("description", "specification", "quantity", "unit_price", "total"):
+            sub_val = str(getattr(item, sub_name, "") or "").strip()
+            if sub_val and _PLACEHOLDER_TOKEN_RE.search(sub_val):
+                issues.append(
+                    {
+                        "code": "PLACEHOLDER_TOKEN_FOUND",
+                        "severity": "error",
+                        "field": f"line_items[{idx}].{sub_name}",
+                        "message": f"Line item {item.pos} `{sub_name}` contains unresolved placeholder text.",
+                    }
+                )
+
+    if slots.doc_type in PRICED_DOC_TYPES:
+        if not slots.line_items:
+            issues.append(
+                {
+                    "code": "MISSING_LINE_ITEMS",
+                    "severity": "error",
+                    "field": "line_items",
+                    "message": f"Priced document `{slots.doc_type}` must contain at least one commercial line item.",
+                }
+            )
+        else:
+            numeric_totals: list[float] = []
+            for idx, item in enumerate(slots.line_items):
+                qty = _parse_money_amount(item.quantity)
+                unit_price = _parse_money_amount(item.unit_price)
+                row_total = _parse_money_amount(item.total)
+                if qty is not None and unit_price is not None and row_total is not None:
+                    expected_row = qty * unit_price
+                    row_tol = max(0.05, 0.01 * abs(row_total))
+                    if abs(expected_row - row_total) > row_tol:
+                        issues.append(
+                            {
+                                "code": "LINE_ITEM_MATH_MISMATCH",
+                                "severity": "error",
+                                "field": f"line_items[{idx}].total",
+                                "pos": item.pos,
+                                "expected": round(expected_row, 2),
+                                "actual": round(row_total, 2),
+                                "message": (
+                                    f"Line item {item.pos}: qty ({qty:g}) * unit_price ({unit_price:,.2f}) = "
+                                    f"{expected_row:,.2f}, but row total is {row_total:,.2f}."
+                                ),
+                            }
+                        )
+                if row_total is not None:
+                    numeric_totals.append(row_total)
+
+            declared_total = _parse_money_amount(slots.net_total)
+            if declared_total is None:
+                issues.append(
+                    {
+                        "code": "MISSING_NET_TOTAL",
+                        "severity": "error",
+                        "field": "net_total",
+                        "message": f"Priced document `{slots.doc_type}` is missing a parseable `net_total` amount.",
+                    }
+                )
+            elif numeric_totals:
+                line_sum = sum(numeric_totals)
+                sum_tol = max(1.0, 0.01 * abs(line_sum))
+                direct_match = abs(line_sum - declared_total) <= sum_tol
+                vat_explained = False
+
+                if not direct_match and slots.doc_type == "invoice" and slots.vat_breakdown:
+                    vat_amt_match = _VAT_AMT_RE.search(slots.vat_breakdown)
+                    if vat_amt_match:
+                        vat_amt = _parse_money_amount(vat_amt_match.group(1))
+                        if vat_amt is not None:
+                            expected_gross = line_sum + vat_amt
+                            gross_tol = max(1.0, 0.01 * abs(expected_gross))
+                            if abs(expected_gross - declared_total) <= gross_tol:
+                                vat_explained = True
+
+                    if not vat_explained:
+                        vat_pct_match = _VAT_PCT_RE.search(slots.vat_breakdown)
+                        if vat_pct_match:
+                            pct_raw = vat_pct_match.group(1) or vat_pct_match.group(2)
+                            pct = _parse_money_amount(pct_raw)
+                            if pct is not None and 0.0 < pct <= 40.0:
+                                expected_gross = line_sum * (1.0 + pct / 100.0)
+                                gross_tol = max(1.0, 0.01 * abs(expected_gross))
+                                if abs(expected_gross - declared_total) <= gross_tol:
+                                    vat_explained = True
+
+                if not direct_match and not vat_explained:
+                    issues.append(
+                        {
+                            "code": "NET_TOTAL_MISMATCH",
+                            "severity": "error",
+                            "field": "net_total",
+                            "expected": round(line_sum, 2),
+                            "actual": round(declared_total, 2),
+                            "message": (
+                                f"Line items sum to {line_sum:,.2f}, which does not match declared total "
+                                f"{declared_total:,.2f} (vat_breakdown='{slots.vat_breakdown}')."
+                            ),
+                        }
+                    )
+
+    error_count = sum(1 for item in issues if item.get("severity", "error") == "error")
+    warning_count = sum(1 for item in issues if item.get("severity") == "warning")
+    score = max(0, 100 - error_count * 20 - warning_count * 5)
+    return {
+        "passed": error_count == 0,
+        "score": score,
+        "issues": issues,
+    }
+
+
+def _remediate_document_slots_deterministically(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    fallback_slots: PlannedDocumentSlotData,
+    directives: list[dict[str, Any]],
+    human_feedback: str = "",
+) -> PlannedDocumentSlotData:
+    """Deterministically repair commercial totals, missing fields, placeholders, directives, and feedback."""
+    repaired = slots.model_copy(deep=True)
+    contact = _extract_brand_contact_identity(brand, ctx)
+    cur = contact["currency"]
+
+    # 1. Backfill missing or placeholder-tainted scalar fields from deterministic defaults
+    for field_name in (
+        "title",
+        "doc_number",
+        "footer_text",
+        "sender_name",
+        "sender_role",
+        "sender_email",
+        "sender_phone",
+        "sender_website",
+        "lead_paragraph",
+        "terms_paragraph",
+        "amber_callout_note",
+    ):
+        val = str(getattr(repaired, field_name, "") or "").strip()
+        fallback_val = str(getattr(fallback_slots, field_name, "") or "").strip()
+        if not val and field_name in {"title", "doc_number", "footer_text", "sender_email", "sender_name", "sender_role"}:
+            setattr(repaired, field_name, fallback_val)
+        elif val and _PLACEHOLDER_TOKEN_RE.search(val):
+            cleaned = _PLACEHOLDER_TOKEN_RE.sub("", val).strip(" ·:-—")
+            setattr(repaired, field_name, cleaned if len(cleaned) >= 6 else fallback_val)
+
+    # 2. Repair line item placeholders & priced document math
+    if repaired.doc_type in PRICED_DOC_TYPES:
+        if not repaired.line_items:
+            repaired.line_items = [li.model_copy(deep=True) for li in fallback_slots.line_items]
+
+        recomputed_sum = 0.0
+        for idx, item in enumerate(repaired.line_items):
+            fb_item = fallback_slots.line_items[idx] if idx < len(fallback_slots.line_items) else None
+            for sub_name in ("description", "specification", "quantity", "unit_price", "total"):
+                sub_val = str(getattr(item, sub_name, "") or "").strip()
+                if sub_val and _PLACEHOLDER_TOKEN_RE.search(sub_val):
+                    fb_sub = str(getattr(fb_item, sub_name, "") or "") if fb_item else ""
+                    cleaned = _PLACEHOLDER_TOKEN_RE.sub("", sub_val).strip(" ·:-—")
+                    setattr(item, sub_name, cleaned if cleaned else fb_sub)
+
+            qty = _parse_money_amount(item.quantity)
+            unit_price = _parse_money_amount(item.unit_price)
+            row_total = _parse_money_amount(item.total)
+            if qty is not None and unit_price is not None:
+                expected_row = round(qty * unit_price, 2)
+                if row_total is None or abs(expected_row - row_total) > max(0.05, 0.01 * abs(row_total)):
+                    item.total = f"{cur} {expected_row:,.2f}"
+                    row_total = expected_row
+            if row_total is not None:
+                recomputed_sum += row_total
+
+        recomputed_sum = round(recomputed_sum, 2)
+        vat_pct: float | None = None
+        if repaired.vat_breakdown:
+            m_pct = _VAT_PCT_RE.search(repaired.vat_breakdown)
+            if m_pct:
+                vat_pct = _parse_money_amount(m_pct.group(1) or m_pct.group(2))
+
+        if repaired.doc_type == "invoice" and vat_pct is not None and 0.0 < vat_pct <= 40.0:
+            vat_amt = round(recomputed_sum * (vat_pct / 100.0), 2)
+            gross_total = round(recomputed_sum + vat_amt, 2)
+            repaired.net_total = f"{cur} {gross_total:,.2f}"
+            repaired.vat_breakdown = (
+                f"Net {cur} {recomputed_sum:,.2f} · {vat_pct:g} % VAT {cur} {vat_amt:,.2f} · "
+                f"Gross Total {cur} {gross_total:,.2f}"
+            )
+        else:
+            repaired.net_total = f"{cur} {recomputed_sum:,.2f}"
+            if vat_pct is not None and 0.0 < vat_pct <= 40.0:
+                vat_amt = round(recomputed_sum * (vat_pct / 100.0), 2)
+                gross_total = round(recomputed_sum + vat_amt, 2)
+                repaired.vat_breakdown = (
+                    f"Net {cur} {recomputed_sum:,.2f} · Plus {vat_pct:g} % VAT {cur} {vat_amt:,.2f} · "
+                    f"Gross {cur} {gross_total:,.2f}"
+                )
+
+    # 3. Apply explicit targeted field directives when provided
+    editable_str_fields = {
+        "title",
+        "lead_paragraph",
+        "amber_callout_note",
+        "terms_paragraph",
+        "valid_until_or_ref",
+        "recipient_org",
+        "recipient_contact",
+        "recipient_address",
+        "salutation",
+        "closing_signoff",
+    }
+    for directive in directives or []:
+        if not isinstance(directive, dict):
+            continue
+        target_field = str(directive.get("field") or directive.get("target") or "").strip()
+        replacement = directive.get("replacement") or directive.get("value") or directive.get("suggested_value")
+        if target_field in editable_str_fields and isinstance(replacement, str) and replacement.strip():
+            setattr(repaired, target_field, replacement.strip())
+
+    # 4. Apply human feedback cleanly without introducing placeholders or avoided tokens
+    feedback_clean = re.sub(r"\s+", " ", (human_feedback or "").strip())
+    if feedback_clean and not _PLACEHOLDER_TOKEN_RE.search(feedback_clean):
+        low_fb = feedback_clean.lower()
+        if any(k in low_fb for k in ("title", "headline", "focus")):
+            snippet = re.sub(
+                r"^(?:update|change|set|focus(?:\s+on)?|make)\s+(?:the\s+)?(?:title|headline|focus)\s*(?:to|:)?\s*",
+                "",
+                feedback_clean,
+                flags=re.IGNORECASE,
+            ).strip(" .")
+            if snippet and snippet.lower() not in repaired.title.lower():
+                repaired.title = _compose_document_title(repaired.title, snippet, brand.identity.name, repaired.doc_type)
+        elif any(k in low_fb for k in ("term", "payment", "delivery", "validity", "warranty", "sla")):
+            if feedback_clean.lower() not in repaired.terms_paragraph.lower():
+                repaired.terms_paragraph = (
+                    f"{repaired.terms_paragraph.rstrip('. ')}. {feedback_clean.rstrip('.')}."
+                    if repaired.terms_paragraph
+                    else f"{feedback_clean.rstrip('.')}."
+                )
+        else:
+            if feedback_clean.lower() not in repaired.amber_callout_note.lower():
+                repaired.amber_callout_note = (
+                    f"{repaired.amber_callout_note.rstrip('. ')} · {_smart_trim_doc(feedback_clean, 120)}"
+                    if repaired.amber_callout_note
+                    else _smart_trim_doc(feedback_clean, 140)
+                )
+
+    return _sanitize_and_enrich_slots(brand, ctx, repaired, fallback_slots)
+
+
+def repair_document_slots(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    slots: PlannedDocumentSlotData,
+    directives: list[dict[str, Any]],
+    *,
+    human_feedback: str = "",
+    model_used: str = "gemini-4-hydrogen",
+) -> PlannedDocumentSlotData:
+    """Surgically repair targeted document slots via Gemini when live, with deterministic math & field fallback."""
+    fallback_slots = build_default_document_slots(
+        brand,
+        slots.doc_type,
+        human_feedback or None,
+        brand_ctx=ctx,
+    )
+    vg = ctx.voice_guardrails
+    system_prompt = (
+        f"You are a precision commercial editor repairing targeted slots in `PlannedDocumentSlotData` for "
+        f"{brand.identity.name} ({brand.brand_id}). Modify ONLY the fields implicated by the repair directives "
+        f"or human feedback while preserving all valid fields intact. "
+        f"Obey tone ({', '.join(vg.get('tone_of_voice', []))}), avoid banned phrases "
+        f"({', '.join(vg.get('banned_phrases', [])[:8]) or 'none'}), rejected colors "
+        f"({', '.join(ctx.avoid_colors) or 'none'}), and rejected fonts ({', '.join(ctx.avoid_fonts) or 'none'}). "
+        "Never emit TODO, TBD, or Lorem Ipsum. Ensure every priced line item total equals qty * unit_price "
+        "and that net_total / vat_breakdown reconcile arithmetically."
+    )
+    user_prompt = (
+        f"Current PlannedDocumentSlotData:\n{slots.model_dump_json(indent=2)}\n\n"
+        f"Repair Directives:\n{json.dumps(directives, indent=2, ensure_ascii=False)}\n\n"
+        f"Human Feedback: {human_feedback or 'None'}\n\n"
+        f"DESIGN.md excerpt:\n{ctx.design_md[:1800]}"
+    )
+
+    candidate = generate_structured(
+        model_name=model_used,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        schema=PlannedDocumentSlotData,
+        temperature=0.15,
+    )
+    if isinstance(candidate, PlannedDocumentSlotData):
+        candidate.doc_type = slots.doc_type
+        sanitized = _sanitize_and_enrich_slots(brand, ctx, candidate, fallback_slots)
+        integrity = verify_document_commercial_integrity(brand, sanitized)
+        if integrity["passed"]:
+            return sanitized
+        return _remediate_document_slots_deterministically(
+            brand,
+            ctx,
+            sanitized,
+            fallback_slots,
+            directives,
+            human_feedback="",
+        )
+
+    return _remediate_document_slots_deterministically(
+        brand,
+        ctx,
+        slots,
+        fallback_slots,
+        directives,
+        human_feedback=human_feedback,
+    )
 
 
 def render_planned_document(
@@ -3455,6 +4941,8 @@ def render_planned_document(
     else:
         slots = _sanitize_and_enrich_slots(brand, ctx, slots, fallback_slots)
 
+    commercial_integrity = verify_document_commercial_integrity(brand, slots)
+
     html_text = render_planned_document_html(
         brand,
         slots,
@@ -3517,6 +5005,7 @@ def render_planned_document(
         json_path=str(json_path),
         slot_data=slots,
         design_md_lint=lint_report.model_dump(mode="json"),
+        commercial_integrity=commercial_integrity,
         sibling_design_system_used=ctx.sibling_design_system is not None,
         style_archetype=ctx.style_archetype,
     )

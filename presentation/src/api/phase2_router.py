@@ -62,7 +62,11 @@ from src.renderers.document_templates import (
     render_planned_document,
 )
 from src.renderers.html_deck import DEFAULT_OUTPUT_DIR, save_rendered_artifacts
-from src.security import resolve_contained_path, resolve_safe_asset_path, validate_safe_slug
+from src.security import (
+    resolve_contained_path,
+    resolve_safe_asset_path,
+    validate_safe_slug,
+)
 from src.skills.skill_registry import summarize_skills_for_tool_context
 
 router = APIRouter(tags=["Phase 2 — Multimodal Gemini Editions"])
@@ -78,7 +82,7 @@ def _load_deck_or_none(deck_id: str | None = None) -> SlideDeck | None:
         return None
     try:
         return SlideDeck.model_validate_json(candidate.read_text(encoding="utf-8"))
-    except Exception:
+    except (OSError, ValueError):
         return None
 
 
@@ -121,6 +125,7 @@ class LogoCompositeEndpointRequest(BaseModel):
     )
     surface_theme: Literal["dark", "light"] = Field(default="dark")
     image_url: str | None = Field(default=None)
+    base_template_id: str | None = Field(default=None)
     use_pro: bool = Field(default=True)
     brand_path: str | None = Field(default=None)
 
@@ -134,6 +139,7 @@ class MicroEditEndpointRequest(BaseModel):
         description="Conversational micro-edit instruction (e.g. 'Add a coffee cup next to the laptop')",
     )
     image_url: str | None = Field(default=None)
+    base_template_id: str | None = Field(default=None)
     preserved_elements: list[str] | None = Field(default=None)
     logo_mode: LogoModeType = Field(default="auto")
     use_pro: bool = Field(default=False)
@@ -231,6 +237,7 @@ def logo_composite_endpoint(request: LogoCompositeEndpointRequest) -> dict[str, 
         surface_theme=request.surface_theme,
         image_url=request.image_url,
         use_pro=request.use_pro,
+        base_template_id=request.base_template_id,
     )
     return {
         "status": "composited",
@@ -253,6 +260,7 @@ def micro_edit_visual_endpoint(request: MicroEditEndpointRequest) -> dict[str, A
         model_override=request.model_override,
         slide_id=request.slide_id,
         save_as_visual_rule=request.save_as_visual_rule,
+        base_template_id=request.base_template_id,
     )
 
     if request.slide_id:
@@ -260,7 +268,7 @@ def micro_edit_visual_endpoint(request: MicroEditEndpointRequest) -> dict[str, A
         if deck is not None:
             for s in deck.slides:
                 if s.slide_id == request.slide_id:
-                    s.image_url = result.asset_path
+                    s.image_url = result.asset_url
                     save_rendered_artifacts(deck=deck, brand=brand)
                     break
 
@@ -439,8 +447,8 @@ def check_sebastian_rules_endpoint(
                         ),
                     }
                 )
-            except Exception:
-                pass
+            except (ValueError, TypeError):
+                continue
 
     return {
         "brand_id": brand.brand_id,
@@ -495,6 +503,8 @@ class GenerateMerchItemEndpointRequest(BaseModel):
     colorway: str = Field(default="auto", description="Target garment/body colorway ('auto', 'dark', 'light', 'primary', 'accent', or #RRGGBB)")
     finish_mode: MerchFinishMode = Field(default="auto")
     surface_theme: Literal["auto", "dark", "light"] = Field(default="auto")
+    base_template_id: str | None = Field(default=None)
+    base_image_url: str | None = Field(default=None)
     use_pro: bool = Field(default=True)
     brand_path: str | None = Field(default=None)
 
@@ -504,6 +514,8 @@ class GenerateMerchStudioLookbookRequest(BaseModel):
 
     campaign_theme: str = Field(default="", description="Optional campaign or event theme")
     item_types: list[MerchItemType] | None = Field(default=None, description="Optional subset of merch silhouettes")
+    base_template_overrides: dict[str, str] | None = Field(default=None)
+    use_pro: bool = Field(default=True)
     brand_path: str | None = Field(default=None)
 
 
@@ -550,6 +562,8 @@ def generate_merch_item_endpoint(request: GenerateMerchItemEndpointRequest) -> d
         surface_theme=request.surface_theme,
         use_pro=request.use_pro,
         brand_path=request.brand_path,
+        base_template_id=request.base_template_id,
+        base_image_url=request.base_image_url,
     )
     return {
         "status": "generated",
@@ -568,7 +582,9 @@ def generate_merch_studio_lookbook_endpoint(
         brand=brand,
         campaign_theme=req.campaign_theme,
         item_types=req.item_types,
+        use_pro=req.use_pro,
         brand_path=req.brand_path,
+        base_template_overrides=req.base_template_overrides,
     )
     return {
         "status": "generated",

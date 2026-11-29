@@ -171,6 +171,7 @@ def _allowed_asset_roots() -> list[Path]:
     """Return canonical directory roots permitted for local visual/SVG/raster assets."""
     roots: list[Path] = [
         DEFAULT_OUTPUT_DIR.resolve(),
+        (PROJECT_ROOT / "assets" / "base_templates").resolve(),
         (PROJECT_ROOT / "data").resolve(),
         (REPO_ROOT / "onboarding").resolve(),
     ]
@@ -229,6 +230,7 @@ def resolve_safe_asset_path(
         return None
 
     output_root = DEFAULT_OUTPUT_DIR.resolve()
+    base_tpl_root = (PROJECT_ROOT / "assets" / "base_templates").resolve()
     resolved: Path | None = None
 
     if cleaned.startswith("/outputs/"):
@@ -241,6 +243,18 @@ def resolve_safe_asset_path(
         rel = cleaned[len("outputs/") :]
         try:
             resolved = resolve_contained_path(output_root, rel)
+        except ValueError:
+            return None
+    elif cleaned.startswith("/base-templates/"):
+        rel = cleaned[len("/base-templates/") :]
+        try:
+            resolved = resolve_contained_path(base_tpl_root, rel)
+        except ValueError:
+            return None
+    elif cleaned.startswith("assets/base_templates/"):
+        rel = cleaned[len("assets/base_templates/") :]
+        try:
+            resolved = resolve_contained_path(base_tpl_root, rel)
         except ValueError:
             return None
     else:
@@ -403,4 +417,23 @@ def svg_xml_tostring(element: Any) -> str:
 
 def register_svg_namespace() -> None:
     """No-op hook retained for callers; `svg_xml_tostring` strips default SVG namespace cleanly."""
-    return None
+    return
+
+
+def validate_uploaded_image_bytes(
+    raw_bytes: bytes,
+    *,
+    max_bytes: int = 10 * 1024 * 1024,
+) -> tuple[str, str]:
+    """Validate uploaded raster image bytes by size and magic-byte header (PNG/JPEG/WEBP only)."""
+    if not raw_bytes or len(raw_bytes) < 16:
+        raise ValueError("Uploaded image payload is empty or too small.")
+    if len(raw_bytes) > max_bytes:
+        raise ValueError(f"Uploaded image exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB).")
+    if raw_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png", "image/png"
+    if raw_bytes[:3] == b"\xff\xd8\xff":
+        return ".jpg", "image/jpeg"
+    if raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    raise ValueError("Unsupported image format. Only PNG, JPEG, and WEBP uploads are allowed.")

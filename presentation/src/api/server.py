@@ -21,7 +21,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -38,14 +38,26 @@ from src.agents.graph import build_presentation_graph
 from src.agents.nodes.slide_designer import regenerate_single_slide
 from src.agents.nodes.visual_editor import edit_visual_asset
 from src.agents.state import PresentationState
+from src.api.advisor_router import router as advisor_router
 from src.api.phase2_router import router as phase2_router
+from src.api.workflows_router import router as workflows_router
+from src.assets.base_catalog import BUILTIN_BASE_TEMPLATES_DIR
 
 try:
     from src.api.holistic_router import router as holistic_router
 except ImportError:
     holistic_router = None
+try:
+    from src.api.workspace_router import router as workspace_router
+except ImportError:
+    workspace_router = None
+try:
+    from src.api.graph_router import router as graph_router
+except ImportError:
+    graph_router = None
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
+    LIVE_MASTER_BRAND_PATH,
     ONBOARDING_EXAMPLE_BRAND_PATH,
     ONBOARDING_EXAMPLE_PROFILE_PATH,
     export_brand_schema,
@@ -53,11 +65,17 @@ from src.context.brand_store import (
     patch_brand,
     save_brand,
 )
+from src.context.clickhouse_store import (
+    get_clickhouse_status,
+    upsert_artifact_to_db,
+    upsert_brand_to_db,
+)
 from src.context.qontext_client import (
     get_qontext_client,
     record_artifact_memory,
     sync_brand_to_qontext,
 )
+from src.design_tools.adaptive_theme import build_adaptive_theme
 from src.design_tools.consistency_tools import (
     audit_color_accessibility,
     lint_copy_consistency,
@@ -69,6 +87,11 @@ from src.design_tools.design_md import (
     lint_artifact_against_design_md,
     lint_design_md,
 )
+from src.design_tools.designspecs_validator import (
+    audit_design_md_designspecs,
+    detect_framework_defaults_and_plausibility,
+)
+from src.design_tools.figma_eval import evaluate_artifact_figma_eval
 from src.design_tools.kit_builder import DEFAULT_KITS_DIR, build_brand_design_kit
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.models.presentation import SlideDeck, SlideLayoutType, ThemeVariant
@@ -128,9 +151,33 @@ async def file_not_found_exception_handler(request: Request, exc: FileNotFoundEr
 
 DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/outputs", StaticFiles(directory=str(DEFAULT_OUTPUT_DIR)), name="outputs")
+BUILTIN_BASE_TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(
+    "/base-templates",
+    StaticFiles(directory=str(BUILTIN_BASE_TEMPLATES_DIR)),
+    name="base_templates",
+)
+UI_DIR = Path(__file__).resolve().parents[1] / "ui"
+UI_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/app", StaticFiles(directory=str(UI_DIR)), name="unified_ui")
+app.include_router(advisor_router)
 app.include_router(phase2_router)
+app.include_router(workflows_router)
 if holistic_router is not None:
     app.include_router(holistic_router)
+if workspace_router is not None:
+    app.include_router(workspace_router)
+if graph_router is not None:
+    app.include_router(graph_router)
+
+
+@app.get("/", include_in_schema=False)
+def serve_unified_app() -> FileResponse:
+    """Serve the streamlined Unified Markedown App connecting Onboarding, Platform, and Creation Studio."""
+    index_file = UI_DIR / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(status_code=404, detail="Unified app frontend not found.")
+    return FileResponse(index_file, media_type="text/html; charset=utf-8")
 
 NODE_PROGRESS_LABELS: dict[str, str] = {
     "load_brand_context": "Loading master_brand.json & querying Qontext memory...",
@@ -139,6 +186,8 @@ NODE_PROGRESS_LABELS: dict[str, str] = {
     "slide_designer": f"Designing structured slides with {DESIGNER_MODEL}...",
     "visual_editor": f"Editing visuals with Nano Banana 2 ({NANO_BANANA_MODEL})...",
     "brand_critic": f"Linting & critiquing against DESIGN.md with {CRITIC_MODEL}...",
+    "vision_and_decision": "Running Multimodal Vision QA, Market Appeal & Gemini Decision Gate...",
+    "targeted_slide_repair": f"Applying targeted slide repairs with {DESIGNER_MODEL}...",
     "render_artifacts": "Compiling HTML/Reveal.js presentation & JSON AST...",
     "sync_memory_to_qontext": "Syncing presentation summary & DESIGN.md receipt to Qontext...",
 }
@@ -160,6 +209,10 @@ class GeneratePresentationRequest(BaseModel):
     stream: bool = Field(
         default=False,
         description="If true, streams Server-Sent Events (SSE) progress updates for Ivan's UI",
+    )
+    review_mode: str = Field(
+        default="autonomous",
+        description="Review governance mode ('autonomous', 'final_approval', 'staged_checkpoints')",
     )
     brand_path: str | None = Field(
         default=None, description="Optional override path to master_brand.json"
@@ -187,6 +240,10 @@ class RegenerateSlideRequest(BaseModel):
     persist_rule: bool = Field(
         default=True,
         description="Whether to record this preference in Qontext artifact memory",
+    )
+    brand_path: str | None = Field(
+        default=None,
+        description="Optional override path to master_brand.json",
     )
 
 
@@ -217,16 +274,21 @@ class VisualEditRequest(BaseModel):
         default=False,
         description="If true, appends the instruction to `learned_preferences.visual_edit_rules`",
     )
+    brand_path: str | None = Field(
+        default=None,
+        description="Optional override path to master_brand.json",
+    )
 
 
 @app.get("/api/health")
 def get_health() -> dict[str, Any]:
-    """Return service health and configured Gemini model suite."""
+    """Return service health, ClickHouse connectivity, and configured Gemini model suite."""
     qontext = get_qontext_client()
     return {
         "status": "ok",
         "gemini_live_configured": is_gemini_configured(),
         "qontext_remote_configured": qontext.is_remote_configured,
+        "clickhouse": get_clickhouse_status(),
         "models": {
             "planner": PLANNER_MODEL,
             "designer": DESIGNER_MODEL,
@@ -255,7 +317,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
     prev_brand: BrandMaster | None = None
     try:
         prev_brand = load_brand()
-    except Exception:
+    except (OSError, ValueError):
         prev_brand = None
 
     try:
@@ -266,7 +328,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
             and "brand_id" in payload
         ):
             brand = BrandMaster.model_validate(payload)
-            saved_path = save_brand(brand)
+            saved_path = save_brand(brand, path=LIVE_MASTER_BRAND_PATH)
             sync_mode = "full_replace"
         else:
             patch_req = BrandPatchRequest.model_validate(payload)
@@ -288,6 +350,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
     design_kit["design_md_diff"] = diff_report.model_dump(mode="json")
 
     qontext_receipt = sync_brand_to_qontext(brand)
+    upsert_brand_to_db(brand)
     if diff_report.has_changes:
         record_artifact_memory(
             brand_id=brand.brand_id,
@@ -313,7 +376,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
 def get_brand_design_md_endpoint(
     brand_path: str | None = Query(default=None, description="Optional path to master_brand.json"),
 ) -> dict[str, Any]:
-    """Return the compiled per-brand `DESIGN.md` specification and its `lint_design_md` report (Step 1.5)."""
+    """Return the compiled per-brand `DESIGN.md` specification, `@google/design.md` 0.4.0 audit, and spec lint report."""
     brand = load_brand(brand_path) if brand_path else load_brand()
     kit = build_brand_design_kit(brand)
     design_md_path = Path(kit["design_md_path"])
@@ -324,9 +387,94 @@ def get_brand_design_md_endpoint(
         "design_md_path": str(design_md_path),
         "design_md_url": kit["design_md_url"],
         "design_md": design_md_text,
+        "design_md_v04_url": kit.get("design_md_v04_url"),
+        "design_md_v04_audit": kit.get("design_md_v04_audit"),
+        "default_plausibility": kit.get("default_plausibility"),
         "lint_report": lint_report.model_dump(mode="json"),
         "wcag_score": kit["wcag_score"],
     }
+
+
+@app.get("/api/brand/adaptive-theme")
+def get_brand_adaptive_theme_endpoint(
+    brand_path: str | None = Query(default=None, description="Optional path to master_brand.json"),
+    density: str | None = Query(
+        default=None,
+        description="Optional density tonality override ('functional' | 'regular' | 'expressive' | 'compact' | 'balanced' | 'spacious')",
+    ),
+) -> dict[str, Any]:
+    """Return the compiled DB UX Theme Builder adaptive theme bundle (15-step ramps, 40 speaking tokens, 3 density tonalities, CSS & DTCG 2025.10)."""
+    brand = load_brand(brand_path) if brand_path else load_brand()
+    bundle = build_adaptive_theme(brand, density_override=density)
+    return {
+        "brand_id": bundle.brand_id,
+        "brand_name": bundle.brand_name,
+        "active_tonality": bundle.active_tonality,
+        "default_color_scheme": bundle.default_color_scheme,
+        "luminance_steps": bundle.luminance_steps,
+        "accessibility_summary": bundle.accessibility_summary,
+        "css_variables_light": bundle.css_variables_light,
+        "css_variables_dark": bundle.css_variables_dark,
+        "density_css_variables": bundle.density_css_variables,
+        "css_stylesheet": bundle.to_css_stylesheet(),
+        "style_dictionary": bundle.to_style_dictionary_json(),
+        "dtcg_2025": bundle.to_w3c_dtcg_2025(),
+        "families": {
+            name: {
+                "origin": fam.origin,
+                "origin_states": fam.origin_states.model_dump(mode="json"),
+                "steps": [st.model_dump(mode="json") for st in fam.steps],
+                "speaking_tokens_count": len(fam.speaking_tokens),
+            }
+            for name, fam in bundle.families.items()
+        },
+    }
+
+
+class FigmaEvalRequest(BaseModel):
+    """Request payload for `POST /api/brand/figma-eval`."""
+
+    brand_path: str | None = Field(default=None, description="Optional path to master_brand.json")
+    artifact_type: str = Field(
+        default="presentation",
+        description="Artifact kind ('presentation', 'landing_page', 'business_document', 'sales_collateral', 'brand_svg', 'merch_pack', 'motion_reel')",
+    )
+    artifact_id: str | None = Field(default=None, description="Optional human-readable artifact identifier")
+    deck_id: str | None = Field(default=None, description="Optional deck_id to evaluate from outputs/")
+    html_content: str | None = Field(default=None, description="Optional inline HTML markup to evaluate")
+    svg_content: str | None = Field(default=None, description="Optional inline SVG markup to evaluate")
+
+
+@app.post("/api/brand/figma-eval")
+def evaluate_figma_eval_endpoint(request: FigmaEvalRequest) -> dict[str, Any]:
+    """Run FigmaEval `G0` prerequisite gate + 22-criterion rubric evaluation and return defect-localized repair directives."""
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
+    deck_obj: SlideDeck | None = None
+    html_text = request.html_content
+    if request.deck_id:
+        deck_obj, deck_json_path = _load_target_deck(request.deck_id)
+        html_candidate = deck_json_path.parent / "deck.html"
+        if html_text is None and html_candidate.exists():
+            html_text = html_candidate.read_text(encoding="utf-8")
+    elif html_text is None and request.svg_content is None and (DEFAULT_OUTPUT_DIR / "latest_deck.json").exists():
+        try:
+            deck_obj, _ = _load_target_deck(None)
+            html_candidate = DEFAULT_OUTPUT_DIR / "latest_deck.html"
+            if html_candidate.exists():
+                html_text = html_candidate.read_text(encoding="utf-8")
+        except (OSError, ValueError, HTTPException):
+            deck_obj = None
+
+    report = evaluate_artifact_figma_eval(
+        brand=brand,
+        artifact_type=request.artifact_type,
+        artifact_id=request.artifact_id or request.deck_id,
+        deck=deck_obj,
+        html_content=html_text,
+        svg_content=request.svg_content,
+        enable_live_vlm=False,
+    )
+    return report.model_dump(mode="json")
 
 
 class BrandLintRequest(BaseModel):
@@ -382,7 +530,7 @@ def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -
                 html_candidate = DEFAULT_OUTPUT_DIR / "latest_deck.html"
                 if html_candidate.exists():
                     html_text = html_candidate.read_text(encoding="utf-8")
-        except Exception:
+        except (OSError, ValueError, HTTPException):
             deck_obj = None
 
     artifact_lint = lint_artifact_against_design_md(
@@ -399,11 +547,28 @@ def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -
     visual_report = (
         validate_visual_prompt(brand, req.visual_prompt) if req.visual_prompt else None
     )
+    designspecs_audit = audit_design_md_designspecs(target_md, brand=brand)
+    default_plausibility = detect_framework_defaults_and_plausibility(brand)
+    figma_eval_report = (
+        evaluate_artifact_figma_eval(
+            brand=brand,
+            artifact_type="presentation",
+            artifact_id=deck_obj.deck_id if deck_obj else f"{brand.brand_id}-html",
+            deck=deck_obj,
+            html_content=html_text,
+            enable_live_vlm=False,
+        ).model_dump(mode="json")
+        if (deck_obj is not None or html_text)
+        else None
+    )
 
     return {
         "brand_id": brand.brand_id,
         "design_md_lint": spec_lint.model_dump(mode="json"),
+        "designspecs_audit": designspecs_audit.model_dump(mode="json"),
+        "default_plausibility": default_plausibility.model_dump(mode="json"),
         "artifact_lint": artifact_lint.model_dump(mode="json"),
+        "figma_eval": figma_eval_report,
         "design_md_diff": diff_report.model_dump(mode="json"),
         "wcag_audit": wcag.model_dump(mode="json"),
         "copy_lint": copy_lint,
@@ -479,7 +644,7 @@ def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[s
         )
 
     brand = BrandMaster.model_validate(raw_payload)
-    saved_path = save_brand(brand) if request.save_to_default else None
+    saved_path = save_brand(brand, path=LIVE_MASTER_BRAND_PATH) if request.save_to_default else None
 
     full_profile: dict[str, Any] | None = None
     profile_summary: dict[str, Any] | None = None
@@ -579,6 +744,7 @@ def generate_presentation_endpoint(
         "user_prompt": request.prompt,
         "slide_count": request.slide_count,
         "enable_nano_banana": request.enable_nano_banana,
+        "review_mode": request.review_mode,
         "revision_count": 0,
         "max_revisions": 2,
         "events": [],
@@ -607,18 +773,22 @@ def generate_presentation_endpoint(
             deck: SlideDeck = final_state["deck"]
             critique = final_state["critique"]
             artifacts = final_state["rendered_artifacts"]
-            yield _sse_event(
-                "complete",
-                {
-                    "deck_id": deck.deck_id,
-                    "deck": deck.model_dump(mode="json"),
-                    "critique": critique.model_dump(mode="json"),
-                    "design_md_lint": final_state.get("design_md_lint"),
-                    "artifact_lint": final_state.get("artifact_lint"),
-                    "artifacts": artifacts,
-                    "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
-                },
-            )
+            complete_payload: dict[str, Any] = {
+                "deck_id": deck.deck_id,
+                "deck": deck.model_dump(mode="json"),
+                "critique": critique.model_dump(mode="json"),
+                "design_md_lint": final_state.get("design_md_lint"),
+                "artifact_lint": final_state.get("artifact_lint"),
+                "artifacts": artifacts,
+                "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
+            }
+            if final_state.get("decision_verdict") is not None:
+                complete_payload["decision_verdict"] = final_state.get("decision_verdict")
+            if final_state.get("vision_reports") is not None:
+                complete_payload["vision_reports"] = final_state.get("vision_reports")
+            if final_state.get("figma_eval") is not None:
+                complete_payload["figma_eval"] = final_state.get("figma_eval")
+            yield _sse_event("complete", complete_payload)
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -626,8 +796,27 @@ def generate_presentation_endpoint(
     deck = final_state["deck"]
     critique = final_state["critique"]
     artifacts = final_state["rendered_artifacts"]
+    try:
+        html_path = Path(str(artifacts.get("html_path", "")))
+        html_text = html_path.read_text(encoding="utf-8", errors="ignore") if html_path.is_file() and html_path.stat().st_size <= 450_000 else None
+        upsert_artifact_to_db(
+            deck.brand_id,
+            {
+                "id": deck.deck_id,
+                "name": deck.title,
+                "type": f"Pitch deck · {len(deck.slides)} slides",
+                "score": int(critique.score),
+                "status": "Approved" if critique.passed else "Needs fixes",
+                "summary": deck.subtitle or request.prompt[:160],
+                "criticFindings": [v.message for v in critique.violations[:8]],
+                "previewUrl": f"/outputs/{deck.deck_id}/deck.html",
+                "html": html_text,
+            },
+        )
+    except Exception:
+        pass
 
-    return {
+    response_payload: dict[str, Any] = {
         "status": "completed",
         "deck_id": deck.deck_id,
         "deck": deck.model_dump(mode="json"),
@@ -638,6 +827,13 @@ def generate_presentation_endpoint(
         "html_preview_url": f"/outputs/{deck.deck_id}/deck.html",
         "events": final_state.get("events", []),
     }
+    if final_state.get("decision_verdict") is not None:
+        response_payload["decision_verdict"] = final_state.get("decision_verdict")
+    if final_state.get("vision_reports") is not None:
+        response_payload["vision_reports"] = final_state.get("vision_reports")
+    if final_state.get("figma_eval") is not None:
+        response_payload["figma_eval"] = final_state.get("figma_eval")
+    return response_payload
 
 
 def _load_target_deck(deck_id: str | None = None) -> tuple[SlideDeck, Path]:
@@ -664,7 +860,7 @@ def regenerate_slide_endpoint(
     """Regenerate a single slide given user feedback, re-render, and re-lint against `DESIGN.md`."""
     safe_slide_id = validate_safe_slug(slide_id, "slide_id")
     deck, _ = _load_target_deck(request.deck_id)
-    brand = load_brand()
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
 
     target_idx: int | None = None
     for idx, s in enumerate(deck.slides):
@@ -718,7 +914,7 @@ def regenerate_slide_endpoint(
 @app.post("/api/edit/visual")
 def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
     """Dedicated Nano Banana 2 / Pro endpoint for conversational image & product edits."""
-    brand = load_brand()
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
     result = edit_visual_asset(
         brand=brand,
         prompt=request.prompt,
@@ -739,6 +935,24 @@ def edit_visual_endpoint(request: VisualEditRequest) -> dict[str, Any]:
         summary=f"Edited visual ({result['model']}): '{request.prompt}' -> {result['asset_url']}",
         new_rules=[request.prompt] if request.save_as_visual_rule else None,
     )
+    try:
+        upsert_artifact_to_db(
+            brand.brand_id,
+            {
+                "id": Path(str(result.get("asset_url", "visual"))).stem,
+                "name": f"{brand.identity.name} Studio Visual",
+                "type": f"Visual · {result.get('model', 'Nano Banana')}",
+                "score": 95,
+                "status": "Approved",
+                "summary": request.prompt[:160],
+                "imageUrl": result.get("asset_url"),
+                "previewUrl": result.get("asset_url"),
+                "prompt": request.prompt,
+                "model": result.get("model"),
+            },
+        )
+    except Exception:
+        pass
 
     # Optionally bind to a slide in the latest deck if slide_id is provided
     if request.slide_id:

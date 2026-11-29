@@ -18,13 +18,19 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from src.context.brand_store import load_brand, patch_brand, save_brand
+from src import security as security_mod
+from src.context.brand_store import (
+    DEFAULT_BRAND_PATH,
+    load_brand,
+    patch_brand,
+    save_brand,
+)
 from src.context.qontext_client import record_artifact_memory, sync_brand_to_qontext
 from src.design_tools.brand_context import build_brand_design_context
 from src.design_tools.color_math import delta_e_00
@@ -35,6 +41,12 @@ from src.design_tools.consistency_tools import (
 )
 from src.design_tools.design_md import compile_design_md, diff_design_md, lint_design_md
 from src.models.brand import BrandMaster, BrandPatchRequest
+from src.security import (
+    PROJECT_ROOT,
+    REPO_ROOT,
+    resolve_safe_brand_path,
+    validate_safe_slug,
+)
 
 GENERIC_COPY_CLICHES: tuple[str, ...] = (
     "world-class synergy",
@@ -350,7 +362,7 @@ def audit_external_vendor_asset(
     passed = blocking_count == 0
     score = max(0, 100 - blocking_count * 18 - warning_count * 6)
 
-    issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    issued_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     sig_payload = (
         f"{brand.brand_id}:{request.vendor_name}:{request.asset_name}:"
         f"{passed}:{score}:{','.join(sorted(replacement_map.keys()))}"
@@ -706,7 +718,7 @@ def audit_brand_completeness(brand: BrandMaster) -> BrandAuditReport:
         ),
     ]
 
-    overall = int(round(sum(p.score * p.weight for p in pillars)))
+    overall = round(sum(p.score * p.weight for p in pillars))
     maturity: Literal["seed", "calibrated", "production"] = (
         "production" if overall >= 85 else "calibrated" if overall >= 65 else "seed"
     )
@@ -741,12 +753,45 @@ class ApplyAuditPatchRequest(BaseModel):
     sync_qontext: bool = True
 
 
+def _resolve_safe_brand_write_target(
+    brand: BrandMaster,
+    requested_path: str | Path | None,
+) -> tuple[Path | None, bool]:
+    """Never overwrite files inside Sebastian's `onboarding/` directory; redirect to learned overrides."""
+    onboarding_root = (Path(__file__).resolve().parents[3] / "onboarding").resolve()
+    resolved_target = (
+        resolve_safe_brand_path(requested_path, allow_missing=True)
+        if requested_path
+        else DEFAULT_BRAND_PATH.resolve()
+    )
+    if resolved_target.is_relative_to(onboarding_root):
+        safe_bid = validate_safe_slug(brand.brand_id, "brand_id")
+        override_path = security_mod.DEFAULT_OUTPUT_DIR / "learned_overrides" / f"{safe_bid}.json"
+        return override_path, True
+    return (Path(requested_path) if requested_path else None), False
+
+
+def _to_public_brand_path(path: Path) -> str:
+    """Format a persisted brand path as repo-relative (or basename for temp paths) to avoid OS path leaks."""
+    resolved = path.resolve()
+    for root in (REPO_ROOT.resolve(), PROJECT_ROOT.resolve()):
+        if resolved.is_relative_to(root):
+            return resolved.relative_to(root).as_posix()
+    return resolved.name
+
+
 def apply_brand_audit_patch(request: ApplyAuditPatchRequest) -> dict[str, Any]:
     """Apply an audit patch to `master_brand.json`, diff `DESIGN.md`, and sync Qontext memory."""
     before = load_brand(request.brand_path)
     before_md = compile_design_md(before)
 
-    updated = patch_brand(BrandPatchRequest.model_validate(request.brand_patch), path=request.brand_path)
+    write_target, redirected = _resolve_safe_brand_write_target(before, request.brand_path)
+    if redirected and write_target is not None:
+        if not write_target.is_file():
+            save_brand(before, path=write_target)
+        updated = patch_brand(BrandPatchRequest.model_validate(request.brand_patch), path=write_target)
+    else:
+        updated = patch_brand(BrandPatchRequest.model_validate(request.brand_patch), path=request.brand_path)
     after_md = compile_design_md(updated)
     md_diff = diff_design_md(before_md, after_md)
     post_audit = audit_brand_completeness(updated)
@@ -826,8 +871,9 @@ def record_brand_feedback_signal(request: BrandFeedbackSignalRequest) -> dict[st
 
     persisted_path: str | None = None
     if request.persist_to_brand and rule_added:
-        saved = save_brand(brand, path=request.brand_path)
-        persisted_path = str(saved)
+        write_target, _ = _resolve_safe_brand_write_target(brand, request.brand_path)
+        saved = save_brand(brand, path=write_target)
+        persisted_path = _to_public_brand_path(saved)
 
     after_md = compile_design_md(brand)
     md_diff = diff_design_md(before_md, after_md)

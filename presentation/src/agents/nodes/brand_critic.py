@@ -31,7 +31,12 @@ from src.models.presentation import BrandCritique, SlideDeck, SlideViolation
 
 
 def _map_issue_code_to_category(code: str) -> str:
-    if code in {"BULLET_DENSITY_EXCEEDED", "BULLET_VERBOSE", "HEADLINE_VERBOSE"}:
+    if code in {
+        "BULLET_DENSITY_EXCEEDED",
+        "BULLET_VERBOSE",
+        "HEADLINE_VERBOSE",
+        "SLIDE_CONTENT_OVERFLOW_RISK",
+    }:
         return "overcrowding"
     if code in {"CONSECUTIVE_LAYOUT_REPEAT"}:
         return "visual_variety"

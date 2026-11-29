@@ -1,7 +1,54 @@
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, RotateCcw, Sparkle, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Compass,
+  CornerDownRight,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  ImagePlus,
+  Layers,
+  Mic,
+  MicOff,
+  PanelRightClose,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Sparkle,
+  Sparkles,
+  Wand2,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
-import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
+import {
+  buildGuidedInterviewQueue,
+  computeLiveReadiness,
+  consumePendingGuidedInterview,
+  formatPipelineBadgeLabel,
+  formatToolOutcome,
+  formatWorkflowStatusLabel,
+  getGuidedInterviewItemForPillar,
+  GUIDED_INTERVIEW_EVENT,
+  GUIDED_INTERVIEW_THRESHOLD,
+  isAwaitingApprovalStatus,
+  normalizeEnginePreviewUrl,
+  quickPromptsForPage,
+  summarizeToolOutcomes,
+  workflowStatusTone,
+  type ChatImageAttachment,
+  type LiveThinking,
+  type Message,
+  type ToolCallSummary,
+  type ToolOutcomeMeta,
+  type WorkflowRunCard,
+} from "@/lib/copilot";
 import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -82,14 +129,48 @@ function hasFileTransfer(dt: DataTransfer | null): boolean {
   return Array.from(dt.types).includes("Files");
 }
 
-const GENERAL = ["Which artifact is least on-brand?", "What’s missing from our brand file?", "Check our accent color contrast"];
-const SUGGESTIONS: Partial<Record<Page, string[]>> = {
-  "Brand kit": ["What’s missing from our brand file?", "Draft a tone of voice and target audience", "Is our accent color accessible?"],
-  Memory: ["What’s missing from our brand file?", "Add a rule to cap bullets at 4 per slide", "Show our presentation design system"],
-};
-
 function MicIcon({ off }: { off?: boolean }) {
   return <Icon icon={off ? MicOff : Mic} size={16} />;
+}
+
+function ToolOutcomeIcon({ meta }: { meta: ToolOutcomeMeta }) {
+  if (meta.running) return <span className="thinking-spinner" aria-hidden="true" />;
+  if (!meta.ok) return <AlertCircle size={11} strokeWidth={2.2} aria-hidden="true" />;
+  if (meta.category === "advisor") return <Compass size={11} strokeWidth={2.1} aria-hidden="true" />;
+  if (meta.category === "pipeline") return <Sparkles size={11} strokeWidth={2.1} aria-hidden="true" />;
+  if (meta.category === "guardrail") return <ShieldCheck size={11} strokeWidth={2.1} aria-hidden="true" />;
+  if (meta.category === "visual") return <Wand2 size={11} strokeWidth={2.1} aria-hidden="true" />;
+  if (meta.category === "builder") return <CheckCircle2 size={11} strokeWidth={2.1} aria-hidden="true" />;
+  return <Layers size={11} strokeWidth={2.1} aria-hidden="true" />;
+}
+
+function ToolOutcomePills({
+  tools,
+  onlyFeatured = false,
+}: {
+  tools?: ToolCallSummary[];
+  onlyFeatured?: boolean;
+}) {
+  const outcomes = summarizeToolOutcomes(tools, onlyFeatured);
+  if (outcomes.length === 0) return null;
+
+  return (
+    <div className="cp-tool-outcomes" aria-label="Copilot tool outcomes">
+      {outcomes.map((item) => (
+        <span
+          key={item.key}
+          className="cp-tool-pill"
+          data-tone={item.tone}
+          data-running={item.running || undefined}
+          title={item.ok ? item.label : `${item.label} (tool error)`}
+        >
+          <ToolOutcomeIcon meta={item} />
+          <span>{item.label}</span>
+          {item.count > 1 && <span className="cp-tool-pill-count">×{item.count}</span>}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function ActivityDropdown({
@@ -109,7 +190,7 @@ function ActivityDropdown({
   if (!live && toolCount === 0 && refCount === 0) return null;
 
   const parts: string[] = [];
-  if (toolCount > 0) parts.push(`${toolCount} tool${toolCount === 1 ? "" : "s"}`);
+  if (toolCount > 0) parts.push(`${toolCount} action${toolCount === 1 ? "" : "s"}`);
   if (refCount > 0) parts.push(`${refCount} source${refCount === 1 ? "" : "s"}`);
   const summary = label ?? (parts.join(" · ") || "Activity");
 
@@ -131,19 +212,20 @@ function ActivityDropdown({
         <div className="trace-body">
           {toolCount > 0 && (
             <div className="chips chips-tight">
-              {tools!.map((t, idx) => (
-                <span
-                  className={`tag ${t.status === "running" || t.ok ? "tag-neutral" : "tag-red"}`}
-                  key={`${t.name}-${idx}`}
-                >
-                  {t.status === "running" ? (
-                    <span className="thinking-spinner" aria-hidden="true" />
-                  ) : (
-                    <Icon icon={t.ok ? Check : CircleAlert} size={12} />
-                  )}
-                  {t.name}
-                </span>
-              ))}
+              {tools!.map((t, idx) => {
+                const meta = formatToolOutcome(t);
+                return (
+                  <span
+                    className="cp-tool-pill"
+                    data-tone={meta.tone}
+                    data-running={meta.running || undefined}
+                    key={`${t.name}-${idx}`}
+                  >
+                    <ToolOutcomeIcon meta={meta} />
+                    <span>{meta.label}</span>
+                  </span>
+                );
+              })}
             </div>
           )}
           {refCount > 0 && (
@@ -159,6 +241,316 @@ function ActivityDropdown({
         </div>
       )}
     </div>
+  );
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function cleanText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function extractRunCompositeScore(runObj: Record<string, unknown> | null): number | null {
+  if (!runObj) return null;
+  const decisionObj = asRecord(runObj.decision);
+  if (typeof decisionObj?.composite_score === "number" && Number.isFinite(decisionObj.composite_score)) {
+    return Math.max(0, Math.min(100, Math.round(decisionObj.composite_score)));
+  }
+  const validationObj = asRecord(runObj.validation);
+  if (typeof validationObj?.deterministic_score === "number" && Number.isFinite(validationObj.deterministic_score)) {
+    return Math.max(0, Math.min(100, Math.round(validationObj.deterministic_score)));
+  }
+  return null;
+}
+
+function criticScoreTone(score: number): "sage" | "amber" | "terracotta" {
+  if (score >= 85) return "sage";
+  if (score >= 70) return "amber";
+  return "terracotta";
+}
+
+function WorkflowRunCardView({
+  card,
+  onNavigate,
+  onRefreshArtifacts,
+  onUpdateWorkflowRun,
+}: {
+  card: WorkflowRunCard;
+  onNavigate?: (page: Page) => void;
+  onRefreshArtifacts?: () => Promise<unknown>;
+  onUpdateWorkflowRun?: (
+    runId: string,
+    patch: Partial<WorkflowRunCard>,
+    opts?: { syncArtifact?: boolean; activityNote?: string },
+  ) => void | Promise<void>;
+}) {
+  const [localPatch, setLocalPatch] = useState<Partial<WorkflowRunCard> | null>(null);
+  const [submitting, setSubmitting] = useState<"approve" | "revise" | null>(null);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [saveAsRule, setSaveAsRule] = useState(false);
+  const [feedbackNote, setFeedbackNote] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const current = localPatch ? { ...card, ...localPatch } : card;
+  const statusTone = workflowStatusTone(current.status);
+  const statusLabel = formatWorkflowStatusLabel(current.status);
+  const pipelineLabel = formatPipelineBadgeLabel(current.pipelineType);
+  const previewHref = normalizeEnginePreviewUrl(current.previewUrl);
+
+  const submitDecision = async (decision: "approve" | "revise") => {
+    if (submitting) return;
+    const trimmedFeedback = feedback.trim();
+    if (decision === "revise" && !trimmedFeedback) {
+      setActionError("Enter revision instructions before sending.");
+      return;
+    }
+
+    setSubmitting(decision);
+    setActionError(null);
+    setFeedbackNote(null);
+
+    try {
+      const payload =
+        decision === "approve"
+          ? {
+              action: "approve",
+              decision: "approve",
+              feedback: "",
+              persist_as_brand_rule: false,
+            }
+          : {
+              action: "revise",
+              decision: "revise",
+              feedback: trimmedFeedback,
+              persist_as_brand_rule: saveAsRule,
+              save_as_rule: saveAsRule,
+            };
+
+      const res = await fetch(`/api/engine/api/workflows/runs/${encodeURIComponent(current.runId)}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = asRecord(await res.json().catch(() => null));
+      if (!res.ok) {
+        const errMsg =
+          cleanText(data?.detail) ||
+          cleanText(data?.error) ||
+          `Workflow ${decision} failed (HTTP ${res.status}).`;
+        setActionError(errMsg);
+        return;
+      }
+
+      const runObj = asRecord(data?.run) ?? data;
+      const finalObj = asRecord(runObj?.final_payload);
+      const draftObj = asRecord(runObj?.draft_payload);
+      const decisionObj = asRecord(runObj?.decision);
+
+      const rawStatus =
+        cleanText(runObj?.status) ??
+        cleanText(data?.status) ??
+        (decision === "approve" ? "approved" : current.status);
+      const nextAwaiting = isAwaitingApprovalStatus(rawStatus);
+      const nextStatus = decision === "approve" && !nextAwaiting ? "Approved & Published ✓" : rawStatus;
+      const nextScore = extractRunCompositeScore(runObj) ?? current.compositeScore;
+      const rawPreview =
+        cleanText(runObj?.preview_url) ??
+        cleanText(finalObj?.preview_url) ??
+        cleanText(draftObj?.preview_url);
+      const nextPreviewUrl = normalizeEnginePreviewUrl(rawPreview) ?? current.previewUrl;
+      const nextSummary =
+        cleanText(finalObj?.summary) ??
+        cleanText(draftObj?.summary) ??
+        cleanText(decisionObj?.rationale) ??
+        current.summary;
+
+      const patch: Partial<WorkflowRunCard> = {
+        status: nextStatus,
+        compositeScore: nextScore,
+        ...(nextPreviewUrl ? { previewUrl: nextPreviewUrl } : {}),
+        ...(nextSummary ? { summary: nextSummary } : {}),
+        awaitingApproval: nextAwaiting,
+      };
+
+      if (onUpdateWorkflowRun) {
+        const activityNote =
+          decision === "approve"
+            ? nextAwaiting
+              ? `approved plan for "${current.title}" and generated draft.`
+              : `approved & published "${current.title}" via Copilot.`
+            : `requested revision on "${current.title}"${saveAsRule ? " (saved as brand rule)" : ""}.`;
+        await onUpdateWorkflowRun(current.runId, patch, { syncArtifact: true, activityNote });
+      } else {
+        setLocalPatch(patch);
+      }
+
+      if (decision === "approve") {
+        setReviseOpen(false);
+        setFeedbackNote(nextAwaiting ? "Plan approved — draft ready for final review." : "Approved & Published ✓");
+      } else {
+        setReviseOpen(false);
+        setFeedback("");
+        const ruleSuffix = saveAsRule ? " · Saved as brand rule" : "";
+        setSaveAsRule(false);
+        setFeedbackNote(
+          `Revision complete${nextScore !== null ? ` · Score ${nextScore}/100` : ""}${ruleSuffix}`,
+        );
+      }
+
+      if (onRefreshArtifacts) {
+        await onRefreshArtifacts().catch(() => {});
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not reach Agentic Engine (:8000). Check that it is running.",
+      );
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  return (
+    <article className="cp-run-card" data-tone={statusTone} aria-label={`Workflow run: ${current.title}`}>
+      <div className="cp-run-head">
+        <div className="cp-run-badges">
+          <span className="cp-run-pipeline">
+            <Sparkles size={10} strokeWidth={2.2} aria-hidden="true" />
+            <span>{pipelineLabel}</span>
+          </span>
+          <span className="cp-run-status" data-tone={statusTone}>
+            {statusLabel}
+          </span>
+        </div>
+        {current.compositeScore !== null && (
+          <span
+            className="cp-run-score"
+            data-tone={criticScoreTone(current.compositeScore)}
+            title="Brand Critic composite score"
+          >
+            {current.compositeScore}/100
+          </span>
+        )}
+      </div>
+
+      <div className="cp-run-body">
+        <div className="cp-run-title">{current.title}</div>
+        {current.summary && <p className="cp-run-summary">{current.summary}</p>}
+      </div>
+
+      <div className="cp-run-links">
+        {previewHref && (
+          <a
+            href={previewHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary btn-sm cp-run-link"
+          >
+            <span>Open Preview</span>
+            <ExternalLink size={11} strokeWidth={2.2} aria-hidden="true" />
+          </a>
+        )}
+        {onNavigate && (
+          <button
+            type="button"
+            className={previewHref ? "btn btn-ghost btn-sm cp-run-link" : "btn btn-secondary btn-sm cp-run-link"}
+            onClick={() => onNavigate("Artifacts")}
+          >
+            <FolderOpen size={11} strokeWidth={2.1} aria-hidden="true" />
+            <span>View in Artifacts</span>
+          </button>
+        )}
+      </div>
+
+      {current.awaitingApproval && (
+        <div className="cp-run-hitl">
+          <div className="cp-run-hitl-actions">
+            <button
+              type="button"
+              className="btn btn-sm cp-run-approve-btn"
+              disabled={submitting !== null}
+              onClick={() => void submitDecision("approve")}
+            >
+              <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
+              <span>{submitting === "approve" ? "Approving…" : "Approve & Publish"}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm cp-run-revise-toggle"
+              aria-expanded={reviseOpen}
+              disabled={submitting !== null}
+              onClick={() => {
+                setReviseOpen((v) => !v);
+                setActionError(null);
+              }}
+            >
+              <RotateCcw size={11} strokeWidth={2.2} aria-hidden="true" />
+              <span>Request Revision</span>
+            </button>
+          </div>
+
+          {reviseOpen && (
+            <div className="cp-run-revise-box">
+              <textarea
+                className="input cp-run-revise-input"
+                rows={2}
+                value={feedback}
+                disabled={submitting !== null}
+                onChange={(ev) => setFeedback(ev.target.value)}
+                placeholder="Describe what to refine (e.g. tighter bullets, higher contrast, stronger headline)…"
+                aria-label="Revision feedback"
+              />
+              <label className="cp-run-rule-check">
+                <input
+                  type="checkbox"
+                  checked={saveAsRule}
+                  disabled={submitting !== null}
+                  onChange={(ev) => setSaveAsRule(ev.target.checked)}
+                />
+                <span>Save as brand rule</span>
+              </label>
+              <div className="cp-run-revise-foot">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={submitting !== null}
+                  onClick={() => {
+                    setReviseOpen(false);
+                    setActionError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={submitting !== null || !feedback.trim()}
+                  onClick={() => void submitDecision("revise")}
+                >
+                  <Send size={11} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{submitting === "revise" ? "Revising…" : "Send Revision"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {feedbackNote && <div className="cp-run-note">{feedbackNote}</div>}
+      {actionError && (
+        <div className="cp-run-error" role="alert">
+          <AlertCircle size={12} strokeWidth={2.2} aria-hidden="true" />
+          <span>{actionError}</span>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -180,6 +572,13 @@ interface Props {
   onToggleVoice: () => void;
   onMic: () => void;
   onCollapse: () => void;
+  onNavigate?: (page: Page) => void;
+  onRefreshArtifacts?: () => Promise<unknown>;
+  onUpdateWorkflowRun?: (
+    runId: string,
+    patch: Partial<WorkflowRunCard>,
+    opts?: { syncArtifact?: boolean; activityNote?: string },
+  ) => void | Promise<void>;
   overlay: boolean;
 }
 
@@ -215,6 +614,9 @@ export function Copilot({
   onToggleVoice,
   onMic,
   onCollapse,
+  onNavigate,
+  onRefreshArtifacts,
+  onUpdateWorkflowRun,
   overlay,
 }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -226,8 +628,94 @@ export function Copilot({
 
   const busy = thinking !== null;
   const hasVoice = voice.mode !== "text";
-  const viewBrand = applyPending(brand, pending);
+  const viewBrand = useMemo(() => applyPending(brand, pending), [brand, pending]);
+  const liveReadiness = useMemo(() => computeLiveReadiness(viewBrand), [viewBrand]);
+  const interviewQueue = useMemo(() => buildGuidedInterviewQueue(viewBrand), [viewBrand]);
   const canSend = !busy && (draft.trim().length > 0 || attachments.length > 0);
+
+  const [interviewActive, setInterviewActive] = useState(false);
+  const [sessionPillarIds, setSessionPillarIds] = useState<string[]>([]);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+
+  const liveRefs = useRef({ viewBrand, busy, onAsk });
+  liveRefs.current = { viewBrand, busy, onAsk };
+
+  const startInterview = useCallback((preferredPillarId?: string, sendKickoff = true) => {
+    const curBrand = liveRefs.current.viewBrand;
+    const queue = buildGuidedInterviewQueue(curBrand);
+    let orderedIds = queue.map((item) => item.pillar_id);
+
+    if (preferredPillarId) {
+      const idx = orderedIds.indexOf(preferredPillarId);
+      if (idx > 0) {
+        orderedIds = [preferredPillarId, ...orderedIds.filter((id) => id !== preferredPillarId)];
+      } else if (idx === -1) {
+        const specific = getGuidedInterviewItemForPillar(curBrand, preferredPillarId);
+        if (specific) orderedIds = [preferredPillarId, ...orderedIds];
+      }
+    }
+
+    if (orderedIds.length === 0) return;
+
+    setSessionPillarIds(orderedIds);
+    setActiveStepIdx(0);
+    setInterviewActive(true);
+
+    if (sendKickoff && !liveRefs.current.busy) {
+      const firstItem = getGuidedInterviewItemForPillar(curBrand, orderedIds[0]);
+      if (firstItem) liveRefs.current.onAsk(firstItem.kickoffPrompt);
+    }
+  }, []);
+
+  useEffect(() => {
+    const pendingStart = consumePendingGuidedInterview(brand.brand_id);
+    if (pendingStart) {
+      startInterview(pendingStart.pillarId, false);
+    }
+  }, [brand.brand_id, startInterview]);
+
+  useEffect(() => {
+    const onStartInterview = (ev: Event) => {
+      const customEv = ev as CustomEvent<{ pillarId?: string }>;
+      customEv.preventDefault();
+      startInterview(customEv.detail?.pillarId, true);
+    };
+    window.addEventListener(GUIDED_INTERVIEW_EVENT, onStartInterview);
+    return () => window.removeEventListener(GUIDED_INTERVIEW_EVENT, onStartInterview);
+  }, [startInterview]);
+
+  const sessionSteps = useMemo(() => {
+    if (!interviewActive) return [];
+    const ids = sessionPillarIds.length > 0 ? sessionPillarIds : interviewQueue.map((item) => item.pillar_id);
+    return ids
+      .map((id) => getGuidedInterviewItemForPillar(viewBrand, id))
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [interviewActive, sessionPillarIds, interviewQueue, viewBrand]);
+
+  const clampedStepIdx = sessionSteps.length > 0 ? Math.min(activeStepIdx, sessionSteps.length - 1) : 0;
+  const activeStep = sessionSteps[clampedStepIdx] ?? null;
+  const allSessionDone =
+    sessionSteps.length > 0 && sessionSteps.every((step) => step.score >= GUIDED_INTERVIEW_THRESHOLD);
+
+  const advanceNextPillar = () => {
+    if (sessionSteps.length === 0) {
+      setInterviewActive(false);
+      return;
+    }
+    if (clampedStepIdx + 1 < sessionSteps.length) {
+      const nextIdx = clampedStepIdx + 1;
+      setActiveStepIdx(nextIdx);
+      if (!busy) onAsk(sessionSteps[nextIdx].kickoffPrompt);
+      return;
+    }
+    const remainingIdx = sessionSteps.findIndex((step) => step.score < GUIDED_INTERVIEW_THRESHOLD);
+    if (remainingIdx >= 0 && remainingIdx !== clampedStepIdx) {
+      setActiveStepIdx(remainingIdx);
+      if (!busy) onAsk(sessionSteps[remainingIdx].kickoffPrompt);
+      return;
+    }
+    setInterviewActive(false);
+  };
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
@@ -346,15 +834,149 @@ export function Copilot({
           {voiceOn ? "Voice on" : "Voice off"}
         </button>
         {messages.length > 1 && (
-          <button className="btn btn-ghost btn-sm head-btn" title="Clear chat history" disabled={busy} onClick={onClear}>
+          <button type="button" className="btn btn-ghost btn-sm head-btn" title="Clear chat history" disabled={busy} onClick={onClear}>
             <Icon icon={RotateCcw} size={14} />
             Clear
           </button>
         )}
-        <button className="btn btn-ghost btn-icon head-icon" title="Collapse" onClick={onCollapse}>
+        <button type="button" className="btn btn-ghost btn-icon head-icon" title="Collapse" onClick={onCollapse}>
           <Icon icon={overlay ? X : PanelRightClose} size={14} />
         </button>
       </div>
+
+      <div className="cp-head-bar">
+        {interviewQueue.length > 0 || interviewActive ? (
+          <button
+            type="button"
+            className="plain cp-interview-btn"
+            data-active={interviewActive}
+            aria-pressed={interviewActive}
+            title={
+              interviewActive
+                ? "Exit Guided Brand Deepening Interview"
+                : `Start Guided Brand Deepening Interview (${interviewQueue.length} pillar gap${interviewQueue.length === 1 ? "" : "s"} below ${GUIDED_INTERVIEW_THRESHOLD}%)`
+            }
+            onClick={() => {
+              if (interviewActive) setInterviewActive(false);
+              else startInterview(undefined, true);
+            }}
+          >
+            <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
+            <span>{interviewActive ? "Guided Interview" : "Interview"}</span>
+            <span className="cp-interview-count">
+              · {interviewQueue.length > 0 ? `${interviewQueue.length} gap${interviewQueue.length === 1 ? "" : "s"}` : "All ready"}
+            </span>
+          </button>
+        ) : (
+          <span
+            className="cp-ready-badge"
+            title={`All 6 readiness pillars are at ${GUIDED_INTERVIEW_THRESHOLD}% or above`}
+          >
+            <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
+            100% Ready
+          </span>
+        )}
+        <span className="cp-readiness-mini">6-Pillar · {liveReadiness.overall_score}%</span>
+      </div>
+
+      {interviewActive && activeStep && (
+        <section className="cp-interview-strip" aria-label="Guided Brand Deepening Interview">
+          <div className="cp-interview-top">
+            <div className="cp-interview-step">
+              Step {clampedStepIdx + 1} of {sessionSteps.length} · {activeStep.label}{" "}
+              <span
+                className="cp-interview-score"
+                data-ready={activeStep.score >= GUIDED_INTERVIEW_THRESHOLD || undefined}
+              >
+                ({activeStep.score}%)
+              </span>
+            </div>
+            {activeStep.score >= GUIDED_INTERVIEW_THRESHOLD && (
+              <span className="tag tag-sm tag-accent-2">✓ Ready</span>
+            )}
+          </div>
+
+          <div className="cp-interview-dots" role="tablist" aria-label="Interview pillar progress">
+            {sessionSteps.map((step, idx) => {
+              const done = step.score >= GUIDED_INTERVIEW_THRESHOLD;
+              const state = done ? "done" : idx === clampedStepIdx ? "active" : "pending";
+              return (
+                <button
+                  key={step.pillar_id}
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === clampedStepIdx}
+                  className="plain cp-interview-dot"
+                  data-state={state}
+                  data-current={idx === clampedStepIdx || undefined}
+                  title={`${step.label} (${step.score}%)${done ? " — Ready" : ""}`}
+                  aria-label={`Step ${idx + 1}: ${step.label}, ${step.score} percent${done ? ", ready" : ""}`}
+                  onClick={() => setActiveStepIdx(idx)}
+                />
+              );
+            })}
+          </div>
+
+          <div className="cp-interview-hint">
+            {activeStep.score >= GUIDED_INTERVIEW_THRESHOLD
+              ? `Reached ${activeStep.score}% readiness — move to the next pillar or refine further.`
+              : activeStep.missing_signals[0]
+                ? `Gap: ${activeStep.missing_signals[0]}`
+                : "Reply below or tap the mic to deepen this brand pillar."}
+          </div>
+
+          <div className="cp-quick-chips">
+            {activeStep.quickAnswers.slice(0, 3).map((reply) => (
+              <button
+                key={reply}
+                type="button"
+                className="plain cp-quick-chip"
+                disabled={busy}
+                onClick={() => onAsk(reply)}
+              >
+                {reply}
+              </button>
+            ))}
+          </div>
+
+          <div className="cp-interview-foot">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setInterviewActive(false)}
+            >
+              Exit
+            </button>
+            {clampedStepIdx < sessionSteps.length - 1 ? (
+              <button
+                type="button"
+                className={activeStep.score >= GUIDED_INTERVIEW_THRESHOLD ? "btn btn-accent btn-sm" : "btn btn-raised btn-sm"}
+                disabled={busy}
+                onClick={advanceNextPillar}
+              >
+                Next pillar <ArrowRight size={12} aria-hidden="true" />
+              </button>
+            ) : !allSessionDone ? (
+              <button
+                type="button"
+                className="btn btn-raised btn-sm"
+                disabled={busy}
+                onClick={advanceNextPillar}
+              >
+                Next pillar <ArrowRight size={12} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-dark btn-sm"
+                onClick={() => setInterviewActive(false)}
+              >
+                <CheckCircle2 size={12} aria-hidden="true" /> Done
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="side-context">
         <div className="side-context-top">
@@ -396,6 +1018,20 @@ export function Copilot({
                   ))}
                 </div>
               )}
+              {m.from === "agent" && m.workflowRuns && m.workflowRuns.length > 0 && (
+                <div className="cp-run-cards">
+                  {m.workflowRuns.map((run) => (
+                    <WorkflowRunCardView
+                      key={run.runId}
+                      card={run}
+                      onNavigate={onNavigate}
+                      onRefreshArtifacts={onRefreshArtifacts}
+                      onUpdateWorkflowRun={onUpdateWorkflowRun}
+                    />
+                  ))}
+                </div>
+              )}
+              {m.from === "agent" && <ToolOutcomePills tools={m.tools} onlyFeatured />}
               {m.from === "agent" && <ActivityDropdown tools={m.tools} refs={m.refs} />}
             </div>
           );
@@ -407,6 +1043,7 @@ export function Copilot({
         )}
         {thinking && (
           <div className="msg" data-from="agent">
+            <ToolOutcomePills tools={thinking.tools} />
             <ActivityDropdown
               live
               label={thinking.status}
@@ -418,10 +1055,10 @@ export function Copilot({
         {messages.length <= 1 && !thinking && !voice.partial && <CopilotStage scopes={scopes} />}
       </div>
 
-      {messages.length < 3 && (
+      {messages.length < 3 && !interviewActive && (
         <div className="side-suggest">
-          {(SUGGESTIONS[page] ?? GENERAL).map((q) => (
-            <button className="plain suggest" key={q} onClick={() => onAsk(q)}>
+          {quickPromptsForPage(page).map((q) => (
+            <button type="button" className="plain suggest" key={q} disabled={busy} onClick={() => onAsk(q)}>
               <Icon icon={CornerDownRight} size={14} />
               {q}
             </button>

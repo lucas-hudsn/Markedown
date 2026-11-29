@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
+import { buildPlatformHandoffUrl, buildStudioHandoffUrl, resolveBrandId, resolveDesignMdFilename } from "@/lib/handoff";
 import { fetchFileText } from "@/lib/fetch-file-text";
 import { contextsVisible, sourceLabels } from "@/lib/scope";
 import { eachPromise } from "@/lib/context-question";
@@ -206,7 +207,7 @@ export function PlanCard(props: {
             Maybe also? The guide asks about these.
             <span className="legend">
               {" "}
-              <Glyph char="✦" size={12} /> = suggested for your company by the model on the Spark.
+              <Glyph char="✦" size={12} /> = suggested for your company by the model.
             </span>
           </p>
           <div className="docs">{maybe.map(chip)}</div>
@@ -680,7 +681,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
   return (
     <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} busy={props.busy} aside={<span className="count">{count}</span>}>
       <p className="reason">
-        Copied word for word from your sources; each sentence names where it stands. A local model only marked which sentences are rules, and which words describe your voice; you decide which ones count. If you
+        Copied word for word from your sources; each sentence names where it stands. The model only marked which sentences are rules, and which words describe your voice; you decide which ones count. If you
         cannot say yet, choose Unsure: the sentence is kept for review and does not count.
       </p>
       {groups.map((g) => (
@@ -706,15 +707,115 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
   );
 }
 
+function isEmbeddedWindow(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("embed") === "1" || window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
+  const designMdPanelId = useId();
   const [json, setJson] = useState<string | null>(null);
-  const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
+  const [open, setOpen] = useState<Exclude<keyof typeof EXPORTS, "md"> | null>(null);
+  const [designMdOpen, setDesignMdOpen] = useState(false);
+  const [designMdText, setDesignMdText] = useState<string | null>(null);
+  const [designMdLoading, setDesignMdLoading] = useState(false);
+  const [designMdError, setDesignMdError] = useState<string | null>(null);
+  const [designMdCopied, setDesignMdCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
-  const show = async (which: keyof typeof EXPORTS) => {
+  const brandId = resolveBrandId(session);
+  const platformUrl = buildPlatformHandoffUrl(session);
+  const studioUrl = buildStudioHandoffUrl(session);
+  const designMdFilename = resolveDesignMdFilename(session);
+  const designMdDownloadHref = `/api/design-md?sessionId=${encodeURIComponent(session.id)}&download=1`;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const fetchDesignMd = useCallback(
+    async (signal?: AbortSignal) => {
+      setDesignMdLoading(true);
+      setDesignMdError(null);
+      try {
+        const res = await fetch(`/api/design-md?sessionId=${encodeURIComponent(session.id)}`, { signal });
+        if (!res.ok) throw new Error(`Could not load DESIGN.md (HTTP ${res.status}).`);
+        const text = await res.text();
+        setDesignMdText(text);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setDesignMdError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setDesignMdLoading(false);
+      }
+    },
+    [session.id],
+  );
+
+  // Keep the DESIGN.md preview live as the session evolves (e.g. advisor fixes or depth edits).
+  useEffect(() => {
+    if (!designMdOpen) return;
+    const ctrl = new AbortController();
+    void fetchDesignMd(ctrl.signal);
+    return () => ctrl.abort();
+  }, [designMdOpen, session.id, session.rule_set_version, session.updated_at, fetchDesignMd]);
+
+  const showJsonExport = async (which: Exclude<keyof typeof EXPORTS, "md">) => {
     if (open === which) return setOpen(null);
     setJson(await fetchFileText(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`));
     setOpen(which);
   };
+  const toggleDesignMd = () => {
+    setDesignMdOpen((prev) => !prev);
+  };
+
+  const copyDesignMd = async () => {
+    if (!designMdText) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(designMdText);
+      } else if (typeof document !== "undefined") {
+        const ta = document.createElement("textarea");
+        ta.value = designMdText;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setDesignMdCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setDesignMdCopied(false), 2200);
+    } catch {
+      setDesignMdError("Copy failed — select and copy from the preview below.");
+    }
+  };
+
+  const handleHandoffClick = (e: React.MouseEvent<HTMLAnchorElement>, target: "platform" | "studio") => {
+    if (!isEmbeddedWindow()) return;
+    e.preventDefault();
+    try {
+      window.parent.postMessage(
+        { type: "markedown:brand-updated", brand_id: brandId, brandId, navigate: target },
+        "*",
+      );
+      window.parent.postMessage(
+        { type: "markedown:navigate", target, brandId, brand_id: brandId },
+        "*",
+      );
+    } catch {}
+  };
+
+  const designMdLineCount = designMdText ? designMdText.split("\n").length : 0;
   return (
     <Card
       n={8}
@@ -739,6 +840,98 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
         </p>
       )}
 
+      <div className="result-handoff">
+        <div className="result-handoff-copy">
+          <span className="eyebrow">Next step</span>
+          <h3>Ready for Brand Platform &amp; Creation Studio</h3>
+          <p>
+            Review tokens, rules, and brand kit previews in Brand Platform, launch presentations in Creation Studio, or inspect your live{" "}
+            <code>DESIGN.md</code> specification.
+          </p>
+        </div>
+        <div className="result-handoff-actions">
+          <a
+            className="button primary handoff-cta"
+            href={platformUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => handleHandoffClick(e, "platform")}
+          >
+            Open in Brand Platform →
+          </a>
+          <a
+            className="button handoff-studio"
+            href={studioUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => handleHandoffClick(e, "studio")}
+          >
+            Open in Creation Studio →
+          </a>
+          <button
+            type="button"
+            className={`handoff-preview-btn ${designMdOpen ? "active" : ""}`}
+            aria-expanded={designMdOpen}
+            aria-controls={designMdPanelId}
+            onClick={toggleDesignMd}
+          >
+            {designMdOpen ? "Hide DESIGN.md" : "Preview / Copy DESIGN.md"}
+          </button>
+        </div>
+
+        {designMdOpen && (
+          <div id={designMdPanelId} className="design-md-panel" aria-label="Live DESIGN.md preview">
+            <div className="design-md-bar">
+              <div className="design-md-meta">
+                <code className="design-md-file">{designMdFilename}</code>
+                {designMdText && !designMdLoading && (
+                  <span className="count">{designMdLineCount} lines · live</span>
+                )}
+                {designMdLoading && <span className="count">Refreshing…</span>}
+              </div>
+              <div className="design-md-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!designMdText || designMdLoading}
+                  onClick={() => void copyDesignMd()}
+                >
+                  {designMdCopied ? "Copied ✓" : "Copy DESIGN.md"}
+                </button>
+                <a className="button" href={designMdDownloadHref} download={designMdFilename}>
+                  Download .md
+                </a>
+                <button
+                  type="button"
+                  className="link"
+                  aria-label="Close DESIGN.md preview"
+                  onClick={() => setDesignMdOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {designMdCopied ? `${designMdFilename} copied to clipboard.` : ""}
+            </div>
+            {designMdError ? (
+              <div className="design-md-error" role="alert">
+                <span>{designMdError}</span>
+                <button type="button" onClick={() => void fetchDesignMd()}>
+                  Retry
+                </button>
+              </div>
+            ) : designMdLoading && !designMdText ? (
+              <p className="hint design-md-loading">Compiling live DESIGN.md specification…</p>
+            ) : (
+              <pre className="design-md-code" tabIndex={0} aria-label={`${designMdFilename} source`}>
+                {designMdText ?? ""}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="exports">
         <div className="export">
           <h3>
@@ -749,11 +942,11 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </h3>
           <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
           <div className="row">
-            <a className="button primary" href={`/api/master-brand?sessionId=${session.id}&download=1`}>
+            <a className="button primary" href={`/api/master-brand?sessionId=${encodeURIComponent(session.id)}&download=1`}>
               <Download size={16} />
               Download
             </a>
-            <button className="ghost toggle" aria-expanded={open === "master"} onClick={() => show("master")}>
+            <button type="button" className="ghost toggle" aria-expanded={open === "master"} onClick={() => void showJsonExport("master")}>
               {open === "master" ? "Hide the file" : "Show the file (JSON)"}
               <ChevronDown size={14} />
             </button>
@@ -772,11 +965,11 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             question and answer.
           </p>
           <div className="row">
-            <a className="button" href={`/api/profile?sessionId=${session.id}&download=1`}>
+            <a className="button" href={`/api/profile?sessionId=${encodeURIComponent(session.id)}&download=1`}>
               <Download size={16} />
               Download
             </a>
-            <button className="ghost toggle" aria-expanded={open === "full"} onClick={() => show("full")}>
+            <button type="button" className="ghost toggle" aria-expanded={open === "full"} onClick={() => void showJsonExport("full")}>
               {open === "full" ? "Hide the file" : "Show the file (JSON)"}
               <ChevronDown size={14} />
             </button>
@@ -794,12 +987,18 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             under Known Gaps. Each document&apos;s own DESIGN.md is with its design above.
           </p>
           <div className="row">
-            <a className="button" href={`/api/design-md?sessionId=${session.id}&download=1`}>
+            <a className="button" href={designMdDownloadHref} download={designMdFilename}>
               <Download size={16} />
-              Download
+              Download .md
             </a>
-            <button className="ghost toggle" aria-expanded={open === "md"} onClick={() => show("md")}>
-              {open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}
+            <button
+              type="button"
+              className="ghost toggle"
+              aria-expanded={designMdOpen}
+              aria-controls={designMdPanelId}
+              onClick={toggleDesignMd}
+            >
+              {designMdOpen ? "Hide preview" : "Preview / Copy"}
               <ChevronDown size={14} />
             </button>
           </div>
@@ -807,7 +1006,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       </div>
       {open && json && (
         <pre className="json" aria-label={EXPORTS[open].label}>
-          {open === "md" ? json : <JsonText text={json} />}
+          <JsonText text={json} />
         </pre>
       )}
       <details className="devs">

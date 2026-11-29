@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
+import { normalizeEngineUrl } from "./ArtifactViewer";
 import type { Page } from "./Dashboard";
 import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
@@ -112,7 +113,12 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         >
           {brand && (isImageRef(brand.visuals.assets.favicon) || isImageRef(brand.visuals.assets.logo_dark) || isImageRef(brand.visuals.assets.logo_light)) ? (
             <img
-              src={(brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!}
+              src={
+                normalizeEngineUrl(
+                  brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light,
+                ) ??
+                (brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!
+              }
               alt={brand.identity.name}
               data-initial={brand.identity.name.charAt(0)}
             />

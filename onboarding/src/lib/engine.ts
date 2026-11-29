@@ -1046,7 +1046,13 @@ async function labelPage(session: Session, png: Uint8Array, page: number, fileNa
       console.error(`[engine] labelPage with ${model} failed:`, err instanceof Error ? err.message : err);
     }
   }
-  return { page, doc_type: "other", doc_type_label: "Not labelled", confidence: 0, note: "No vision model on the Spark answered." };
+  return {
+    page,
+    doc_type: "other",
+    doc_type_label: "Not labelled",
+    confidence: 0,
+    note: getModelProvider() === "gemini" ? "No Gemini vision model answered." : "No vision model answered.",
+  };
 }
 
 /** Runs the measuring code again over the stored measurements. No model is asked, nothing is fetched. */
