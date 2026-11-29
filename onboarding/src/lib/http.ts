@@ -33,3 +33,21 @@ export function withStore<A extends unknown[]>(handler: (...args: A) => Promise<
     }
   };
 }
+
+const locks: Map<string, Promise<unknown>> = ((globalThis as { __sessionLocks?: Map<string, Promise<unknown>> }).__sessionLocks ??= new Map());
+
+/**
+ * Runs fn after every earlier task for the same session id has finished (whether it worked or not), so two
+ * requests for one session never load and save at the same time. Different ids run in parallel.
+ */
+export function withSessionLock<T>(id: unknown, fn: () => Promise<T>): Promise<T> {
+  if (typeof id !== "string") return fn();
+  const prev = locks.get(id) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  const tail = run.catch(() => {});
+  locks.set(id, tail);
+  void tail.then(() => {
+    if (locks.get(id) === tail) locks.delete(id);
+  });
+  return run;
+}

@@ -1,5 +1,5 @@
 import { ingest, ingestExample, ingestUrl, ingestUrls } from "@/lib/engine";
-import { bad, json, sessionFrom, withStore } from "@/lib/http";
+import { bad, json, sessionFrom, withSessionLock, withStore } from "@/lib/http";
 import { instagramUrl, normalizeHandle } from "@/lib/social/handle";
 
 export const maxDuration = 300;
@@ -9,6 +9,15 @@ async function post(req: Request) {
   const type = req.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
     const body = await req.json().catch(() => ({}));
+    return withSessionLock(body.sessionId, () => postJson(body));
+  }
+  const form = await req.formData().catch(() => null);
+  if (!form) return bad("expected multipart form data");
+  return withSessionLock(form.get("sessionId"), () => postFile(form));
+}
+
+async function postJson(body: { sessionId?: unknown; [k: string]: any }) {
+  {
     const session = await sessionFrom(body.sessionId);
     if (!session) return bad("session not found", 404);
     if (typeof body.url === "string" && body.url.trim()) return json(await ingestUrl(session, body.url.trim().slice(0, 500)));
@@ -42,8 +51,9 @@ async function post(req: Request) {
       }),
     );
   }
-  const form = await req.formData().catch(() => null);
-  if (!form) return bad("expected multipart form data");
+}
+
+async function postFile(form: FormData) {
   const session = await sessionFrom(form.get("sessionId"));
   if (!session) return bad("session not found", 404);
   const file = form.get("file");

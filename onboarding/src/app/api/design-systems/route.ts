@@ -1,6 +1,6 @@
 import { DesignChoiceError, assignArchetypes, buildDesignSystems, buildDesignSystemsWithPicker } from "@/lib/design-system";
 import { chooseDesign } from "@/lib/engine";
-import { bad, json, sessionFrom, withStore } from "@/lib/http";
+import { bad, json, sessionFrom, withSessionLock, withStore } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,10 @@ export const dynamic = "force-dynamic";
  */
 async function get(req: Request) {
   const url = new URL(req.url);
+  return withSessionLock(url.searchParams.get("sessionId"), () => read(req, url));
+}
+
+async function read(req: Request, url: URL) {
   const session = await sessionFrom(url.searchParams.get("sessionId"));
   if (!session) return bad("session not found", 404);
   await assignArchetypes(session);
@@ -44,8 +48,7 @@ async function get(req: Request) {
  *   { sessionId, doc, reset: true }        back to the measured values for the whole document ("*": the picks made for all documents)
  * Answers with the session, like every other step. 400 for a value the sources do not show: nothing can be typed in.
  */
-async function post(req: Request) {
-  const body = await req.json().catch(() => ({}));
+async function run(body: { sessionId?: unknown; [k: string]: any }) {
   const session = await sessionFrom(body.sessionId);
   if (!session) return bad("session not found", 404);
   if (typeof body.doc !== "string" || !body.doc) return bad("doc must be a document id from the plan, or \"*\" for every document");
@@ -59,4 +62,9 @@ async function post(req: Request) {
 }
 
 export const GET = withStore(get);
+async function post(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  return withSessionLock(body.sessionId, () => run(body));
+}
+
 export const POST = withStore(post);
