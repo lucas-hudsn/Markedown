@@ -184,18 +184,19 @@ const syncedTranscript = new Map<string, number>();
 const syncedModelCalls = new Map<string, Set<string>>();
 
 export async function chLoadSession(sessionId: string): Promise<Session | null> {
+  // A ClickHouse error propagates: null means "queried fine, no such session".
+  const rows = await chQuery<{ payload: string }>(
+    `SELECT payload FROM ${CH_DB}.onboarding_sessions FINAL WHERE session_id = {sessionId: String} LIMIT 1`,
+    { sessionId },
+  );
+  if (!rows[0]?.payload) return null;
   try {
-    const rows = await chQuery<{ payload: string }>(
-      `SELECT payload FROM ${CH_DB}.onboarding_sessions FINAL WHERE session_id = {sessionId: String} LIMIT 1`,
-      { sessionId },
-    );
-    if (!rows[0]?.payload) return null;
     const session = JSON.parse(rows[0].payload) as Session;
     syncedTranscript.set(session.id, session.transcript.length);
     syncedModelCalls.set(session.id, new Set(session.model_calls.map((c) => c.id)));
     return session;
   } catch {
-    return null;
+    return null; // a corrupt row
   }
 }
 
@@ -260,17 +261,19 @@ export async function chSaveSession(session: Session, brandId: string): Promise<
 }
 
 export async function chLoadModelCalls(sessionId: string): Promise<ModelCall[]> {
-  try {
-    const rows = await chQuery<{ payload: string }>(
-      `SELECT payload FROM ${CH_DB}.events
-       WHERE event_type = 'model_call' AND JSONExtractString(payload, '_session_id') = {sessionId: String}
-       ORDER BY created_at ASC`,
-      { sessionId },
-    );
-    return rows.map((r) => JSON.parse(r.payload) as ModelCall);
-  } catch {
-    return [];
+  const rows = await chQuery<{ payload: string }>(
+    `SELECT payload FROM ${CH_DB}.events
+     WHERE event_type = 'model_call' AND JSONExtractString(payload, '_session_id') = {sessionId: String}
+     ORDER BY created_at ASC`,
+    { sessionId },
+  );
+  const calls: ModelCall[] = [];
+  for (const r of rows) {
+    try {
+      calls.push(JSON.parse(r.payload) as ModelCall);
+    } catch {}
   }
+  return calls;
 }
 
 export async function chListSessionIds(): Promise<string[]> {

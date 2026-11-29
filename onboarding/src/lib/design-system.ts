@@ -514,7 +514,7 @@ function buildOne(session: Session, item: PlanItem, brand: Brand) {
   const logoRef = (l: LogoRef | null, slot: DesignSlot) => {
     if (!l) return null;
     const by = chosen(slot);
-    return { url: `/api/file?sessionId=${session.id}&name=${l.image}`, source: l.source, found: l.how, background: l.background, tone: l.tone, vector_copy: l.vector, ...(by ? { chosen: by } : {}) };
+    return { url: l.url ?? `/api/file?sessionId=${session.id}&name=${l.image}`, source: l.source, found: l.how, background: l.background, tone: l.tone, vector_copy: l.vector, ...(l.found_by ? { found_by: l.found_by, confirmed: false } : {}), ...(by ? { chosen: by } : {}) };
   };
 
   const usedRoles = new Set<ColorRole>(a.blocks.flatMap((b) => [b.text, b.fill, b.header?.fill, b.header?.text, b.rule].filter(Boolean) as ColorRole[]));
@@ -751,7 +751,7 @@ function buildPicker(session: Session, item: PlanItem, brand: Brand, doc: Design
         ? colourOption(slot, e.value)
         : { fit: ((): Fit => {
             const f = kind === "logo" ? session.files.find((x) => x.id === e.value) : undefined;
-            const note = f ? logoMisfit(f, logoRole === "on_light" ? "light" : "dark") : null;
+            const note = f?.logo ? logoMisfit(f, logoRole === "on_light" ? "light" : "dark") : null;
             return { ok: !note, note };
           })() }),
     }));

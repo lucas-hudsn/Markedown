@@ -45,6 +45,8 @@ export const APIFY_RUN_TIMEOUT_S = 90;
 export const APIFY_CLIENT_TIMEOUT_MS = 100_000;
 /** The most one run may cost. One profile is about $0.003 (28 Nov 2026); this is the ceiling if that ever changes. */
 export const APIFY_MAX_CHARGE_USD = 0.02;
+/** The most Instagram profiles one session may have read live (paid). Recordings and stored copies do not count. */
+export const SOCIAL_LIVE_READS_MAX = 5;
 /** How long a fetched profile is reused: the same handle is not paid for twice in a week. */
 export const SOCIAL_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** A handle Instagram does not have is charged like one it has: remember the miss for an hour. */

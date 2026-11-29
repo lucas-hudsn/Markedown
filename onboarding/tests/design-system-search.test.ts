@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designSystemRepos, pickDesignSystemPages, probedPageIsCompanys } from "../src/lib/tavily";
+import { pickBrandPages, designSystemRepos, pickDesignSystemPages, probedPageIsCompanys } from "../src/lib/tavily";
 
 const db = [
   { url: "https://github.com/db-ux-design-system", title: "DB UX Design System", content: "The DB UX Design System accelerates the development of digital products at Deutsche Bahn.", score: 0.9 },
@@ -127,4 +127,18 @@ test("a subdomain that answers is trusted only if its page names the company: a 
   assert.equal(probedPageIsCompanys("Adobe", "https://www.adobe.com", "styleguide.adobe.com", '<title>Styleguide</title><script>{"custom_domain":"styleguide.adobe.com"}</script>'), false);
   assert.equal(probedPageIsCompanys("Porsche", "https://www.porsche.com", "brand.porsche.com", "<title>Porsche Brand Guide</title>"), true);
   assert.equal(probedPageIsCompanys("Deutsche Bahn", "https://www.deutschebahn.com", "design-system.deutschebahn.com", '<title>\nDB UX</title><a href="https://www.deutschebahn.com/impressum">Deutsche Bahn AG</a>'), true);
+});
+
+test("a press release is not taken as a brand page, a short brand page and brand paths are", () => {
+  const hit = (url: string, title: string) => ({ url, title, content: "x", score: 0.8 });
+  const urls = (r: ReturnType<typeof pickBrandPages>) => r.map((p) => p.url);
+  assert.deepEqual(
+    pickBrandPages([hit("https://corporate.zalando.com/en/fashion/zalando-unveils-new-brand-positioning-focus-quality-lifestyle-and-inspiration-updates-brand", "Zalando unveils new brand positioning ... updates brand identity")], "zalando.com"),
+    [],
+  );
+  assert.deepEqual(urls(pickBrandPages([hit("https://corporate.zalando.com/company/brand-identity", "Brand identity")], "zalando.com")), ["https://corporate.zalando.com/company/brand-identity"]);
+  assert.deepEqual(
+    urls(pickBrandPages([hit("https://corporate.zalando.com/brand", "Zalando announces its brand"), hit("https://corporate.zalando.com/press-kit/logos", "Zalando announces logos")], "zalando.com")),
+    ["https://corporate.zalando.com/brand", "https://corporate.zalando.com/press-kit/logos"],
+  );
 });

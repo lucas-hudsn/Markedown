@@ -3,6 +3,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
+import { fetchFileText } from "@/lib/fetch-file-text";
+import { contextsVisible, sourceLabels } from "@/lib/scope";
+import { eachPromise } from "@/lib/context-question";
 import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
@@ -13,6 +16,7 @@ import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
 import { JsonText } from "./code";
 import { ChevronDown, Download, FileCode, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
+import { warningSentence } from "@/lib/advisor/thin";
 
 type Example = Health["example"] | undefined;
 
@@ -248,6 +252,7 @@ export function UploadCard(props: {
   social?: Health["social"];
 }) {
   const { files, id, step } = props.session;
+  const showLabels = contextsVisible(props.session);
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   // The way on from this card, whatever is or is not in it. What the button says is what the guide will do.
@@ -300,7 +305,7 @@ export function UploadCard(props: {
         <SourceList session={props.session} busy={props.busy} onRead={props.onRead} social={props.social} />
         <p className="hint">
           Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is. An Instagram profile is the
-          exception: it is read by Apify, a service outside this laptop, which is sent the profile&rsquo;s name and nothing else.
+          exception: it is read by Apify, an outside service that is not on this laptop. It is sent the profile&rsquo;s name and nothing else.
         </p>
       </div>
       {files.map((f) => (
@@ -333,15 +338,20 @@ export function UploadCard(props: {
             </h3>
             <p>
               {f.kind === "social"
-                ? `Instagram profile, ${f.social?.specimen ? "an invented specimen" : f.social?.via === "recording" ? "from a recorded answer" : "read through Apify"} · social content, not a brand guide`
+                ? `Instagram profile, ${f.social?.specimen ? "example profile, not a real account" : f.social?.via === "recording" ? "from a recorded answer" : "read from Instagram"} · social content, not a brand guide`
                 : f.kind === "web"
                 ? f.read_by === "firecrawl"
-                  ? "your own site, as Firecrawl's brand scan reads it (experiment)"
+                  ? "your own site, as the scan of your website reads it (experiment)"
                   : f.found_by_guide
                   ? "your own site, found by the web research and read live"
                   : "web page, read live"
                 : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}
             </p>
+            {showLabels && sourceLabels(f).length > 0 && (
+              <p className="hint source-labels" title={Object.values(f.scope_why ?? {}).join("; ")}>
+                {sourceLabels(f).join(" · ")}
+              </p>
+            )}
             <ul>
               {/* a profile has no pages, typefaces or stated values: it lists what it has instead */}
               {f.kind === "social" && f.social && <SocialFacts file={f} />}
@@ -446,7 +456,7 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   );
 }
 
-export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "ask") => void }) {
+export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "each" | "ask") => void }) {
   const { step } = props.session;
   const parked = props.session.questions.filter((q) => q.status === "parked");
   const questions = props.session.questions.filter((q) => q.status !== "parked");
@@ -459,26 +469,34 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
         const isCurrent = q === current;
         const done = q.status !== "open";
         const choice = q.answer?.choice;
+        const promise = eachPromise(q);
         return (
           <div className={`q ${isCurrent ? "current" : ""} ${done ? "done" : ""}`} key={q.id}>
             <h3>{q.title}</h3>
             <p className="reason">{q.reason}</p>
+            {q.context && <p className="reason sides">{q.context.says}</p>}
             <div className="opts">
               {q.options.map((o) => (
                 <OptionTile
                   key={o.key}
                   q={q}
                   o={o}
-                  chosen={choice === o.key || choice === "both"}
-                  rejected={done && choice !== o.key && choice !== "both"}
+                  chosen={choice === o.key || choice === "both" || choice === "each"}
+                  rejected={done && choice !== o.key && choice !== "both" && choice !== "each"}
                   disabled={props.busy || !isCurrent}
                   theme={theme}
                   onPick={() => props.onChoose(q.id, o.key)}
                 />
               ))}
             </div>
+            {isCurrent && promise && <p className="reason sides">Both, on purpose: {promise}.</p>}
             {isCurrent && (
               <div className="row end">
+                {promise && (
+                  <button disabled={props.busy} onClick={() => props.onChoose(q.id, "each")} title={`Keeps both: ${promise}.`}>
+                    Both, on purpose
+                  </button>
+                )}
                 <button disabled={props.busy} onClick={() => props.onChoose(q.id, "both")}>
                   Both are fine
                 </button>
@@ -488,8 +506,9 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
               </div>
             )}
             {done && (
-              <p className={`verdict ${choice === "neither" ? "parked" : choice === "both" ? "flexible" : ""}`}>
-                {choice === "both" && "Both are fine: kept flexible, not checked."}
+              <p className={`verdict ${choice === "neither" ? "parked" : choice === "both" || choice === "each" ? "flexible" : ""}`}>
+                {choice === "both" && "Either is fine: kept flexible, not checked."}
+                {choice === "each" && `Both are right, each in its place: ${eachPromise(q) ?? "kept for each context"}. Nothing is flagged.`}
                 {choice === "neither" && "Neither: sent to the review list."}
                 {(choice === "A" || choice === "B") && (
                   <>
@@ -690,30 +709,11 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
   const [json, setJson] = useState<string | null>(null);
   const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
-  const [syncState, setSyncState] = useState<string | null>(null);
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
-    const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
-    setJson(await res.text());
+    setJson(await fetchFileText(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`));
     setOpen(which);
-  };
-  const syncToEngine = async () => {
-    setSyncState("Syncing to Agentic Engine & Qontext…");
-    try {
-      const masterRes = await fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`);
-      const payload = await masterRes.json();
-      const syncRes = await fetch("http://localhost:8000/api/brand/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
-      const data = await syncRes.json();
-      setSyncState(`Synced '${data.brand?.brand_id}' to Qontext & generated Brand Design Kit.`);
-    } catch {
-      setSyncState("Saved locally. Start the FastAPI server (port 8000) for live Qontext & presentation generation.");
-    }
   };
   return (
     <Card
@@ -728,6 +728,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <b>{session.files.length ? "No colour and no typeface could be taken from what I read." : "No file or web page was measured."}</b> This brand file holds your company, your
           sector and your document plan. Colours, typefaces{session.files.length ? "" : ", logo"} and design systems are missing, and the file says so instead of guessing. Add a file
           or a web page on card 2 and they fill in.
+          {session.advisor && <> {warningSentence(session.advisor.thin)}</>}
         </p>
       )}
       <BrandSheet session={session} />
@@ -758,7 +759,6 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             </button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
-          {syncState && <p className="hint">{syncState}</p>}
         </div>
         <div className="export">
           <h3>

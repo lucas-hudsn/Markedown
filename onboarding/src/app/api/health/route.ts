@@ -3,6 +3,7 @@ import { chPing } from "@/lib/clickhouse";
 import { config, type ModelProvider } from "@/lib/config";
 import { listExampleSets, loadExampleSet } from "@/lib/engine";
 import { bad, json } from "@/lib/http";
+import { refuseForeign } from "@/lib/sameOrigin";
 import { recordedHandles } from "@/lib/social/apify";
 import { apifyKey, apifyMock } from "@/lib/social/config";
 import { geminiHealth, loadModelProvider, setModelProvider, sparkHealth } from "@/lib/spark";
@@ -44,10 +45,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const refused = refuseForeign(req);
+  if (refused) return refused;
   const body = (await req.json().catch(() => null)) as { provider?: string } | null;
   const provider = body?.provider;
   if (provider !== "spark" && provider !== "gemini") {
-    return bad('provider must be "spark" or "gemini"', 400);
+    return bad('provider must be "spark" or "gemini"', 403);
   }
   await setModelProvider(provider as ModelProvider);
   return json(await buildHealth());

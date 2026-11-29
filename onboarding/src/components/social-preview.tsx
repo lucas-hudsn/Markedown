@@ -39,7 +39,7 @@ export function SocialFacts({ file }: { file: SourceFile }) {
 export function SocialPreview({ file, sessionId }: { file: SourceFile; sessionId: string }) {
   const s = file.social;
   if (!s) return null;
-  const how = s.specimen ? "an invented specimen, not a real account" : s.via === "recording" ? "from a recorded answer" : s.from_cache ? "read through Apify, from the copy kept for 7 days" : "read through Apify";
+  const how = s.specimen ? "example profile, not a real account" : s.via === "recording" ? "from a recorded answer" : s.from_cache ? "read from Instagram, saved copy from the last 7 days" : "read from Instagram";
   return (
     <div className="scan social" aria-label={`What was taken from @${s.handle}`}>
       <div className="scan-head">

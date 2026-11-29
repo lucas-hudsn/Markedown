@@ -84,6 +84,10 @@ export function readItems(body: unknown, handle: string): RawInstagramProfile {
   const posts = Array.isArray(item.latestPosts) ? item.latestPosts.length : 0;
   if (item.isRestrictedProfile === true && !posts) throw new SocialImportError("RESTRICTED_PROFILE", "the profile is restricted");
   if (typeof item.username !== "string" || !item.username.trim()) throw new SocialImportError("PROFILE_NOT_FOUND", "the answer names no profile");
+  // A fully empty account (no posts, no bio, no followers) is blocked or unused: nothing to read, and not cached.
+  const bio = typeof item.biography === "string" ? item.biography.trim() : "";
+  const followers = typeof item.followersCount === "number" ? item.followersCount : 0;
+  if (!posts && !bio && !(followers > 0)) throw new SocialImportError("EMPTY_PROFILE", "no posts, no bio, no followers");
   return item;
 }
 
@@ -98,7 +102,11 @@ const MOCK_ERRORS: Record<string, SocialImportErrorCode> = {
   "badkey.specimen": "KEY_REFUSED",
   "ratelimited.specimen": "RATE_LIMITED",
   "timeout.specimen": "TIMEOUT",
+  "empty.specimen": "EMPTY_PROFILE",
 };
+
+/** True for a profile name that plays an error in mock mode: trying it costs nothing and sends nothing. */
+export const playsMockError = (handle: string): boolean => handle in MOCK_ERRORS;
 
 export function fixturesDir(): string {
   return path.join(process.cwd(), "fixtures", "instagram");

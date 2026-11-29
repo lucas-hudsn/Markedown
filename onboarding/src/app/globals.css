@@ -1189,6 +1189,15 @@ button.primary.big .spinner { width: 12px; height: 12px; }
 .decide button[aria-pressed="true"]::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 6px 0 -3px; border-radius: var(--radius-full); background: var(--tag-yellow-icon); }
 .opts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 8px; }
 @media (max-width: 640px) { .opts { grid-template-columns: 1fr; } }
+/* the brand advisor's three directions (advisor.tsx): option cards three across, each a name, the sample slide and
+   one line; the picked one carries the same highlight ring as a chosen option */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; row-gap: 8px; margin-top: 12px; }
+@media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } .tiles > .opt.tile + .opt.tile { margin-top: 4px; } }
+.tiles > .opt.tile { grid-row: span 3; cursor: pointer; }
+.tiles > .opt.tile:disabled { cursor: default; }
+.tiles > .opt.tile > b { font-weight: 600; font-size: 14px; line-height: 20px; color: var(--text); }
+.tiles > .opt.tile > .hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-3); }
+.tiles > .opt.tile[aria-pressed="true"], .tiles > .opt.tile[aria-pressed="true"]:hover:not(:disabled), .tiles > .opt.tile[aria-pressed="true"]:disabled { border-color: var(--accent-disabled); background: #fff; box-shadow: var(--ring-highlight), var(--shadow-xs); }
 .opt {
   display: grid;
   grid-template-rows: subgrid;

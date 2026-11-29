@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
+import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
 import { ArrowRight, Check, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
@@ -49,9 +50,22 @@ export default function Page() {
     } catch {}
     if (id)
       fetch(`/api/session?id=${encodeURIComponent(id)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: EngineResult | null) => d && setSession(d.session))
-        .catch(() => {});
+        .then(async (r) => {
+          if (r.ok) {
+            const d = (await r.json()) as EngineResult;
+            setSession(d.session);
+          } else if (r.status === 404) {
+            // The session is really gone: forget the stale id.
+            try {
+              localStorage.removeItem(STORE_KEY);
+            } catch {}
+          } else {
+            // Store down (503) or another failure: keep the id so a retry can pick the work up.
+            const d = (await r.json().catch(() => null)) as { error?: string } | null;
+            setError(d?.error ?? "Something went wrong. Try again.");
+          }
+        })
+        .catch(() => setError("The onboarding server did not answer."));
   }, []);
 
   useEffect(() => {
@@ -81,7 +95,7 @@ export default function Page() {
         try {
           data = body ? JSON.parse(body) : null;
         } catch {}
-        if (!res.ok) throw new Error(data?.error ?? `The onboarding server failed (HTTP ${res.status}). ${res.status >= 500 ? "Its session store may be down: is ClickHouse running?" : ""}`.trim());
+        if (!res.ok) throw new Error(data?.error ?? "Something went wrong. Try again.");
         if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
         onResult?.(result);
@@ -285,8 +299,11 @@ export default function Page() {
       session &&
       run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "each" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // the brand advisor: start, "Not now", or a pick among the three directions. No model, so no waiting label.
+    advisor: (action: "start" | "decline" | "answer", choice?: "A" | "B" | "C") =>
+      session && run(null, post("/api/advisor", { sessionId: session.id, action, choice })),
     // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
     chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
       if (!session) return false;
@@ -386,6 +403,9 @@ export default function Page() {
                 systems and the proof slide need at least one measured value and stay away until there is one. */}
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
+            {session.advisor && session.step === "done" && (
+              <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
+            )}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">
