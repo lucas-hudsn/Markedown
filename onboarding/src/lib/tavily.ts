@@ -4,7 +4,7 @@
 // that has no tools and must answer inside a fixed schema.
 
 import { config } from "./config";
-import { handleOf, instagramUrl, namedLike } from "./social/handle";
+import { handleOf, instagramUrl, isNameItself, namedLike } from "./social/handle";
 import type { Company } from "./types";
 
 type TavilySearch = {
@@ -383,12 +383,14 @@ function errorText(status: number, body: unknown): string {
 /**
  * Instagram profiles named like the company, from one search restricted to instagram.com (1 search credit). The company's
  * own site rarely links its profile in text a page reader sees, so this is the way to a proposal. Posts and reels are dropped.
+ * The query is the bare name: with the word "instagram" added, the five answers for Zeit für Brot were all reels and posts, no profile.
+ * A profile whose name is the company's name comes before one with an affix ("zeitfuerbrot" before "zeitfuerbrot.uk", the UK branch).
  */
 export async function findInstagramProfiles(name: string): Promise<{ title: string; url: string; snippet: string }[]> {
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({ query: `${name} instagram`, search_depth: "basic", max_results: 5, include_domains: ["instagram.com"] }),
+    body: JSON.stringify({ query: name, search_depth: "basic", max_results: 10, include_domains: ["instagram.com"] }),
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) return [];
@@ -399,7 +401,7 @@ export async function findInstagramProfiles(name: string): Promise<{ title: stri
     if (!handle || !namedLike(handle, name) || out.some((o) => o.url === instagramUrl(handle))) continue;
     out.push({ title: (r.title ?? handle).slice(0, 120), url: instagramUrl(handle), snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 200) });
   }
-  return out.slice(0, 2);
+  return out.sort((x, y) => Number(isNameItself(handleOf(y.url) ?? "", name)) - Number(isNameItself(handleOf(x.url) ?? "", name))).slice(0, 2);
 }
 
 export async function researchCompany(name: string, website?: string): Promise<Company["research"]> {

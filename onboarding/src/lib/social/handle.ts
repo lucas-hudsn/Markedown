@@ -90,6 +90,13 @@ export function namedLike(handle: string, companyName: string | undefined): bool
   });
 }
 
+/** true when the handle is the company's name itself, squashed, without any affix: "zeitfuerbrot" yes, "zeitfuerbrot.uk" no. */
+export function isNameItself(handle: string, companyName: string | undefined): boolean {
+  const h = squash(handle);
+  const name = companyName ?? "";
+  return h.length >= 3 && [squash, squashDe].some((fold) => h === fold(name) || h === fold(withoutLegalForm(name)));
+}
+
 // first words of company names that are also everyday words: "our Instagram is great" names no profile, also for Great Lakes Brewing
 const EVERYDAY = new Set(["best", "continue", "first", "good", "great", "next", "your"]);
 
