@@ -96,6 +96,13 @@ test("the words read for the voice: no hashtags, no other accounts' names, no li
   assert.equal(plainWords("Write to hello@acme-tools.de or call +49 (30) 1234 5678. Open since 1998."), "Write to or call. Open since 1998.");
   assert.equal(plainWords("Bookings: info.team+x@mail.example.com or 0171-1234567 today"), "Bookings: or today");
   assert.equal(plainWords("Ships in 2 to 5 days. Order 66 now."), "Ships in 2 to 5 days. Order 66 now.");
+  assert.equal(plainWords("Out on the road with @vanfleet.specimen and @acme.crew today. Great day with @vanfleet.specimen."), "Out on the road today.");
+  assert.equal(plainWords("Shot on site by @vanfleet.specimen. We fixed 40 vans this week."), "Shot on site. We fixed 40 vans this week.");
+  assert.equal(plainWords("New rack system, built with @acme.crew and tested by drivers (@vanfleet.specimen)."), "New rack system, built tested by drivers.");
+  assert.equal(plainWords("Built with @acme.crew and tested by drivers every day."), "Built tested by drivers every day.");
+  assert.equal(plainWords("Thanks to @vanfleet.specimen, @acme.crew & @tools.de!"), "");
+  assert.equal(plainWords("@acme.crew and our dispatchers rolled out the new app."), "our dispatchers rolled out the new app.");
+  assert.equal(plainWords("Mit @vanfleet.specimen und dem ganzen Team unterwegs. Danke an @acme.crew."), "dem ganzen Team unterwegs.");
   const text = voiceText({ bio: "Field service software.\n#fieldservice", posts: [{ caption: "We keep it short. #dispatch" }, { caption: "🚐" }, { caption: "Close the job on site." }] as never });
   assert.equal(text, "Instagram bio:\nField service software.\n\nInstagram caption 1:\nWe keep it short.\n\nInstagram caption 3:\nClose the job on site.");
 });

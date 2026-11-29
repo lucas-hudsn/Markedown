@@ -120,6 +120,28 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /** A run of digits with the usual separators; only runs of seven or more digits count as a phone number. */
 const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().\-/]{5,}\d(?![\p{L}\p{N}])/gu;
 
+/** Stands in for a removed @name while the sentence around it is tidied. */
+const MENTION = "\uE000";
+const M = MENTION;
+const JOIN = "(?:,|&|(?<![\\p{L}])(?:and|or|und|oder)(?![\\p{L}]))";
+const PREP = "(?<![\\p{L}])(?:with|w/|by|from|to|for|via|feat\\.?|ft\\.?|mit|von|bei|an|für|zu)";
+const TAIL = "(?=\\s*(?:[.,!?;:)\\]]|$))";
+
+/** One sentence after its @names were taken out: no "with and", no "by .", no "()", no leftover joiner; null when under three words remain. */
+function tidyMentions(sentence: string): string | null {
+  const t = sentence
+    .replace(new RegExp(`${M}(?:\\s*${JOIN}\\s*${M})+`, "giu"), M) // "@a, @b and @c" is one gap
+    .replace(new RegExp(`[(\\[]\\s*${M}\\s*[)\\]]`, "gu"), " ") // "(@a)" leaves no empty brackets
+    .replace(new RegExp(`(?:${PREP}\\s+)+${M}(?:\\s+${JOIN}(?![\\p{L}]))?`, "giu"), " ") // "with @a." / "photo by @a" / "with @a and the crew": the word that pointed at the name goes too
+    .replace(new RegExp(`^\\s*${M}\\s+${JOIN}\\s+`, "iu"), "") // "@a and I met"
+    .replace(new RegExp(`(?<![\\p{L}])(?:and|or|und|oder|&)\\s*${M}${TAIL}`, "giu"), " ") // "..., and @a."
+    .replace(new RegExp(M, "gu"), " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,!?;:])/g, "$1")
+    .trim();
+  return t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length >= 3 ? t : null;
+}
+
 /** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no email addresses, no phone numbers, no emoji. Line breaks stay. */
 export function plainWords(text: string): string {
   return text
@@ -129,11 +151,17 @@ export function plainWords(text: string): string {
         .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
         .replace(EMAIL, " ")
         .replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 7 ? " " : m))
-        .replace(/(^|\s)[#@][\p{L}\p{N}._]+/gu, "$1")
+        .replaceAll(MENTION, " ")
+        .replace(/(^|\s)#[\p{L}\p{N}._]+/gu, "$1")
+        .replace(/(^|[\s(\[])@[\p{L}\p{N}._]*[\p{L}\p{N}_]/gu, `$1${MENTION}`)
         .replace(EMOJI, " ")
         .replace(/\s+/g, " ")
         .replace(/\s+([.,!?;:])/g, "$1")
-        .trim(),
+        .trim()
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => (sentence.includes(MENTION) ? tidyMentions(sentence) : sentence))
+        .filter((sentence): sentence is string => !!sentence)
+        .join(" "),
     )
     .filter((line) => /\p{L}/u.test(line))
     .join("\n");
