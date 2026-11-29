@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight, AtSign, ChevronDown, Globe, Mic, RotateCcw, ScanLine } from "@/components/icons";
+import { ArrowDown, ArrowRight, AtSign, Check, ChevronDown, FileSearch, Globe, Mic, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -343,7 +343,13 @@ export default function Page() {
             <ol className="steps" aria-label="Progress">
               {STEPS.map((s, i) => (
                 <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
-                  <span>{i + 1}</span>
+                  {/* the tab bar is the one progress indicator: a done step carries a green check, the number stays for screen readers */}
+                  {i < stepIndex && (
+                    <i className="step-done" aria-hidden>
+                      <Check size={10} stroke={1.5} />
+                    </i>
+                  )}
+                  <span className="sr-only">{i + 1}</span>
                   {s.label}
                 </li>
               ))}
@@ -381,16 +387,14 @@ export default function Page() {
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {/* the steps still to come, as quiet rows under the card you are on (decoration: the tabs above say the same) */}
+            {/* the steps still to come, as one quiet line under the card you are on (decoration: the tabs above say the same) */}
             {!session.plan_confirmed && stepIndex >= 0 && (
-              <ol className="upcoming" aria-hidden>
-                {STEPS.slice(stepIndex + 1).map((s, i) => (
-                  <li key={s.id}>
-                    <span className="up-num">{stepIndex + i + 2}</span>
-                    {s.label}
-                  </li>
+              <p className="upcoming" aria-hidden>
+                <span>Next</span>
+                {STEPS.slice(stepIndex + 1).map((s) => (
+                  <b key={s.id}>{s.label}</b>
                 ))}
-              </ol>
+              </p>
             )}
           </main>
           <aside className="side">
@@ -488,6 +492,12 @@ function StatusChips({
       : "Spark unreachable";
 
   const voiceState = voice.mode === "gradium" ? "ok" : voice.mode === "text" ? "off" : "warn";
+  // the icon's dot also says when the browser refused the microphone (the guide says why)
+  const voiceDot = voice.error && voice.mode !== "text" ? "bad" : voiceState;
+  const voiceLabel = voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off";
+  const webLabel = health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless";
+  const scanLabel = health.brand_import?.enabled ? (health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key") : "";
+  const socialLabel = health.social ? (health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key") : "";
   const webState = health.tavily.mode === "key" ? "ok" : "warn";
   const scanState = health.brand_import?.enabled ? (health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn") : null;
   const socialState = health.social ? (health.social.mode === "live" && health.social.key ? "ok" : "warn") : null;
@@ -509,14 +519,14 @@ function StatusChips({
         {/* one small icon per service, its state as a dot on it: the names are in the popover */}
         {(
           [
-            [voiceState, Mic],
-            [webState, Globe],
-            [scanState, ScanLine],
-            [socialState, AtSign],
+            [voiceDot, Mic, voiceDot === "bad" ? voice.error : voiceLabel],
+            [webState, Globe, webLabel],
+            [scanState, FileSearch, scanLabel],
+            [socialState, AtSign, socialLabel],
           ] as const
-        ).map(([st, Icon], i) =>
+        ).map(([st, Icon, label], i) =>
           st ? (
-            <span key={i} className={`svc ${st}`}>
+            <span key={i} className={`svc ${st}`} title={label ?? undefined}>
               <Icon size={14} stroke={1.1} />
             </span>
           ) : null,
@@ -589,7 +599,7 @@ function Welcome(props: {
       <WelcomeArt />
       <p className="eyebrow">Brand onboarding</p>
       <h1>
-        Get your brand in.{" "}
+        Get your <span className="nw">brand in.</span>{" "}
         <em>
           <span className="nw">By talking,</span> <span className="nw">not by filling in forms.</span>
         </em>
@@ -600,8 +610,10 @@ function Welcome(props: {
       </p>
       <div className="start-row">
         <button className={`primary big ${props.busy ? "busy" : ""}`} onClick={props.onStart} disabled={props.busy || !h}>
+          {/* busy: the spinner leads, the arrow goes; the button keeps its width */}
+          {props.busy && <span className="spinner" aria-hidden />}
           {props.busy ? "Starting…" : "Start onboarding"}
-          {props.busy ? <span className="spinner" aria-hidden /> : <ArrowRight size={16} />}
+          {!props.busy && <ArrowRight size={16} />}
         </button>
         <label className="switch">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />

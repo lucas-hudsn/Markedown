@@ -11,7 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { addRows, addSummary, labelOf, parseSource, parseSourceInput, readKeys, sourceKey, splitSourceInput, type Incoming, type PageOutcome, type SourceKind, type SourceRow } from "@/lib/source-input";
 import { instagramCandidates, notAProfile } from "@/lib/social/handle";
 import type { Health, Session } from "@/lib/types";
-import { GlyphText, RotateCw, Search, X } from "./icons";
+import { Glyph, RefreshCw, Search, X } from "./icons";
 
 /** What the reading reports back per address: that it has started, or how it ended. */
 export type ReadReport = (event: { input: string; state: "reading" } | PageOutcome) => void;
@@ -44,6 +44,13 @@ const host = (url: string) => {
     return "";
   }
 };
+
+/** A reason in words, with the names of settings and files in it set as code (the words stay exactly as they are). */
+function Setting({ text }: { text: string }) {
+  const parts = text.split(/(\b[A-Z][A-Z0-9]*_[A-Z0-9_]+(?:=[\w-]+)?|onboarding\/\.env\.local)/);
+  if (parts.length === 1) return <>{text}</>;
+  return <>{parts.map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p))}</>;
+}
 
 export function SourceList(props: {
   session: Session;
@@ -272,19 +279,21 @@ export function SourceList(props: {
                   </span>
                 )}
               </span>
+              {/* the state as a status pill: its glyph leads (check, spinner, clock, cross), the words follow */}
               <span className="src-state">
-                <GlyphText text={STATE_TEXT[r.state]} />
+                {STATE_TEXT[r.state].endsWith(" ✓") && <Glyph char="✓" size={10} />}
+                <span className="src-state-t">{STATE_TEXT[r.state].replace(/ ✓$/, "")}</span>
               </span>
               {/* the reason under the row; in the markup it comes before the buttons, so it is read out first */}
               {r.reason && (
                 <span className="src-reason">
                   <span className="sr-only">: </span>
-                  {r.reason}
+                  <Setting text={r.reason} />
                 </span>
               )}
               {r.state === "failed" && (
                 <button type="button" className="link" disabled={busy} onClick={() => void start([r.id])} aria-label={`Try ${r.label} again`}>
-                  <RotateCw size={12} />
+                  <RefreshCw size={12} />
                   Try again
                 </button>
               )}
@@ -302,7 +311,7 @@ export function SourceList(props: {
       <div className="src-foot">
         {(toRead.length > 0 || running) && (
           <div className="row center">
-            <button type="button" className="primary sm" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
+            <button type="button" className="primary" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
               {running && <span className="spinner" aria-hidden />}
               {running ? "Reading…" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
             </button>

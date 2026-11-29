@@ -71,7 +71,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
   const primary = theme.primary ?? theme.text;
   const accent = theme.accent ?? primary;
   // the app's own marker, not the brand's: a hairline in the app's accent stroke, as on a part of a document picture
-  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1px, 0.3cqw) solid #709ff5", outlineOffset: "0.8cqw" } : {});
+  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1px, 0.3cqw) solid #709ff5", outlineOffset: "1.4cqw" } : {});
   const heading = stack(theme.headingFont);
   const body = stack(theme.bodyFont);
   return (
@@ -147,12 +147,15 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
   const open = session.questions.filter((q) => q.status === "open").length;
   const parked = session.questions.filter((q) => q.status === "parked").length;
   const text = contrast(theme.text, theme.background);
+  const mostlyDone = confirmed > toConfirm;
   return (
     <section className={`card ${toConfirm ? "now" : "past"}`}>
       <header>
         <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
+          {/* after "Looks right": what is confirmed shows as done, next to what is left */}
+          {toConfirm > 0 && mostlyDone && <span className="count done">{confirmed} confirmed</span>}
           <span className={`count ${toConfirm ? "" : "done"}`}>{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
@@ -171,7 +174,8 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
             {[open ? `${open} ${open === 1 ? "question is" : "questions are"} still open` : "", parked ? `${parked} smaller ${parked === 1 ? "point is" : "points are"} parked` : ""].filter(Boolean).join(" · ")}; those values stay as they are.
           </span>
         )}
-        <button className="primary" disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
+        {/* most of it confirmed: what is left is a small secondary action, no longer the card's blue call */}
+        <button className={mostlyDone && toConfirm ? "secondary sm" : "primary"} disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
           {toConfirm ? `Looks right — confirm ${toConfirm === 1 ? "it" : `all ${toConfirm}`}` : "All confirmed"}
         </button>
       </div>

@@ -14,7 +14,7 @@ import { ALL_DOCUMENTS, previewDoc, slotHasChoice, targetHasChoice, targetName, 
 import type { DesignSlot, Session } from "@/lib/types";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
-import { ChevronDown, Download, RotateCcw } from "./icons";
+import { ChevronDown, Download, Pencil, Undo2 } from "./icons";
 
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean; chosen?: number }[] };
 /** What card 6 sends to change a design: one pick, one pick taken back (value null), or all picks of a document taken back. */
@@ -68,6 +68,7 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
     if (!info || !open || !targetHasChoice(info, target)) return null;
     return (
       <button type="button" className="link dsg-change" aria-label={targetName(info, target)} aria-haspopup="dialog" onClick={(e) => open(target, e.currentTarget)}>
+        <Pencil size={12} />
         change
       </button>
     );
@@ -140,9 +141,22 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
   );
 }
 
+/** A value in running text: a colour shows as its swatch and code, like the colour lines of the facts; anything else stays words. */
+function Value({ text }: { text: string }) {
+  if (!/^#[0-9a-f]{3,8}$/i.test(text.trim())) return <>{text}</>;
+  return (
+    <span className="dsg-hex">
+      <i style={{ background: text.trim() }} aria-hidden />
+      <code>{text}</code>
+    </span>
+  );
+}
+
 /** The longer lists of a document (its parts, rules, good practice, what its example does differently): a band under the picture and the facts. */
 function FactsMore({ doc }: { doc: DsDoc }) {
   const drift = doc.examples.flatMap((e) => e.drift.map((x) => ({ ...x, source: e.source })));
+  const sources = [...new Set(drift.map((x) => x.source))];
+  const oneSource = sources.length === 1 ? sources[0] : null;
   return (
     <dl className="facts dsg-list dsg-more">
       <div className="dsg-group">
@@ -151,7 +165,7 @@ function FactsMore({ doc }: { doc: DsDoc }) {
           {doc.blocks.map((b) => (
             <span className={`sheet-chip ${b.required ? "" : "soft"}`} key={b.id} title={`Holds: ${b.holds.join(", ")}`}>
               {b.label}
-              {!b.required && " (optional)"}
+              {!b.required && <span className="opt-note"> (optional)</span>}
             </span>
           ))}
         </dd>
@@ -159,12 +173,18 @@ function FactsMore({ doc }: { doc: DsDoc }) {
       {doc.rules.brand.length > 0 && (
         <div className="dsg-group">
           <dt>Your rules</dt>
+          {/* the brand's rules stand under every document alike: folded to their count, opened on demand */}
           <dd>
-            <ul>
-              {doc.rules.brand.map((r) => (
-                <li key={r.id}>{r.statement}</li>
-              ))}
-            </ul>
+            <details className="dsg-rules">
+              <summary>
+                {doc.rules.brand.length} brand {doc.rules.brand.length === 1 ? "rule applies" : "rules apply"}
+              </summary>
+              <ul>
+                {doc.rules.brand.map((r) => (
+                  <li key={r.id}>{r.statement}</li>
+                ))}
+              </ul>
+            </details>
           </dd>
         </div>
       )}
@@ -195,12 +215,17 @@ function FactsMore({ doc }: { doc: DsDoc }) {
       {/* each difference on a row of its own, its source under it: a warning to look at, not an error */}
       {drift.length > 0 && (
         <div className="dsg-group dsg-drift">
-          <dt>Your example differs</dt>
+          {/* one source for every difference: named once under the label instead of under each row */}
+          <dt>
+            Your example differs
+            {oneSource && <span className="dsg-drift-src">({oneSource})</span>}
+          </dt>
           <dd>
             <ul>
               {drift.map((x, i) => (
                 <li key={i}>
-                  {sentence(x.what)}: {x.found} instead of {x.expected} <span className="dsg-drift-src">({x.source})</span>
+                  {sentence(x.what)}: <Value text={x.found} /> instead of <Value text={x.expected} />
+                  {!oneSource && <span className="dsg-drift-src"> ({x.source})</span>}
                 </li>
               ))}
             </ul>
@@ -327,7 +352,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
         <p className="hint dsg-all">
           {forAll} {forAll === 1 ? "pick of yours applies" : "picks of yours apply"} to all documents.{" "}
           <button type="button" className="link xs" aria-disabled={saving || busy || undefined} onClick={() => send(ALL_DOCUMENTS, { doc: ALL_DOCUMENTS, reset: true })}>
-            <RotateCcw size={14} />
+            <Undo2 size={14} stroke={1.1} />
             Back to the measured {forAll === 1 ? "value" : "values"}
           </button>
           {failed === ALL_DOCUMENTS && notSaved}
@@ -387,7 +412,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                     {chosen > 0 && <span className="chosen">{chosen} chosen by you</span>}
                     {canPick && ownPicks > 0 && (
                       <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(d.id, { doc: d.id, reset: true })}>
-                        <RotateCcw size={14} />
+                        <Undo2 size={14} stroke={1.1} />
                         Back to measured for this document
                       </button>
                     )}

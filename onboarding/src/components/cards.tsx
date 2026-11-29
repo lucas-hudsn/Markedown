@@ -11,7 +11,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
-import { Bot, ChevronDown, Download, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
+import { ChevronDown, Download, FileCode, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
 
 type Example = Health["example"] | undefined;
 
@@ -25,10 +25,11 @@ function Card(props: { n: number; title: string; state: "now" | "past" | "idle";
         <h2>{props.title}</h2>
         {(props.aside || spin) && (
           <div className="card-aside">
-            {/* a step at work: the spinner in a purple status pill (the voice bar or the guide says what runs) */}
+            {/* a step at work: a purple "Running" status pill with its spinner (the voice bar or the guide says what runs) */}
             {spin && (
               <span className="run-pill" aria-hidden>
                 <span className="spinner" />
+                Running
               </span>
             )}
             {props.aside}
@@ -128,7 +129,8 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
                   <a href={s.url} target="_blank" rel="noreferrer">
                     {s.title}
                   </a>
-                  <span>{s.snippet}</span>
+                  {/* the snippet as text: markdown heading marks and runs of spaces are left out of the two lines */}
+                  <span>{s.snippet.replace(/(^|\s)#{1,6}(?=\s)/g, "$1").replace(/\s+/g, " ").trim()}</span>
                 </li>
               ))}
             </ul>
@@ -196,7 +198,11 @@ export function PlanCard(props: {
       {maybe.length > 0 && (
         <>
           <p className="sub">
-            Maybe also? The guide asks about these. <Glyph char="✦" size={12} /> = suggested for your company by the model on the Spark.
+            Maybe also? The guide asks about these.
+            <span className="legend">
+              {" "}
+              <Glyph char="✦" size={12} /> = suggested for your company by the model on the Spark.
+            </span>
           </p>
           <div className="docs">{maybe.map(chip)}</div>
         </>
@@ -308,7 +314,7 @@ export function UploadCard(props: {
                   <img src={`/api/file?sessionId=${id}&name=${t}`} alt={`${f.name}, page ${i + 1}`} />
                   <figcaption title={label?.note}>
                     {f.kind !== "web" && f.kind !== "social" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
-                    {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)}%</em>}
+                    {label && label.confidence > 0 && <em className={label.confidence >= 0.995 ? "sure" : undefined}>{Math.round(label.confidence * 100)}%</em>}
                   </figcaption>
                 </figure>
               );
@@ -778,7 +784,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
         <div className="export">
           <h3>
             <span className="export-icon ei-md" aria-hidden>
-              <Bot size={15} stroke={1.2} />
+              <FileCode size={15} stroke={1.2} />
             </span>
             DESIGN.md <em>for AI agents</em>
           </h3>

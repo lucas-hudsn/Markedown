@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { SLOT_LABEL, sameValue, slotHasChoice, slotKind, targetSlots, targetTitle, type Alternative, type ColourUse, type PickerDoc, type PickerSlot, type PickTarget } from "@/lib/design-overrides";
 import type { DesignSlot } from "@/lib/types";
 import { fontOf } from "./doc-picture";
-import { RotateCcw, X } from "./icons";
+import { Undo2, X } from "./icons";
 
 const GROUPS: { origin: Alternative["origin"][]; title: Record<"color" | "font" | "logo", string> }[] = [
   { origin: ["in-use"], title: { color: "In use now, not from your sources", font: "In use now, not from your sources", logo: "" } },
@@ -267,7 +267,7 @@ export function ElementPicker(props: {
                   </button>
                 )}
                 <button type="button" className="ghost back" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onReset(slot.slot, slot.chosen!.scope)}>
-                  <RotateCcw size={14} />
+                  <Undo2 size={14} stroke={1.1} />
                   {/* a document's own pick on top of a pick for all documents: taking it back leads to that pick */}
                   {slot.chosen.scope === "all"
                     ? `Back to the value without your pick in all ${total} documents`

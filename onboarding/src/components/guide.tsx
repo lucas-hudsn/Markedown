@@ -121,7 +121,8 @@ export function GuidePanel(props: {
             <strong>{headline}</strong>
             <span>{hint}</span>
           </div>
-          {voice.error && <p className="voice-error">{voice.error}</p>}
+          {/* the same words, its first sentence as the bar's title and the rest under it, like the bar's own two lines */}
+          {voice.error && <VoiceError text={voice.error} />}
         </div>
       )}
 
@@ -167,6 +168,23 @@ function placeholderFor(s: Session): string {
   return "Ask or tell the guide something";
 }
 
+function VoiceError({ text }: { text: string }) {
+  const at = text.search(/[.!?]\s/);
+  const head = at > 0 ? text.slice(0, at + 1) : text;
+  const rest = at > 0 ? text.slice(at + 2) : "";
+  return (
+    <p className="voice-error">
+      <strong>{head}</strong>
+      {rest && (
+        <>
+          {" "}
+          <span>{rest}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
 /** The mic, struck through only when the browser refused it: idle is not "muted". */
 function MicIcon({ off }: { off?: boolean }) {
   return off ? <MicOff size={16} stroke={1.25} /> : <Mic size={16} stroke={1.25} />;
@@ -181,23 +199,27 @@ export function Inspector({ session, health }: { session: Session; health: Healt
     health?.provider === "gemini" ? "via Gemini" : `on the Spark${health ? ` (${health.spark.url})` : ""}`;
   return (
     <section className="inspector">
+      {/* the count as a badge, the time as quiet meta; where the models run is in the tooltip (and read out) */}
       <header>
         <h2>Model calls</h2>
-        <span>
-          {calls.length} {hostSummary} · {(total / 1000).toFixed(1)} s
+        <span className="count">{calls.length}</span>
+        <span className="insp-meta" title={`${calls.length} ${hostSummary}`}>
+          <span className="sr-only">{hostSummary} · </span>
+          {(total / 1000).toFixed(1)} s
         </span>
       </header>
       {calls.length === 0 && <p className="hint">Every model call shows up here: which model, how long, the prompt and the raw answer.</p>}
-      {calls.map((c) => (
-        <Call key={c.id} c={c} />
+      {/* one model for every call: it is named once, in the first row, and the other rows leave it out */}
+      {calls.map((c, i) => (
+        <Call key={c.id} c={c} same={i > 0 && c.model === calls[i - 1].model} />
       ))}
     </section>
   );
 }
 
-function Call({ c }: { c: ModelCall }) {
+function Call({ c, same }: { c: ModelCall; same?: boolean }) {
   return (
-    <details className={`call ${c.ok ? "" : "failed"}`}>
+    <details className={`call ${c.ok ? "" : "failed"} ${same ? "same-model" : ""}`}>
       <summary>
         <code>{c.model}</code>
         <span className="purpose">{c.purpose}</span>

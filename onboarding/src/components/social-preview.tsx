@@ -159,20 +159,22 @@ export function SocialPreview({ file, sessionId }: { file: SourceFile; sessionId
               ))}
             </p>
           )}
-          <details className="social-words">
-            <summary>The captions as posted</summary>
-            <ol>
-              {s.posts.map((p, i) => (
-                <li key={`${i}-${p.url}`}>{p.caption || <em>no caption</em>}</li>
-              ))}
-            </ol>
-          </details>
           <p className="hint">
             Read without hashtags, names of other accounts, links and emoji. A local model may point at words that say how you sound; each one becomes a question for you in &ldquo;Rules your
             guide states&rdquo; and counts only after your yes. Hashtags are shown and not used.
           </p>
         </section>
       </div>
+
+      {/* the captions as posted: a row of their own under the three columns, so opening them never moves a column */}
+      <details className="social-words">
+        <summary>The captions as posted</summary>
+        <ol>
+          {s.posts.map((p, i) => (
+            <li key={`${i}-${p.url}`}>{p.caption || <em>no caption</em>}</li>
+          ))}
+        </ol>
+      </details>
 
       <p className="hint scan-foot">
         How this counts: as social content, not as a brand guide. Nothing a caption says becomes a rule, the colours are evidence weaker than your documents and your website, and the profile

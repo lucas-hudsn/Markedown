@@ -37,7 +37,9 @@ export function WelcomeArt() {
 
       {/* a typeface */}
       <span className="art-tile art-type a2">
-        <b>Aa</b>
+        <i className="t-gray">
+          <b>Aa</b>
+        </i>
         Inter · 600
       </span>
 
