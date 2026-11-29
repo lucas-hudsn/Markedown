@@ -27,21 +27,15 @@ const broken = async (patch: Partial<Session> = {}): Promise<Session> => {
   return s;
 };
 
-test("helper: a SparkError on the Spark names the Spark", async () => {
-  await setModelProvider("spark", { persist: false });
-  const m = modelFailureMessage(sparkError(), { company: "Acme" });
-  assert.match(m, /Spark/);
-  assert.match(m, /classify Acme/);
-  assert.match(modelFailureMessage(sparkError(), "answer"), /Spark/);
-});
-
-test("helper: a SparkError on Gemini names Gemini, never the Spark", async () => {
-  await setModelProvider("gemini", { persist: false });
-  for (const m of [modelFailureMessage(sparkError(), { company: "Acme" }), modelFailureMessage(sparkError(), "answer")]) {
-    assert.match(m, /Gemini/);
-    assert.doesNotMatch(m, /Spark/);
+test("helper: a model failure reads the same plain sentence on either provider, naming no provider or jargon", async () => {
+  for (const provider of ["spark", "gemini"] as const) {
+    await setModelProvider(provider, { persist: false });
+    const company = modelFailureMessage(sparkError(), { company: "Acme" });
+    const answer = modelFailureMessage(sparkError(), "answer");
+    assert.equal(company, "I couldn't work out what Acme does just now. Try again in a minute, or tell me in one sentence what you do.");
+    assert.equal(answer, "Sorry, I couldn't understand that just now. You can use the buttons on the page instead.");
+    for (const m of [company, answer]) assert.doesNotMatch(m, /Spark|Gemini|classif|model/i);
   }
-  assert.match(modelFailureMessage(sparkError(), { company: "Acme" }), /Check the connection/);
 });
 
 test("helper: any other error blames neither", () => {
@@ -52,21 +46,16 @@ test("helper: any other error blames neither", () => {
   assert.match(modelFailureMessage(new Error("x"), "answer"), /something went wrong on my side/);
 });
 
-test("setCompany: a failed model call on the Spark says Spark", async () => {
-  await setModelProvider("spark", { persist: false });
-  const s = createSession();
-  await saveSession(s);
-  assert.match(text(await setCompany(s, { name: "Acme" })), /Spark/);
-});
-
-test("setCompany: a failed model call on Gemini says Gemini and not Spark", async () => {
-  process.env.GEMINI_API_KEY = "test-key";
-  await setModelProvider("gemini", { persist: false });
-  const s = createSession();
-  await saveSession(s);
-  const out = text(await setCompany(s, { name: "Acme" }));
-  assert.match(out, /Gemini/);
-  assert.doesNotMatch(out, /Spark/);
+test("setCompany: a failed model call says the plain sentence on either provider", async () => {
+  for (const provider of ["spark", "gemini"] as const) {
+    if (provider === "gemini") process.env.GEMINI_API_KEY = "test-key";
+    await setModelProvider(provider, { persist: false });
+    const s = createSession();
+    await saveSession(s);
+    const out = text(await setCompany(s, { name: "Acme" }));
+    assert.match(out, /couldn't work out what Acme does just now/);
+    assert.doesNotMatch(out, /Spark|Gemini/);
+  }
 });
 
 test("setCompany: a plain error later in the step says something went wrong, no provider", async () => {

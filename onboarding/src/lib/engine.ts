@@ -127,16 +127,15 @@ export async function start(): Promise<EngineResult> {
 // ------------------------------------------------------------------------------------ company
 
 /**
- * What the owner reads when a model step fails. Only a failed model call blames the models, and it names the
- * provider that is really in use; any other error gets a neutral line, so nobody checks the Spark for nothing.
+ * What the owner reads when a model step fails. A failed model call and any other error get different plain lines,
+ * and neither names a provider: that detail stays in the model-call log.
  */
 export function modelFailureMessage(err: unknown, what: { company: string } | "answer"): string {
   if (err instanceof SparkError) {
-    const gemini = getModelProvider() === "gemini";
-    const fix = gemini ? "Check the connection, then try again." : "Check that the Spark is on and reachable, then try again.";
+    // The owner gets one plain sentence for either provider; the provider and the failed call stay in the model-call log.
     return what === "answer"
-      ? `Sorry, I couldn't reach ${gemini ? "Gemini" : "the local model on the Spark"} that understands answers. You can use the buttons on the page instead.`
-      : `I couldn't reach ${gemini ? "Gemini" : "the local models on the Spark"}, so I can't classify ${what.company} yet. ${fix}`;
+      ? "Sorry, I couldn't understand that just now. You can use the buttons on the page instead."
+      : `I couldn't work out what ${what.company} does just now. Try again in a minute, or tell me in one sentence what you do.`;
   }
   return what === "answer"
     ? "Sorry, something went wrong on my side. You can use the buttons on the page instead."
