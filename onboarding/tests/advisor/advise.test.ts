@@ -45,7 +45,7 @@ test("route: start shows three directions, answer B records the pick, contract f
   res = await POST(req({ sessionId: s.id, action: "answer", choice: "B" }));
   body = await res.json();
   assert.equal(body.session.advisor.state, "picked");
-  assert.match(body.say.join(" "), /recorded in your brand file/);
+  assert.match(body.say.join(" "), /wrote it into your brand file/);
   assert.match(body.say.join(" "), /as your preference\. Nothing else has changed yet/);
   assert.doesNotMatch(body.say.join(" "), /next version|starting point/);
 
