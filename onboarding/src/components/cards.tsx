@@ -650,30 +650,12 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
   const [json, setJson] = useState<string | null>(null);
   const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
-  const [syncState, setSyncState] = useState<string | null>(null);
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
     const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
     setJson(await res.text());
     setOpen(which);
-  };
-  const syncToEngine = async () => {
-    setSyncState("Syncing to Agentic Engine & Qontext…");
-    try {
-      const masterRes = await fetch(`/api/master-brand?sessionId=${encodeURIComponent(session.id)}`);
-      const payload = await masterRes.json();
-      const syncRes = await fetch("http://localhost:8000/api/brand/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
-      const data = await syncRes.json();
-      setSyncState(`Synced '${data.brand?.brand_id}' to Qontext & generated Brand Design Kit.`);
-    } catch {
-      setSyncState("Saved locally. Start the FastAPI server (port 8000) for live Qontext & presentation generation.");
-    }
   };
   return (
     <Card
@@ -711,7 +693,6 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
-          {syncState && <p className="hint">{syncState}</p>}
         </div>
         <div className="export">
           <h3>
