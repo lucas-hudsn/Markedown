@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { SLOT_LABEL, sameValue, slotHasChoice, slotKind, targetSlots, targetTitle, type Alternative, type ColourUse, type PickerDoc, type PickerSlot, type PickTarget } from "@/lib/design-overrides";
 import type { DesignSlot } from "@/lib/types";
 import { fontOf } from "./doc-picture";
-import { X } from "./icons";
+import { RotateCcw, X } from "./icons";
 
 const GROUPS: { origin: Alternative["origin"][]; title: Record<"color" | "font" | "logo", string> }[] = [
   { origin: ["in-use"], title: { color: "In use now, not from your sources", font: "In use now, not from your sources", logo: "" } },
@@ -243,7 +243,7 @@ export function ElementPicker(props: {
                         {a.share !== null && (
                           <span className="share" title="Share of the weighted evidence for this part">
                             <i style={{ width: `${Math.round(a.share * 100)}%` }} />
-                            <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)} % of the evidence</b>
+                            <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)}% of the evidence</b>
                           </span>
                         )}
                         {a.ruled_out && <span className="pick-fit">You decided against it in card 4, so it cannot be picked here.</span>}
@@ -263,7 +263,8 @@ export function ElementPicker(props: {
                     Use it in all {total} documents
                   </button>
                 )}
-                <button type="button" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onReset(slot.slot, slot.chosen!.scope)}>
+                <button type="button" className="ghost back" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onReset(slot.slot, slot.chosen!.scope)}>
+                  <RotateCcw size={14} />
                   {/* a document's own pick on top of a pick for all documents: taking it back leads to that pick */}
                   {slot.chosen.scope === "all"
                     ? `Back to the value without your pick in all ${total} documents`

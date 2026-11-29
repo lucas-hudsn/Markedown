@@ -14,7 +14,7 @@ import { ALL_DOCUMENTS, previewDoc, slotHasChoice, targetHasChoice, targetName, 
 import type { DesignSlot, Session } from "@/lib/types";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
-import { Download } from "./icons";
+import { Download, RotateCcw } from "./icons";
 
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean; chosen?: number }[] };
 /** What card 6 sends to change a design: one pick, one pick taken back (value null), or all picks of a document taken back. */
@@ -114,8 +114,10 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
           <span className="dsg-colorline" key={role}>
             <i style={{ background: c.value }} />
             <b>{COLOUR[role]}</b>
-            {c.name ? `${c.name} · ` : ""}
-            <code>{c.value}</code>
+            <span className="dsg-colorval">
+              {c.name ? `${c.name} · ` : ""}
+              <code>{c.value}</code>
+            </span>
             {change({ kind: "slot", slot: `color.${role}` as DesignSlot })}
             <em>
               {c.chosen
@@ -244,7 +246,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
     // `saved`: fetch again after every save, also if the session's timestamp did not move
   }, [session.id, session.updated_at, saved]);
 
-  if (!data) return <p className="hint">Drawing your documents …</p>;
+  if (!data) return <p className="hint">Drawing your documents…</p>;
   const { index, documents, picker } = data;
   const canPick = !!onChoose && !!picker;
 
@@ -302,6 +304,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
         <p className="hint">
           {forAll} {forAll === 1 ? "pick of yours applies" : "picks of yours apply"} to all documents.{" "}
           <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(ALL_DOCUMENTS, { doc: ALL_DOCUMENTS, reset: true })}>
+            <RotateCcw size={14} />
             Back to the measured {forAll === 1 ? "value" : "values"}
           </button>
           {failed === ALL_DOCUMENTS && notSaved}
@@ -332,7 +335,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                 <p className="dsg-caption">
                   Drawn from this design. The words are sample words.
                   {info && Object.values(info.slots).some(slotHasChoice) && (busy ? " Another step is running. You can pick again when it has finished." : " Click a part to change it.")}
-                  {preview[d.id] && " Saving your pick …"}
+                  {preview[d.id] && " Saving your pick…"}
                   {failed === d.id && notSaved}
                 </p>
                 {own.length > 0 && (
@@ -359,33 +362,42 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                   {chosen > 0 && <span className="chosen">{chosen} chosen by you</span>}
                   {canPick && ownPicks > 0 && (
                     <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(d.id, { doc: d.id, reset: true })}>
+                      <RotateCcw size={14} />
                       Back to measured for this document
                     </button>
                   )}
                 </header>
                 {doc.document.why && <p className="dsg-why">{doc.document.why}</p>}
                 <Facts doc={doc} info={info} open={pick?.open} />
-                <div className="row">
+                <div className="row files">
                   <a className="button" href={`${base}&doc=${d.id}&download=1`}>
                     <Download size={16} />
                     Download {d.file}
                   </a>
-                  <button type="button" onClick={() => setJson(json === d.id ? null : d.id)}>
+                  <button type="button" className="ghost" aria-expanded={json === d.id} onClick={() => setJson(json === d.id ? null : d.id)}>
                     {json === d.id ? "Hide the file" : "Show the file (JSON)"}
                   </button>
                 </div>
-                <div className="row">
+                <div className="row files">
                   <a className="button" href={`${mdBase}&doc=${encodeURIComponent(d.id)}&download=1`}>
                     <Download size={16} />
                     Download DESIGN.md
                   </a>
-                  <button type="button" onClick={() => showMd(d.id)}>
+                  <button type="button" className="ghost" aria-expanded={md?.id === d.id} onClick={() => showMd(d.id)}>
                     {md?.id === d.id ? "Hide DESIGN.md" : "Show DESIGN.md"}
                   </button>
                 </div>
               </div>
-              {json === d.id && <pre className="json dsg-json">{JSON.stringify(stored, null, 2)}</pre>}
-              {md?.id === d.id && <pre className="json dsg-json">{md.text}</pre>}
+              {json === d.id && (
+                <pre className="json dsg-json" aria-label={d.file}>
+                  {JSON.stringify(stored, null, 2)}
+                </pre>
+              )}
+              {md?.id === d.id && (
+                <pre className="json dsg-json" aria-label="DESIGN.md">
+                  {md.text}
+                </pre>
+              )}
               {here && info && (
                 <ElementPicker
                   // a new part is a new window: the one that is open closes by itself when the click lands elsewhere

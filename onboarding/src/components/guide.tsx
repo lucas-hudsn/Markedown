@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceState } from "@/lib/client/voice";
 import type { Health, ModelCall, Session } from "@/lib/types";
-import { AudioLines, Mic, MicOff } from "./icons";
+import { ArrowUp, AudioLines, Keyboard, Mic, MicOff, RotateCcw } from "./icons";
 
 export function GuidePanel(props: {
   session: Session;
@@ -56,7 +56,7 @@ export function GuidePanel(props: {
     <section className="guide">
       <div className="guide-head">
         <span className="guide-mark" aria-hidden>
-          <AudioLines size={14} />
+          <AudioLines size={16} stroke={1.2} />
         </span>
         <div>
           <h2>Your guide</h2>
@@ -88,6 +88,8 @@ export function GuidePanel(props: {
             <i />
             <i />
             <i />
+            {/* with voice on, the voice bar below says what is running */}
+            {!hasVoice && <span className="thinking-text">{busy}</span>}
           </p>
         )}
       </div>
@@ -95,7 +97,7 @@ export function GuidePanel(props: {
       {voice.error && <p className="voice-error">{voice.error}</p>}
 
       {hasVoice && (
-        <div className={`voicebar ${state}`}>
+        <div className={`voicebar ${state} ${voice.error ? "blocked" : ""}`}>
           <button
             type="button"
             className={`mic-big ${state} ${voice.micOn ? "on" : ""}`}
@@ -111,7 +113,7 @@ export function GuidePanel(props: {
                 <i />
               </span>
             ) : (
-              <MicIcon off={!voice.micOn && !voice.speaking} />
+              <MicIcon off={!!voice.error} />
             )}
           </button>
           <div className="voicebar-text">
@@ -132,17 +134,20 @@ export function GuidePanel(props: {
           }}
         >
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholderFor(session)} aria-label="Answer the guide" autoFocus={typing} />
-          <button className="primary" disabled={!text.trim() || !!busy}>
-            Send
+          <button className="primary send" disabled={!text.trim() || !!busy}>
+            <ArrowUp size={14} />
+            <span className="sr-only">Send</span>
           </button>
         </form>
       ) : (
         <div className="guide-links">
           <button className="link" onClick={() => setTyping(true)}>
+            <Keyboard size={14} />
             Type instead
           </button>
           {!voice.speaking && latest.length > 0 && !busy && (
             <button className="link" onClick={() => props.onReplay(latest)}>
+              <RotateCcw size={14} />
               Say that again
             </button>
           )}
@@ -160,8 +165,9 @@ function placeholderFor(s: Session): string {
   return "Ask or tell the guide something";
 }
 
+/** The mic, struck through only when the browser refused it: idle is not "muted". */
 function MicIcon({ off }: { off?: boolean }) {
-  return off ? <MicOff size={20} stroke={1.4} /> : <Mic size={20} stroke={1.4} />;
+  return off ? <MicOff size={16} stroke={1.25} /> : <Mic size={16} stroke={1.25} />;
 }
 
 // ----------------------------------------------------------------------------------- inspector

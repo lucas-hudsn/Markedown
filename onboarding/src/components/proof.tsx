@@ -153,8 +153,11 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
           <span className="count">{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
-      <div style={{ maxWidth: 560 }}>
-        <Slide theme={theme} />
+      {/* the slide on a dotted well, centred (the well is chrome; the slide is the customer's) */}
+      <div className="proof-well">
+        <div style={{ maxWidth: 560 }}>
+          <Slide theme={theme} />
+        </div>
       </div>
       {missing.length > 0 && <p className="hint">Stand-in typeface: {missing.join(" and ")} {missing.length === 1 ? "is" : "are"} not installed on this computer, so the slide shows a substitute.</p>}
       {text < 4.5 && <p className="hint">The text colour on the background reaches {text.toFixed(2)}:1; 4.5:1 is the usual minimum for body text.</p>}

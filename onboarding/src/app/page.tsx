@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight } from "@/components/icons";
+import { ArrowDown, ArrowRight, ChevronDown, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -315,9 +315,13 @@ export default function Page() {
         <div className="chips">
           <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
           {session && (
-            <button className="link" onClick={restart}>
-              Start over
-            </button>
+            <>
+              <span className="vsep" aria-hidden />
+              <button className="link" onClick={restart}>
+                <RotateCcw size={14} />
+                Start over
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -377,6 +381,14 @@ export default function Page() {
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
+            {/* the steps still to come, as quiet rows under the card you are on (decoration: the tabs above say the same) */}
+            {!session.plan_confirmed && stepIndex >= 0 && (
+              <ol className="upcoming" aria-hidden>
+                {STEPS.slice(stepIndex + 1).map((s) => (
+                  <li key={s.id}>{s.label}</li>
+                ))}
+              </ol>
+            )}
           </main>
           <aside className="side">
             <GuidePanel
@@ -441,7 +453,13 @@ function StatusChips({
   switching: boolean;
   onProvider: (p: "spark" | "gemini") => void;
 }) {
-  if (!health) return <span className="chip">Checking setup …</span>;
+  if (!health)
+    return (
+      <span className="chip checking">
+        <span className="spinner" aria-hidden />
+        Checking setup…
+      </span>
+    );
   const isGemini = health.provider === "gemini";
   const missing = Object.values(health.spark.models).filter((m) => !m.present);
   const sparkOk = health.spark.reachable && !missing.length;
@@ -466,9 +484,12 @@ function StatusChips({
         : "Models · on the Spark"
       : "Spark unreachable";
 
+  const voiceState = voice.mode === "gradium" ? "ok" : voice.mode === "text" ? "off" : "warn";
+  const webState = health.tavily.mode === "key" ? "ok" : "warn";
+  const scanState = health.brand_import?.enabled ? (health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn") : null;
+  const socialState = health.social ? (health.social.mode === "live" && health.social.key ? "ok" : "warn") : null;
   return (
     <>
-      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
       <span className={`chip ${modelOk ? "ok" : "bad"}`} title={modelTitle}>
         <i />
         {modelLabel}
@@ -480,7 +501,14 @@ function StatusChips({
           Session store · ClickHouse down
         </span>
       )}
-      <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
+      {/* the rest of the setup: one quiet button with a status dot per service, the details in a popover */}
+      <button type="button" className="chip setup-more" popoverTarget="setup-popover" aria-label="Setup: model provider, voice, web research and sources">
+        {[voiceState, webState, scanState, socialState].map((st, i) => st && <i key={i} className={st} />)}
+        <ChevronDown size={12} />
+      </button>
+      <div id="setup-popover" popover="auto" className="setup-pop" role="dialog" aria-label="Setup">
+      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
+      <span className={`chip ${voiceState}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
         {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
       </span>
@@ -520,6 +548,7 @@ function StatusChips({
           {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
         </span>
       )}
+      </div>
     </>
   );
 }
@@ -545,16 +574,18 @@ function Welcome(props: {
       <h1>
         Get your brand in.
         <br />
-        <em>By talking, not by filling in forms.</em>
+        <em>
+          <span className="nw">By talking,</span> <span className="nw">not by filling in forms.</span>
+        </em>
       </h1>
       <p className="lede">
         Tell the guide your company name. It looks you up, works out which documents a company like yours needs, measures the files you drop in, and asks
         only where they disagree. You leave with one brand file every agent can read.
       </p>
       <div className="start-row">
-        <button className="primary big" onClick={props.onStart} disabled={props.busy || !h}>
-          {props.busy ? "Starting …" : "Start onboarding"}
-          <ArrowRight size={16} />
+        <button className={`primary big ${props.busy ? "busy" : ""}`} onClick={props.onStart} disabled={props.busy || !h}>
+          {props.busy ? "Starting…" : "Start onboarding"}
+          {props.busy ? <span className="spinner" aria-hidden /> : <ArrowRight size={16} />}
         </button>
         <label className="switch">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
@@ -581,7 +612,7 @@ function Welcome(props: {
                   </span>
                 ) : (
                   <span>
-                    {h.gemini.error || "Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or .env) and restart.
+                    {h.gemini.error || "Gemini API is not configured."} Add <code>GEMINI_API_KEY</code> to <code>onboarding/.env.local</code> (or <code>.env</code>) and restart.
                   </span>
                 )
               ) : h.spark.reachable ? (
@@ -590,7 +621,7 @@ function Welcome(props: {
                   {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
                 </span>
               ) : (
-                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local, or switch to Gemini.</span>
+                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and <code>SPARK_OLLAMA_URL</code> in <code>.env.local</code>, or switch to Gemini.</span>
               )}
             </div>
           </li>
@@ -599,7 +630,7 @@ function Welcome(props: {
             {h.gradium.configured ? (
               <span>Gradium realtime speech-to-text and text-to-speech.</span>
             ) : (
-              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add GRADIUM_API_KEY to onboarding/.env.local and restart.</span>
+              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add <code>GRADIUM_API_KEY</code> to <code>onboarding/.env.local</code> and restart.</span>
             )}
           </li>
           <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
@@ -607,7 +638,7 @@ function Welcome(props: {
             {h.tavily.mode === "key" ? (
               <span>Tavily search with your API key.</span>
             ) : (
-              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
+              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add <code>TAVILY_API_KEY</code> to <code>onboarding/.env.local</code>.</span>
             )}
           </li>
           {h.social && (
@@ -616,11 +647,14 @@ function Welcome(props: {
               {h.social.mode === "live" && h.social.key ? (
                 <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
               ) : h.social.key ? (
-                <span>APIFY_MOCK is on: only Instagram profiles recorded in fixtures/instagram are read. Set APIFY_MOCK=false in onboarding/.env.local to read real ones.</span>
+                <span>
+                  <code>APIFY_MOCK</code> is on: only Instagram profiles recorded in <code>fixtures/instagram</code> are read. Set <code>APIFY_MOCK=false</code> in <code>onboarding/.env.local</code> to read
+                  real ones.
+                </span>
               ) : (
                 <span>
-                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add APIFY_API_KEY to
-                  onboarding/.env.local and restart.
+                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add <code>APIFY_API_KEY</code> to{" "}
+                  <code>onboarding/.env.local</code> and restart.
                 </span>
               )}
             </li>

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { addRows, addSummary, labelOf, parseSource, parseSourceInput, readKeys, sourceKey, splitSourceInput, type Incoming, type PageOutcome, type SourceKind, type SourceRow } from "@/lib/source-input";
 import { instagramCandidates, notAProfile } from "@/lib/social/handle";
 import type { Health, Session } from "@/lib/types";
-import { GlyphText } from "./icons";
+import { GlyphText, RotateCw, Search, X } from "./icons";
 
 /** What the reading reports back per address: that it has started, or how it ended. */
 export type ReadReport = (event: { input: string; state: "reading" } | PageOutcome) => void;
@@ -23,7 +23,7 @@ type Found = { url: string; kind: string; title: string; why: string; gated: boo
 const STATE_TEXT: Record<SourceRow["state"], string> = {
   new: "to read",
   waiting: "waiting",
-  reading: "reading …",
+  reading: "reading…",
   read: "read ✓",
   have: "already read ✓",
   failed: "not read",
@@ -137,7 +137,7 @@ export function SourceList(props: {
     if (!targets.length || busy) return;
     const idOf = new Map(targets.map((r) => [r.url, r.id]));
     update((old) => old.map((r) => (idOf.has(r.url) ? { ...r, state: "waiting", reason: undefined } : r)));
-    setStatus(`Reading ${targets.length === 1 ? targets[0].label : `${targets.length} ${nounOf(targets, targets.length)}, one after the other`} …`);
+    setStatus(`Reading ${targets.length === 1 ? targets[0].label : `${targets.length} ${nounOf(targets, targets.length)}, one after the other`}…`);
     let done = 0;
     let failed = 0;
     try {
@@ -172,7 +172,7 @@ export function SourceList(props: {
     if (!lookOn) return;
     setLooking(true);
     setNotes([]);
-    setStatus(`Looking for brand pages on ${domain} …`);
+    setStatus(`Looking for brand pages on ${domain}…`);
     try {
       const res = await fetch("/api/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session.id, url: lookOn }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; domain?: string; sources?: Found[]; notes?: string[]; requests?: number };
@@ -203,6 +203,8 @@ export function SourceList(props: {
 
   const toRead = rows.filter((r) => r.state === "new");
   const running = rows.some((r) => r.state === "waiting" || r.state === "reading");
+  // what is left in the field was not taken, and the line under it says why: drawn as an error until it is edited
+  const invalid = !!text.trim() && text.split(/\s+/).some((piece) => piece && status.includes(`“${piece.slice(0, 40)}”`));
 
   return (
     <div className="src-box">
@@ -223,6 +225,7 @@ export function SourceList(props: {
         placeholder="yourcompany.com/brand or @yourcompany"
         value={text}
         aria-describedby={hintId}
+        aria-invalid={invalid || undefined}
         onChange={(e) => {
           const v = e.target.value;
           // a space or a comma after a complete address adds it, so a row of addresses can be typed in one go
@@ -251,7 +254,7 @@ export function SourceList(props: {
         }}
       />
       {/* what just happened, in words: shown, and read out by a screen reader */}
-      <p className="hint src-status" role="status" aria-live="polite">
+      <p className={`hint src-status ${invalid ? "field-error" : looking || running ? "thinking" : ""}`} role="status" aria-live="polite">
         {status}
       </p>
       {rows.length > 0 && (
@@ -262,40 +265,58 @@ export function SourceList(props: {
                 <a href={r.url} target="_blank" rel="noreferrer">
                   {r.label}
                 </a>
-                {r.note && <span className="count"> · {r.note}</span>}
+                {r.note && (
+                  <span className="count" title={r.note}>
+                    <span className="src-sep"> · </span>
+                    {r.note}
+                  </span>
+                )}
               </span>
               <span className="src-state">
                 <GlyphText text={STATE_TEXT[r.state]} />
-                {r.reason ? `: ${r.reason}` : ""}
               </span>
+              {/* the reason under the row; in the markup it comes before the buttons, so it is read out first */}
+              {r.reason && (
+                <span className="src-reason">
+                  <span className="sr-only">: </span>
+                  {r.reason}
+                </span>
+              )}
               {r.state === "failed" && (
                 <button type="button" className="link" disabled={busy} onClick={() => void start([r.id])} aria-label={`Try ${r.label} again`}>
+                  <RotateCw size={12} />
                   Try again
                 </button>
               )}
               {r.state !== "waiting" && r.state !== "reading" && (
-                <button type="button" className="link" onClick={() => remove(r.id)} aria-label={`Remove ${r.label} from the list`}>
-                  Remove
+                <button type="button" className="link src-remove" onClick={() => remove(r.id)} aria-label={`Remove ${r.label} from the list`}>
+                  <X size={14} stroke={1.1} />
+                  <span className="sr-only">Remove</span>
                 </button>
               )}
             </li>
           ))}
         </ul>
       )}
-      {(toRead.length > 0 || running) && (
-        <div className="row center">
-          <button type="button" className="primary" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
-            {running ? "Reading …" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
-          </button>
-        </div>
-      )}
-      {domain && (
-        <p className="hint">
-          <button type="button" className="link" disabled={busy || looking} onClick={() => void look()}>
-            {looking ? `Looking on ${domain} …` : `Look for more brand pages on ${domain}`}
-          </button>
-        </p>
-      )}
+      {/* the list's footer: look for more on the left, read on the right */}
+      <div className="src-foot">
+        {(toRead.length > 0 || running) && (
+          <div className="row center">
+            <button type="button" className="secondary sm" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
+              {running && <span className="spinner" aria-hidden />}
+              {running ? "Reading…" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
+            </button>
+          </div>
+        )}
+        {domain && (
+          <p className="hint">
+            <button type="button" className="link raised" disabled={busy || looking} onClick={() => void look()}>
+              {looking ? <span className="spinner" aria-hidden /> : <Search size={14} />}
+              {looking ? `Looking on ${domain}…` : `Look for more brand pages on ${domain}`}
+            </button>
+          </p>
+        )}
+      </div>
       {notes.map((n) => (
         <p className="hint" key={n}>
           {n}

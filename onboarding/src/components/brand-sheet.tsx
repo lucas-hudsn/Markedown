@@ -96,7 +96,7 @@ export function BrandSheet({ session }: { session: Session }) {
   }, [session.id, session.updated_at]);
 
   if (failed) return <p className="note warn">The brand file could not be loaded.</p>;
-  if (!brand) return <p className="hint">Reading your brand file …</p>;
+  if (!brand) return <p className="hint">Reading your brand file…</p>;
 
   const o = brand.onboarding ?? {};
   const status = o.field_status ?? {};

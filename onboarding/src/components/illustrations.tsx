@@ -3,11 +3,12 @@
 // The motion lives in globals.css ("illustration and motion"), inside prefers-reduced-motion: no-preference;
 // without it every picture is simply still.
 
-import { AudioLines, Check, Globe, Image as ImageIcon } from "./icons";
+import { AudioLines, Check, FileText, Globe, Image as ImageIcon } from "./icons";
 
 /**
  * The welcome page's picture: a brand system gathering around the guide. Hairline rings, the guide in the
- * middle, and on the rings what it reads: a palette, a typeface, a document, a picture, the web, a confirmed value.
+ * middle, and on the rings what it reads: a palette, a typeface, a document, a social profile, the web, confirmed values.
+ * The labels are sample words, like the words in a document picture.
  */
 export function WelcomeArt() {
   return (
@@ -29,59 +30,48 @@ export function WelcomeArt() {
 
       {/* a palette */}
       <span className="art-tile art-palette a1">
-        <i style={{ background: "#266df0" }} />
-        <i style={{ background: "#9b69ff" }} />
-        <i style={{ background: "#0fc27b" }} />
-        <i style={{ background: "#f5a300" }} />
+        <span className="art-swatches">
+          <i style={{ background: "#266df0" }} />
+          <i style={{ background: "#9b69ff" }} />
+          <i style={{ background: "#0fc27b" }} />
+          <i style={{ background: "#f5a300" }} />
+        </span>
+        4 colours
       </span>
 
       {/* a typeface */}
       <span className="art-tile art-type a2">
         <b>Aa</b>
-        <span className="art-bars">
-          <i />
-          <i />
-        </span>
+        Inter · 600
       </span>
 
-      {/* a document: a page outline with a logo, a headline and lines of text */}
-      <span className="art-tile art-doc a3">
-        <svg width="30" height="38" viewBox="0 0 30 38" focusable={false}>
-          <path d="M4.5.5h15l9 9v24a4 4 0 0 1-4 4h-20a4 4 0 0 1-4-4v-29a4 4 0 0 1 4-4Z" fill="#fff" stroke="#d3d8df" />
-          <path d="M19.5.5v6a3 3 0 0 0 3 3h6" fill="none" stroke="#d3d8df" />
-          <rect x="5" y="6" width="6" height="6" rx="1.5" fill="#266df0" />
-          <rect x="5" y="16" width="15" height="2.5" rx="1.25" fill="#cad0d9" />
-          <rect x="5" y="22" width="19" height="2" rx="1" fill="#e4e7ec" />
-          <rect x="5" y="26.5" width="19" height="2" rx="1" fill="#e4e7ec" />
-          <rect x="5" y="31" width="11" height="2" rx="1" fill="#e4e7ec" />
-        </svg>
-        <span className="art-bars">
-          <i />
-          <i />
-          <i />
-        </span>
-      </span>
-
-      {/* a picture */}
-      <span className="art-tile a4">
+      {/* a document */}
+      <span className="art-tile a3">
         <i className="t-orange">
+          <FileText size={12} />
+        </i>
+        brand-guide.pdf
+      </span>
+
+      {/* a social profile */}
+      <span className="art-tile a4">
+        <i className="t-magenta">
           <ImageIcon size={12} />
         </i>
-        <b />
+        @yourbrand
       </span>
 
       {/* the web */}
       <span className="art-tile a5">
-        <i className="t-magenta">
+        <i className="t-blue">
           <Globe size={12} />
         </i>
-        <b />
+        yourbrand.com
       </span>
 
-      {/* a value the owner confirmed */}
+      {/* values the owner confirmed */}
       <span className="art-tile art-ok a6">
-        <Check size={12} stroke={1.5} />
-        <b />
+        <Check size={12} stroke={1.5} />4 values
       </span>
     </div>
   );

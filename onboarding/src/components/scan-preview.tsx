@@ -43,7 +43,7 @@ export function BrandScanPreview({ scan, site }: { scan: BrandDraft; site: strin
         <h4>What Firecrawl took from {site}</h4>
         <span>
           {scan.meta.mock ? "recorded answer · " : ""}
-          {typeof sure === "number" ? `Firecrawl rates its own reading at ${Math.round(sure * 100)} %` : "no confidence given"}
+          {typeof sure === "number" ? `Firecrawl rates its own reading at ${Math.round(sure * 100)}%` : "no confidence given"}
         </span>
       </div>
 

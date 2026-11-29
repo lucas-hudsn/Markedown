@@ -11,17 +11,24 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
-import { Download, Glyph, Upload } from "./icons";
+import { Bot, Download, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
 
 type Example = Health["example"] | undefined;
 
-function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; aside?: React.ReactNode; children: React.ReactNode }) {
+/** `busy`: a step of the page is running; the card you are on shows a spinner in its header while it does. */
+function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; busy?: boolean; aside?: React.ReactNode; children: React.ReactNode }) {
+  const spin = props.busy && props.state === "now";
   return (
     <section className={`card ${props.state}`}>
       <header>
         <span className="num">{props.n}</span>
         <h2>{props.title}</h2>
-        {props.aside && <div className="card-aside">{props.aside}</div>}
+        {(props.aside || spin) && (
+          <div className="card-aside">
+            {spin && <span className="spinner" aria-hidden />}
+            {props.aside}
+          </div>
+        )}
       </header>
       {props.children}
     </section>
@@ -40,9 +47,9 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
 
   if (!c || editing) {
     return (
-      <Card n={1} title="Your company" state="now">
+      <Card n={1} title="Your company" state="now" busy={props.busy}>
         <form
-          className="row"
+          className={`row ${props.busy ? "busy" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
@@ -65,7 +72,7 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
               {known.map((s, i) => (
                 <Fragment key={s.id}>
                   {i > 0 && (i === known.length - 1 ? " or " : ", ")}
-                  <button type="button" className="link" disabled={props.busy} onClick={() => (props.onSubmit(s.company!.name, s.company!.website), setEditing(false))}>
+                  <button type="button" className="link inline" disabled={props.busy} onClick={() => (props.onSubmit(s.company!.name, s.company!.website), setEditing(false))}>
                     {s.company!.name}
                   </button>
                 </Fragment>
@@ -84,8 +91,10 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
       n={1}
       title="Your company"
       state={props.session.step === "company" ? "now" : "past"}
+      busy={props.busy}
       aside={
         <button className="link" onClick={() => (setName(c.name), setWebsite(c.website ?? ""), setEditing(true))}>
+          <Pencil size={14} />
           Change
         </button>
       }
@@ -97,7 +106,7 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
           <span>{c.sector}</span>
           <span>{c.family}</span>
           <span className="leaf">{c.category}</span>
-          <em>{Math.round(c.confidence * 100)} % sure</em>
+          <em>{Math.round(c.confidence * 100)}% sure</em>
         </div>
         {r.mode === "unavailable" ? (
           <p className="note warn">
@@ -177,7 +186,7 @@ export function PlanCard(props: {
     </button>
   );
   return (
-    <Card n={3} title="Documents you need" state={step === "plan" ? "now" : "past"} aside={<span className="count">{selected.length} on the plan</span>}>
+    <Card n={3} title="Documents you need" state={step === "plan" ? "now" : "past"} busy={props.busy} aside={<span className="count">{selected.length} on the plan</span>}>
       <div className="docs">{selected.map(chip)}</div>
       {maybe.length > 0 && (
         <>
@@ -244,29 +253,32 @@ export function UploadCard(props: {
   // the built-in specimen is offered when no real set is configured as the example
   const specimen = (!props.example || props.example.name === "specimen") && !files.some((f) => f.name === "example-document.pdf");
   return (
-    <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
+    <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} busy={props.busy} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
       <div
         className={`drop ${over ? "over" : ""}`}
         onDragOver={(e) => (e.preventDefault(), setOver(true))}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), take(e.dataTransfer.files))}
       >
-        <span className="drop-icon" aria-hidden>
-          <Upload size={18} />
-        </span>
-        <p>
-          <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
-        </p>
-        <div className="row center">
-          <button onClick={() => input.current?.click()} disabled={props.busy}>
-            <Upload size={16} />
-            Choose files
-          </button>
-          {specimen && (
-            <button onClick={props.onExample} disabled={props.busy}>
-              Use the example document
+        {/* the drop affordance itself; the whole region around it takes a drop as before */}
+        <div className="drop-well">
+          <span className="drop-icon" aria-hidden>
+            <FileUp size={16} />
+          </span>
+          <p>
+            <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
+          </p>
+          <div className="row center">
+            <button onClick={() => input.current?.click()} disabled={props.busy}>
+              <Upload size={16} />
+              Choose files
             </button>
-          )}
+            {specimen && (
+              <button onClick={props.onExample} disabled={props.busy}>
+                Use the example document
+              </button>
+            )}
+          </div>
         </div>
         <ExampleSets sets={props.sets} session={props.session} busy={props.busy} onSet={props.onSet} onPages={props.onSetPages} />
         <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
@@ -296,7 +308,7 @@ export function UploadCard(props: {
                   <img src={`/api/file?sessionId=${id}&name=${t}`} alt={`${f.name}, page ${i + 1}`} />
                   <figcaption title={label?.note}>
                     {f.kind !== "web" && f.kind !== "social" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
-                    {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)} %</em>}
+                    {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)}%</em>}
                   </figcaption>
                 </figure>
               );
@@ -411,7 +423,7 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
       <span className="opt-detail">{o.detail}</span>
       <span className="share" title="Share of the weighted evidence">
         <i style={{ width: `${Math.round(o.share * 100)}%` }} />
-        <b>{Math.round(o.share * 100)} %</b>
+        <b>{Math.round(o.share * 100)}%</b>
       </span>
     </button>
   );
@@ -425,7 +437,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
   const current = open[0];
   const theme = themeFromSession(props.session);
   return (
-    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to settle` : "all settled"}</span>}>
+    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} busy={props.busy} aside={<span className="count">{open.length ? `${open.length} to settle` : "all settled"}</span>}>
       {questions.map((q) => {
         const isCurrent = q === current;
         const done = q.status !== "open";
@@ -630,7 +642,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
     { title: "Confirmed", note: "", rules: confirmed },
   ].filter((g) => g.rules.length);
   return (
-    <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} aside={<span className="count">{count}</span>}>
+    <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} busy={props.busy} aside={<span className="count">{count}</span>}>
       <p className="reason">
         Copied word for word from your sources; each sentence names where it stands. A local model only marked which sentences are rules, and which words describe your voice; you decide which ones count. If you
         cannot say yet, choose Unsure: the sentence is kept for review and does not count.
@@ -646,7 +658,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
           ))}
           {g.rules === undecided && undecided.length > 1 && (
             <div className="row end">
-              <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
+              <button className="primary" disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
                 Confirm all {undecided.length}
               </button>
             </div>
@@ -712,6 +724,9 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       <div className="exports">
         <div className="export">
           <h3>
+            <span className="export-icon ei-json" aria-hidden>
+              <FileJson size={15} stroke={1.2} />
+            </span>
             master_brand.json <em>team contract</em>
           </h3>
           <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
@@ -727,6 +742,9 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
         </div>
         <div className="export">
           <h3>
+            <span className="export-icon ei-full" aria-hidden>
+              <FileText size={15} stroke={1.2} />
+            </span>
             Full brand file <em>evidence and rules</em>
           </h3>
           <p>
@@ -743,6 +761,9 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
         </div>
         <div className="export">
           <h3>
+            <span className="export-icon ei-md" aria-hidden>
+              <Bot size={15} stroke={1.2} />
+            </span>
             DESIGN.md <em>for AI agents</em>
           </h3>
           <p>
@@ -780,7 +801,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
                 <td>
                   <span className={`status ${t.status}`}>{t.status === "derived" && t.declared ? "declared, not yet confirmed" : STATUS_TEXT[t.status]}</span>
                 </td>
-                <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)} %`).join("\n")}>
+                <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)}%`).join("\n")}>
                   {t.declared ? "declared · " : ""}
                   {t.evidence.length} evidence rows
                 </td>
@@ -794,7 +815,10 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <h3>Rules</h3>
             {session.rules.map((r) => (
               <p key={r.id}>
-                <code>{r.id}</code> {r.statement} <em>{RULE_STATE[r.status](r)}</em>
+                <code>{r.id}</code>{" "}
+                <span>
+                  {r.statement} <em>{RULE_STATE[r.status](r)}</em>
+                </span>
               </p>
             ))}
           </div>

@@ -8,7 +8,7 @@
 import { isSetOfCompany } from "@/lib/example-match";
 import { sourceKey } from "@/lib/source-input";
 import type { ExampleInfo, Session } from "@/lib/types";
-import { GlyphText } from "./icons";
+import { Files, GlyphText, Plus } from "./icons";
 
 /** "https://x.com/y (how to get there)" becomes a link and the words after it; anything else stays text. */
 function WhereFrom({ text }: { text: string }) {
@@ -50,13 +50,23 @@ export function ExampleSets(props: { sets: ExampleInfo[]; session: Session; busy
             <div className="row center">
               <span className="set">
                 {here.length > 0 && (
-                  <button className={todo.length ? "primary" : ""} disabled={props.busy || !todo.length} onClick={() => props.onSet(s.id)} title={here.map((f) => f.name).join("\n")}>
+                  // a raised button while there is something to take in; once all of it is in, a green "done" pill
+                  <button className={todo.length ? "" : "set-done"} disabled={props.busy || !todo.length} onClick={() => props.onSet(s.id)} title={here.map((f) => f.name).join("\n")}>
+                    {todo.length > 0 && <Files size={16} />}
                     <GlyphText text={`${s.name} · ${!todo.length ? `${here.length} ${noun(here.length)} in ✓` : `${gone.length ? `${here.length} of ${s.files.length}` : here.length} ${noun(s.files.length)}`}`} />
                   </button>
                 )}
                 {pages.length > 0 && (
                   <button className="link" disabled={props.busy} onClick={() => props.onPages(s.id)} title={pages.map(sourceKey).join("\n")}>
-                    {here.length ? "+" : "Read"} {pages.length === 1 ? "its web page" : `its ${pages.length} web pages`}
+                    {here.length ? (
+                      <>
+                        <Plus size={14} />
+                        <span className="sr-only">+</span>
+                      </>
+                    ) : (
+                      "Read"
+                    )}{" "}
+                    {pages.length === 1 ? "its web page" : `its ${pages.length} web pages`}
                     {here.length ? "" : " instead"}
                   </button>
                 )}
