@@ -267,7 +267,7 @@ export function UploadCard(props: {
         <SourceList session={props.session} busy={props.busy} onRead={props.onRead} social={props.social} />
         <p className="hint">
           Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; a local model only labels what each one is. An Instagram profile is the
-          exception: it is read by Apify, a service outside this laptop, which is sent the profile&rsquo;s name and nothing else.
+          exception: it is read by Apify, an outside service that is not on this laptop. It is sent the profile&rsquo;s name and nothing else.
         </p>
       </div>
       {step === "upload" && (
@@ -308,10 +308,10 @@ export function UploadCard(props: {
             </h3>
             <p>
               {f.kind === "social"
-                ? `Instagram profile, ${f.social?.specimen ? "an invented specimen" : f.social?.via === "recording" ? "from a recorded answer" : "read through Apify"} · social content, not a brand guide`
+                ? `Instagram profile, ${f.social?.specimen ? "example profile, not a real account" : f.social?.via === "recording" ? "from a recorded answer" : "read from Instagram"} · social content, not a brand guide`
                 : f.kind === "web"
                 ? f.read_by === "firecrawl"
-                  ? "your own site, as Firecrawl's brand scan reads it (experiment)"
+                  ? "your own site, as the scan of your website reads it (experiment)"
                   : f.found_by_guide
                   ? "your own site, found by the web research and read live"
                   : "web page, read live"

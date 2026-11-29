@@ -303,7 +303,7 @@ test("POST /api/upload { instagram }: the specimen comes in as a source of kind 
   // a profile is not a document of the plan: "Social media post" is not ticked off by it
   assert.deepEqual(r.session.plan.find((p) => p.id === "social-post")?.covered_by, []);
   // the guide says what it took and how little it weighs
-  assert.match(r.say[0], /^Thanks\. @northwindlabs\.specimen on Instagram \(specimen\) is in\. I read the bio and the latest 4 posts of an invented specimen profile\. In 4 pictures I counted 2 flat colours: approximate, and weighted at half of a document\. Typefaces can't be read from pictures\. The bio and captions are read for your voice only; nothing in them counts as a rule\. Its bio links to your website, so I take it to be your account\.$/);
+  assert.match(r.say[0], /^Thanks\. @northwindlabs\.specimen on Instagram \(specimen\) is in\. I read the bio and the latest 4 posts of an example profile\. In 4 pictures I counted 2 flat colours: approximate, and weighted at half of a document\. Typefaces can't be read from pictures\. The bio and captions are read for your voice only; nothing in them counts as a rule\. Its bio links to your website, so I take it to be your account\.$/);
   assert.equal(r.session.step, "plan"); // card 2 is left like after any other source
   // saved: a reload shows the same
   const saved = (await loadSession(s.id))!;
@@ -326,7 +326,7 @@ test("the list of card 2 reads a profile like a page: one request per address, t
   assert.deepEqual(one.pages, [{ input: url, state: "read", url, name: "@northwindlabs.specimen on Instagram (specimen)" }]);
   assert.deepEqual(one.say, []); // nothing is said before the closing request
   const closing = await ingestUrls((await loadSession(s.id))!, [], { earlier: [url] });
-  assert.match(closing.say[0], /^I read @northwindlabs\.specimen on Instagram \(specimen\)\. I read the bio and the latest 4 posts of an invented specimen profile\./);
+  assert.match(closing.say[0], /^I read @northwindlabs\.specimen on Instagram \(specimen\)\. I read the bio and the latest 4 posts of an example profile\./);
   assert.equal(closing.session.files.length, 1);
   assert.equal(closing.session.evidence.length, 3);
   // The profile was compared in its own request already: if the closing request never comes (a reload while the

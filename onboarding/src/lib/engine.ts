@@ -207,7 +207,7 @@ export async function setCompany(
           (declared ? `: ${found.length === 1 ? "it states" : "together they state"} ${declared} ${declared === 1 ? "value" : "values"} in writing.` : "."),
       );
     }
-    if (scanned) say.push("Firecrawl's brand scan of your site is in as one more source.");
+    if (scanned) say.push("The scan of your website is in as one more source.");
     if (siteUnread) say.push(`I couldn't open ${site!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "")}, so I have nothing from your website yet.`);
     say.push(toPlan ? planPitch(session) : uploadPitch(session.files.length > 0, !!(await exampleSetOf(session))));
   } catch (err) {
@@ -771,7 +771,7 @@ export function profileLine(f: SourceFile): string {
         ? ` Its bio links to ${s.external_url!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 50)}, not to the website I have for you: check that it is your account.`
         : "";
   return (
-    `I read ${posts === 0 ? (s.words.words > 0 ? "the bio" : "the profile, which has no bio or posts yet") : `the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}`}${s.specimen ? " of an invented specimen profile" : s.via === "recording" ? " from a recorded answer" : " through Apify"}.` +
+    `I read ${posts === 0 ? (s.words.words > 0 ? "the bio" : "the profile, which has no bio or posts yet") : `the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}`}${s.specimen ? " of an example profile" : s.via === "recording" ? " from a recorded answer" : " from Instagram"}.` +
     (s.pictures && f.stats.colors === 0
       ? ` The ${s.pictures === 1 ? "picture is a photo" : `${s.pictures} pictures are photos`} without flat brand colours (white and black don't count), so it adds no colours.`
       : s.pictures

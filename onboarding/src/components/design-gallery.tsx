@@ -36,7 +36,7 @@ const STATUS: Record<string, string> = {
   flexible: "you said both are fine",
   accident: "a stray value",
   css_variable: "named in your website's stylesheet",
-  brand_scan: "read by Firecrawl's brand scan only",
+  brand_scan: "read by the scan of your website only",
   palette_order: "the colour listed after your primary",
   derived: "worked out from your other values",
   picked_by_model: "picked by a local model, not confirmed",

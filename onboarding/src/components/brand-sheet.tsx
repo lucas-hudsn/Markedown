@@ -55,7 +55,7 @@ const WHERE: Record<string, string> = {
   css_variable: "named in your website's stylesheet",
   picked_by_model: "picked by a local model, not yet confirmed",
   guide_text: "in the words of your brand guide, not yet confirmed",
-  brand_scan: "read by Firecrawl's brand scan only, not yet confirmed",
+  brand_scan: "read by the scan of your website only, not yet confirmed",
   website_headline: "the headline of your front page, not yet confirmed",
   open_question: "waiting for your answer",
   derived: "worked out from your other values",
