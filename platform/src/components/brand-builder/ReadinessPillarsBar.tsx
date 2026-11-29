@@ -1,8 +1,13 @@
 "use client";
 
-import { CheckCircle2, Compass, ShieldAlert, Sparkles } from "lucide-react";
+import { CheckCircle2, Compass, MessageSquarePlus, ShieldAlert, Sparkles } from "lucide-react";
 import { useMemo } from "react";
-import { computeSixPillarReadiness } from "@/lib/brand";
+import {
+  buildGuidedInterviewQueue,
+  computeLiveReadiness,
+  GUIDED_INTERVIEW_EVENT,
+  queuePendingGuidedInterview,
+} from "@/lib/copilot";
 import type { CompletenessPillar, MasterBrand } from "@/lib/types";
 
 export type BrandKitTabId =
@@ -62,7 +67,8 @@ function buildPillarPrompt(brand: MasterBrand, pillar: CompletenessPillar, short
 }
 
 export function ReadinessPillarsBar({ brand, onSelectTab, onAsk }: Props) {
-  const readiness = useMemo(() => computeSixPillarReadiness(brand), [brand]);
+  const readiness = useMemo(() => computeLiveReadiness(brand), [brand]);
+  const interviewQueue = useMemo(() => buildGuidedInterviewQueue(brand), [brand]);
   const radius = 24;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (readiness.overall_score / 100) * circumference;
@@ -72,6 +78,23 @@ export function ReadinessPillarsBar({ brand, onSelectTab, onAsk }: Props) {
       : readiness.overall_score >= 55
         ? "var(--color-accent)"
         : "var(--color-accent-700)";
+
+  const handleStartGuidedInterview = (preferredPillarId?: string) => {
+    const target =
+      (preferredPillarId ? interviewQueue.find((item) => item.pillar_id === preferredPillarId) : undefined) ??
+      interviewQueue[0];
+    if (!target) return;
+
+    const event = new CustomEvent(GUIDED_INTERVIEW_EVENT, {
+      detail: { pillarId: target.pillar_id },
+      cancelable: true,
+    });
+    const handledByMountedCopilot = typeof window !== "undefined" ? !window.dispatchEvent(event) : false;
+    if (!handledByMountedCopilot) {
+      queuePendingGuidedInterview(brand.brand_id, target.pillar_id);
+      onAsk(target.kickoffPrompt);
+    }
+  };
 
   return (
     <section className="panel bb-readiness" aria-label="6-Pillar Brand Readiness Scorecard">
@@ -118,6 +141,16 @@ export function ReadinessPillarsBar({ brand, onSelectTab, onAsk }: Props) {
         </div>
 
         <div className="bb-actions">
+          {interviewQueue.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              title={`Start Guided Brand Deepening Interview (${interviewQueue.length} pillar${interviewQueue.length === 1 ? "" : "s"} below 85%)`}
+              onClick={() => handleStartGuidedInterview()}
+            >
+              <MessageSquarePlus size={13} /> Start Guided Interview
+            </button>
+          )}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectTab("advisor")}>
             <Compass size={13} /> Open Brand Advisor
           </button>

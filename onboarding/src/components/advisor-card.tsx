@@ -61,6 +61,18 @@ const LENS_SHORT_LABELS: Record<AdvisorLens, string> = {
   strategic_completeness: "Strategic Depth",
 };
 
+const LENS_STATUS_LABELS: Record<LensScore["status"], string> = {
+  strong: "strong",
+  needs_attention: "needs attention",
+  critical: "critical",
+};
+
+const SEVERITY_FILTER_LABELS: Record<Severity, string> = {
+  critical: "Critical",
+  opportunity: "Opportunities",
+  strength: "Strengths",
+};
+
 function hasExecutablePatch(patch: ProposedBrandPatch | null | undefined): patch is ProposedBrandPatch {
   if (!patch) return false;
   const hasFields = Boolean(patch.field_patches && Object.keys(patch.field_patches).length > 0);
@@ -236,16 +248,20 @@ export function AdvisorCard(props: {
         </label>
       </div>
 
-      {error && (
-        <div className="alert" style={{ marginTop: 12, marginBottom: 0 }}>
-          {error}
-        </div>
-      )}
-      {feedback && (
-        <p className="note" style={{ marginTop: 10 }}>
-          {feedback}
-        </p>
-      )}
+      <div role="alert" aria-atomic="true">
+        {error && (
+          <div className="alert" style={{ marginTop: 12, marginBottom: 0 }}>
+            {error}
+          </div>
+        )}
+      </div>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {feedback && (
+          <p className="note" style={{ marginTop: 10 }}>
+            {feedback}
+          </p>
+        )}
+      </div>
 
       {!report && !loading && (
         <p className="hint">
@@ -263,6 +279,8 @@ export function AdvisorCard(props: {
           <div className="advisor-lenses" role="group" aria-label="Brand advisor diagnostic lenses">
             {report.lens_scores.map((ls) => {
               const active = lensFilter === ls.lens;
+              const shortLabel = LENS_SHORT_LABELS[ls.lens] ?? ls.label;
+              const statusLabel = LENS_STATUS_LABELS[ls.status];
               return (
                 <button
                   key={ls.lens}
@@ -270,29 +288,29 @@ export function AdvisorCard(props: {
                   className={`advisor-lens ${ls.status} ${active ? "active" : ""}`}
                   title={ls.summary}
                   aria-pressed={active}
+                  aria-label={`${shortLabel}: score ${ls.score} out of 100, status ${statusLabel}${active ? " (filter active)" : ""}`}
                   onClick={() => setLensFilter((prev) => (prev === ls.lens ? null : ls.lens))}
                 >
-                  <span>{LENS_SHORT_LABELS[ls.lens] ?? ls.label}</span>
-                  <b>{ls.score}</b>
+                  <span>{shortLabel}</span>
+                  <b aria-hidden="true">{ls.score}</b>
                 </button>
               );
             })}
           </div>
 
-          <div className="advisor-filters" role="tablist" aria-label="Filter recommendations by severity">
+          <div className="advisor-filters" role="group" aria-label="Filter recommendations by severity">
             {(
               [
                 ["all", `All (${recs.length})`],
                 ["critical", `Critical (${criticalCount})`],
-                ["opportunity", `Opportunity (${opportunityCount})`],
-                ["strength", `Strength (${strengthCount})`],
+                ["opportunity", `Opportunities (${opportunityCount})`],
+                ["strength", `Strengths (${strengthCount})`],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
-                role="tab"
-                aria-selected={severityFilter === key}
+                aria-pressed={severityFilter === key}
                 className={`advisor-filter ${key} ${severityFilter === key ? "active" : ""}`}
                 onClick={() => setSeverityFilter(key)}
               >
@@ -308,9 +326,35 @@ export function AdvisorCard(props: {
 
           <div className="advisor-recs">
             {filteredRecs.length === 0 && (
-              <p className="hint" style={{ marginTop: 4 }}>
-                No recommendations match the current filter.
-              </p>
+              <div className="advisor-empty" role="status" aria-live="polite">
+                {recs.length > 0 ? (
+                  <>
+                    <p>
+                      No insights match{" "}
+                      <strong>
+                        {[
+                          severityFilter !== "all" ? SEVERITY_FILTER_LABELS[severityFilter] : null,
+                          lensFilter ? LENS_SHORT_LABELS[lensFilter] : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "the active filter"}
+                      </strong>
+                      . {recs.length} total {recs.length === 1 ? "insight is" : "insights are"} available across all lenses.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeverityFilter("all");
+                        setLensFilter(null);
+                      }}
+                    >
+                      Show all insights
+                    </button>
+                  </>
+                ) : (
+                  <p>No advisor recommendations were generated for this session yet.</p>
+                )}
+              </div>
             )}
             {filteredRecs.map((rec) => {
               const canApply = hasExecutablePatch(rec.proposed_patch);

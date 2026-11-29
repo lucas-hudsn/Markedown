@@ -3,7 +3,9 @@
 // This is a first, simplified version of BUILD_PLAN §5:
 //   score(candidate) = D × Σ_rows  A × P × role weight
 //     D declaredness  1.5 if a source names the value in writing, else 1.0
-//     A authority     0.9 brand guideline, 0.5 website (computed styles), 0.4 any other document
+//     A authority     0.9 brand guideline, 0.5 website (computed styles), 0.4 any other document,
+//                     0.2 a social profile (Instagram): its pictures show the brand in use, approximately
+//                     (JPEG pixels), next to photos of anything, so it weighs half of a document
 //     P salience      share of the page (shape area, or estimated text area)
 //     N noise         0.8 for the styling of a brand guide itself: a value the guide uses for its own
 //                     layout but never names (a portal's UI font) is not evidence of brand usage
@@ -37,7 +39,9 @@ import type { Candidate, Evidence, PageLabel, Question, QuestionOption, Session,
 
 const BRAND_ROLES = new Set(["primary", "secondary", "accent"]);
 const ROLE_WEIGHT: Record<string, number> = { heading: 1.0, fill: 0.8, body: 0.6, background: 0.4, divider: 0.2 };
-const AUTHORITY: Record<string, number> = { "brand-guideline": 0.9, website: 0.5 };
+const AUTHORITY: Record<string, number> = { "brand-guideline": 0.9, website: 0.5, "social-profile": 0.2 };
+/** The label a social profile's pictures carry (social/instagram.ts). A post is no page of a document. */
+const SOCIAL_DOC_TYPE = "social-profile";
 const AUTHORITY_DOCUMENT = 0.4;
 const D_DECLARED = 1.5;
 const GUIDE_STYLING_NOISE = 0.8;
@@ -67,6 +71,7 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
 
   for (const { file, m } of files) {
     const web = (m.source ?? file.kind) === "web";
+    const social = (m.source ?? file.kind) === "social"; // each "page" is the picture of one post
     const measuredBy = web ? "computed" : m.source === "office" ? "office" : "mupdf"; // read from the file's XML, not rendered
     const unit = m.unit ?? "pt";
     const headingMin = m.body_size * 1.15;
@@ -78,7 +83,7 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
         source_type: label?.doc_type_label ?? "",
         source_doc_type: label?.doc_type ?? "",
         source_pages: Math.max(1, m.page_area.length),
-        location: web ? "web page" : `p.${page}`, // a slide of a deck is a page too
+        location: web ? "web page" : social ? `post ${page}` : `p.${page}`, // a slide of a deck is a page too
         page,
         approx: false,
         visible: true,
@@ -124,7 +129,7 @@ export function buildEvidence(files: MeasuredFile[]): Evidence[] {
     for (const c of pictures)
       push({
         ...base(c.page), kind: "color", role: c.role === "text" ? "body" : c.role, salience: c.share, raw_value: c.color,
-        detail: web ? "flat colour in a picture on the page, counted in the pixels" : c.role === "text" ? "text colour, counted in the pixels of a picture page" : c.role === "background" ? "page background, counted in the pixels" : "flat area, counted in the pixels",
+        detail: web ? "flat colour in a picture on the page, counted in the pixels" : social ? "flat colour in the picture of a post, counted in the pixels" : c.role === "text" ? "text colour, counted in the pixels of a picture page" : c.role === "background" ? "page background, counted in the pixels" : "flat area, counted in the pixels",
         extractor: "pixels", declared: false, approx: true,
       });
   }
@@ -196,6 +201,7 @@ type Cluster = {
   role_hint: string;
   hinted: boolean; // the role hint comes from a stylesheet name or a button, not from writing next to the value
   shown: boolean; // a brand guide shows this colour in a picture: not written down, but the guide vouches for it
+  solid: boolean; // seen in a document, a guide or a web page; false: only in the pictures of a social profile's posts
   evidence: string[];
   files: Set<string>;
   sources: Set<string>;
@@ -207,13 +213,14 @@ type Cluster = {
 };
 
 const newCluster = (value: string): Cluster => ({
-  value, raw: 0, score: 0, declared: false, firstDeclared: Infinity, label: "", role_hint: "", hinted: false, shown: false, evidence: [], files: new Set(), sources: new Set(), names: new Set(), types: new Set(), variants: new Set(), sample: "", detail: "",
+  value, raw: 0, score: 0, declared: false, firstDeclared: Infinity, label: "", role_hint: "", hinted: false, shown: false, solid: false, evidence: [], files: new Set(), sources: new Set(), names: new Set(), types: new Set(), variants: new Set(), sample: "", detail: "",
 });
 
 function addRow(c: Cluster, e: Evidence, position: number) {
   const w = (e.salience * (ROLE_WEIGHT[e.role] ?? 0) * (1 - (e.noise ?? 0))) / (e.source_pages ?? 1);
   c.raw += w;
   c.score += w * e.authority;
+  if (e.source_doc_type !== SOCIAL_DOC_TYPE) c.solid = true;
   c.evidence.push(e.id);
   c.files.add(e.source_ref);
   c.sources.add(e.location === "web page" ? e.source_name : `${e.source_name} ${e.location}`);
@@ -243,6 +250,7 @@ function merge(into: Cluster, c: Cluster) {
   into.variants.add(c.value);
   c.variants.forEach((v) => into.variants.add(v));
   if (c.shown) into.shown = true;
+  if (c.solid) into.solid = true;
   // what a stylesheet or a button says about the folded colour holds for the colour it is folded into
   if (c.role_hint && !into.role_hint) [into.role_hint, into.hinted] = [c.role_hint, c.hinted];
 }
@@ -274,6 +282,12 @@ function independentSources(fileIds: Iterable<string>, originOf: Map<string, str
 }
 
 function decide(cands: Cluster[], originOf: Map<string, string>): Decision {
+  // A flat colour in a post picture covers most of that picture, a brand colour a few percent of a page: by
+  // weight alone one post would outvote a document, and by raw use it would stand against a value declared in
+  // writing. So a value seen only in a social profile's pictures never competes with one that a document, a guide
+  // or a web page shows: it stays in the candidates as support, and it leads only where nothing else is there.
+  const firm = cands.filter((c) => c.solid);
+  if (firm.length && firm.length < cands.length) return decide(firm, originOf);
   const total = cands.reduce((s, c) => s + c.score, 0) || 1;
   const byScore = [...cands].sort((a, b) => b.score - a.score);
   const top = byScore[0];
@@ -367,14 +381,15 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
   //    document shows a page at all;
   //  - a paper document's white page is not a shape in the file, so it counted for nothing. Every page of a
   //    PDF or office file that paints no large background now counts as one light page.
-  const largeBackground = (e: Evidence) => !e.declared && (e.role === "background" || (e.role === "fill" && e.salience >= 0.5));
+  // A post on a social profile is no page: a black graphic there does not make the brand's paper dark.
+  const largeBackground = (e: Evidence) => !e.declared && e.source_doc_type !== SOCIAL_DOC_TYPE && (e.role === "background" || (e.role === "fill" && e.salience >= 0.5));
   const paperWeight = (isDark: boolean, guideStyling: boolean) =>
     neutral
       .filter((e) => largeBackground(e) && !!e.noise === guideStyling && (isDark ? hexToOklch(e.raw_value).L < 0.4 : hexToOklch(e.raw_value).L > 0.8))
       .reduce((s, e) => s + (e.salience * e.authority) / (e.source_pages ?? 1), 0);
   let barePaper = 0;
   for (const { file, m } of files) {
-    if ((m.source ?? file.kind) === "web") continue;
+    if ((m.source ?? file.kind) === "web" || (m.source ?? file.kind) === "social") continue; // neither is paper
     const pages = Math.max(1, m.page_area.length);
     const painted = new Set(colorRows.filter((e) => e.source_ref === file.id && largeBackground(e)).map((e) => e.page)).size;
     barePaper += ((AUTHORITY[labelOf(file.labels, 1)?.doc_type ?? ""] ?? AUTHORITY_DOCUMENT) * Math.max(0, pages - painted)) / pages;
@@ -384,8 +399,9 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
   const darkPage = lightSide + darkSide > 0 ? darkSide > lightSide : paperWeight(true, true) > paperWeight(false, true);
   const context: Token["context"] = darkPage ? "screen-dark" : "screen-light";
 
-  // merge at ΔE00 < 2; a declared hex is the representative of its cluster
-  const order = [...new Set([...chromatic.filter((e) => e.declared), ...chromatic].map((e) => e.raw_value))];
+  // merge at ΔE00 < 2; a declared hex is the representative of its cluster. An exact value from a document or a
+  // page goes before the approximate one counted in a post picture, whichever source was read first.
+  const order = [...new Set([...chromatic.filter((e) => e.declared), ...chromatic.filter((e) => e.source_doc_type !== SOCIAL_DOC_TYPE), ...chromatic].map((e) => e.raw_value))];
   const clusters: Cluster[] = [];
   const clusterOf = new Map<string, Cluster>();
   for (const hex of order) {
@@ -406,9 +422,14 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
     else families.push([c]);
   }
   const totalChromatic = clusters.reduce((s, c) => s + c.score, 0) || 1;
+  // without what was seen only in a social profile's pictures: the large flat colours of posts must not make a
+  // document's own colour look like a stray value
+  const totalSolid = clusters.filter((c) => c.solid).reduce((s, c) => s + c.score, 0) || totalChromatic;
   const famDeclared = (f: Cluster[]) => Math.min(...f.map((c) => c.firstDeclared));
-  // Declared colours take their names in the order the source lists them; the rest follow by weight.
-  families.sort((a, b) => famDeclared(a) - famDeclared(b) || sum(b) - sum(a));
+  // Declared colours take their names in the order the source lists them; the rest follow by weight. A colour seen
+  // only in a social profile's pictures takes a role after every colour of a document, a guide or a web page.
+  const famSolid = (f: Cluster[]) => Number(f.some((c) => c.solid));
+  families.sort((a, b) => famDeclared(a) - famDeclared(b) || famSolid(b) - famSolid(a) || sum(b) - sum(a));
   // roles somebody already claims: by a hint on a colour, or in writing next to a grey ("Black (primary)")
   const reserved = new Set([...clusters.map((c) => c.role_hint), ...neutral.filter((e) => e.declared && BRAND_ROLES.has(e.role)).map((e) => e.role)].filter(Boolean));
   const usedRoles = new Set<string>();
@@ -420,7 +441,7 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
     // form background led the reds.
     const hintedFirst = (c: Cluster) => Number(!!c.role_hint && c.hinted);
     const cands: Cluster[] = [];
-    for (const c of [...fam].sort((a, b) => Number(b.declared) - Number(a.declared) || hintedFirst(b) - hintedFirst(a) || b.score - a.score)) {
+    for (const c of [...fam].sort((a, b) => Number(b.declared) - Number(a.declared) || hintedFirst(b) - hintedFirst(a) || Number(b.solid) - Number(a.solid) || b.score - a.score)) {
       const near = cands.find((k) => deltaE00(k.value, c.value) < 5 && !(k.declared && c.declared));
       if (near) merge(near, c);
       else cands.push(c);
@@ -440,7 +461,7 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
     const famScore = cands.reduce((s, c) => s + c.score, 0);
     const famTotal = famScore || 1;
     const anyDeclared = cands.some((c) => c.declared);
-    const isStray = !anyDeclared && !named && famScore / totalChromatic < ACCIDENT_SHARE && new Set(cands.flatMap((c) => [...c.files])).size <= 1;
+    const isStray = !anyDeclared && !named && famScore / (cands.some((c) => c.solid) ? totalSolid : totalChromatic) < ACCIDENT_SHARE && new Set(cands.flatMap((c) => [...c.files])).size <= 1;
 
     // role name: the role word next to the first declared colour ("primary"), else a hint on any colour of
     // the family, else the colour's own name, else by rank
@@ -536,7 +557,9 @@ export function analyze(files: MeasuredFile[], previous: Pick<Session, "tokens" 
   // the paper side
   const light = (hex: string) => (darkPage ? hexToOklch(hex).L < 0.4 : hexToOklch(hex).L >= 0.9);
   const declaredBg = declaredNeutral.find((e) => e.role === "background");
-  const bgUse = neutralClusters(neutral.filter((e) => !e.declared && (e.role === "background" || e.role === "fill") && light(e.raw_value)));
+  // a post is no page: its cream or white ground is the background only when a social profile is all there is
+  const onlySocial = files.every(({ file, m }) => (m.source ?? file.kind) === "social");
+  const bgUse = neutralClusters(neutral.filter((e) => !e.declared && (onlySocial || e.source_doc_type !== SOCIAL_DOC_TYPE) && (e.role === "background" || e.role === "fill") && light(e.raw_value)));
   for (const e of declaredNeutral.filter((x) => light(x.raw_value))) {
     const c = bgUse.find((k) => deltaE00(k.value, e.raw_value) < 1.2);
     if (c) {

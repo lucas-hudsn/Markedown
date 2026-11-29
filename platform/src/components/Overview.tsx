@@ -1,10 +1,16 @@
-import { Check, CheckCircle2, Compass, ShieldAlert, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, Compass, MessageSquarePlus, ShieldAlert, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
+import { countPendingReviewArtifacts } from "@/lib/artifacts-filter";
 import { computeSixPillarReadiness, isHex, ROLES, syncedLabel, type Health } from "@/lib/brand";
+import {
+  getGuidedInterviewItemForPillar,
+  GUIDED_INTERVIEW_EVENT,
+  queuePendingGuidedInterview,
+} from "@/lib/copilot";
 import type { ActivityEntry, Artifact, Tone } from "@/lib/demo";
 import type { BrandV2Patch, MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
-import { ArtifactViewer } from "./ArtifactViewer";
+import { ArtifactViewer, normalizeEngineUrl } from "./ArtifactViewer";
 import { PILLAR_META, type BrandKitTabId } from "./brand-builder/ReadinessPillarsBar";
 import { HealthBar } from "./HealthBar";
 import { ImagePreview, isImageRef } from "./ImagePreview";
@@ -73,9 +79,46 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
   const web = ob.sources.filter((s) => s.kind === "web").length;
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
   const approved = artifacts.filter((a) => a.status === "Approved").length;
-  const kpis = [
+  const pendingReview = useMemo(() => countPendingReviewArtifacts(artifacts), [artifacts]);
+  const showGuidedInterview =
+    readiness.overall_score < 95 || readiness.pillars.some((p) => p.score < 90);
+
+  const handleStartGuidedInterview = () => {
+    const targetPillarId = weakest?.pillar_id;
+    const item = targetPillarId ? getGuidedInterviewItemForPillar(brand, targetPillarId) : null;
+    const fallbackPrompt = [
+      `Let's run a Guided Brand Deepening Interview for ${brand.identity.name}`,
+      weakest ? `starting with "${weakestMeta?.shortLabel ?? weakest.label}" (currently ${weakest.score}%).` : ".",
+      weakest && weakest.missing_signals.length > 0
+        ? `Priority gaps: ${weakest.missing_signals.slice(0, 3).join("; ")}.`
+        : "",
+      `Ask me one concise question at a time with concrete, on-brand draft suggestions grounded in ${brand.identity.name}'s profile so I can reply "Yes, save that" or adjust it, and save confirmed answers directly to master_brand.json.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const prompt = item?.kickoffPrompt ?? fallbackPrompt;
+
+    if (targetPillarId && typeof window !== "undefined") {
+      const event = new CustomEvent(GUIDED_INTERVIEW_EVENT, {
+        detail: { pillarId: targetPillarId },
+        cancelable: true,
+      });
+      const handledByMountedCopilot = !window.dispatchEvent(event);
+      if (handledByMountedCopilot) return;
+      queuePendingGuidedInterview(brand.brand_id, targetPillarId);
+    }
+    onAsk(prompt);
+  };
+
+  const kpis: Array<{ label: string; value: string; delta: string; color: string; badge?: string | null }> = [
     { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: missing ? "var(--color-accent-700)" : "var(--color-accent-2-700)" },
-    { label: "Artifacts", value: String(artifacts.length), delta: `${approved} approved`, color: "var(--color-neutral-700)" },
+    {
+      label: "Artifacts",
+      value: String(artifacts.length),
+      delta: `${approved} approved`,
+      color: "var(--color-neutral-700)",
+      badge: pendingReview > 0 ? `${pendingReview} awaiting review` : null,
+    },
     { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--color-accent-2-700)" },
     { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--color-neutral-700)" },
   ];
@@ -107,7 +150,10 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
           <div className="kpi" key={k.label}>
             <div className="eyebrow">{k.label}</div>
             <div className="kpi-value">{k.value}</div>
-            <div className="kpi-delta" style={{ color: k.color }}>{k.delta}</div>
+            <div className="kpi-delta-row">
+              <span className="kpi-delta" style={{ color: k.color }}>{k.delta}</span>
+              {k.badge && <span className="tag tag-accent tag-sm kpi-review-badge">{k.badge}</span>}
+            </div>
           </div>
         ))}
       </section>
@@ -146,6 +192,20 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
               <span className="bb-toast">
                 <Check size={12} /> v2.0 enabled
               </span>
+            )}
+            {showGuidedInterview && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                title={
+                  weakest
+                    ? `Start Guided Brand Deepening Interview (${weakestMeta?.shortLabel ?? weakest.label} at ${weakest.score}%)`
+                    : "Start Guided Brand Deepening Interview with Copilot"
+                }
+                onClick={handleStartGuidedInterview}
+              >
+                <MessageSquarePlus size={13} aria-hidden="true" /> Guided Interview
+              </button>
             )}
             {weakest && weakest.score < 90 && (
               <button
@@ -219,13 +279,29 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
             isImageRef(brand.visuals.assets.favicon)) && (
             <div className="overview-marks">
               {isImageRef(brand.visuals.assets.logo_light) && (
-                <ImagePreview src={brand.visuals.assets.logo_light} alt="Logo (light)" caption="Logo (light)" compact />
+                <ImagePreview
+                  src={normalizeEngineUrl(brand.visuals.assets.logo_light) ?? brand.visuals.assets.logo_light}
+                  alt="Logo (light)"
+                  caption="Logo (light)"
+                  compact
+                />
               )}
               {isImageRef(brand.visuals.assets.logo_dark) && (
-                <ImagePreview src={brand.visuals.assets.logo_dark} alt="Logo (dark)" caption="Logo (dark)" compact darkBg />
+                <ImagePreview
+                  src={normalizeEngineUrl(brand.visuals.assets.logo_dark) ?? brand.visuals.assets.logo_dark}
+                  alt="Logo (dark)"
+                  caption="Logo (dark)"
+                  compact
+                  darkBg
+                />
               )}
               {isImageRef(brand.visuals.assets.favicon) && (
-                <ImagePreview src={brand.visuals.assets.favicon} alt="Favicon" caption="Favicon" compact />
+                <ImagePreview
+                  src={normalizeEngineUrl(brand.visuals.assets.favicon) ?? brand.visuals.assets.favicon}
+                  alt="Favicon"
+                  caption="Favicon"
+                  compact
+                />
               )}
             </div>
           )}

@@ -1,9 +1,10 @@
-import { Check, Eye, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, Download, Eye, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
 import type { BrandV2Patch, MasterBrand } from "@/lib/types";
 import { BrandAdvisorPanel } from "./brand-builder/BrandAdvisorPanel";
+import { BrandBundleModal, type BrandBundleTab } from "./brand-builder/BrandBundleModal";
 import { ColorSystemPanel } from "./brand-builder/ColorSystemPanel";
 import { CompanyLegalPanel } from "./brand-builder/CompanyLegalPanel";
 import { ReadinessPillarsBar, type BrandKitTabId } from "./brand-builder/ReadinessPillarsBar";
@@ -88,6 +89,8 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
   const [inlineVal, setInlineVal] = useState<string | string[]>("");
   const [inlineInput, setInlineInput] = useState("");
   const [previewSourceIdx, setPreviewSourceIdx] = useState<number | null>(null);
+  const [bundleModalTab, setBundleModalTab] = useState<BrandBundleTab | null>(null);
+  const [bundleToast, setBundleToast] = useState<string | null>(null);
 
   // Rules (4 Scopes) tab state
   const [ruleDrafts, setRuleDrafts] = useState<Record<RuleScopeKey, string>>({
@@ -358,8 +361,22 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <h1>Brand kit</h1>
         </div>
         <button className="btn btn-secondary" onClick={onOpenJson}>View JSON</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setBundleModalTab("export")}>
+          <Download size={14} /> Export Bundle
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => setBundleModalTab("import")}>
+          <Upload size={14} /> Import JSON
+        </button>
         <button className="btn btn-secondary" onClick={() => onAsk("Re-sync sources")}>Re-sync sources</button>
       </section>
+
+      {bundleToast && (
+        <div className="bb-bundle-toast-bar" role="status" aria-live="polite">
+          <span className="bb-toast">
+            <Check size={12} /> {bundleToast}
+          </span>
+        </div>
+      )}
 
       {/* Studio Tabs */}
       <nav className="bb-tabs" role="tablist" aria-label="Brand identity studio sections">
@@ -829,6 +846,19 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           onIndexChange={setPreviewSourceIdx}
           onClose={() => setPreviewSourceIdx(null)}
           onAsk={onAsk}
+        />
+      )}
+
+      {bundleModalTab !== null && (
+        <BrandBundleModal
+          brand={view}
+          initialTab={bundleModalTab}
+          onClose={() => setBundleModalTab(null)}
+          onSaveV2Patch={onSaveV2Patch}
+          onImported={(_saved, summary) => {
+            setBundleToast(summary);
+            window.setTimeout(() => setBundleToast((cur) => (cur === summary ? null : cur)), 4500);
+          }}
         />
       )}
     </div>

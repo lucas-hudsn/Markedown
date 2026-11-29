@@ -39,6 +39,10 @@ from src.design_tools.brand_context import (
     BrandDesignContext,
     best_contrast_text,
     build_brand_design_context,
+    is_industrial_or_manufacturing_brand,
+    is_retail_or_fashion_brand,
+    is_transport_or_logistics_brand,
+    is_voice_or_ai_brand,
 )
 from src.design_tools.consistency_tools import contrast_ratio
 from src.design_tools.design_md import lint_html_document_against_design_md
@@ -60,6 +64,518 @@ MerchItemKind = Literal["apparel", "tote_bag", "packaging_box", "matte_notebook"
 
 def _esc(val: str | None) -> str:
     return html.escape(val or "")
+
+
+_TRAILING_TRIM_PUNCT = " ,;:-—–/&(·|"
+_DANGLING_TAIL_WORDS = frozenset(
+    {
+        "and",
+        "or",
+        "with",
+        "for",
+        "of",
+        "to",
+        "in",
+        "on",
+        "at",
+        "by",
+        "from",
+        "as",
+        "per",
+        "via",
+        "the",
+        "a",
+        "an",
+    }
+)
+
+
+def _smart_trim(text: str | None, max_chars: int) -> str:
+    """Trim user-visible text strictly on word boundaries without leaving dangling separators or connectors."""
+    limit = max(4, int(max_chars))
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if len(cleaned) <= limit:
+        return cleaned
+
+    words = cleaned.split(" ")
+    out = ""
+    for word in words:
+        candidate = f"{out} {word}".strip() if out else word
+        if len(candidate) <= limit:
+            out = candidate
+        else:
+            break
+    if out:
+        tokens = [tok for tok in out.rstrip(_TRAILING_TRIM_PUNCT).split(" ") if tok]
+        while len(tokens) > 1:
+            cleaned_last = tokens[-1].rstrip(_TRAILING_TRIM_PUNCT)
+            if not cleaned_last or cleaned_last.lower() in _DANGLING_TAIL_WORDS:
+                tokens.pop()
+            else:
+                tokens[-1] = cleaned_last
+                break
+        if tokens:
+            tokens[-1] = tokens[-1].rstrip(_TRAILING_TRIM_PUNCT)
+            trimmed = " ".join(tok for tok in tokens if tok).rstrip(_TRAILING_TRIM_PUNCT)
+            if trimmed:
+                return trimmed
+
+    # Single leading token exceeds limit: break only at an internal punctuation separator
+    first = words[0]
+    parts = [p for p in re.split(r"([-/:_·—–])", first) if p]
+    seg = ""
+    for part in parts:
+        if len(seg) + len(part) <= limit:
+            seg += part
+        else:
+            break
+    seg = seg.rstrip(f"{_TRAILING_TRIM_PUNCT}_")
+    if seg:
+        return seg
+    return first
+
+
+def _resolve_metric_label(brand: BrandMaster, raw_label: str | None, max_chars: int = 76) -> str:
+    """Recover full brand proof/KPI label if upstream pre-sliced it at 64 chars, then word-trim cleanly."""
+    cleaned = re.sub(r"\s+", " ", (raw_label or "").strip())
+    if cleaned:
+        candidates: list[str] = []
+        for pillar in brand.identity.messaging_pillars or []:
+            candidates.append(pillar.title)
+            candidates.extend(pillar.proof_points or [])
+        for persona in brand.identity.personas or []:
+            candidates.extend(persona.evaluation_metrics or [])
+        for cand in candidates:
+            cand_clean = re.sub(r"\s+", " ", (cand or "").strip())
+            if len(cand_clean) > len(cleaned) and cand_clean.startswith(cleaned):
+                cleaned = cand_clean
+                break
+    return _smart_trim(cleaned, max_chars)
+
+
+_PRESERVE_LEAD_WORDS = frozenset(
+    {
+        # Regions, countries, nationalities, cities
+        "america",
+        "american",
+        "apac",
+        "austria",
+        "austrian",
+        "benelux",
+        "berlin",
+        "british",
+        "dach",
+        "emea",
+        "english",
+        "europe",
+        "european",
+        "france",
+        "frankfurt",
+        "french",
+        "german",
+        "germany",
+        "latam",
+        "london",
+        "munich",
+        "nordic",
+        "paris",
+        "stuttgart",
+        "swiss",
+        "switzerland",
+        # Well-known product, brand & technical proper nouns
+        "bahn",
+        "charlie",
+        "deutsche",
+        "enpal",
+        "gemini",
+        "google",
+        "hornbach",
+        "mustermann",
+        "pantone",
+        "sky",
+        "vaillant",
+        "verivox",
+        "viessmann",
+        "whatsapp",
+        "zalando",
+        "zeiss",
+    }
+)
+
+
+def _soft_lowercase_lead(text: str | None, *, preserve_proper: tuple[str, ...] = ()) -> str:
+    """Lowercase only the initial character of a normal capitalized lead word, preserving acronyms and proper nouns."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned or not cleaned[0].isupper():
+        return cleaned
+
+    first_token = cleaned.split(" ", 1)[0]
+    core = first_token.rstrip(".,;:!?)]}\"’'")
+    if not core:
+        return cleaned
+
+    # Preserve single-letter pronoun 'I' and hyphenated letter prefixes (e.g., C-parts, O-ring, A-frame)
+    if (len(core) == 1 and core != "A") or (len(core) >= 2 and core[1] == "-"):
+        return cleaned
+
+    # Preserve acronyms, mixed-case codes, digit-bearing tokens, and hyphenated Title-Case tokens
+    # (e.g., CNC, CMM, 3D, OEM, OEMs, DACH, EU, AI, B2B, B2C, ISO, DIN, ROI, SLA, SaaS, Micron-Level)
+    if any(ch.isupper() for ch in core[1:]) or any(ch.isdigit() for ch in core):
+        return cleaned
+
+    proper_set = set(_PRESERVE_LEAD_WORDS)
+    for name in preserve_proper:
+        for tok in re.split(r"[\s\-/]+", (name or "").strip()):
+            if tok:
+                proper_set.add(tok.lower())
+    lead_segment = core.split("-", 1)[0].lower()
+    if core.lower() in proper_set or lead_segment in proper_set:
+        return cleaned
+
+    # Keep Title-Case multi-word headings intact (ignoring short title-case particles like 'to', 'vs', 'of', 'and')
+    _title_particles = frozenset(
+        {"a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "per", "the", "to", "via", "vs", "with"}
+    )
+    rest_tokens = [
+        tok.strip(".,;:!?()[]{}\"'’")
+        for tok in cleaned.split(" ")[1:]
+        if any(ch.isalnum() for ch in tok)
+    ]
+    if rest_tokens:
+        non_particle = [tok for tok in rest_tokens if tok.lower() not in _title_particles]
+        non_particle_lower = sum(1 for tok in non_particle if tok and tok[0].islower())
+        title_or_num = sum(1 for tok in non_particle if tok and (tok[0].isupper() or tok[0].isdigit()))
+        if non_particle and non_particle_lower == 0 and title_or_num >= 1:
+            return cleaned
+
+    return cleaned[0].lower() + cleaned[1:]
+
+
+_PROSE_DANGLING_TAILS = _DANGLING_TAIL_WORDS | frozenset(
+    {
+        # Prepositions, clause connectors & hanging participles
+        "about",
+        "across",
+        "against",
+        "along",
+        "around",
+        "before",
+        "behind",
+        "below",
+        "between",
+        "beyond",
+        "creating",
+        "delivering",
+        "during",
+        "forcing",
+        "including",
+        "into",
+        "leading",
+        "making",
+        "onto",
+        "operating",
+        "over",
+        "requiring",
+        "stretching",
+        "that",
+        "through",
+        "throughout",
+        "toward",
+        "towards",
+        "under",
+        "until",
+        "updating",
+        "upon",
+        "using",
+        "when",
+        "where",
+        "which",
+        "while",
+        "who",
+        "whose",
+        "within",
+        "without",
+        # Determiners, possessives & quantifiers that cannot end a sentence
+        "all",
+        "another",
+        "any",
+        "both",
+        "each",
+        "either",
+        "every",
+        "few",
+        "fewer",
+        "her",
+        "his",
+        "its",
+        "many",
+        "more",
+        "most",
+        "multiple",
+        "my",
+        "neither",
+        "no",
+        "other",
+        "our",
+        "several",
+        "single",
+        "some",
+        "such",
+        "their",
+        "these",
+        "this",
+        "those",
+        "your",
+        "zero",
+        # Incomplete pre-nominal adjectives & adverbs (prevent e.g. "...without unnecessary.")
+        "additional",
+        "automated",
+        "better",
+        "clean",
+        "cleanly",
+        "commercial",
+        "consistent",
+        "consistently",
+        "costly",
+        "custom",
+        "dedicated",
+        "direct",
+        "directly",
+        "disconnected",
+        "end-to-end",
+        "enterprise",
+        "european",
+        "external",
+        "fast",
+        "faster",
+        "fragmented",
+        "fresh",
+        "full",
+        "fully",
+        "global",
+        "high",
+        "higher",
+        "highly",
+        "inconsistent",
+        "internal",
+        "just",
+        "legacy",
+        "live",
+        "local",
+        "low",
+        "lower",
+        "manual",
+        "measurable",
+        "modern",
+        "new",
+        "not",
+        "only",
+        "operational",
+        "pure",
+        "purely",
+        "raw",
+        "real",
+        "reliably",
+        "repeatable",
+        "rigid",
+        "seamless",
+        "seasonal",
+        "siloed",
+        "slow",
+        "slower",
+        "specialist",
+        "streamlined",
+        "strict",
+        "strictly",
+        "technical",
+        "transparent",
+        "true",
+        "truly",
+        "unnecessary",
+        "verified",
+        "very",
+        "warm",
+        "wider",
+    }
+)
+
+
+def _trim_prose(text: str | None, max_chars: int) -> str:
+    """Trim prose cleanly on sentence or word boundaries within `max_chars` without dangling clause connectors."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned or len(cleaned) <= max_chars:
+        return cleaned
+
+    sentences = re.split(r"(?<=[.!?])\s+", cleaned)
+    if len(sentences) > 1 and max(32, int(max_chars * 0.45)) <= len(sentences[0]) <= max_chars:
+        return sentences[0].strip()
+
+    trimmed = _smart_trim(cleaned, max(8, max_chars - 1))
+    tokens = [tok for tok in trimmed.split(" ") if tok]
+    while len(tokens) > 2:
+        last_clean = tokens[-1].rstrip(_TRAILING_TRIM_PUNCT).lower()
+        if not last_clean or last_clean in _PROSE_DANGLING_TAILS:
+            tokens.pop()
+        else:
+            break
+    trimmed = " ".join(tokens).rstrip(_TRAILING_TRIM_PUNCT)
+    if trimmed and trimmed[-1] not in ".!?…":
+        trimmed = f"{trimmed}."
+    return trimmed
+
+
+def _concise_audience(audience: str | None, max_chars: int = 130) -> str:
+    """Keep audience phrases scannable by stripping overly long trailing parenthetical role lists when needed."""
+    cleaned = re.sub(r"\s+", " ", (audience or "").strip())
+    if not cleaned or len(cleaned) <= max_chars:
+        return cleaned
+    stripped = re.sub(r"\s*\([^()]*\)\s*$", "", cleaned).strip(" ,;:-—–")
+    if len(stripped) >= 36 and len(stripped) <= max_chars:
+        return stripped
+    return _smart_trim(stripped if len(stripped) >= 36 else cleaned, max_chars)
+
+
+_CTA_ACTION_VERBS = frozenset(
+    {
+        "access",
+        "arrange",
+        "begin",
+        "benchmark",
+        "book",
+        "build",
+        "call",
+        "claim",
+        "compare",
+        "connect",
+        "contact",
+        "demo",
+        "deploy",
+        "discover",
+        "download",
+        "evaluate",
+        "explore",
+        "get",
+        "launch",
+        "meet",
+        "order",
+        "partner",
+        "pilot",
+        "plan",
+        "quote",
+        "request",
+        "reserve",
+        "review",
+        "run",
+        "schedule",
+        "scope",
+        "see",
+        "send",
+        "speak",
+        "start",
+        "submit",
+        "talk",
+        "try",
+        "verify",
+        "view",
+    }
+)
+
+
+def _is_actionable_cta_label(candidate: str | None, brand: BrandMaster) -> bool:
+    """Return True only when `candidate` is a crisp, verb-led action label (never a bare brand name)."""
+    cleaned = re.sub(r"\s+", " ", (candidate or "").strip())
+    if not cleaned or len(cleaned) > 34:
+        return False
+    low = cleaned.lower()
+    brand_tokens = {
+        (brand.identity.name or "").strip().lower(),
+        (brand.brand_id or "").strip().lower(),
+    }
+    if low in brand_tokens:
+        return False
+    words = cleaned.split()
+    if len(words) < 2:
+        return False
+    lead_verb = words[0].strip(".,;:!?()[]{}\"'’").lower()
+    return lead_verb in _CTA_ACTION_VERBS
+
+
+def _default_collateral_cta_label(brand: BrandMaster, collateral_type: CollateralType) -> str:
+    """Return a crisp, domain-adapted actionable CTA pill label for the given collateral subtype."""
+    if collateral_type == "competitor_battlecard":
+        if is_industrial_or_manufacturing_brand(brand):
+            return "Request Technical Benchmark"
+        if is_voice_or_ai_brand(brand):
+            return "Book Live Comparison"
+        if is_transport_or_logistics_brand(brand):
+            return "Request Corridor Audit"
+        return "Schedule Comparison"
+
+    if collateral_type == "case_study":
+        if is_industrial_or_manufacturing_brand(brand):
+            return "Request Technical Scoping"
+        if is_voice_or_ai_brand(brand):
+            return "Book Live Demo"
+        if is_transport_or_logistics_brand(brand):
+            return "Schedule Network Review"
+        if is_retail_or_fashion_brand(brand):
+            return "Book Strategy Review"
+        return "Request Scoping Call"
+
+    # executive_one_pager
+    if is_industrial_or_manufacturing_brand(brand):
+        return "Request Technical Quote"
+    if is_voice_or_ai_brand(brand):
+        return "Book Live Demo"
+    if is_transport_or_logistics_brand(brand):
+        return "Request Route Quote"
+    if is_retail_or_fashion_brand(brand):
+        return "Schedule Partner Call"
+    return "Schedule Briefing"
+
+
+def _resolve_brand_cta_text(brand: BrandMaster) -> str:
+    """Return an actionable brand-supplied `cta_text`/`cta_label` when present, else empty string."""
+    for container in (
+        getattr(brand, "model_extra", None),
+        getattr(brand.identity, "model_extra", None),
+        getattr(brand.onboarding, "model_extra", None) if brand.onboarding else None,
+    ):
+        if isinstance(container, dict):
+            for key in ("cta_text", "cta_label", "primary_cta"):
+                val = container.get(key)
+                if isinstance(val, str) and val.strip():
+                    trimmed = _smart_trim(val.strip(), 32)
+                    if _is_actionable_cta_label(trimmed, brand):
+                        return trimmed
+    return ""
+
+
+def _resolve_collateral_cta_pill(
+    brand: BrandMaster,
+    copy: SalesCollateralCopy | None,
+    collateral_type: CollateralType,
+) -> str:
+    """Resolve an actionable CTA pill label from `copy`, brand `cta_text`, or a crisp domain-adapted default."""
+    if copy is not None:
+        for cand in (
+            getattr(copy, "cta_label", ""),
+            *(
+                (copy.model_extra or {}).get(k, "")
+                for k in ("cta_text", "cta_label", "primary_cta")
+                if isinstance(getattr(copy, "model_extra", None), dict)
+            ),
+        ):
+            if isinstance(cand, str) and cand.strip():
+                trimmed = _smart_trim(cand.strip(), 32)
+                if _is_actionable_cta_label(trimmed, brand):
+                    return trimmed
+
+    brand_cta = _resolve_brand_cta_text(brand)
+    if brand_cta:
+        return brand_cta
+
+    return _default_collateral_cta_label(brand, collateral_type)
 
 
 def _is_dark_surface(hex_color: str) -> bool:
@@ -192,27 +708,41 @@ def _brand_mark_html(brand: BrandMaster, *, on_dark: bool = False) -> str:
 
 def _brand_pillars_fallback(brand: BrandMaster, ctx: BrandDesignContext) -> list[dict[str, str]]:
     """Derive 3 domain-authentic value pillars from `BrandMaster` without hardcoding any single company."""
+    pillars: list[dict[str, str]] = []
     if brand.identity.messaging_pillars:
-        return [
-            {
-                "title": p.title,
-                "metric": p.example_metric or (ctx.verified_metrics[i]["value"] if i < len(ctx.verified_metrics) else ""),
-                "body": p.value_claim or ("; ".join(p.proof_points[:2]) if p.proof_points else brand.identity.mission or ""),
-            }
-            for i, p in enumerate(brand.identity.messaging_pillars[:3])
-        ]
+        for i, p in enumerate(brand.identity.messaging_pillars[:3]):
+            body = p.value_claim or ("; ".join(p.proof_points[:2]) if p.proof_points else brand.identity.mission or "")
+            proof = p.proof_points[0] if p.proof_points else body
+            pillars.append(
+                {
+                    "title": p.title,
+                    "metric": p.example_metric
+                    or (ctx.verified_metrics[i]["value"] if i < len(ctx.verified_metrics) else ""),
+                    "body": body,
+                    "proof": proof,
+                }
+            )
+        if len(pillars) >= 3:
+            return pillars[:3]
 
     metrics = ctx.verified_metrics
     kws = brand.identity.keywords or ["Reliability", "Precision", "Delivery"]
-    pillars: list[dict[str, str]] = []
-    for i in range(3):
+    start_idx = len(pillars)
+    for i in range(start_idx, 3):
         m = metrics[i] if i < len(metrics) else {"value": "100%", "label": kws[i % len(kws)]}
-        kw = kws[i] if i < len(kws) else m["label"]
+        full_label = _resolve_metric_label(brand, m["label"], 76)
+        kw = kws[i] if i < len(kws) else full_label
+        lbl_lead = _soft_lowercase_lead(full_label, preserve_proper=(brand.identity.name,))
+        aud_lead = _soft_lowercase_lead(
+            brand.identity.target_audience or "modern teams",
+            preserve_proper=(brand.identity.name,),
+        )
         pillars.append(
             {
-                "title": kw if len(kw) <= 38 else m["label"][:38],
+                "title": kw if len(kw) <= 38 else _smart_trim(full_label, 38),
                 "metric": m["value"],
-                "body": f"{brand.identity.name} delivers {m['label'].lower()} built for {brand.identity.target_audience or 'modern teams'}.",
+                "body": f"{brand.identity.name} delivers {lbl_lead} built for {aud_lead}.",
+                "proof": f"{m['value']} verified across {lbl_lead}.",
             }
         )
     return pillars
@@ -297,6 +827,7 @@ class SalesCollateralCopy(BaseModel):
     comparison_or_proof_rows: list[CollateralRow] = Field(min_length=3, max_length=5)
     cta_title: str
     cta_detail: str
+    cta_label: str = ""
 
 
 class OmnichannelArtifactResponse(BaseModel):
@@ -317,6 +848,231 @@ class OmnichannelArtifactResponse(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+def _compose_one_pager_headline_and_subhead(
+    brand: BrandMaster,
+    focus: str,
+    pillars: list[dict[str, str]],
+) -> tuple[str, str]:
+    """Compose a concise, self-contained executive one-pager H1 (<= 86 chars) and subhead without dangling suffixes."""
+    name = re.sub(r"\s+", " ", (brand.identity.name or "").strip())
+    tagline = re.sub(r"\s+", " ", (brand.identity.tagline or "").strip())
+    mission = re.sub(r"\s+", " ", (brand.identity.mission or "").strip())
+    audience = brand.identity.target_audience or "Commercial & operational decision-makers"
+    focus_clean = re.sub(r"\s+", " ", (focus or "").strip()).strip(_TRAILING_TRIM_PUNCT)
+    primary_pillar = re.sub(r"\s+", " ", (pillars[0]["title"] if pillars else "").strip())
+
+    def _contains_brand_name(text: str) -> bool:
+        return bool(name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, flags=re.IGNORECASE))
+
+    if len(focus_clean) >= 3:
+        if _contains_brand_name(focus_clean) and len(focus_clean) <= 82:
+            return focus_clean, tagline or mission or f"Built for {audience}."
+        combined = f"{name} — {focus_clean}"
+        if not _contains_brand_name(focus_clean) and len(combined) <= 72:
+            return combined, tagline or mission or f"Built for {audience}."
+        if len(focus_clean) <= 72 and len(focus_clean.split()) >= 2:
+            return focus_clean, tagline or mission or f"Built for {audience}."
+
+        # Long focus string: lead with concise value proposition / pillar and carry full focus in subheadline
+        lead_headline = (
+            tagline
+            if (tagline and len(tagline) <= 82)
+            else (
+                primary_pillar
+                if (primary_pillar and len(primary_pillar) <= 82)
+                else _smart_trim(focus_clean, 78)
+            )
+        )
+        if tagline and lead_headline != tagline and len(f"{focus_clean} · {tagline}") <= 165:
+            subhead = f"{focus_clean} · {tagline}"
+        else:
+            subhead = focus_clean if lead_headline != focus_clean else (tagline or mission or f"Built for {audience}.")
+        return _smart_trim(lead_headline, 86), subhead
+
+    if tagline:
+        if _contains_brand_name(tagline) and len(tagline) <= 86:
+            headline = tagline
+        elif len(f"{name}: {tagline}") <= 72:
+            headline = f"{name}: {tagline}"
+        else:
+            headline = _smart_trim(tagline, 82)
+        return headline, mission or f"Built for {audience}."
+
+    if primary_pillar:
+        combined_pillar = f"{name} — {primary_pillar}"
+        headline = combined_pillar if len(combined_pillar) <= 78 else _smart_trim(primary_pillar, 82)
+        return headline, mission or f"Built for {audience}."
+
+    return _smart_trim(f"{name} Executive Overview", 82), mission or f"Built for {audience}."
+
+
+def _format_concise_pillar_bullet(pillar: dict[str, str], *, max_chars: int = 126) -> str:
+    """Format a punchy, 1–2 line differentiator bullet using concrete proof rather than repeating long table copy."""
+    title = re.sub(r"\s+", " ", (pillar.get("title") or "").strip())
+    metric = re.sub(r"\s+", " ", (pillar.get("metric") or "").strip())
+    detail = re.sub(r"\s+", " ", (pillar.get("proof") or pillar.get("body") or "").strip())
+    prefix = f"{title} ({metric}): " if metric else f"{title}: "
+    detail_budget = max(36, max_chars - len(prefix))
+    trimmed_detail = _trim_prose(detail, detail_budget)
+    if trimmed_detail and trimmed_detail[-1] not in ".!?…":
+        trimmed_detail = f"{trimmed_detail}."
+    return f"{prefix}{trimmed_detail}".strip()
+
+
+def _collect_distinct_alternative_contrasts(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    rival: str,
+) -> list[str]:
+    """Gather distinct operational contrast points from brand competitor/persona/avoid signals with sector fallbacks."""
+    contrasts: list[str] = []
+    seen: set[str] = set()
+
+    def _add(raw: str | None, *, prefix_rival: bool = False) -> None:
+        cleaned = _scrub_copy_text(brand, ctx, raw or "")
+        if not cleaned:
+            return
+        if prefix_rival and rival.lower() not in cleaned.lower():
+            lead = _soft_lowercase_lead(cleaned, preserve_proper=(brand.identity.name, rival))
+            cleaned = f"{rival}: {lead}"
+        trimmed = _trim_prose(cleaned, 150)
+        key = trimmed.lower()
+        if trimmed and key not in seen:
+            seen.add(key)
+            contrasts.append(trimmed)
+
+    # 1. Explicit brand extra `competitors` / `differentiators` / `avoid` notes when provided
+    for container in (
+        getattr(brand, "model_extra", None),
+        getattr(brand.identity, "model_extra", None),
+        getattr(brand.onboarding, "model_extra", None) if brand.onboarding else None,
+    ):
+        if not isinstance(container, dict):
+            continue
+        for key in ("competitors", "competitor_weaknesses", "status_quo_risks"):
+            raw_list = container.get(key)
+            if isinstance(raw_list, list):
+                for entry in raw_list:
+                    if isinstance(entry, str) and len(entry.strip()) >= 18:
+                        _add(entry, prefix_rival=True)
+                    elif isinstance(entry, dict):
+                        weak = entry.get("weakness") or entry.get("their_weakness") or entry.get("gap")
+                        if isinstance(weak, str) and weak.strip():
+                            _add(weak, prefix_rival=False)
+
+    # 2. Persona pain points & buyer objections (domain-grounded operational friction)
+    for persona in brand.identity.personas or []:
+        for pain in persona.pain_points or []:
+            _add(pain, prefix_rival=False)
+        for obj in persona.objections or []:
+            if not obj.strip().endswith("?"):
+                _add(obj, prefix_rival=False)
+
+    # 3. Three distinct sector-aware operational contrast fallbacks (latency/handoffs, system execution, velocity)
+    if is_industrial_or_manufacturing_brand(brand):
+        defaults = [
+            f"{rival}: wider shop tolerances, manual spot checks, and costly incoming QA rework.",
+            f"{rival}: fragmented multi-vendor handoffs stretching lead times and diffusing accountability.",
+            f"{rival}: missing material traceability certificates and slow engineering change turnaround.",
+        ]
+    elif is_voice_or_ai_brand(brand):
+        defaults = [
+            f"{rival}: multi-second response lag, rigid IVR trees, and high caller drop-off at peak load.",
+            f"{rival}: read-only transcripts without live CRM execution, forcing manual post-call rework.",
+            f"{rival}: multi-month custom IT rollouts and slow vendor-gated workflow iterations.",
+        ]
+    elif is_transport_or_logistics_brand(brand):
+        defaults = [
+            f"{rival}: fragmented road-to-rail handoffs, opaque corridor ETAs, and manual dispatch delays.",
+            f"{rival}: higher per-tonne carbon intensity and disconnected shipment telemetry systems.",
+            f"{rival}: rigid capacity contracts with slow exception handling during network disruptions.",
+        ]
+    elif is_retail_or_fashion_brand(brand):
+        defaults = [
+            f"{rival}: siloed storefront channels, inconsistent assortment quality, and delayed fulfillment.",
+            f"{rival}: disconnected inventory and returns workflows that erode repeat customer conversion.",
+            f"{rival}: slow seasonal rollout cycles and inconsistent cross-market execution standards.",
+        ]
+    else:
+        defaults = [
+            f"{rival}: manual handoffs, response latency, and inconsistent frontline service levels.",
+            f"{rival}: disconnected CRM and operational systems requiring error-prone manual reconciliation.",
+            f"{rival}: multi-quarter deployment timelines and slow change cycles gated by external IT.",
+        ]
+
+    for item in defaults:
+        _add(item, prefix_rival=False)
+
+    return contrasts
+
+
+def _build_battlecard_rows(
+    brand: BrandMaster,
+    ctx: BrandDesignContext,
+    pillars: list[dict[str, str]],
+    rival: str,
+) -> list[CollateralRow]:
+    """Build 3 concise, non-repetitive, dimension-aware battlecard rows (<= 124 chars/cell)."""
+    rows: list[CollateralRow] = []
+    used_alts: set[str] = set()
+    fallback_contrasts = _collect_distinct_alternative_contrasts(brand, ctx, rival)
+    fallback_idx = 0
+
+    def _next_unique_contrast() -> str:
+        nonlocal fallback_idx
+        while fallback_idx < len(fallback_contrasts):
+            cand = fallback_contrasts[fallback_idx]
+            fallback_idx += 1
+            if cand.lower() not in used_alts:
+                used_alts.add(cand.lower())
+                return cand
+        generic = f"{rival}: slower execution and higher coordination overhead on row {len(rows) + 1}."
+        used_alts.add(generic.lower())
+        return generic
+
+    # Prefer explicit `brand.identity.competitor_positioning` rows when available (rich, distinct per dimension)
+    for i, cp in enumerate(brand.identity.competitor_positioning[:3]):
+        fallback_pillar = pillars[i] if i < len(pillars) else pillars[-1]
+        dim = _smart_trim(cp.comparison_dimension or fallback_pillar["title"], 44)
+        raw_adv = _scrub_copy_text(brand, ctx, cp.our_advantage or "")
+        if not raw_adv:
+            raw_adv = (
+                f"{fallback_pillar['metric']} — {fallback_pillar['body']}"
+                if fallback_pillar.get("metric")
+                else fallback_pillar["body"]
+            )
+        brand_pos = _trim_prose(raw_adv, 150)
+
+        raw_weak = _scrub_copy_text(brand, ctx, cp.their_weakness or "")
+        alt_text = _trim_prose(raw_weak, 150) if raw_weak else ""
+        if not alt_text or alt_text.lower() in used_alts:
+            alt_text = _next_unique_contrast()
+        else:
+            used_alts.add(alt_text.lower())
+
+        rows.append(
+            CollateralRow(
+                label=dim,
+                brand_position=brand_pos,
+                status_quo_or_outcome=alt_text,
+            )
+        )
+
+    # Pad to 3 rows using distinct pillars + distinct dimension-aware alternative contrasts
+    for i in range(len(rows), 3):
+        p = pillars[i] if i < len(pillars) else pillars[-1]
+        raw_pos = f"{p['metric']} — {p['body']}" if p.get("metric") else p["body"]
+        rows.append(
+            CollateralRow(
+                label=_smart_trim(p["title"], 44),
+                brand_position=_trim_prose(_scrub_copy_text(brand, ctx, raw_pos), 150),
+                status_quo_or_outcome=_next_unique_contrast(),
+            )
+        )
+
+    return rows
+
+
 def _build_collateral_fallback(
     brand: BrandMaster,
     ctx: BrandDesignContext,
@@ -327,81 +1083,107 @@ def _build_collateral_fallback(
     name = brand.identity.name
     tagline = brand.identity.tagline or brand.identity.mission or f"Verified capabilities from {name}"
     audience = brand.identity.target_audience or "Commercial & operational decision-makers"
+    concise_aud = _concise_audience(audience, max_chars=130)
+    aud_lead = _soft_lowercase_lead(concise_aud, preserve_proper=(name,))
     pillars = _brand_pillars_fallback(brand, ctx)
-    focus_suffix = f" — {focus.strip()}" if focus.strip() else ""
+    focus_clean = re.sub(r"\s+", " ", (focus or "").strip()).strip(_TRAILING_TRIM_PUNCT)
 
     if collateral_type == "competitor_battlecard":
         rival = recipient_or_competitor.strip() or "Legacy / Status-Quo Alternative"
+        base_headline = f"Why buyers choose {name} over {rival}"
+        if focus_clean and len(f"{base_headline} — {focus_clean}") <= 82:
+            headline = f"{base_headline} — {focus_clean}"
+            subheadline = tagline
+        else:
+            headline = _smart_trim(base_headline, 86)
+            subheadline = (
+                f"{focus_clean} · {tagline}"
+                if (focus_clean and focus_clean.lower() not in tagline.lower())
+                else tagline
+            )
         return SalesCollateralCopy(
             eyebrow=f"COMPETITIVE BATTLECARD · {name.upper()} VS. {rival.upper()}",
-            headline=f"Why buyers choose {name} over {rival}{focus_suffix}",
-            subheadline=tagline,
+            headline=headline,
+            subheadline=subheadline,
             executive_summary=(
-                f"Prepared for {audience}. Highlights verified operational differentiators where "
+                f"Prepared for {aud_lead}. Highlights verified operational differentiators where "
                 f"{name} outperforms {rival} without generic hype."
             ),
             key_points=[
-                f"{p['title']} ({p['metric']}): {p['body']}" for p in pillars
+                _format_concise_pillar_bullet(p, max_chars=124) for p in pillars[:3]
             ],
-            comparison_or_proof_rows=[
-                CollateralRow(
-                    label=p["title"],
-                    brand_position=f"{p['metric']} — {p['body']}",
-                    status_quo_or_outcome=f"{rival}: manual handoffs, inconsistent SLAs, slower iteration.",
-                )
-                for p in pillars
-            ],
+            comparison_or_proof_rows=_build_battlecard_rows(brand, ctx, pillars, rival),
             cta_title=f"Run a side-by-side {name} benchmark",
             cta_detail="Schedule a 20-minute technical comparison scoped to your team's live KPIs.",
+            cta_label=_resolve_collateral_cta_pill(brand, None, "competitor_battlecard"),
         )
 
     if collateral_type == "case_study":
-        customer = recipient_or_competitor.strip() or f"Enterprise {audience.split(',')[0]}"
+        raw_customer = recipient_or_competitor.strip() or f"Enterprise {audience.split(',')[0].strip()}"
+        customer = _smart_trim(raw_customer, 34)
+        base_headline = f"How {customer} delivered measurable impact with {name}"
+        if len(base_headline) > 86:
+            base_headline = f"{name} Customer Proof: {customer}"
+        if focus_clean and len(f"{base_headline} — {focus_clean}") <= 82:
+            headline = f"{base_headline} — {focus_clean}"
+            subheadline = tagline
+        else:
+            headline = _smart_trim(base_headline, 86)
+            subheadline = (
+                f"{focus_clean} · {tagline}"
+                if (focus_clean and focus_clean.lower() not in tagline.lower())
+                else tagline
+            )
+        p0_lead = _soft_lowercase_lead(pillars[0]["title"], preserve_proper=(name,)).rstrip(".")
+        p1_lead = _soft_lowercase_lead(pillars[1]["title"], preserve_proper=(name,)).rstrip(".")
         return SalesCollateralCopy(
             eyebrow=f"CUSTOMER PROOF CASE STUDY · {name.upper()}",
-            headline=f"How {customer} delivered measurable impact with {name}{focus_suffix}",
-            subheadline=tagline,
+            headline=headline,
+            subheadline=subheadline,
             executive_summary=(
                 f"{customer} partnered with {name} to replace fragmented workflows with verified, "
                 f"repeatable execution aligned to strict operational targets."
             ),
             key_points=[
-                f"Challenge: Eliminating bottlenecks and inconsistent quality for {audience.lower()}.",
-                f"Solution: Deployed {name}'s core system across {pillars[0]['title'].lower()} and {pillars[1]['title'].lower()}.",
+                f"Challenge: Eliminating bottlenecks and inconsistent quality for {aud_lead.rstrip('.')}.",
+                f"Solution: Deployed {name}'s core system across {p0_lead} and {p1_lead}.",
                 f"Outcome: Achieved {pillars[0]['metric']} and {pillars[1]['metric']} in production.",
             ],
             comparison_or_proof_rows=[
                 CollateralRow(
                     label=p["title"],
                     brand_position=p["metric"],
-                    status_quo_or_outcome=p["body"],
+                    status_quo_or_outcome=_trim_prose(p["body"], 150),
                 )
-                for p in pillars
+                for p in pillars[:3]
             ],
             cta_title=f"Replicate these results with {name}",
             cta_detail="Request a tailored scoping call with reference metrics for your environment.",
+            cta_label=_resolve_collateral_cta_pill(brand, None, "case_study"),
         )
 
     # executive_one_pager
+    headline, subheadline = _compose_one_pager_headline_and_subhead(brand, focus_clean, pillars)
     return SalesCollateralCopy(
         eyebrow=f"EXECUTIVE ONE-PAGER · {name.upper()}",
-        headline=f"{name}: {tagline}{focus_suffix}"[:110],
-        subheadline=brand.identity.mission or f"Built for {audience}.",
+        headline=headline,
+        subheadline=subheadline,
         executive_summary=(
-            f"{name} equips {audience} with verifiable standards across "
+            f"{name} equips {aud_lead.rstrip('.')} with verifiable standards across "
             f"{', '.join(p['title'] for p in pillars)}."
         ),
-        key_points=[f"{p['title']} ({p['metric']}): {p['body']}" for p in pillars],
+        key_points=[_format_concise_pillar_bullet(p, max_chars=126) for p in pillars[:3]],
         comparison_or_proof_rows=[
             CollateralRow(
                 label=p["title"],
                 brand_position=p["metric"],
-                status_quo_or_outcome=p["body"],
+                status_quo_or_outcome=_trim_prose(p["body"], 150),
             )
-            for p in pillars
+            for p in pillars[:3]
         ],
         cta_title=f"Start a focused {name} pilot",
         cta_detail=f"Connect with {name} to review specifications, commercial terms, and rollout timeline.",
+        cta_label=_resolve_collateral_cta_pill(brand, None, "executive_one_pager"),
     )
 
 
@@ -419,6 +1201,7 @@ def revise_sales_collateral_copy(
         f"Fix ONLY the issues raised in the directives or human feedback while keeping valid sections intact. "
         f"Obey tone ({', '.join(ctx.voice_guardrails['tone_of_voice'])}), avoid banned phrases "
         f"({', '.join(ctx.voice_guardrails['banned_phrases']) or 'None'}), keep headline <= 12 words, "
+        f"keep cta_label a concise 2-4 word action verb phrase (never just the brand name), "
         f"and maintain 3-5 key_points and 3-5 comparison_or_proof_rows."
     )
     user_prompt = (
@@ -443,6 +1226,7 @@ def revise_sales_collateral_copy(
         )
         revised_llm.cta_title = _scrub_copy_text(brand, ctx, revised_llm.cta_title) or copy.cta_title
         revised_llm.cta_detail = _scrub_copy_text(brand, ctx, revised_llm.cta_detail) or copy.cta_detail
+        revised_llm.cta_label = _scrub_copy_text(brand, ctx, revised_llm.cta_label) or copy.cta_label
         revised_llm.key_points = [
             _scrub_copy_text(brand, ctx, pt) or pt for pt in revised_llm.key_points[:5]
         ]
@@ -455,6 +1239,7 @@ def revise_sales_collateral_copy(
     repaired.executive_summary = _scrub_copy_text(brand, ctx, repaired.executive_summary) or copy.executive_summary
     repaired.cta_title = _scrub_copy_text(brand, ctx, repaired.cta_title) or copy.cta_title
     repaired.cta_detail = _scrub_copy_text(brand, ctx, repaired.cta_detail) or copy.cta_detail
+    repaired.cta_label = _scrub_copy_text(brand, ctx, repaired.cta_label) or copy.cta_label
     repaired.key_points = [_scrub_copy_text(brand, ctx, pt) or pt for pt in repaired.key_points]
     repaired.comparison_or_proof_rows = [
         CollateralRow(
@@ -476,7 +1261,20 @@ def revise_sales_collateral_copy(
             continue
         field_name = str(directive.get("field") or directive.get("target") or "").strip()
         replacement = directive.get("replacement") or directive.get("value") or directive.get("suggested_value")
-        if field_name in {"eyebrow", "headline", "subheadline", "executive_summary", "cta_title", "cta_detail"} and isinstance(replacement, str) and replacement.strip():
+        if (
+            field_name
+            in {
+                "eyebrow",
+                "headline",
+                "subheadline",
+                "executive_summary",
+                "cta_title",
+                "cta_detail",
+                "cta_label",
+            }
+            and isinstance(replacement, str)
+            and replacement.strip()
+        ):
             setattr(repaired, field_name, _scrub_copy_text(brand, ctx, replacement))
 
     if len(repaired.headline.split()) > 12 or "shorter" in directive_blob or "headline" in directive_blob:
@@ -487,8 +1285,9 @@ def revise_sales_collateral_copy(
     if ctx.verified_metrics and any(k in directive_blob for k in ("metric", "proof", "specific")):
         top_m = ctx.verified_metrics[0]
         if top_m["value"] not in repaired.executive_summary:
+            top_lbl = _resolve_metric_label(brand, top_m["label"], 76)
             repaired.executive_summary = (
-                f"{repaired.executive_summary.rstrip('. ')}. Verified proof: {top_m['value']} ({top_m['label']})."
+                f"{repaired.executive_summary.rstrip('. ')}. Verified proof: {top_m['value']} ({top_lbl})."
             )
 
     if any(k in directive_blob for k in ("cta", "friction", "call to action")):
@@ -496,6 +1295,7 @@ def revise_sales_collateral_copy(
         repaired.cta_detail = (
             f"Review verified {brand.identity.name} benchmarks scoped to your team with zero setup lift."
         )
+        repaired.cta_label = "Book 15-Min Walkthrough"
 
     fb = _scrub_copy_text(brand, ctx, human_feedback)
     if fb:
@@ -503,7 +1303,7 @@ def revise_sales_collateral_copy(
         if any(k in low_fb for k in ("headline", "title")):
             repaired.headline = " ".join(fb.split()[:12])
         elif any(k in low_fb for k in ("cta", "call to action")):
-            repaired.cta_detail = fb[:160]
+            repaired.cta_detail = _smart_trim(fb, 160)
         else:
             if fb.lower() not in repaired.executive_summary.lower():
                 repaired.executive_summary = f"{repaired.executive_summary.rstrip('. ')}. {fb.rstrip('.')}."
@@ -530,7 +1330,7 @@ def render_sales_collateral_from_copy(
         f"""
         <div class="metric-box">
           <div class="metric-val">{_esc(m['value'])}</div>
-          <div class="metric-lbl">{_esc(m['label'])}</div>
+          <div class="metric-lbl">{_esc(_resolve_metric_label(brand, m['label'], 76))}</div>
         </div>"""
         for m in resolved_ctx.verified_metrics[:3]
     )
@@ -560,6 +1360,8 @@ def render_sales_collateral_from_copy(
     on_accent_ink = _verified_ink(c.accent, resolved_ctx.on_accent_hex, brand, min_ratio=4.5)
     on_dark_ink = _verified_ink(resolved_ctx.dark_surface_hex, resolved_ctx.on_dark_surface_hex, brand, min_ratio=4.5)
     canvas_is_dark = _is_dark_surface(resolved_ctx.canvas_hex)
+    cta_pill_text = _resolve_collateral_cta_pill(brand, copy, collateral_type)
+    sheet_variant_cls = " sheet-battlecard" if collateral_type == "competitor_battlecard" else ""
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -583,7 +1385,7 @@ def render_sales_collateral_from_copy(
       background: var(--brand-surface, #F5F5F5);
       color: {canvas_ink};
       font-family: var(--artifact-font-body);
-      line-height: 1.5;
+      line-height: 1.45;
     }}
     .sheet {{
       width: 210mm;
@@ -594,21 +1396,25 @@ def render_sales_collateral_from_copy(
       color: {canvas_ink};
       border: 1px solid {resolved_ctx.border_hex};
       border-radius: {radius};
-      padding: 16mm 17mm;
+      padding: 13mm 15mm;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 14px;
       overflow-wrap: break-word;
       word-wrap: break-word;
+    }}
+    .sheet.sheet-battlecard {{
+      padding: 12mm 14mm;
+      gap: 12px;
     }}
     .topbar {{
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
-      padding-bottom: 14px;
+      gap: 10px;
+      padding-bottom: 10px;
       border-bottom: 2px solid {c.primary};
     }}
     .eyebrow {{
@@ -622,10 +1428,10 @@ def render_sales_collateral_from_copy(
     }}
     h1 {{
       font-family: var(--artifact-font-heading);
-      font-size: 30px;
+      font-size: 27px;
       line-height: 1.12;
       letter-spacing: -0.02em;
-      margin: 6px 0 10px 0;
+      margin: 4px 0 7px 0;
       color: {canvas_ink};
       overflow-wrap: break-word;
       break-after: avoid;
@@ -633,7 +1439,8 @@ def render_sales_collateral_from_copy(
     }}
     .subhead {{
       font-family: var(--artifact-font-editorial);
-      font-size: 15.5px;
+      font-size: 14.5px;
+      line-height: 1.4;
       color: {canvas_muted};
       margin: 0;
       overflow-wrap: break-word;
@@ -641,14 +1448,14 @@ def render_sales_collateral_from_copy(
     .metrics-grid {{
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
       break-inside: avoid;
       page-break-inside: avoid;
     }}
     .metric-box {{
       background: {resolved_ctx.dark_surface_hex};
       color: {on_dark_ink};
-      padding: 15px 17px;
+      padding: 12px 14px;
       border-radius: {radius};
       min-width: 0;
       overflow-wrap: break-word;
@@ -657,34 +1464,37 @@ def render_sales_collateral_from_copy(
     }}
     .metric-val {{
       font-family: var(--artifact-font-heading);
-      font-size: 23px;
+      font-size: 21px;
       font-weight: 700;
       line-height: 1.15;
       font-variant-numeric: tabular-nums;
     }}
     .metric-lbl {{
-      font-size: 12px;
+      font-size: 11.5px;
+      line-height: 1.35;
       color: {on_dark_ink};
       opacity: 0.94;
-      margin-top: 4px;
+      margin-top: 3px;
     }}
     .summary-box {{
       background: {c.surface};
       color: {surface_ink};
       border-left: 4px solid {c.accent};
-      padding: 16px 20px;
+      padding: 12px 16px;
       border-radius: {radius};
-      font-size: 14px;
+      font-size: 13.5px;
+      line-height: 1.44;
       overflow-wrap: break-word;
       break-inside: avoid;
       page-break-inside: avoid;
     }}
     ul.key-points {{
       margin: 0;
-      padding-left: 20px;
+      padding-left: 18px;
       display: grid;
-      gap: 8px;
-      font-size: 14px;
+      gap: 6px;
+      font-size: 13px;
+      line-height: 1.4;
     }}
     ul.key-points li {{
       overflow-wrap: break-word;
@@ -693,7 +1503,8 @@ def render_sales_collateral_from_copy(
       width: 100%;
       table-layout: fixed;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 12.2px;
+      line-height: 1.38;
     }}
     thead {{ display: table-header-group; }}
     tr {{
@@ -702,7 +1513,7 @@ def render_sales_collateral_from_copy(
     }}
     th {{
       text-align: left;
-      padding: 10px 12px;
+      padding: 8px 10px;
       background: {c.primary};
       color: {on_primary_ink};
       font-family: var(--artifact-font-heading);
@@ -710,37 +1521,37 @@ def render_sales_collateral_from_copy(
       overflow-wrap: break-word;
     }}
     td {{
-      padding: 11px 12px;
+      padding: 8.5px 10px;
       border-bottom: 1px solid {resolved_ctx.border_hex};
       vertical-align: top;
       overflow-wrap: break-word;
     }}
-    .col-label {{ font-weight: 600; width: 22%; color: {canvas_ink}; }}
-    .col-brand {{ width: 38%; }}
-    .col-alt {{ width: 40%; color: {canvas_muted}; }}
+    .col-label {{ font-weight: 600; width: 21%; color: {canvas_ink}; }}
+    .col-brand {{ width: 40%; }}
+    .col-alt {{ width: 39%; color: {canvas_muted}; }}
     .cta-banner {{
       margin-top: auto;
       background: {c.primary};
       color: {on_primary_ink};
-      padding: 18px 22px;
+      padding: 14px 18px;
       border-radius: {radius};
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 14px;
       overflow-wrap: break-word;
       break-inside: avoid;
       page-break-inside: avoid;
     }}
     .cta-banner > div {{ min-width: 0; flex: 1 1 240px; }}
-    .cta-banner h3 {{ margin: 0 0 4px 0; font-family: var(--artifact-font-heading); font-size: 18px; color: {on_primary_ink}; }}
-    .cta-banner p {{ margin: 0; font-size: 13px; color: {on_primary_ink}; opacity: 0.94; }}
+    .cta-banner h3 {{ margin: 0 0 3px 0; font-family: var(--artifact-font-heading); font-size: 16.5px; color: {on_primary_ink}; }}
+    .cta-banner p {{ margin: 0; font-size: 12.5px; line-height: 1.38; color: {on_primary_ink}; opacity: 0.94; }}
     .cta-pill {{
       flex: 0 0 auto;
       background: {c.accent};
       color: {on_accent_ink};
-      padding: 10px 16px;
+      padding: 9px 15px;
       border-radius: {radius};
       font-family: var(--artifact-font-heading);
       font-weight: 700;
@@ -756,14 +1567,14 @@ def render_sales_collateral_from_copy(
       font-size: 10px;
       color: {canvas_muted};
       border-top: 1px solid {resolved_ctx.border_hex};
-      padding-top: 12px;
+      padding-top: 10px;
       overflow-wrap: break-word;
       break-inside: avoid;
       page-break-inside: avoid;
     }}
     @media (max-width: 768px) {{
       body {{ padding: 12px; }}
-      .sheet {{ padding: 24px 18px; min-height: auto; }}
+      .sheet, .sheet.sheet-battlecard {{ padding: 24px 18px; min-height: auto; }}
       .metrics-grid {{ grid-template-columns: 1fr; }}
     }}
     @media print {{
@@ -787,7 +1598,7 @@ def render_sales_collateral_from_copy(
   </style>
 </head>
 <body>
-  <article class="sheet">
+  <article class="sheet{sheet_variant_cls}">
     <header class="topbar">
       {_brand_mark_html(brand, on_dark=canvas_is_dark)}
       <span class="eyebrow">{_esc(copy.eyebrow)}</span>
@@ -799,7 +1610,7 @@ def render_sales_collateral_from_copy(
     <section class="metrics-grid">{metrics_html}</section>
     <section class="summary-box">{_esc(copy.executive_summary)}</section>
     <section>
-      <div class="eyebrow" style="margin-bottom:8px;">Core Differentiators</div>
+      <div class="eyebrow" style="margin-bottom:6px;">Core Differentiators</div>
       <ul class="key-points">{bullets_html}</ul>
     </section>
     <section>
@@ -819,7 +1630,7 @@ def render_sales_collateral_from_copy(
         <h3>{_esc(copy.cta_title)}</h3>
         <p>{_esc(copy.cta_detail)}</p>
       </div>
-      <div class="cta-pill">{_esc(brand.identity.name)}</div>
+      <div class="cta-pill">{_esc(cta_pill_text)}</div>
     </section>
     <footer>
       <span>{_esc(brand.identity.name)} · {_esc(brand.source_url)}</span>
@@ -899,9 +1710,11 @@ def generate_sales_collateral(
     ctx = build_brand_design_context(brand, brand_path=brand_path, doc_type=doc_alias)
 
     system_prompt = (
-        "You are a senior B2B brand copywriter generating structured slot copy for an A4 sales collateral piece. "
+        "You are a senior B2B brand copywriter generating structured slot copy for a single-page A4 sales collateral piece. "
         "Obey the brand's tone_of_voice, verified metrics, and banned_phrases strictly. "
-        "Keep every headline <= 12 words and every bullet concise, concrete, and scannable."
+        "Keep every headline <= 12 words, every bullet <= 125 characters (1-2 crisp lines, no repeating table copy), "
+        "every table cell <= 125 characters with distinct dimension-specific 'vs. Alternative' contrasts on battlecards, "
+        "and cta_label a concise 2-4 word action verb phrase (never just the brand name)."
     )
     user_prompt = (
         f"Brand: {brand.identity.name} ({brand.brand_id})\n"
@@ -983,7 +1796,7 @@ def _build_landing_fallback(
 
     return LandingPageCopy(
         eyebrow=f"{name.upper()} · {(brand.onboarding.sector.category if brand.onboarding and brand.onboarding.sector else 'OFFICIAL LANDING PAGE').upper()}",
-        hero_headline=headline[:105],
+        hero_headline=_smart_trim(headline, 105),
         hero_subheadline=brand.identity.mission or f"Designed for {audience} who demand measurable standards.",
         primary_cta=f"Request a {name} Demo",
         secondary_cta="Review Verified Metrics",
@@ -993,9 +1806,9 @@ def _build_landing_fallback(
         ],
         use_case_heading=f"Built for {audience}",
         use_case_bullets=[
-            f"Deploy {pillars[0]['title'].lower()} with {pillars[0]['metric']} verifiable performance.",
-            f"Standardize {pillars[1]['title'].lower()} across every customer touchpoint.",
-            f"Scale {pillars[2]['title'].lower()} with transparent operational governance.",
+            f"Deploy {_soft_lowercase_lead(pillars[0]['title'], preserve_proper=(name,))} with {pillars[0]['metric']} verifiable performance.",
+            f"Standardize {_soft_lowercase_lead(pillars[1]['title'], preserve_proper=(name,))} across every customer touchpoint.",
+            f"Scale {_soft_lowercase_lead(pillars[2]['title'], preserve_proper=(name,))} with transparent operational governance.",
         ],
         lead_form_title=f"{goal}: Start with {name}",
         lead_form_subtitle=f"Share your work email to receive a tailored {name} overview and rollout plan.",
@@ -1052,10 +1865,11 @@ def _render_landing_hero_media_card(
     """Render a clean, flat-token brand-locked hero media showcase card beside the hero copy."""
     c = brand.visuals.colors
     top_metric = ctx.verified_metrics[0] if ctx.verified_metrics else {"value": "100%", "label": brand.identity.name}
+    top_metric_label = _resolve_metric_label(brand, top_metric["label"], 76)
     caption_label = (
         f"Template: {base_template_id}"
         if base_template_id
-        else f"{top_metric['value']} · {top_metric['label']}"
+        else f"{top_metric['value']} · {top_metric_label}"
     )
 
     if safe_hero_url:
@@ -1078,17 +1892,17 @@ def _render_landing_hero_media_card(
           <rect x="0" y="0" width="520" height="6" fill="{c.accent}" />
           <rect x="24" y="28" width="472" height="284" fill="{ctx.canvas_hex}" stroke="{ctx.border_hex}" stroke-width="1" />
           <rect x="24" y="28" width="472" height="38" fill="{c.primary}" />
-          <text x="42" y="52" font-family="{font_m}" font-size="11" font-weight="700" fill="{primary_fg}">{_esc(brand.identity.name.upper()[:28])} · LIVE SHOWCASE</text>
-          <text x="42" y="108" font-family="{font_h}" font-size="20" font-weight="700" fill="{canvas_fg}">{_esc(copy.hero_headline[:34])}</text>
+          <text x="42" y="52" font-family="{font_m}" font-size="11" font-weight="700" fill="{primary_fg}">{_esc(_smart_trim(brand.identity.name.upper(), 28))} · LIVE SHOWCASE</text>
+          <text x="42" y="108" font-family="{font_h}" font-size="20" font-weight="700" fill="{canvas_fg}">{_esc(_smart_trim(copy.hero_headline, 34))}</text>
           <rect x="42" y="132" width="210" height="78" fill="{c.surface}" stroke="{ctx.border_hex}" stroke-width="1" />
-          <text x="58" y="168" font-family="{font_h}" font-size="24" font-weight="700" fill="{surface_ink}">{_esc(top_metric['value'][:12])}</text>
-          <text x="58" y="192" font-family="{font_m}" font-size="10" fill="{surface_ink}">{_esc(top_metric['label'][:24])}</text>
+          <text x="58" y="168" font-family="{font_h}" font-size="24" font-weight="700" fill="{surface_ink}">{_esc(_smart_trim(top_metric['value'], 14))}</text>
+          <text x="58" y="192" font-family="{font_m}" font-size="10" fill="{surface_ink}">{_esc(_smart_trim(top_metric_label, 28))}</text>
           <rect x="268" y="132" width="210" height="78" fill="{frame_bg}" />
           <rect x="284" y="152" width="120" height="10" fill="{c.accent}" />
           <rect x="284" y="172" width="166" height="8" fill="{frame_fg}" fill-opacity="0.7" />
           <rect x="284" y="188" width="134" height="8" fill="{frame_fg}" fill-opacity="0.45" />
           <rect x="42" y="232" width="196" height="40" fill="{c.accent}" />
-          <text x="58" y="257" font-family="{font_h}" font-size="12" font-weight="700" fill="{accent_fg}">{_esc(copy.primary_cta[:22])}</text>
+          <text x="58" y="257" font-family="{font_h}" font-size="12" font-weight="700" fill="{accent_fg}">{_esc(_smart_trim(copy.primary_cta, 24))}</text>
         </svg>"""
 
     return f"""
@@ -1096,7 +1910,7 @@ def _render_landing_hero_media_card(
         <div class="hero-media-frame">{media_inner}</div>
         <div class="hero-media-caption">
           <span>{_esc(brand.identity.name)}</span>
-          <span>{_esc(caption_label[:48])}</span>
+          <span>{_esc(_smart_trim(caption_label, 64))}</span>
         </div>
       </aside>"""
 
@@ -1198,8 +2012,9 @@ def revise_landing_page_copy(
     if ctx.verified_metrics and any(k in directive_blob for k in ("metric", "proof", "specific")):
         top_m = ctx.verified_metrics[0]
         if top_m["value"] not in repaired.hero_subheadline:
+            top_lbl = _resolve_metric_label(brand, top_m["label"], 76)
             repaired.hero_subheadline = (
-                f"{repaired.hero_subheadline.rstrip('. ')}. Proven impact: {top_m['value']} ({top_m['label']})."
+                f"{repaired.hero_subheadline.rstrip('. ')}. Proven impact: {top_m['value']} ({top_lbl})."
             )
 
     if any(k in directive_blob for k in ("cta", "friction", "conversion")):
@@ -1211,7 +2026,7 @@ def revise_landing_page_copy(
         if any(k in low_fb for k in ("headline", "hero title")):
             repaired.hero_headline = " ".join(fb.split()[:11])
         elif any(k in low_fb for k in ("cta", "button")):
-            repaired.primary_cta = fb[:48]
+            repaired.primary_cta = _smart_trim(fb, 48)
         else:
             if fb.lower() not in repaired.hero_subheadline.lower():
                 repaired.hero_subheadline = f"{repaired.hero_subheadline.rstrip('. ')}. {fb.rstrip('.')}."
@@ -1273,7 +2088,7 @@ def render_landing_page_from_copy(
         f"""
         <div class="stat-item">
           <div class="stat-val">{_esc(m['value'])}</div>
-          <div class="stat-lbl">{_esc(m['label'])}</div>
+          <div class="stat-lbl">{_esc(_resolve_metric_label(brand, m['label'], 76))}</div>
         </div>"""
         for m in resolved_ctx.verified_metrics[:4]
     )
@@ -1833,7 +2648,6 @@ def _render_merch_flat_svg(brand: BrandMaster, ctx: BrandDesignContext, item: Me
         return render_merch_mockup_svg(brand, ctx, spec)
     except (ImportError, OSError, ValueError, TypeError, RuntimeError) as exc:
         logger.debug("Merch studio SVG render fallback for %s: %s", item.title, exc)
-        mark = _esc(brand.identity.name)
         surf = item.surface_hex
         fg = _verified_ink(surf, item.mark_hex, brand, min_ratio=4.5)
         border = ctx.border_hex
@@ -1846,8 +2660,8 @@ def _render_merch_flat_svg(brand: BrandMaster, ctx: BrandDesignContext, item: Me
             f'xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{_esc(item.title)}">'
             f'<rect width="360" height="250" fill="{canvas_bg}" />'
             f'<rect x="76" y="42" width="208" height="160" fill="{surf}" stroke="{border}" stroke-width="2" />'
-            f'<text x="180" y="128" text-anchor="middle" fill="{fg}" font-family="{font_h}" font-size="16" font-weight="700">{mark[:18]}</text>'
-            f'<text x="16" y="236" fill="{footer_ink}" font-family="{font_m}" font-size="10">{_esc(item.surface_hex)} · {_esc(item.print_method[:26])}</text>'
+            f'<text x="180" y="128" text-anchor="middle" fill="{fg}" font-family="{font_h}" font-size="16" font-weight="700">{_esc(_smart_trim(brand.identity.name, 22))}</text>'
+            f'<text x="16" y="236" fill="{footer_ink}" font-family="{font_m}" font-size="10">{_esc(item.surface_hex)} · {_esc(_smart_trim(item.print_method, 30))}</text>'
             f"</svg>"
         )
 
@@ -1915,6 +2729,24 @@ def _polish_merch_lookbook_html(
       overflow-x: clip;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
+    }}
+    .hero-header {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+    }}
+    .hero-copy {{
+      flex: 1 1 0%;
+      min-width: 0;
+    }}
+    .hero-meta {{
+      flex: 0 0 auto;
+      display: grid;
+      gap: 4px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }}
     .merch-list {{
       display: grid;
@@ -2003,7 +2835,16 @@ def _polish_merch_lookbook_html(
     }}
     @media (max-width: 768px) {{
       body {{ padding: 20px 14px 40px; }}
-      .hero-header {{ padding: 26px 20px; }}
+      .hero-header {{
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 26px 20px;
+        gap: 18px;
+      }}
+      .hero-meta {{
+        text-align: left;
+        white-space: normal;
+      }}
       .merch-list {{ grid-template-columns: 1fr; gap: 18px; }}
       .merch-card {{ padding: 18px 16px; }}
       .section-title {{ flex-direction: column; gap: 4px; }}
@@ -2080,7 +2921,7 @@ def generate_merch_lookbook(
 
     studio_lookbook = studio_generate_merch_lookbook(
         brand=brand,
-        campaign_theme=f"{brand.identity.name} Merch & Print Spec Lookbook",
+        campaign_theme="Merch & Print Spec Lookbook",
         item_types=mapped_types,
         use_pro=enable_nano_banana,
         output_dir=out_dir,

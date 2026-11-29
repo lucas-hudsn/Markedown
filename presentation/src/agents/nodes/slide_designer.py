@@ -20,7 +20,6 @@ from src.agents.gemini_client import (
 )
 from src.agents.nodes.planner import (
     _is_editorial_modern_brand,
-    _is_industrial_or_manufacturing,
     _is_voice_ai_brand,
     _load_sibling_presentation_design_system,
 )
@@ -30,6 +29,7 @@ from src.agents.tool_use_engine import (
     invoke_bind_slide_archetype_tool,
     invoke_resolve_sebastian_tokens_tool,
 )
+from src.design_tools.brand_context import is_cnc_machining_brand
 from src.design_tools.design_md import META_INSTRUCTION_PHRASES
 from src.models.brand import BrandMaster
 from src.models.presentation import (
@@ -52,7 +52,7 @@ def _sanitize_subheadline(raw_sub: str, brand: BrandMaster, layout_type: str) ->
     cleaned = (raw_sub or "").strip()
     lower = cleaned.lower()
     if any(phrase in lower for phrase in META_INSTRUCTION_PHRASES) or not cleaned:
-        if _is_industrial_or_manufacturing(brand):
+        if is_cnc_machining_brand(brand):
             defaults = {
                 "hero_title": "CNC Turned & Milled Precision Components Built to Your Drawings Since 1987",
                 "problem_statement": "Why Machine Builders Consolidate Critical Precision Part Sourcing",
@@ -85,7 +85,7 @@ def _build_slide_from_outline_item(
     name = brand.identity.name
     tone = ", ".join(brand.identity.tone_of_voice)
     colors = brand.visuals.colors
-    industrial = _is_industrial_or_manufacturing(brand)
+    is_cnc = is_cnc_machining_brand(brand)
     voice_ai = _is_voice_ai_brand(brand)
     editorial = _is_editorial_modern_brand(brand)
 
@@ -127,7 +127,7 @@ def _build_slide_from_outline_item(
     image_url: str | None = None
 
     if item.layout_type == "hero_title":
-        if industrial:
+        if is_cnc:
             eyebrow = "OVERVIEW & SPECIFICATIONS"
             cta_label = "Request Technical Quote (A-2026)"
             cta_url = brand.source_url if brand.source_url != "https://example.com" else "mailto:angebot@mustermann-praezision.de"
@@ -227,7 +227,7 @@ def _build_slide_from_outline_item(
             ]
 
     elif item.layout_type == "problem_statement":
-        if industrial:
+        if is_cnc:
             eyebrow = "OPERATIONAL REQUIREMENTS"
             cards = [
                 SlideCard(
@@ -278,29 +278,43 @@ def _build_slide_from_outline_item(
                 ]
             )
         else:
-            cards = [
-                SlideCard(
-                    title="Inconsistent Standards",
-                    body="Disparate document and operational workflows introduce brand and quality drift across teams.",
-                    metric="42%",
-                    icon_hint="alert",
-                ),
-                SlideCard(
-                    title="Slow Review Cycles",
-                    body="Manual handoffs and unverified templates delay critical client deliverables.",
-                    metric="3.5x",
-                    icon_hint="clock",
-                ),
-                SlideCard(
-                    title="Compliance Exposure",
-                    body="Lack of deterministic guardrails increases audit and quality assurance overhead.",
-                    metric="68%",
-                    icon_hint="shield",
-                ),
-            ]
+            eyebrow = "OPERATIONAL CHALLENGES"
+            comps = list(brand.identity.competitor_positioning or [])
+            if len(comps) >= 3:
+                icon_cycle = ("alert", "clock", "shield")
+                cards = [
+                    SlideCard(
+                        title=comp.comparison_dimension or f"Challenge {idx + 1}",
+                        body=comp.their_weakness or bullets[idx] if idx < len(bullets) else comp.their_weakness,
+                        metric=f"0{idx + 1}",
+                        icon_hint=icon_cycle[idx % len(icon_cycle)],
+                    )
+                    for idx, comp in enumerate(comps[:3])
+                ]
+            else:
+                cards = [
+                    SlideCard(
+                        title="Inconsistent Standards",
+                        body="Disparate operational workflows introduce execution and quality drift across teams.",
+                        metric="42%",
+                        icon_hint="alert",
+                    ),
+                    SlideCard(
+                        title="Slow Review Cycles",
+                        body="Manual handoffs and unverified processes delay critical client deliverables.",
+                        metric="3.5x",
+                        icon_hint="clock",
+                    ),
+                    SlideCard(
+                        title="Compliance Exposure",
+                        body="Lack of deterministic guardrails increases audit and quality assurance overhead.",
+                        metric="68%",
+                        icon_hint="shield",
+                    ),
+                ]
 
     elif item.layout_type == "split_feature":
-        if industrial:
+        if is_cnc:
             eyebrow = "TECHNICAL CAPABILITIES & TOLERANCES"
             visual_prompt = (
                 f"Technical cross-section schematic of {name} CNC turned 42CrMo4 drive shaft "
@@ -334,7 +348,7 @@ def _build_slide_from_outline_item(
                 image_url = brand.visuals.assets.hero_images[0]
 
     elif item.layout_type == "three_column_grid":
-        if industrial:
+        if is_cnc:
             eyebrow = "QUALITY ASSURANCE & DELIVERY STANDARDS"
             cards = [
                 SlideCard(
@@ -407,26 +421,54 @@ def _build_slide_from_outline_item(
             ]
         else:
             eyebrow = "CORE CAPABILITIES"
-            cards = [
-                SlideCard(
-                    title="Verified Quality Control",
-                    body=f"Every deliverable is validated against {name}'s confirmed design and operational standards.",
-                    metric="100%",
-                    icon_hint="check",
-                ),
-                SlideCard(
-                    title="Rapid Turnaround",
-                    body="Streamlined execution from initial specification to approved client handoff.",
-                    metric="3x Faster",
-                    icon_hint="bolt",
-                ),
-                SlideCard(
-                    title="Audit-Ready Provenance",
-                    body="Complete traceability across tokens, specifications, and customer approvals.",
-                    metric="Zero Drift",
-                    icon_hint="shield",
-                ),
-            ]
+            pillars = list(brand.identity.messaging_pillars or [])
+            offerings = (
+                list(brand.identity.company_profile.flagship_offerings or [])
+                if brand.identity.company_profile
+                else []
+            )
+            icon_cycle = ("check", "bolt", "shield")
+            if len(pillars) >= 3:
+                cards = [
+                    SlideCard(
+                        title=p.title,
+                        body=p.value_claim or (p.proof_points[0] if p.proof_points else f"Verified capability of {name}."),
+                        metric=p.example_metric or f"0{idx + 1}",
+                        icon_hint=icon_cycle[idx % len(icon_cycle)],
+                    )
+                    for idx, p in enumerate(pillars[:3])
+                ]
+            elif len(offerings) >= 3:
+                cards = [
+                    SlideCard(
+                        title=off.name,
+                        body=(off.key_specs[0] if off.key_specs else off.qa_standard) or f"Core offering from {name}.",
+                        metric=off.drawing_or_sku or f"0{idx + 1}",
+                        icon_hint=icon_cycle[idx % len(icon_cycle)],
+                    )
+                    for idx, off in enumerate(offerings[:3])
+                ]
+            else:
+                cards = [
+                    SlideCard(
+                        title="Verified Quality Control",
+                        body=f"Every deliverable is validated against {name}'s confirmed design and operational standards.",
+                        metric="100%",
+                        icon_hint="check",
+                    ),
+                    SlideCard(
+                        title="Rapid Turnaround",
+                        body="Streamlined execution from initial specification to approved client handoff.",
+                        metric="3x Faster",
+                        icon_hint="bolt",
+                    ),
+                    SlideCard(
+                        title="Audit-Ready Provenance",
+                        body="Complete traceability across tokens, specifications, and customer approvals.",
+                        metric="Zero Drift",
+                        icon_hint="shield",
+                    ),
+                ]
 
     elif item.layout_type == "kpi_feature_split":
         eyebrow = "PROVEN IMPACT"
@@ -501,7 +543,7 @@ def _build_slide_from_outline_item(
             ]
 
     elif item.layout_type == "comparison_table":
-        if industrial:
+        if is_cnc:
             eyebrow = "SPECIFICATION & COMMERCIAL COMPARISON"
             comparison_rows = [
                 ComparisonRow(
@@ -557,23 +599,38 @@ def _build_slide_from_outline_item(
             ]
         else:
             eyebrow = "BENCHMARK"
-            comparison_rows = [
-                ComparisonRow(
-                    dimension="Turnaround Time",
-                    brand_value=f"Rapid, standardized delivery with {name}",
-                    status_quo_value="Weeks of fragmented manual coordination",
-                ),
-                ComparisonRow(
-                    dimension="Quality & Brand Consistency",
-                    brand_value="100% verified against DESIGN.md & confirmed tokens",
-                    status_quo_value="Ad-hoc templates prone to visual and policy drift",
-                ),
-                ComparisonRow(
-                    dimension="Traceability & Governance",
-                    brand_value="End-to-end provenance and measurable SLA guarantees",
-                    status_quo_value="Opaque handoffs with manual QA bottlenecks",
-                ),
+            comps = [
+                c
+                for c in (brand.identity.competitor_positioning or [])
+                if c.our_advantage.strip() and c.their_weakness.strip()
             ]
+            if comps:
+                comparison_rows = [
+                    ComparisonRow(
+                        dimension=c.comparison_dimension or "Core Capability",
+                        brand_value=c.our_advantage,
+                        status_quo_value=c.their_weakness,
+                    )
+                    for c in comps[:4]
+                ]
+            else:
+                comparison_rows = [
+                    ComparisonRow(
+                        dimension="Turnaround Time",
+                        brand_value=f"Rapid, standardized delivery with {name}",
+                        status_quo_value="Weeks of fragmented manual coordination",
+                    ),
+                    ComparisonRow(
+                        dimension="Quality & Brand Consistency",
+                        brand_value="100% verified against DESIGN.md & confirmed tokens",
+                        status_quo_value="Ad-hoc templates prone to visual and policy drift",
+                    ),
+                    ComparisonRow(
+                        dimension="Traceability & Governance",
+                        brand_value="End-to-end provenance and measurable SLA guarantees",
+                        status_quo_value="Opaque handoffs with manual QA bottlenecks",
+                    ),
+                ]
 
     elif item.layout_type == "bento_grid":
         eyebrow = "HOW WE WORK"
@@ -632,7 +689,7 @@ def _build_slide_from_outline_item(
     elif item.layout_type == "quote_spotlight":
         eyebrow = "OUR VISION" if voice_ai else "PRODUCTION REFERENCE"
         headline = headline.strip().strip("“”\"'")
-        if industrial:
+        if is_cnc:
             quote_author = "Head of Strategic Procurement, Beispiel Antriebstechnik AG"
             quote_role = "Industrial Drive & Machine Building Partner (Order Lot: 250 Drive Assemblies)"
         elif voice_ai:
@@ -643,7 +700,7 @@ def _build_slide_from_outline_item(
             quote_role = brand.identity.target_audience or "Enterprise Operations Leadership"
 
     elif item.layout_type == "closing_cta":
-        if industrial:
+        if is_cnc:
             eyebrow = "COMMERCIAL TERMS & NEXT STEPS"
             cta_label = "Send Drawings for Offer (EXW Musterstadt)"
             cta_url = brand.source_url if brand.source_url != "https://example.com" else "https://example.com/terms"

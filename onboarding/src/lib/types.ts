@@ -2,6 +2,7 @@
 // Field names follow BUILD_PLAN §4 (Brand, Token, Rule, Exemplar, Evidence) where they exist.
 
 import type { BrandDraft } from "./brandImport/types";
+import type { SocialLink, SocialSummary } from "./social/types";
 
 export type Step = "company" | "plan" | "upload" | "decide" | "done";
 
@@ -43,7 +44,7 @@ export type Company = {
     sources: ResearchSource[];
     error?: string;
     website?: string; // the company's own site: the one the user typed, or the search result on a domain named like the company
-    brand_pages?: ResearchSource[]; // pages on that site about the brand itself (brand kit, press kit, style guide)
+    brand_pages?: ResearchSource[]; // the company's pages about the brand itself: its design system first (often on a domain of its own), then brand kit, press kit, style guide
   };
 };
 
@@ -69,7 +70,8 @@ export type PageLabel = {
 export type SourceFile = {
   id: string;
   name: string;
-  kind?: "pdf" | "web" | "office"; // a PDF file, a web page read with a headless browser, or a PowerPoint / Word file
+  // a PDF file, a web page read with a headless browser, a PowerPoint / Word file, or a social profile (Instagram, read through Apify)
+  kind?: "pdf" | "web" | "office" | "social";
   url?: string;
   bytes: number;
   sha256: string;
@@ -80,10 +82,16 @@ export type SourceFile = {
   stats: { colors: number; fonts: number; declared: number };
   picture_only?: boolean; // every measured page is a picture without text: colours come from the pixels, typefaces cannot be read
   found_by_guide?: boolean; // a page of the company's own website that the guide read after the web research
+  // The page's stylesheet names a whole token system (colour palettes, type scale, spacing, components): a published
+  // design system. The numbers say how much; the tokens themselves are in `file`, under the session's upload folder.
+  design_system?: import("./design-tokens").DesignSystemSummary;
   read_by?: "firecrawl"; // experiment (FEATURE_BRAND_IMPORT): not read by our own browser but by Firecrawl's brand scan; its roles are hints ("scan")
   scan?: BrandDraft; // what that scan took from the page, in our own terms: shown as a preview under the source, never used as a value
   // why this source's text was read for rules and voice (guide-reading.ts); missing: it was not read
-  guide_text?: "guide" | "guide-site" | "story" | "cues";
+  // "social": the bio and captions of a social profile, read for the voice only and never for rules
+  guide_text?: "guide" | "guide-site" | "story" | "cues" | "social";
+  // kind "social": what was taken from the profile (bio, numbers, posts, hashtags, what was read for the voice). Shown under the source.
+  social?: SocialSummary;
   // web: the largest headline of the page and what kind of line a local model takes it for. Only a home page's
   // headline that reads as a tagline is used as one; a news headline never is.
   headline?: { text: string; home: boolean; kind: "tagline" | "news" | "offer" | "other" | "unknown" };
@@ -196,13 +204,19 @@ export type Rule = {
   severity: "blocking" | "warning" | "advisory";
   check_kind: "exact" | "judge" | "human_first";
   check_spec: Record<string, unknown>;
-  status: "candidate" | "confirmed" | "flexible";
+  // candidate: nobody has decided. unsure: the owner looked at it and cannot say yet; it is kept and listed for
+  // review, and is neither enforced nor exported as a rule (src/lib/rule-decisions.ts).
+  status: "candidate" | "unsure" | "confirmed" | "flexible";
   prior: number;
   posterior: number;
   source: "onboarding";
   version: number;
   confirmed_by?: string;
   confirmed_at?: string;
+  unsure_by?: string; // who put it on the review list, and when
+  unsure_at?: string;
+  // a confirmed voice fact: what its yes added to the session's voice, so that taking the yes back removes exactly that
+  voice_taken?: { tone: string[]; audience: boolean; source: boolean };
 };
 
 export type Exemplar = {
@@ -380,6 +394,20 @@ export type BrandCompletenessReport = {
   auto_enriched_fields: string[];
 };
 
+/** A part of a document's design the owner can set by hand in card 6 (src/lib/design-overrides.ts). */
+export type DesignSlot =
+  | "color.text" | "color.background" | "color.surface" | "color.primary" | "color.secondary" | "color.accent"
+  | "font.heading" | "font.body"
+  | "logo.on_light" | "logo.on_dark";
+
+/** One pick the owner made in the picture of a document. It replaces a measured value there; it is not a measurement. */
+export type DesignChoice = {
+  value: string; // "#ED1C24", "DB Neo Sans", or for a logo the id of the source file whose crop is used
+  chosen_by: string; // "onboarding user"
+  chosen_at: string;
+  replaced?: { value: string; status: string }; // what stood there when the pick was made
+};
+
 export type Session = {
   id: string;
   created_at: string;
@@ -388,6 +416,11 @@ export type Session = {
   company?: Company;
   plan: PlanItem[];
   plan_confirmed: boolean;
+  // the owner said "that is all I have" on card 2, also with no file at all: the flow goes on to the document
+  // plan, and a new company lookup does not send the session back to the upload step
+  sources_done?: boolean;
+  // Instagram profiles a page of the company's own site links to. Proposed as rows in card 2; read only when the owner says so.
+  social_links?: SocialLink[];
   files: SourceFile[];
   evidence: Evidence[];
   tokens: Token[];
@@ -399,12 +432,19 @@ export type Session = {
   // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
   voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
   enrichment?: BrandEnrichment;
+  /** Card 6: values picked by hand. Key: a plan item id, or "*" for every document. A document's own pick wins over "*". Tokens and answers stay as measured. */
+  design_overrides?: Record<string, Partial<Record<DesignSlot, DesignChoice>>>;
   transcript: Turn[];
   model_calls: ModelCall[];
 };
 
 /** What every state-changing API call returns. */
-export type EngineResult = { session: Session; say: string[] };
+export type EngineResult = {
+  session: Session;
+  say: string[];
+  // only on a "read these web pages" request: what became of each address, so the list on the page can show it
+  pages?: import("./source-input").PageOutcome[];
+};
 
 export type Health = {
   provider: "spark" | "gemini";
@@ -416,6 +456,9 @@ export type Health = {
   design_systems_path: string | null; // folder that gets one design system JSON per planned document, in <brand_id>/
   // experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan as one more source. "mock": recorded answers only; key: FIRECRAWL_API_KEY is set
   brand_import: { enabled: boolean; mode: "mock" | "live"; key: boolean };
+  // Social profiles (Instagram) through Apify. key: an Apify key is set; "mock": recordings only (APIFY_MOCK=true, or no key);
+  // recorded: the profile names that have a recording in fixtures/instagram and can be read without a key
+  social: { key: boolean; mode: "mock" | "live"; recorded: string[] };
   example: { name: string; company: { name: string; website?: string } | null; web: number; pdf: number }; // what "use the example" loads
   examples: ExampleInfo[]; // every set in local-examples/, for the one-click buttons
   clickhouse?: { url: string; reachable: boolean; database: string };
@@ -427,5 +470,6 @@ export type ExampleInfo = {
   name: string; // the company's name
   company: { name: string; website?: string } | null;
   urls: string[]; // web pages, read live
-  files: { path: string; name: string; present: boolean; bytes: number }[]; // path as in example.json
+  // path as in example.json; get_it_from: where the manifest says the file comes from, shown when it is not on this laptop
+  files: { path: string; name: string; present: boolean; bytes: number; get_it_from?: string }[];
 };

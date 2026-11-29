@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   BrandCompanyProfile,
   BrandCompetitorPositioning,
@@ -64,12 +64,41 @@ const splitLines = (raw: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+function DepthEmptyState(props: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  addLabel: string;
+  disabled: boolean;
+  working: boolean;
+  onAutoFill: () => void;
+  onAddFirst: () => void;
+}) {
+  return (
+    <div className="depth-empty">
+      <span className="eyebrow">{props.eyebrow}</span>
+      <h5>{props.title}</h5>
+      <p>{props.description}</p>
+      <div className="depth-empty-actions">
+        <button type="button" className="primary" disabled={props.disabled} onClick={props.onAutoFill}>
+          {props.working ? "Auto-filling with Gemini…" : "✦ Auto-fill with Gemini"}
+        </button>
+        <button type="button" disabled={props.disabled} onClick={props.onAddFirst}>
+          {props.addLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function IdentityDepthCard(props: {
   session: Session;
   busy: boolean;
   onUpdate: (session: Session, say?: string[]) => void;
 }) {
   const { session, onUpdate } = props;
+  const baseId = useId();
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const [completeness, setCompleteness] = useState<BrandCompletenessReport | null>(null);
   const [draft, setDraft] = useState<BrandEnrichment>(session.enrichment ?? {});
   const [tab, setTab] = useState<TabId>("voice");
@@ -150,6 +179,77 @@ export function IdentityDepthCard(props: {
   const unconfirmedCount = Object.values(prov).filter((v) => v === "ai_synthesized" || v === "derived").length;
   const activeTabMeta = TABS.find((t) => t.id === tab)!;
   const disabled = props.busy || !!working;
+  const offerings = company.flagship_offerings ?? [];
+
+  const tabCounts: Partial<Record<TabId, number>> = {
+    personas: personas.length,
+    pillars: pillars.length,
+    competitors: competitors.length,
+    offerings: offerings.length,
+  };
+
+  const tabButtonId = (id: TabId) => `${baseId}-tab-${id}`;
+  const tabPanelId = (id: TabId) => `${baseId}-panel-${id}`;
+
+  const selectTab = (nextId: TabId, moveFocus = false) => {
+    setTab(nextId);
+    if (moveFocus) {
+      tabRefs.current[nextId]?.focus();
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    selectTab(TABS[nextIndex].id, true);
+  };
+
+  const addPersona = () =>
+    patchLocal({
+      personas: [
+        ...personas,
+        {
+          persona_id: `persona-${personas.length + 1}`,
+          role_title: "",
+          company_profile: "",
+          pain_points: [],
+          evaluation_metrics: [],
+          objections: [],
+        },
+      ],
+    });
+
+  const addPillar = () =>
+    patchLocal({
+      messaging_pillars: [
+        ...pillars,
+        { pillar_id: `pillar-${pillars.length + 1}`, title: "", value_claim: "", proof_points: [], example_metric: "" },
+      ],
+    });
+
+  const addCompetitor = () =>
+    patchLocal({
+      competitor_positioning: [
+        ...competitors,
+        { competitor_or_status_quo: "", comparison_dimension: "", their_weakness: "", our_advantage: "", avoid_visual_cues: [] },
+      ],
+    });
+
+  const addOffering = () =>
+    patchLocal({
+      company_profile: {
+        ...company,
+        flagship_offerings: [
+          ...offerings,
+          { offering_id: `offering-${offerings.length + 1}`, name: "", key_specs: [] },
+        ],
+      },
+    });
 
   const updatePersona = (idx: number, patch: Partial<BrandPersona>) => {
     const next = personas.map((p, i) => (i === idx ? { ...p, ...patch } : p));
@@ -171,7 +271,9 @@ export function IdentityDepthCard(props: {
   return (
     <section className={`card ${!session.enrichment && session.step === "done" ? "now" : "past"}`}>
       <header>
-        <span className="num">5</span>
+        <span className="num" aria-hidden>
+          ◈
+        </span>
         <h2>Identity &amp; Depth</h2>
         <div className="card-aside">
           {completeness ? (
@@ -236,8 +338,12 @@ export function IdentityDepthCard(props: {
           </button>
         )}
       </div>
-      {err && <div className="alert" style={{ marginTop: 10 }}>{err}</div>}
-      {feedback && <p className="note" style={{ marginTop: 10 }}>{feedback}</p>}
+      <div role="alert" aria-atomic="true">
+        {err && <div className="alert" style={{ marginTop: 10 }}>{err}</div>}
+      </div>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {feedback && <p className="note" style={{ marginTop: 10 }}>{feedback}</p>}
+      </div>
 
       {/* Tactile Style Archetype & Density Selector */}
       <div className="depth-section">
@@ -268,6 +374,7 @@ export function IdentityDepthCard(props: {
               <button
                 key={a.id}
                 type="button"
+                aria-pressed={active}
                 className={`depth-arch ${active ? "active" : ""}`}
                 disabled={disabled}
                 onClick={() => {
@@ -283,23 +390,45 @@ export function IdentityDepthCard(props: {
         </div>
       </div>
 
-      {/* Tabbed Deep Brand Drawers */}
-      <div className="depth-tabs" role="tablist" aria-label="Brand depth sections">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`depth-tab ${tab === t.id ? "active" : ""}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Tabbed Deep Brand Drawers (WAI-ARIA Tabs Pattern with roving focus) */}
+      <div className="depth-tabs" role="tablist" aria-label="Brand depth sections" aria-orientation="horizontal">
+        {TABS.map((t, idx) => {
+          const selected = tab === t.id;
+          const itemCount = tabCounts[t.id];
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              id={tabButtonId(t.id)}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={tabPanelId(t.id)}
+              tabIndex={selected ? 0 : -1}
+              className={`depth-tab ${selected ? "active" : ""}`}
+              onClick={() => selectTab(t.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+            >
+              <span>{t.label}</span>
+              {typeof itemCount === "number" && itemCount > 0 && (
+                <span className="depth-tab-count" aria-label={`${itemCount} ${itemCount === 1 ? "item" : "items"}`}>
+                  {itemCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="depth-drawer">
+      <div
+        id={tabPanelId(tab)}
+        role="tabpanel"
+        aria-labelledby={tabButtonId(tab)}
+        tabIndex={0}
+        className="depth-drawer"
+      >
         <div className="depth-drawer-bar">
           <span className="count">
             {activeTabMeta.label}
@@ -449,154 +578,172 @@ export function IdentityDepthCard(props: {
         {/* TAB 2: Personas */}
         {tab === "personas" && (
           <div className="depth-list">
-            {personas.length === 0 && (
-              <p className="hint">No buyer personas yet. Click &ldquo;Synthesize Deep Brand Profile with Gemini&rdquo; or add one below.</p>
+            {personas.length === 0 ? (
+              <DepthEmptyState
+                eyebrow="Target market & ICP"
+                title="No buyer personas yet"
+                description="Capture the decision-makers, company profiles, pain points, and buying criteria that presentations and proposals need to address."
+                addLabel="+ Add first persona"
+                disabled={disabled}
+                working={Boolean(working)}
+                onAutoFill={() =>
+                  callEnrich("Auto-filling Personas with Gemini…", {
+                    action: "synthesize",
+                    pillar: "target_market_icp",
+                  })
+                }
+                onAddFirst={addPersona}
+              />
+            ) : (
+              <>
+                {personas.map((p, i) => (
+                  <div className="depth-item" key={p.persona_id || i}>
+                    <div className="depth-grid">
+                      <div className="depth-field">
+                        <label>Role Title</label>
+                        <input value={p.role_title} onChange={(e) => updatePersona(i, { role_title: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Company Profile</label>
+                        <input value={p.company_profile} onChange={(e) => updatePersona(i, { company_profile: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Pain Points (one per line)</label>
+                        <textarea rows={2} value={p.pain_points.join("\n")} onChange={(e) => updatePersona(i, { pain_points: splitLines(e.target.value) })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Evaluation Metrics (one per line)</label>
+                        <textarea rows={2} value={p.evaluation_metrics.join("\n")} onChange={(e) => updatePersona(i, { evaluation_metrics: splitLines(e.target.value) })} />
+                      </div>
+                    </div>
+                    <div className="row end" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => patchLocal({ personas: personas.filter((_, idx) => idx !== i) })}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <button type="button" onClick={addPersona}>
+                  + Add Persona
+                </button>
+              </>
             )}
-            {personas.map((p, i) => (
-              <div className="depth-item" key={p.persona_id || i}>
-                <div className="depth-grid">
-                  <div className="depth-field">
-                    <label>Role Title</label>
-                    <input value={p.role_title} onChange={(e) => updatePersona(i, { role_title: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Company Profile</label>
-                    <input value={p.company_profile} onChange={(e) => updatePersona(i, { company_profile: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Pain Points (one per line)</label>
-                    <textarea rows={2} value={p.pain_points.join("\n")} onChange={(e) => updatePersona(i, { pain_points: splitLines(e.target.value) })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Evaluation Metrics (one per line)</label>
-                    <textarea rows={2} value={p.evaluation_metrics.join("\n")} onChange={(e) => updatePersona(i, { evaluation_metrics: splitLines(e.target.value) })} />
-                  </div>
-                </div>
-                <div className="row end" style={{ marginTop: 6 }}>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => patchLocal({ personas: personas.filter((_, idx) => idx !== i) })}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                patchLocal({
-                  personas: [
-                    ...personas,
-                    {
-                      persona_id: `persona-${personas.length + 1}`,
-                      role_title: "",
-                      company_profile: "",
-                      pain_points: [],
-                      evaluation_metrics: [],
-                      objections: [],
-                    },
-                  ],
-                })
-              }
-            >
-              + Add Persona
-            </button>
           </div>
         )}
 
         {/* TAB 3: Messaging Pillars */}
         {tab === "pillars" && (
           <div className="depth-list">
-            {pillars.length === 0 && <p className="hint">No messaging pillars yet. Synthesize with Gemini or add one manually.</p>}
-            {pillars.map((p, i) => (
-              <div className="depth-item" key={p.pillar_id || i}>
-                <div className="depth-grid">
-                  <div className="depth-field">
-                    <label>Pillar Title</label>
-                    <input value={p.title} onChange={(e) => updatePillar(i, { title: e.target.value })} />
+            {pillars.length === 0 ? (
+              <DepthEmptyState
+                eyebrow="Voice, messaging & proofs"
+                title="No messaging pillars yet"
+                description="Store your core value claims, headline metrics, and verifiable proof points so every slide and one-pager stays grounded."
+                addLabel="+ Add first pillar"
+                disabled={disabled}
+                working={Boolean(working)}
+                onAutoFill={() =>
+                  callEnrich("Auto-filling Messaging Pillars with Gemini…", {
+                    action: "synthesize",
+                    pillar: "voice_messaging_proofs",
+                  })
+                }
+                onAddFirst={addPillar}
+              />
+            ) : (
+              <>
+                {pillars.map((p, i) => (
+                  <div className="depth-item" key={p.pillar_id || i}>
+                    <div className="depth-grid">
+                      <div className="depth-field">
+                        <label>Pillar Title</label>
+                        <input value={p.title} onChange={(e) => updatePillar(i, { title: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Headline Metric</label>
+                        <input value={p.example_metric ?? ""} placeholder="e.g. ± 0.01 mm or 6 Weeks" onChange={(e) => updatePillar(i, { example_metric: e.target.value })} />
+                      </div>
+                      <div className="depth-field full">
+                        <label>Value Claim</label>
+                        <input value={p.value_claim} onChange={(e) => updatePillar(i, { value_claim: e.target.value })} />
+                      </div>
+                      <div className="depth-field full">
+                        <label>Proof Points (one per line)</label>
+                        <textarea rows={2} value={p.proof_points.join("\n")} onChange={(e) => updatePillar(i, { proof_points: splitLines(e.target.value) })} />
+                      </div>
+                    </div>
+                    <div className="row end" style={{ marginTop: 6 }}>
+                      <button type="button" className="link" onClick={() => patchLocal({ messaging_pillars: pillars.filter((_, idx) => idx !== i) })}>
+                        Remove
+                      </button>
+                    </div>
                   </div>
-                  <div className="depth-field">
-                    <label>Headline Metric</label>
-                    <input value={p.example_metric ?? ""} placeholder="e.g. ± 0.01 mm or 6 Weeks" onChange={(e) => updatePillar(i, { example_metric: e.target.value })} />
-                  </div>
-                  <div className="depth-field full">
-                    <label>Value Claim</label>
-                    <input value={p.value_claim} onChange={(e) => updatePillar(i, { value_claim: e.target.value })} />
-                  </div>
-                  <div className="depth-field full">
-                    <label>Proof Points (one per line)</label>
-                    <textarea rows={2} value={p.proof_points.join("\n")} onChange={(e) => updatePillar(i, { proof_points: splitLines(e.target.value) })} />
-                  </div>
-                </div>
-                <div className="row end" style={{ marginTop: 6 }}>
-                  <button type="button" className="link" onClick={() => patchLocal({ messaging_pillars: pillars.filter((_, idx) => idx !== i) })}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                patchLocal({
-                  messaging_pillars: [
-                    ...pillars,
-                    { pillar_id: `pillar-${pillars.length + 1}`, title: "", value_claim: "", proof_points: [], example_metric: "" },
-                  ],
-                })
-              }
-            >
-              + Add Messaging Pillar
-            </button>
+                ))}
+                <button type="button" onClick={addPillar}>
+                  + Add Messaging Pillar
+                </button>
+              </>
+            )}
           </div>
         )}
 
         {/* TAB 4: Competitors */}
         {tab === "competitors" && (
           <div className="depth-list">
-            {competitors.length === 0 && <p className="hint">No competitor positioning rows yet.</p>}
-            {competitors.map((c, i) => (
-              <div className="depth-item" key={i}>
-                <div className="depth-grid">
-                  <div className="depth-field">
-                    <label>Competitor or Status Quo</label>
-                    <input value={c.competitor_or_status_quo} onChange={(e) => updateCompetitor(i, { competitor_or_status_quo: e.target.value })} />
+            {competitors.length === 0 ? (
+              <DepthEmptyState
+                eyebrow="Competitive positioning"
+                title="No competitor positioning yet"
+                description="Contrast key alternatives or the status quo against your concrete advantages for comparison slides, battlecards, and executive briefs."
+                addLabel="+ Add first competitor"
+                disabled={disabled}
+                working={Boolean(working)}
+                onAutoFill={() =>
+                  callEnrich("Auto-filling Competitors with Gemini…", {
+                    action: "synthesize",
+                    pillar: "target_market_icp",
+                  })
+                }
+                onAddFirst={addCompetitor}
+              />
+            ) : (
+              <>
+                {competitors.map((c, i) => (
+                  <div className="depth-item" key={i}>
+                    <div className="depth-grid">
+                      <div className="depth-field">
+                        <label>Competitor or Status Quo</label>
+                        <input value={c.competitor_or_status_quo} onChange={(e) => updateCompetitor(i, { competitor_or_status_quo: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Comparison Dimension</label>
+                        <input value={c.comparison_dimension} onChange={(e) => updateCompetitor(i, { comparison_dimension: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Their Weakness</label>
+                        <textarea rows={2} value={c.their_weakness} onChange={(e) => updateCompetitor(i, { their_weakness: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Our Advantage</label>
+                        <textarea rows={2} value={c.our_advantage} onChange={(e) => updateCompetitor(i, { our_advantage: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="row end" style={{ marginTop: 6 }}>
+                      <button type="button" className="link" onClick={() => patchLocal({ competitor_positioning: competitors.filter((_, idx) => idx !== i) })}>
+                        Remove
+                      </button>
+                    </div>
                   </div>
-                  <div className="depth-field">
-                    <label>Comparison Dimension</label>
-                    <input value={c.comparison_dimension} onChange={(e) => updateCompetitor(i, { comparison_dimension: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Their Weakness</label>
-                    <textarea rows={2} value={c.their_weakness} onChange={(e) => updateCompetitor(i, { their_weakness: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Our Advantage</label>
-                    <textarea rows={2} value={c.our_advantage} onChange={(e) => updateCompetitor(i, { our_advantage: e.target.value })} />
-                  </div>
-                </div>
-                <div className="row end" style={{ marginTop: 6 }}>
-                  <button type="button" className="link" onClick={() => patchLocal({ competitor_positioning: competitors.filter((_, idx) => idx !== i) })}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                patchLocal({
-                  competitor_positioning: [
-                    ...competitors,
-                    { competitor_or_status_quo: "", comparison_dimension: "", their_weakness: "", our_advantage: "", avoid_visual_cues: [] },
-                  ],
-                })
-              }
-            >
-              + Add Comparison Row
-            </button>
+                ))}
+                <button type="button" onClick={addCompetitor}>
+                  + Add Comparison Row
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -665,65 +812,71 @@ export function IdentityDepthCard(props: {
         {/* TAB 6: Flagship Offerings */}
         {tab === "offerings" && (
           <div className="depth-list">
-            {(company.flagship_offerings ?? []).length === 0 && <p className="hint">No flagship offerings defined yet.</p>}
-            {(company.flagship_offerings ?? []).map((o, i) => (
-              <div className="depth-item" key={o.offering_id || i}>
-                <div className="depth-grid">
-                  <div className="depth-field">
-                    <label>Offering Name</label>
-                    <input value={o.name} onChange={(e) => updateOffering(i, { name: e.target.value })} />
+            {offerings.length === 0 ? (
+              <DepthEmptyState
+                eyebrow="Catalog & specifications"
+                title="No flagship offerings yet"
+                description="Add hero products or services with SKU references, key specs, lead times, and reference pricing for offers and datasheets."
+                addLabel="+ Add first offering"
+                disabled={disabled}
+                working={Boolean(working)}
+                onAutoFill={() =>
+                  callEnrich("Auto-filling Flagship Offerings with Gemini…", {
+                    action: "synthesize",
+                    pillar: "core_identity",
+                  })
+                }
+                onAddFirst={addOffering}
+              />
+            ) : (
+              <>
+                {offerings.map((o, i) => (
+                  <div className="depth-item" key={o.offering_id || i}>
+                    <div className="depth-grid">
+                      <div className="depth-field">
+                        <label>Offering Name</label>
+                        <input value={o.name} onChange={(e) => updateOffering(i, { name: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>SKU / Drawing / Reference</label>
+                        <input value={o.drawing_or_sku ?? ""} onChange={(e) => updateOffering(i, { drawing_or_sku: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Typical Lead Time</label>
+                        <input value={o.typical_lead_time ?? ""} onChange={(e) => updateOffering(i, { typical_lead_time: e.target.value })} />
+                      </div>
+                      <div className="depth-field">
+                        <label>Reference Price</label>
+                        <input value={o.reference_unit_price ?? ""} onChange={(e) => updateOffering(i, { reference_unit_price: e.target.value })} />
+                      </div>
+                      <div className="depth-field full">
+                        <label>Key Specifications (one per line)</label>
+                        <textarea rows={2} value={o.key_specs.join("\n")} onChange={(e) => updateOffering(i, { key_specs: splitLines(e.target.value) })} />
+                      </div>
+                    </div>
+                    <div className="row end" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          patchLocal({
+                            company_profile: {
+                              ...company,
+                              flagship_offerings: offerings.filter((_, idx) => idx !== i),
+                            },
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
-                  <div className="depth-field">
-                    <label>SKU / Drawing / Reference</label>
-                    <input value={o.drawing_or_sku ?? ""} onChange={(e) => updateOffering(i, { drawing_or_sku: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Typical Lead Time</label>
-                    <input value={o.typical_lead_time ?? ""} onChange={(e) => updateOffering(i, { typical_lead_time: e.target.value })} />
-                  </div>
-                  <div className="depth-field">
-                    <label>Reference Price</label>
-                    <input value={o.reference_unit_price ?? ""} onChange={(e) => updateOffering(i, { reference_unit_price: e.target.value })} />
-                  </div>
-                  <div className="depth-field full">
-                    <label>Key Specifications (one per line)</label>
-                    <textarea rows={2} value={o.key_specs.join("\n")} onChange={(e) => updateOffering(i, { key_specs: splitLines(e.target.value) })} />
-                  </div>
-                </div>
-                <div className="row end" style={{ marginTop: 6 }}>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() =>
-                      patchLocal({
-                        company_profile: {
-                          ...company,
-                          flagship_offerings: company.flagship_offerings.filter((_, idx) => idx !== i),
-                        },
-                      })
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                patchLocal({
-                  company_profile: {
-                    ...company,
-                    flagship_offerings: [
-                      ...(company.flagship_offerings ?? []),
-                      { offering_id: `offering-${(company.flagship_offerings ?? []).length + 1}`, name: "", key_specs: [] },
-                    ],
-                  },
-                })
-              }
-            >
-              + Add Flagship Offering
-            </button>
+                ))}
+                <button type="button" onClick={addOffering}>
+                  + Add Flagship Offering
+                </button>
+              </>
+            )}
           </div>
         )}
 

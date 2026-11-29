@@ -53,6 +53,7 @@ except ImportError:
     workspace_router = None
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
+    LIVE_MASTER_BRAND_PATH,
     ONBOARDING_EXAMPLE_BRAND_PATH,
     ONBOARDING_EXAMPLE_PROFILE_PATH,
     export_brand_schema,
@@ -315,7 +316,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
             and "brand_id" in payload
         ):
             brand = BrandMaster.model_validate(payload)
-            saved_path = save_brand(brand)
+            saved_path = save_brand(brand, path=LIVE_MASTER_BRAND_PATH)
             sync_mode = "full_replace"
         else:
             patch_req = BrandPatchRequest.model_validate(payload)
@@ -529,7 +530,7 @@ def import_onboarding_brand_endpoint(request: OnboardingImportRequest) -> dict[s
         )
 
     brand = BrandMaster.model_validate(raw_payload)
-    saved_path = save_brand(brand) if request.save_to_default else None
+    saved_path = save_brand(brand, path=LIVE_MASTER_BRAND_PATH) if request.save_to_default else None
 
     full_profile: dict[str, Any] | None = None
     profile_summary: dict[str, Any] | None = None

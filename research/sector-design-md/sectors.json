@@ -1,0 +1,1897 @@
+{
+ "meta": {
+  "companies": 701,
+  "decent": 690,
+  "decent_rule": "≥4 colours, ≥1 typography token, ≥3 of 5 token groups, ≥400 words of prose",
+  "note": "Files are third-party reconstructions of public websites, not files published by the companies."
+ },
+ "sectors": {
+  "Agriculture, animals and environment": {
+   "companies": 2,
+   "decent": 2,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 1,
+    "pink": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 13.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 14.5,
+   "examples": [
+    "Fitpet",
+    "Pet Friends"
+   ],
+   "families": {
+    "Pet care and services": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 1,
+      "pink": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 13.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 14.5,
+     "examples": [
+      "Fitpet",
+      "Pet Friends"
+     ]
+    }
+   }
+  },
+  "Arts, culture and entertainment": {
+   "companies": 17,
+   "decent": 14,
+   "coverage": "thin",
+   "brand_hues": {
+    "blue": 3,
+    "red": 2,
+    "green": 2,
+    "teal": 2,
+    "none (monochrome)": 2,
+    "purple": 1,
+    "orange": 1,
+    "yellow": 1
+   },
+   "top_fonts": {
+    "Inter": 1,
+    "PlayStation SST": 1,
+    "SourceHanSansCN": 1
+   },
+   "files_naming_a_font": 3,
+   "median_radius_px": 7.0,
+   "dark_canvas_share": 0.27,
+   "median_colors": 10.5,
+   "examples": [
+    "PlayStation-design-analysis",
+    "Nintendo",
+    "Shift Up",
+    "NCSOFT",
+    "Bahamut",
+    "Nexon",
+    "CGV",
+    "Devsisters"
+   ],
+   "families": {
+    "Games and interactive entertainment": {
+     "companies": 13,
+     "decent": 11,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 3,
+      "green": 2,
+      "teal": 2,
+      "orange": 1,
+      "none (monochrome)": 1,
+      "red": 1,
+      "yellow": 1
+     },
+     "top_fonts": {
+      "Inter": 1,
+      "PlayStation SST": 1,
+      "SourceHanSansCN": 1
+     },
+     "files_naming_a_font": 3,
+     "median_radius_px": 6.0,
+     "dark_canvas_share": 0.38,
+     "median_colors": 12,
+     "examples": [
+      "PlayStation-design-analysis",
+      "Nintendo",
+      "Shift Up",
+      "NCSOFT",
+      "Bahamut",
+      "Nexon",
+      "Devsisters",
+      "KRAFTON"
+     ]
+    },
+    "Film, cinema and production": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 1,
+      "purple": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 17.5,
+     "dark_canvas_share": 0.0,
+     "median_colors": 5.5,
+     "examples": [
+      "CGV",
+      "MEGABOX"
+     ]
+    },
+    "Museums and cultural institutions": {
+     "companies": 2,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "none (monochrome)": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 0.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 4,
+     "examples": [
+      "チームラボ"
+     ]
+    }
+   }
+  },
+  "Automotive and vehicle services": {
+   "companies": 15,
+   "decent": 13,
+   "coverage": "thin",
+   "brand_hues": {
+    "blue": 7,
+    "green": 1,
+    "purple": 1,
+    "red": 1,
+    "none (monochrome)": 1,
+    "yellow": 1,
+    "teal": 1
+   },
+   "top_fonts": {
+    "BMWTypeNextLatin": 1,
+    "Bugatti Display": 1
+   },
+   "files_naming_a_font": 2,
+   "median_radius_px": 6.0,
+   "dark_canvas_share": 0.3,
+   "median_colors": 8,
+   "examples": [
+    "SOCAR",
+    "Gogoro",
+    "Renault",
+    "Kia",
+    "Heydealer",
+    "Dr.Cha (Autopedia)",
+    "BMW-M-design-analysis",
+    "Bugatti-design-analysis"
+   ],
+   "families": {
+    "Vehicle sales": {
+     "companies": 12,
+     "decent": 10,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 6,
+      "red": 1,
+      "none (monochrome)": 1,
+      "yellow": 1,
+      "teal": 1
+     },
+     "top_fonts": {
+      "BMWTypeNextLatin": 1,
+      "Bugatti Display": 1
+     },
+     "files_naming_a_font": 2,
+     "median_radius_px": 5.0,
+     "dark_canvas_share": 0.43,
+     "median_colors": 9.5,
+     "examples": [
+      "Gogoro",
+      "Renault",
+      "Kia",
+      "Heydealer",
+      "BMW-M-design-analysis",
+      "Bugatti-design-analysis",
+      "Hyundai",
+      "BMW"
+     ]
+    },
+    "Vehicle rental and sharing": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 1,
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 11.5,
+     "dark_canvas_share": 0.0,
+     "median_colors": 10.5,
+     "examples": [
+      "SOCAR",
+      "Greencar"
+     ]
+    },
+    "Vehicle repair and maintenance": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "purple": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 4.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 6,
+     "examples": [
+      "Dr.Cha (Autopedia)"
+     ]
+    }
+   }
+  },
+  "Beauty, fitness and wellness": {
+   "companies": 4,
+   "decent": 4,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 3,
+    "none (monochrome)": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 12.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 13.0,
+   "examples": [
+    "Headspace",
+    "Asleep",
+    "강남언니",
+    "Oura"
+   ],
+   "families": {
+    "Wellness and holistic care": {
+     "companies": 3,
+     "decent": 3,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 3
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 16,
+     "examples": [
+      "Headspace",
+      "Asleep",
+      "Oura"
+     ]
+    },
+    "Spa and aesthetic care": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "none (monochrome)": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 13.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 5,
+     "examples": [
+      "강남언니"
+     ]
+    }
+   }
+  },
+  "Community, religious and public services": {
+   "companies": 4,
+   "decent": 4,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 4
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 5.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 18.0,
+   "examples": [
+    "KRDS",
+    "GOV.UK",
+    "Digital Agency Design System (DADS)",
+    "U.S. Web Design System"
+   ],
+   "families": {
+    "Government and civic administration": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 4
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 5.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 18.0,
+     "examples": [
+      "KRDS",
+      "GOV.UK",
+      "Digital Agency Design System (DADS)",
+      "U.S. Web Design System"
+     ]
+    }
+   }
+  },
+  "Education and childcare": {
+   "companies": 19,
+   "decent": 19,
+   "coverage": "thin",
+   "brand_hues": {
+    "orange": 4,
+    "purple": 4,
+    "teal": 3,
+    "red": 3,
+    "blue": 3,
+    "green": 2
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.06,
+   "median_colors": 14,
+   "examples": [
+    "QANDA",
+    "Fastcampus",
+    "Duolingo",
+    "PUBLY",
+    "Elice",
+    "mikan",
+    "AmazingTalker",
+    "goorm"
+   ],
+   "families": {
+    "Vocational and professional training": {
+     "companies": 10,
+     "decent": 10,
+     "coverage": "thin",
+     "brand_hues": {
+      "orange": 2,
+      "purple": 2,
+      "blue": 2,
+      "red": 2,
+      "teal": 1,
+      "green": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 13.5,
+     "examples": [
+      "Fastcampus",
+      "PUBLY",
+      "Elice",
+      "goorm",
+      "Codeit",
+      "Team Sparta",
+      "Inflearn",
+      "LikeLion"
+     ]
+    },
+    "Arts, language and enrichment": {
+     "companies": 5,
+     "decent": 5,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "purple": 2,
+      "teal": 1,
+      "green": 1,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 7.0,
+     "dark_canvas_share": 0.25,
+     "median_colors": 14,
+     "examples": [
+      "Duolingo",
+      "mikan",
+      "AmazingTalker",
+      "Ringle",
+      "VoiceTube"
+     ]
+    },
+    "Tutoring and test preparation": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "teal": 1,
+      "orange": 1,
+      "red": 1,
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 19.0,
+     "examples": [
+      "QANDA",
+      "Milddang (I Hate Flying Bugs)",
+      "Riiid",
+      "Studysapuri"
+     ]
+    }
+   }
+  },
+  "Events and celebrations": {
+   "companies": 2,
+   "decent": 2,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 2
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 27.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 20.0,
+   "examples": [
+    "Accupass",
+    "Fever"
+   ],
+   "families": {
+    "Event support": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 2
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 27.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 20.0,
+     "examples": [
+      "Accupass",
+      "Fever"
+     ]
+    }
+   }
+  },
+  "Finance, insurance and legal": {
+   "companies": 80,
+   "decent": 78,
+   "coverage": "strong",
+   "brand_hues": {
+    "blue": 30,
+    "teal": 13,
+    "red": 9,
+    "green": 8,
+    "orange": 7,
+    "yellow": 5,
+    "purple": 4,
+    "pink": 2
+   },
+   "top_fonts": {
+    "Toss Product Sans": 1,
+    "BinanceNova": 1,
+    "Gotham": 1
+   },
+   "files_naming_a_font": 3,
+   "median_radius_px": 9.5,
+   "dark_canvas_share": 0.05,
+   "median_colors": 15.0,
+   "examples": [
+    "Banksalad",
+    "PayPay",
+    "Ramp",
+    "Tumblbug",
+    "Robinhood",
+    "Mercury",
+    "LayerX",
+    "Wadiz"
+   ],
+   "families": {
+    "Banking and payments": {
+     "companies": 49,
+     "decent": 47,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 18,
+      "teal": 7,
+      "green": 6,
+      "red": 6,
+      "yellow": 4,
+      "orange": 3,
+      "purple": 2,
+      "pink": 1
+     },
+     "top_fonts": {
+      "Toss Product Sans": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 9.5,
+     "dark_canvas_share": 0.02,
+     "median_colors": 14,
+     "examples": [
+      "Banksalad",
+      "PayPay",
+      "Ramp",
+      "Mercury",
+      "Richart",
+      "Mastercard",
+      "Plaid",
+      "Cash App"
+     ]
+    },
+    "Investing and wealth": {
+     "companies": 19,
+     "decent": 19,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 6,
+      "teal": 4,
+      "red": 3,
+      "orange": 2,
+      "green": 2,
+      "yellow": 1,
+      "purple": 1
+     },
+     "top_fonts": {
+      "BinanceNova": 1,
+      "Gotham": 1
+     },
+     "files_naming_a_font": 2,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.11,
+     "median_colors": 15,
+     "examples": [
+      "Tumblbug",
+      "Robinhood",
+      "Wadiz",
+      "XREX",
+      "MaiCoin / MAX",
+      "Binance-design-analysis",
+      "Qraft Technologies",
+      "NerdWallet Analysis"
+     ]
+    },
+    "Accounting and tax": {
+     "companies": 8,
+     "decent": 8,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 4,
+      "teal": 2,
+      "orange": 1,
+      "pink": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 7.25,
+     "dark_canvas_share": 0.12,
+     "median_colors": 16.0,
+     "examples": [
+      "LayerX",
+      "Money Forward",
+      "MOZE",
+      "3o3",
+      "Loglass",
+      "Intuit QuickBooks",
+      "freee",
+      "Pennylane"
+     ]
+    },
+    "Lending and credit": {
+     "companies": 3,
+     "decent": 3,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "purple": 1,
+      "blue": 1,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 13.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 15,
+     "examples": [
+      "Finda",
+      "8percent",
+      "PeopleFund"
+     ]
+    },
+    "Insurance": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 14.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 19,
+     "examples": [
+      "Alan"
+     ]
+    }
+   }
+  },
+  "Food and drink": {
+   "companies": 4,
+   "decent": 4,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "red": 2,
+    "orange": 1,
+    "green": 1
+   },
+   "top_fonts": {
+    "Proxima Nova": 1
+   },
+   "files_naming_a_font": 1,
+   "median_radius_px": 9.5,
+   "dark_canvas_share": 0.0,
+   "median_colors": 17.0,
+   "examples": [
+    "Starbucks",
+    "Tabling",
+    "CatchTable",
+    "Peet's"
+   ],
+   "families": {
+    "Cafe and quick service": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "orange": 1,
+      "green": 1
+     },
+     "top_fonts": {
+      "Proxima Nova": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 11.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 17.0,
+     "examples": [
+      "Starbucks",
+      "Peet's"
+     ]
+    },
+    "Restaurant": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 2
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 9.5,
+     "dark_canvas_share": 0.0,
+     "median_colors": 13.5,
+     "examples": [
+      "Tabling",
+      "CatchTable"
+     ]
+    }
+   }
+  },
+  "Health and medical": {
+   "companies": 8,
+   "decent": 8,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 5,
+    "teal": 2,
+    "orange": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 15.5,
+   "examples": [
+    "Ubie",
+    "Dr.Now (닥터나우)",
+    "Dr.diary",
+    "VUNO",
+    "Lunit",
+    "Humanscape",
+    "NHS website",
+    "Doctolib"
+   ],
+   "families": {
+    "Primary and general care": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 3,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 17.5,
+     "examples": [
+      "Ubie",
+      "Dr.Now (닥터나우)",
+      "Dr.diary",
+      "Doctolib"
+     ]
+    },
+    "Diagnostics and medical support": {
+     "companies": 3,
+     "decent": 3,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "teal": 2,
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 14.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 13,
+     "examples": [
+      "VUNO",
+      "Lunit",
+      "Humanscape"
+     ]
+    },
+    "Hospital and urgent care": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 4.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 25,
+     "examples": [
+      "NHS website"
+     ]
+    }
+   }
+  },
+  "Home, building and property services": {
+   "companies": 0,
+   "decent": 0,
+   "coverage": "none",
+   "brand_hues": {},
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": null,
+   "dark_canvas_share": null,
+   "median_colors": null,
+   "examples": [],
+   "families": {}
+  },
+  "Manufacturing, wholesale and industrial": {
+   "companies": 16,
+   "decent": 15,
+   "coverage": "thin",
+   "brand_hues": {
+    "blue": 7,
+    "green": 4,
+    "pink": 1,
+    "red": 1,
+    "orange": 1,
+    "teal": 1
+   },
+   "top_fonts": {
+    "Arial": 4,
+    "Ballinger": 1,
+    "FoundersGrotesk": 1,
+    "Lato": 1,
+    "DINNextLTPro-Medium": 1
+   },
+   "files_naming_a_font": 9,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.07,
+   "median_colors": 22,
+   "examples": [
+    "NVIDIA",
+    "Octopus Energy",
+    "FuriosaAI",
+    "Sinsang Market (Dealicious)",
+    "Rebellions",
+    "McMaster-Carr",
+    "NEB (New England Biolabs)",
+    "Megger"
+   ],
+   "families": {
+    "Manufacturing": {
+     "companies": 10,
+     "decent": 9,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 4,
+      "green": 3,
+      "red": 1,
+      "orange": 1
+     },
+     "top_fonts": {
+      "Arial": 2,
+      "Ballinger": 1,
+      "FoundersGrotesk": 1,
+      "Lato": 1
+     },
+     "files_naming_a_font": 5,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 18,
+     "examples": [
+      "NVIDIA",
+      "FuriosaAI",
+      "Rebellions",
+      "NEB (New England Biolabs)",
+      "Megger",
+      "Serendie",
+      "Lista",
+      "NI (National Instruments)"
+     ]
+    },
+    "Wholesale and distribution": {
+     "companies": 5,
+     "decent": 5,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 3,
+      "green": 1,
+      "teal": 1
+     },
+     "top_fonts": {
+      "Arial": 2,
+      "DINNextLTPro-Medium": 1,
+      "Metropolis": 1
+     },
+     "files_naming_a_font": 4,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 27,
+     "examples": [
+      "Sinsang Market (Dealicious)",
+      "McMaster-Carr",
+      "Fisher Scientific",
+      "Zoro",
+      "RC Fastener"
+     ]
+    },
+    "Energy and utilities": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "pink": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 1.0,
+     "median_colors": 9,
+     "examples": [
+      "Octopus Energy"
+     ]
+    }
+   }
+  },
+  "Personal and household services": {
+   "companies": 5,
+   "decent": 5,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "teal": 2,
+    "pink": 1,
+    "purple": 1,
+    "green": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 11.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 13,
+   "examples": [
+    "Soomgo",
+    "NRISE (WIPPY)",
+    "LaundryGo",
+    "Thumbtack Thumbprint",
+    "Pairs"
+   ],
+   "families": {
+    "Coaching and matchmaking": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "pink": 1,
+      "teal": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 15.5,
+     "dark_canvas_share": 0.0,
+     "median_colors": 18.0,
+     "examples": [
+      "NRISE (WIPPY)",
+      "Pairs"
+     ]
+    },
+    "Domestic and lifestyle support": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "purple": 1,
+      "teal": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 9.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 9.0,
+     "examples": [
+      "Soomgo",
+      "Thumbtack Thumbprint"
+     ]
+    },
+    "Laundry and garment care": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 14,
+     "examples": [
+      "LaundryGo"
+     ]
+    }
+   }
+  },
+  "Places, landmarks and infrastructure": {
+   "companies": 0,
+   "decent": 0,
+   "coverage": "none",
+   "brand_hues": {},
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": null,
+   "dark_canvas_share": null,
+   "median_colors": null,
+   "examples": [],
+   "families": {}
+  },
+  "Professional and business services": {
+   "companies": 28,
+   "decent": 28,
+   "coverage": "thin",
+   "brand_hues": {
+    "blue": 12,
+    "green": 6,
+    "teal": 3,
+    "red": 3,
+    "orange": 2,
+    "pink": 1,
+    "yellow": 1
+   },
+   "top_fonts": {
+    "Inter": 1
+   },
+   "files_naming_a_font": 1,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.04,
+   "median_colors": 13.0,
+   "examples": [
+    "SmartHR",
+    "Shiftee",
+    "Yourator",
+    "Timee",
+    "Goodpatch",
+    "Workday",
+    "Wantedly",
+    "Saramin"
+   ],
+   "families": {
+    "Human resources and employment": {
+     "companies": 25,
+     "decent": 25,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 11,
+      "green": 6,
+      "teal": 3,
+      "orange": 2,
+      "red": 1,
+      "pink": 1,
+      "yellow": 1
+     },
+     "top_fonts": {
+      "Inter": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.04,
+     "median_colors": 12,
+     "examples": [
+      "SmartHR",
+      "Shiftee",
+      "Yourator",
+      "Timee",
+      "Workday",
+      "Wantedly",
+      "Saramin",
+      "Jobplanet"
+     ]
+    },
+    "Marketing, design and creative": {
+     "companies": 3,
+     "decent": 3,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 2,
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 14,
+     "examples": [
+      "Goodpatch",
+      "Bito",
+      "Sandoll"
+     ]
+    }
+   }
+  },
+  "Real estate and housing": {
+   "companies": 4,
+   "decent": 4,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "blue": 3,
+    "orange": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 7.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 10.0,
+   "examples": [
+    "Zigbang",
+    "591",
+    "다방",
+    "Hogangnono"
+   ],
+   "families": {
+    "Real estate sales and brokerage": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 3,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 7.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 10.0,
+     "examples": [
+      "Zigbang",
+      "591",
+      "다방",
+      "Hogangnono"
+     ]
+    }
+   }
+  },
+  "Shopping and retail": {
+   "companies": 221,
+   "decent": 220,
+   "coverage": "strong",
+   "brand_hues": {
+    "red": 54,
+    "blue": 49,
+    "orange": 35,
+    "green": 27,
+    "teal": 26,
+    "none (monochrome)": 10,
+    "yellow": 8,
+    "purple": 8,
+    "pink": 3
+   },
+   "top_fonts": {
+    "-apple-system": 19,
+    "Helvetica Neue": 10,
+    "Montserrat": 9,
+    "Inter": 8,
+    "Arial": 5
+   },
+   "files_naming_a_font": 153,
+   "median_radius_px": 12.0,
+   "dark_canvas_share": 0.05,
+   "median_colors": 20.0,
+   "examples": [
+    "Pinkoi",
+    "Uniqlo",
+    "Karrot",
+    "ZOZOTOWN",
+    "MUJI",
+    "W Concept",
+    "Gmarket",
+    "Dell"
+   ],
+   "families": {
+    "Electronics, appliances and office retail": {
+     "companies": 97,
+     "decent": 96,
+     "coverage": "strong",
+     "brand_hues": {
+      "blue": 28,
+      "red": 26,
+      "teal": 14,
+      "orange": 12,
+      "green": 7,
+      "yellow": 4,
+      "none (monochrome)": 2,
+      "purple": 2,
+      "pink": 1
+     },
+     "top_fonts": {
+      "-apple-system": 8,
+      "Helvetica Neue": 7,
+      "Montserrat": 6,
+      "Poppins": 5,
+      "Inter": 5
+     },
+     "files_naming_a_font": 86,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.06,
+     "median_colors": 22.5,
+     "examples": [
+      "Dell",
+      "DJI",
+      "HP",
+      "Cubo Ai",
+      "Samsung",
+      "宏碁",
+      "Apple",
+      "パナソニック"
+     ]
+    },
+    "Home, furniture and garden retail": {
+     "companies": 40,
+     "decent": 40,
+     "coverage": "thin",
+     "brand_hues": {
+      "green": 13,
+      "blue": 7,
+      "teal": 7,
+      "red": 6,
+      "orange": 6,
+      "none (monochrome)": 1
+     },
+     "top_fonts": {
+      "-apple-system": 7,
+      "Helvetica Neue": 3,
+      "Inter": 2,
+      "Arial": 2,
+      "Open Sans": 1
+     },
+     "files_naming_a_font": 38,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.05,
+     "median_colors": 22.5,
+     "examples": [
+      "Caraway",
+      "Our Place",
+      "Ohouse",
+      "Brown Jordan",
+      "Jackson & Perkins",
+      "Barlow Tyrie",
+      "Kingsley Bate",
+      "Maiden Home"
+     ]
+    },
+    "Apparel and accessories": {
+     "companies": 28,
+     "decent": 28,
+     "coverage": "thin",
+     "brand_hues": {
+      "red": 8,
+      "orange": 7,
+      "none (monochrome)": 5,
+      "yellow": 2,
+      "purple": 2,
+      "teal": 2,
+      "green": 1,
+      "blue": 1
+     },
+     "top_fonts": {
+      "-apple-system": 2,
+      "Faktum": 1,
+      "Avenir": 1,
+      "Baskerville": 1,
+      "Styrene A Web": 1
+     },
+     "files_naming_a_font": 8,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.04,
+     "median_colors": 15.0,
+     "examples": [
+      "Uniqlo",
+      "ZOZOTOWN",
+      "W Concept",
+      "Nike",
+      "Farfetch",
+      "ASOS",
+      "Queenit",
+      "IICOMBINED"
+     ]
+    },
+    "Books, media, gifts and hobbies": {
+     "companies": 22,
+     "decent": 22,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 8,
+      "red": 5,
+      "orange": 4,
+      "none (monochrome)": 1,
+      "purple": 1,
+      "teal": 1,
+      "green": 1,
+      "yellow": 1
+     },
+     "top_fonts": {
+      "Arial": 2,
+      "Montserrat": 2,
+      "Inter": 1,
+      "system-ui": 1,
+      "D-DIN": 1
+     },
+     "files_naming_a_font": 17,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.05,
+     "median_colors": 20.0,
+     "examples": [
+      "Readmoo",
+      "Kyobo Book Centre",
+      "誠品",
+      "Keymaster Games",
+      "Carbide 3D",
+      "Rifle Paper Co.",
+      "Goliath Games",
+      "Ultimaker"
+     ]
+    },
+    "General retail": {
+     "companies": 20,
+     "decent": 20,
+     "coverage": "thin",
+     "brand_hues": {
+      "red": 9,
+      "blue": 4,
+      "orange": 3,
+      "purple": 1,
+      "none (monochrome)": 1,
+      "pink": 1,
+      "green": 1
+     },
+     "top_fonts": {
+      "Averta CY": 1,
+      "EverydaySans": 1
+     },
+     "files_naming_a_font": 2,
+     "median_radius_px": 6.0,
+     "dark_canvas_share": 0.05,
+     "median_colors": 15.0,
+     "examples": [
+      "Pinkoi",
+      "Karrot",
+      "MUJI",
+      "Gmarket",
+      "Rakuten",
+      "PChome",
+      "Bunjang",
+      "롯데ON"
+     ]
+    },
+    "Grocery and food retail": {
+     "companies": 7,
+     "decent": 7,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 2,
+      "purple": 2,
+      "blue": 1,
+      "orange": 1,
+      "teal": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 4.25,
+     "dark_canvas_share": 0.0,
+     "median_colors": 15,
+     "examples": [
+      "Instacart",
+      "Kurly",
+      "全家便利商店",
+      "Gousto",
+      "Ocado",
+      "Sainsbury's",
+      "Too Good To Go"
+     ]
+    },
+    "Health, beauty and specialty retail": {
+     "companies": 6,
+     "decent": 6,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 2,
+      "yellow": 1,
+      "teal": 1,
+      "orange": 1,
+      "pink": 1
+     },
+     "top_fonts": {
+      "BentonMod": 1,
+      "-apple-system": 1
+     },
+     "files_naming_a_font": 2,
+     "median_radius_px": 11.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 13.0,
+     "examples": [
+      "Greenvines",
+      "Hwahae",
+      "Olive Young",
+      "寶雅",
+      "Momentous",
+      "Attn: Grace"
+     ]
+    },
+    "Floral and occasion retail": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 11,
+     "examples": [
+      "Bloom & Wild"
+     ]
+    }
+   }
+  },
+  "Sports, recreation and outdoors": {
+   "companies": 2,
+   "decent": 2,
+   "coverage": "anecdotal",
+   "brand_hues": {
+    "green": 1,
+    "red": 1
+   },
+   "top_fonts": {
+    "-apple-system": 1
+   },
+   "files_naming_a_font": 1,
+   "median_radius_px": 11.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 17.5,
+   "examples": [
+    "Red Paddle Co",
+    "komoot"
+   ],
+   "families": {
+    "Outdoor recreation": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 14.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 18,
+     "examples": [
+      "komoot"
+     ]
+    },
+    "Water recreation": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 1
+     },
+     "top_fonts": {
+      "-apple-system": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 17,
+     "examples": [
+      "Red Paddle Co"
+     ]
+    }
+   }
+  },
+  "Technology, media and communications": {
+   "companies": 234,
+   "decent": 232,
+   "coverage": "strong",
+   "brand_hues": {
+    "blue": 94,
+    "red": 32,
+    "orange": 23,
+    "green": 22,
+    "teal": 20,
+    "none (monochrome)": 17,
+    "yellow": 8,
+    "purple": 8,
+    "pink": 8
+   },
+   "top_fonts": {
+    "Oracle Sans": 1,
+    "72 Brand Variable": 1,
+    "Roboto": 1,
+    "NeueHaasGrotesk Display": 1,
+    "Vodafone": 1
+   },
+   "files_naming_a_font": 5,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.1,
+   "median_colors": 13.0,
+   "examples": [
+    "GitHub",
+    "RIDI",
+    "Dcard",
+    "Cloudflare",
+    "Retool",
+    "kintone",
+    "pixiv",
+    "OpenAI"
+   ],
+   "families": {
+    "Software and digital products": {
+     "companies": 160,
+     "decent": 158,
+     "coverage": "strong",
+     "brand_hues": {
+      "blue": 70,
+      "red": 19,
+      "teal": 16,
+      "orange": 15,
+      "green": 13,
+      "none (monochrome)": 12,
+      "yellow": 5,
+      "pink": 4,
+      "purple": 4
+     },
+     "top_fonts": {
+      "NeueHaasGrotesk Display": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.09,
+     "median_colors": 13.0,
+     "examples": [
+      "GitHub",
+      "Dcard",
+      "Retool",
+      "kintone",
+      "OpenAI",
+      "Airbridge",
+      "Modusign",
+      "Discord"
+     ]
+    },
+    "Media and publishing": {
+     "companies": 28,
+     "decent": 28,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 8,
+      "red": 7,
+      "green": 5,
+      "orange": 3,
+      "teal": 2,
+      "yellow": 1,
+      "none (monochrome)": 1,
+      "purple": 1
+     },
+     "top_fonts": {
+      "Roboto": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.04,
+     "median_colors": 14.5,
+     "examples": [
+      "RIDI",
+      "pixiv",
+      "WIRED",
+      "Patreon",
+      "Vocus",
+      "BBC",
+      "PIXNET",
+      "Spindle (CyberAgent Ameba)"
+     ]
+    },
+    "Broadcast and production": {
+     "companies": 19,
+     "decent": 19,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 5,
+      "pink": 3,
+      "red": 2,
+      "none (monochrome)": 2,
+      "purple": 2,
+      "green": 2,
+      "yellow": 1,
+      "teal": 1,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 6.0,
+     "dark_canvas_share": 0.41,
+     "median_colors": 12,
+     "examples": [
+      "Netflix",
+      "ABEMA",
+      "17LIVE",
+      "Genie Music",
+      "Twitch",
+      "Spoon",
+      "Wavve",
+      "Watcha"
+     ]
+    },
+    "IT and computer services": {
+     "companies": 18,
+     "decent": 18,
+     "coverage": "thin",
+     "brand_hues": {
+      "blue": 8,
+      "orange": 2,
+      "red": 2,
+      "green": 2,
+      "yellow": 1,
+      "purple": 1,
+      "none (monochrome)": 1,
+      "teal": 1
+     },
+     "top_fonts": {
+      "Oracle Sans": 1,
+      "72 Brand Variable": 1
+     },
+     "files_naming_a_font": 2,
+     "median_radius_px": 7.0,
+     "dark_canvas_share": 0.06,
+     "median_colors": 14.0,
+     "examples": [
+      "Cloudflare",
+      "Oracle Analysis",
+      "GMO Pepabo (Inhouse)",
+      "Lablup",
+      "FriendliAI",
+      "Databricks",
+      "Datadog",
+      "Moreh"
+     ]
+    },
+    "Telecommunications and connectivity": {
+     "companies": 7,
+     "decent": 7,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "orange": 2,
+      "blue": 2,
+      "pink": 1,
+      "none (monochrome)": 1,
+      "red": 1
+     },
+     "top_fonts": {
+      "Vodafone": 1
+     },
+     "files_naming_a_font": 1,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 8,
+     "examples": [
+      "Vodafone",
+      "Taiwan Mobile",
+      "Chunghwa Telecom",
+      "SK텔레콤",
+      "LG유플러스",
+      "au",
+      "ソフトバンク"
+     ]
+    },
+    "Data and information services": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 1,
+      "red": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 15.0,
+     "examples": [
+      "SPEEDA (Uzabase)",
+      "Danawa"
+     ]
+    }
+   }
+  },
+  "Transportation and logistics": {
+   "companies": 23,
+   "decent": 23,
+   "coverage": "thin",
+   "brand_hues": {
+    "teal": 5,
+    "blue": 3,
+    "orange": 3,
+    "red": 3,
+    "yellow": 3,
+    "green": 3,
+    "pink": 1,
+    "purple": 1,
+    "none (monochrome)": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 15,
+   "examples": [
+    "TADA",
+    "Meituan",
+    "Deliveroo",
+    "Barogo",
+    "DoorDash",
+    "Kakao T",
+    "Yogiyo",
+    "Trainline"
+   ],
+   "families": {
+    "Passenger transportation": {
+     "companies": 11,
+     "decent": 11,
+     "coverage": "thin",
+     "brand_hues": {
+      "green": 2,
+      "yellow": 2,
+      "teal": 2,
+      "purple": 1,
+      "red": 1,
+      "orange": 1,
+      "blue": 1,
+      "none (monochrome)": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 15,
+     "examples": [
+      "TADA",
+      "Kakao T",
+      "Trainline",
+      "TMAP Mobility",
+      "Uber",
+      "Taiwan High Speed Rail",
+      "FlixBus",
+      "Deutsche Bahn"
+     ]
+    },
+    "Courier and delivery": {
+     "companies": 7,
+     "decent": 7,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "teal": 3,
+      "orange": 1,
+      "red": 1,
+      "yellow": 1,
+      "pink": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 12.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 15,
+     "examples": [
+      "Meituan",
+      "Deliveroo",
+      "Barogo",
+      "DoorDash",
+      "Yogiyo",
+      "Baemin",
+      "Wolt"
+     ]
+    },
+    "Air and sea transportation": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 2,
+      "orange": 1,
+      "red": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 5.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 14.0,
+     "examples": [
+      "中華航空",
+      "JAL",
+      "長榮航空",
+      "KLM"
+     ]
+    },
+    "Public transit": {
+     "companies": 1,
+     "decent": 1,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "green": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 8.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 23,
+     "examples": [
+      "Citymapper"
+     ]
+    }
+   }
+  },
+  "Travel, lodging and tourism": {
+   "companies": 13,
+   "decent": 13,
+   "coverage": "thin",
+   "brand_hues": {
+    "blue": 7,
+    "red": 4,
+    "purple": 1,
+    "orange": 1
+   },
+   "top_fonts": {},
+   "files_naming_a_font": 0,
+   "median_radius_px": 8.0,
+   "dark_canvas_share": 0.0,
+   "median_colors": 16,
+   "examples": [
+    "Skyscanner",
+    "KKday",
+    "Frip",
+    "FunNow",
+    "Triple",
+    "Stayfolio",
+    "Yanolja",
+    "MyRealTrip"
+   ],
+   "families": {
+    "Travel planning and booking": {
+     "companies": 7,
+     "decent": 7,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "blue": 6,
+      "red": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 16,
+     "examples": [
+      "Skyscanner",
+      "Triple",
+      "Yanolja",
+      "MyRealTrip",
+      "여기어때",
+      "Ctrip",
+      "trivago"
+     ]
+    },
+    "Tours and visitor services": {
+     "companies": 4,
+     "decent": 4,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 2,
+      "purple": 1,
+      "orange": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 7.5,
+     "dark_canvas_share": 0.0,
+     "median_colors": 16.5,
+     "examples": [
+      "KKday",
+      "Frip",
+      "FunNow",
+      "GetYourGuide"
+     ]
+    },
+    "Alternative lodging": {
+     "companies": 2,
+     "decent": 2,
+     "coverage": "anecdotal",
+     "brand_hues": {
+      "red": 1,
+      "blue": 1
+     },
+     "top_fonts": {},
+     "files_naming_a_font": 0,
+     "median_radius_px": 10.0,
+     "dark_canvas_share": 0.0,
+     "median_colors": 12.5,
+     "examples": [
+      "Stayfolio",
+      "Airbnb"
+     ]
+    }
+   }
+  }
+ }
+}

@@ -178,7 +178,7 @@ type RawGeminiResponse = {
 
 async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> {
   const apiKey = geminiApiKey();
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set in onboarding/.env.local.");
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set in root .env (linked to onboarding/.env.local).");
 
   const primary = resolveGeminiModel(opts.model);
   const candidates = [primary, ...GEMINI_FALLBACKS].filter((m, i, arr) => arr.indexOf(m) === i);
@@ -188,10 +188,12 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   }
   parts.push({ text: opts.user });
 
-  const maxOutputTokens = Math.min(8192, Math.max(opts.maxTokens ?? 400, 1024));
+  // Gemini 4 / 2.5 thinking models count internal reasoning tokens against maxOutputTokens.
+  // Use a 4096-token floor so structured JSON calls never starve on thinking tokens, and retry up to 8192 on MAX_TOKENS.
+  const baseMaxOutputTokens = Math.min(8192, Math.max(opts.maxTokens ?? 400, 4096));
   const baseGenConfig: Record<string, unknown> = {
     temperature: 0,
-    maxOutputTokens,
+    maxOutputTokens: baseMaxOutputTokens,
   };
   if (opts.schema) {
     baseGenConfig.responseMimeType = "application/json";
@@ -203,12 +205,23 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
   for (const model of candidates) {
     call.model = model;
     const url = `https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const wantsNoThink = /flash|hydrogen|fast|2\.5/i.test(model);
+    const wantsNoThink = /flash|hydrogen|neon|fast|2\.5|gemini-4/i.test(model);
 
-    for (const disableThinking of wantsNoThink ? [true, false] : [false]) {
-      const generationConfig = disableThinking
-        ? { ...baseGenConfig, thinkingConfig: { thinkingBudget: 0 } }
-        : { ...baseGenConfig };
+    const attempts: Array<{ disableThinking: boolean; maxTokens: number }> = wantsNoThink
+      ? [
+          { disableThinking: true, maxTokens: baseMaxOutputTokens },
+          { disableThinking: false, maxTokens: Math.max(baseMaxOutputTokens, 8192) },
+        ]
+      : [
+          { disableThinking: false, maxTokens: baseMaxOutputTokens },
+          { disableThinking: false, maxTokens: 8192 },
+        ];
+
+    for (let ai = 0; ai < attempts.length; ai++) {
+      const attempt = attempts[ai];
+      const generationConfig = attempt.disableThinking
+        ? { ...baseGenConfig, maxOutputTokens: attempt.maxTokens, thinkingConfig: { thinkingBudget: 0 } }
+        : { ...baseGenConfig, maxOutputTokens: attempt.maxTokens };
       const body: Record<string, unknown> = {
         contents: [{ role: "user", parts }],
         generationConfig,
@@ -235,9 +248,16 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
         call.output = opts.schema ? stripJsonFence(text) : text;
         call.eval_tokens = data.usageMetadata?.candidatesTokenCount;
         if (cand?.finishReason === "MAX_TOKENS") {
-          throw new Error(`the model ran past its limit of ${maxOutputTokens} tokens without finishing`);
+          lastError = `the model ran past its limit of ${attempt.maxTokens} tokens without finishing`;
+          // Retry with higher output budget or fall back to the next Gemini model alias (e.g. gemini-4-hydrogen).
+          if (ai + 1 < attempts.length) continue;
+          break;
         }
-        if (!call.output.trim()) throw new Error("the model returned an empty answer");
+        if (!call.output.trim()) {
+          lastError = "the model returned an empty answer";
+          if (ai + 1 < attempts.length) continue;
+          break;
+        }
         call.ok = true;
         return;
       }
@@ -246,7 +266,7 @@ async function runGeminiCall(opts: ChatOptions, call: ModelCall): Promise<void> 
       lastError = `Gemini ${model} (HTTP ${res.status}): ${errText.slice(0, 200)}`;
 
       // Retry the same model without thinkingConfig if that parameter isn't accepted.
-      if (disableThinking && res.status === 400 && /thinking/i.test(errText)) {
+      if (attempt.disableThinking && res.status === 400 && /thinking/i.test(errText)) {
         continue;
       }
       // Fall back to the next Gemini model alias only when the model itself isn't found or available.

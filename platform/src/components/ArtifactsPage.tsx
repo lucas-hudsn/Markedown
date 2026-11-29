@@ -1,57 +1,34 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { ArrowUpDown, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { artifactCategory, type Artifact } from "@/lib/demo";
+import {
+  ARTIFACT_CATEGORY_FILTERS,
+  classifyArtifactCategory,
+  countPendingReviewArtifacts,
+  filterAndSortArtifacts,
+  type ArtifactCategoryFilter,
+  type ArtifactSortOrder,
+  type ArtifactStatusFilter,
+} from "@/lib/artifacts-filter";
+import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer, type EngineArtifact } from "./ArtifactViewer";
 import { useDashboard } from "./Dashboard";
 
-type ExtendedArtifactCategory =
-  | "Decks"
-  | "Documents"
-  | "Collateral"
-  | "Landing Pages"
-  | "Merch"
-  | "Visuals"
-  | "Motion";
-
-type ArtifactFilter = "All" | ExtendedArtifactCategory;
-
-const FILTERS: ArtifactFilter[] = [
-  "All",
-  "Decks",
-  "Documents",
-  "Collateral",
-  "Landing Pages",
-  "Merch",
-  "Visuals",
-  "Motion",
+const STATUS_FILTERS: Array<{ id: ArtifactStatusFilter; label: string }> = [
+  { id: "all", label: "All statuses" },
+  { id: "needs_review", label: "Needs review" },
+  { id: "approved", label: "Approved" },
+  { id: "draft", label: "Draft" },
 ];
 
-function classifyArtifactCategory(artifact: EngineArtifact): ExtendedArtifactCategory {
-  const pipeline = (artifact.pipelineType ?? "").toLowerCase();
-  if (pipeline === "presentation") return "Decks";
-  if (pipeline === "business_document") return "Documents";
-  if (pipeline === "sales_collateral") return "Collateral";
-  if (pipeline === "landing_page") return "Landing Pages";
-  if (pipeline === "merch_pack") return "Merch";
-  if (pipeline === "motion_reel") return "Motion";
-  if (pipeline === "visual_asset" || pipeline === "brand_svg") return "Visuals";
-
-  const signature = `${artifact.type} ${artifact.designSystemId ?? ""} ${artifact.name}`.toLowerCase();
-  if (/\b(landing[\s-]?page|microsite|web[\s-]?page)\b/.test(signature)) return "Landing Pages";
-  if (/\b(merch|merch[\s-]?pack|hoodie|tote|mug|apparel|swag|packaging|t-shirt)\b/.test(signature)) return "Merch";
-  if (/\b(motion|motion[\s-]?reel|reel|video|veo|animation|voiceover)\b/.test(signature)) return "Motion";
-  if (/\b(collateral|sales[\s-]?collateral|brochure|flyer|one[\s-]?pager|datasheet|battle[\s-]?card|case[\s-]?study|email[\s-]?signature)\b/.test(signature)) {
-    return "Collateral";
-  }
-  if (/\b(deck|slide|slides|pitch|presentation)\b/.test(signature)) return "Decks";
-  if (/\b(visual|generated|image|svg|logo|hero|banner|illustration)\b/.test(signature)) return "Visuals";
-
-  return artifact.category ?? artifactCategory(artifact);
-}
+const SORT_OPTIONS: Array<{ id: ArtifactSortOrder; label: string }> = [
+  { id: "newest", label: "Newest" },
+  { id: "score_desc", label: "Highest score" },
+  { id: "name_asc", label: "Name A–Z" },
+];
 
 export function ArtifactsPage({
   brand,
@@ -63,13 +40,16 @@ export function ArtifactsPage({
   onAsk: (q: string) => void;
 }) {
   const { refreshArtifacts } = useDashboard();
-  const [filter, setFilter] = useState<ArtifactFilter>("All");
+  const [filter, setFilter] = useState<ArtifactCategoryFilter>("All");
+  const [statusFilter, setStatusFilter] = useState<ArtifactStatusFilter>("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<ArtifactSortOrder>("newest");
   const [selected, setSelected] = useState<Artifact | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [syncNote, setSyncNote] = useState<string | null>(null);
 
   const counts = useMemo(() => {
-    const map: Record<ArtifactFilter, number> = {
+    const map: Record<ArtifactCategoryFilter, number> = {
       All: artifacts.length,
       Decks: 0,
       Documents: 0,
@@ -86,13 +66,25 @@ export function ArtifactsPage({
     return map;
   }, [artifacts]);
 
+  const pendingReviewCount = useMemo(() => countPendingReviewArtifacts(artifacts), [artifacts]);
+
   const list = useMemo(
     () =>
-      filter === "All"
-        ? artifacts
-        : artifacts.filter((a) => classifyArtifactCategory(a as EngineArtifact) === filter),
-    [artifacts, filter],
+      filterAndSortArtifacts(artifacts, {
+        category: filter,
+        status: statusFilter,
+        query,
+        sort,
+      }),
+    [artifacts, filter, statusFilter, query, sort],
   );
+
+  const hasActiveFilters = filter !== "All" || statusFilter !== "all" || query.trim().length > 0;
+  const resetFilters = () => {
+    setFilter("All");
+    setStatusFilter("all");
+    setQuery("");
+  };
 
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
 
@@ -117,6 +109,7 @@ export function ArtifactsPage({
         <div>
           <div className="sync-line">
             {artifacts.length} artifacts{artifacts.length ? ` · avg. critic score ${avg}` : ""}
+            {hasActiveFilters ? ` · showing ${list.length}` : ""}
             {syncNote ? ` · ${syncNote}` : ""}
           </div>
           <h1>Artifacts</h1>
@@ -128,7 +121,7 @@ export function ArtifactsPage({
 
       <div className="artifacts-controls">
         <div className="artifacts-filter-seg" role="radiogroup" aria-label="Filter artifacts">
-          {FILTERS.map((f) => (
+          {ARTIFACT_CATEGORY_FILTERS.map((f) => (
             <button
               key={f}
               type="button"
@@ -157,8 +150,86 @@ export function ArtifactsPage({
         </div>
       </div>
 
+      <div className="artifacts-toolbar" role="region" aria-label="Search, status, and sort artifacts">
+        <div className="artifacts-search-wrap">
+          <Search size={14} className="artifacts-search-icon" aria-hidden="true" />
+          <input
+            type="search"
+            className="artifacts-search-input"
+            aria-label="Search artifacts"
+            placeholder="Search name, type, status, or notes…"
+            value={query}
+            onChange={(ev) => setQuery(ev.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="plain artifacts-search-clear"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="artifacts-status-seg" role="radiogroup" aria-label="Filter by status">
+          {STATUS_FILTERS.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              className="plain artifacts-status-btn"
+              role="radio"
+              aria-checked={statusFilter === st.id}
+              onClick={() => setStatusFilter(st.id)}
+            >
+              <span>{st.label}</span>
+              {st.id === "needs_review" && pendingReviewCount > 0 && (
+                <span className="artifacts-status-badge" aria-label={`${pendingReviewCount} needing review`}>
+                  {pendingReviewCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <label className="artifacts-sort-wrap">
+          <ArrowUpDown size={13} aria-hidden="true" />
+          <span className="muted">Sort</span>
+          <select
+            className="artifacts-sort-select"
+            aria-label="Sort artifacts"
+            value={sort}
+            onChange={(ev) => setSort(ev.target.value as ArtifactSortOrder)}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <section className="panel panel-flush">
-        <ArtifactsTable artifacts={list} onOpen={setSelected} onAsk={onAsk} />
+        {artifacts.length > 0 && list.length === 0 ? (
+          <div className="artifacts-empty-state" role="status">
+            <div className="artifacts-empty-ico" aria-hidden="true">
+              <SlidersHorizontal size={18} />
+            </div>
+            <div className="artifacts-empty-title">No matching artifacts</div>
+            <p className="artifacts-empty-sub">
+              {query.trim()
+                ? `Nothing matched “${query.trim()}” under the current category and status filters.`
+                : "No artifacts match the active category and status filters."}
+            </p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={resetFilters}>
+              <RotateCcw size={13} aria-hidden="true" /> Reset filters
+            </button>
+          </div>
+        ) : (
+          <ArtifactsTable artifacts={list} onOpen={setSelected} onAsk={onAsk} />
+        )}
       </section>
 
       {brand.onboarding.document_plan.length > 0 && (

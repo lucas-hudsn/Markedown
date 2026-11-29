@@ -5,11 +5,12 @@
 // No model is involved: code measures. The page is untrusted: nothing it says is executed or obeyed.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { deltaE00, isNeutral } from "./color";
+import { collectDesignTokens, type DesignSystemTokens } from "./design-tokens";
 import { webLogoCandidates, type LogoCandidate } from "./logo";
 import { findDeclared, flatColorsOfPicture, roleHints, type CssFacts, type Declared, type Line, type Measurement, type PixelColor } from "./measure";
 
@@ -21,6 +22,37 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
 ];
+
+function findChromeBinary(): string | undefined {
+  const direct = [process.env.CHROME_PATH ?? "", ...CHROME_CANDIDATES].find((p) => p && existsSync(p));
+  if (direct) return direct;
+  // Auto-discover Playwright-cached Chromium on macOS / Linux so live site capture works out of the box.
+  const cacheDirs = [
+    path.join(os.homedir(), "Library", "Caches", "ms-playwright"),
+    path.join(os.homedir(), ".cache", "ms-playwright"),
+  ];
+  for (const dir of cacheDirs) {
+    if (!existsSync(dir)) continue;
+    try {
+      const entries = readdirSync(dir).filter((e) => /^chromium/i.test(e)).sort().reverse();
+      for (const entry of entries) {
+        const sub = path.join(dir, entry);
+        const candidates = [
+          path.join(sub, "chrome-headless-shell-mac-arm64", "chrome-headless-shell"),
+          path.join(sub, "chrome-headless-shell-mac-x64", "chrome-headless-shell"),
+          path.join(sub, "chrome-headless-shell-linux64", "chrome-headless-shell"),
+          path.join(sub, "chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"),
+          path.join(sub, "chrome-linux", "chrome"),
+        ];
+        const hit = candidates.find((p) => existsSync(p));
+        if (hit) return hit;
+      }
+    } catch {
+      // Ignore unreadable cache dirs.
+    }
+  }
+  return undefined;
+}
 
 const VIEW = { width: 1440, height: 900 };
 
@@ -57,6 +89,7 @@ type Collected = {
   lines: { text: string; bbox: number[] }[];
   headline: string;
   text: string;
+  social?: string[]; // links to instagram.com found on the page, those in the header, footer and navigation first
   css?: {
     vars: { name: string; scope: "root" | "dark"; kind: "color" | "radius" | "font"; value: string }[];
     fonts: { family: string; weights: string[] }[];
@@ -81,7 +114,7 @@ export type PageSession = {
  */
 export async function openPage<T>(input: string, fn: (page: PageSession) => Promise<T>): Promise<T> {
   const url = checkPublicUrl(input);
-  const chrome = CHROME_CANDIDATES.find((p) => p && existsSync(p));
+  const chrome = findChromeBinary();
   if (!chrome) throw new Error("No Chrome found on this machine. Set CHROME_PATH to read web pages.");
 
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), "markedown-chrome-"));
@@ -139,7 +172,7 @@ export async function openPage<T>(input: string, fn: (page: PageSession) => Prom
   }
 }
 
-type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null };
+type MeasuredPage = { measurement: Measurement; pngs: Uint8Array[]; title: string; url: string; logos: LogoCandidate[]; favicon: string | null; tokens?: DesignSystemTokens };
 
 const THIN_PAGE_MAX_CHARS = 200; // a real page says more than this; a gateway error ("no endpoints") says less
 const PAGE_ATTEMPTS = 3;
@@ -188,9 +221,20 @@ async function measureUrlOnce(input: string): Promise<MeasuredPage & { thin: boo
       return [] as PixelColor[];
     });
     if (pictures.length) measurement.pixels = pictures;
+    // the named values of the stylesheet, whole (design-tokens.ts): on a design system site that is the design system
+    const tokens = await collectDesignTokens(page).catch((err) => {
+      console.error("[webpage] design tokens failed:", err instanceof Error ? err.message : err);
+      return null;
+    });
+    // The token that names the brand's colour ("--db-brand-origin-base") is a name like "--color-primary": the same kind of hint.
+    if (tokens?.brand_color && measurement.css && !measurement.css.vars.some((v) => v.kind === "color" && v.role === "primary" && v.scope === "root")) {
+      const { name, value } = tokens.brand_color;
+      const used = [...measurement.runs.map((r) => r.color), ...measurement.fills.map((f) => f.color)].some((hex) => deltaE00(hex, value) < 2);
+      measurement.css.vars.push({ name, scope: "root", kind: "color", value, role: "primary", used });
+    }
     const chars = c.runs.reduce((n, r) => n + r.chars, 0);
     const thin = chars < THIN_PAGE_MAX_CHARS && !pictures.length && c.height <= VIEW.height;
-    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin };
+    return { measurement, pngs: [new Uint8Array(Buffer.from(shot.data, "base64"))], title: c.title, url: c.url, logos, favicon, thin, ...(tokens ? { tokens } : {}) };
   });
 }
 
@@ -269,6 +313,7 @@ function toMeasurement(c: Collected): Measurement {
     source: "web",
     headline: c.headline || undefined,
     css: cssFacts(c),
+    ...(Array.isArray(c.social) && c.social.length ? { social_links: c.social.filter((l) => typeof l === "string").slice(0, 12) } : {}),
   };
 }
 
@@ -589,6 +634,13 @@ const COLLECT_SCRIPT = `(async () => {
     lines,
     headline: headline.text,
     text: (document.body.innerText || '').slice(0, 30000),
+    social: (() => {
+      // A company links its own profile from the footer or the header; a link in the middle of a page may be
+      // anyone's. So those come first. Only the addresses are taken: code outside decides what is a profile.
+      const pick = (sel) => Array.from(document.querySelectorAll(sel)).map((a) => a.href).filter((h) => typeof h === 'string' && h.length < 200);
+      const edge = pick('footer a[href*="instagram.com/"], header a[href*="instagram.com/"], nav a[href*="instagram.com/"]');
+      return Array.from(new Set(edge.concat(pick('a[href*="instagram.com/"]')))).slice(0, 12);
+    })(),
     css,
   };
 })()`;

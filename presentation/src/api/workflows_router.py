@@ -29,7 +29,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from src import security as security_mod
 from src.assets.base_catalog import (
@@ -39,6 +39,7 @@ from src.assets.base_catalog import (
     list_base_templates,
     save_custom_base_template,
 )
+from src.context.clickhouse_store import list_workflow_runs_from_db
 from src.security import (
     PROJECT_ROOT,
     REPO_ROOT,
@@ -66,6 +67,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Unified Agentic Workflows & Base Templates"])
 
 _MAX_UPLOAD_BODY_BYTES = 12 * 1024 * 1024  # 12 MB strict upload body cap
+_MAX_WORKFLOW_PROMPT_CHARS = 4000
+_MAX_WORKFLOW_FEEDBACK_CHARS = 4000
+_MAX_PARAMS_DEPTH = 6
+_MAX_TARGET_IDS = 50
 _AWAITING_HUMAN_STATUSES: frozenset[str] = frozenset(
     {
         "awaiting_plan_approval",
@@ -76,6 +81,19 @@ _AWAITING_HUMAN_STATUSES: frozenset[str] = frozenset(
 _VALID_VARIANT_TONES: frozenset[str] = frozenset({"light", "dark", "neutral"})
 _STRIPPED_CLIENT_PARAM_KEYS: frozenset[str] = frozenset(
     {"output_dir", "brand_path", "_resolved_brand_path"}
+)
+_PROMPT_PARAM_KEYS: frozenset[str] = frozenset(
+    {
+        "prompt",
+        "topic",
+        "campaign_theme",
+        "campaign_goal",
+        "custom_focus",
+        "focus",
+        "instruction",
+        "feedback",
+        "human_feedback",
+    }
 )
 _ABS_OS_PATH_PREFIXES: tuple[str, ...] = (
     "/Users/",
@@ -89,19 +107,225 @@ _ABS_OS_PATH_PREFIXES: tuple[str, ...] = (
 )
 
 
-def _sanitize_client_params(params: dict[str, Any] | None) -> dict[str, Any]:
-    """Strip client-supplied filesystem path keys before starting a workflow run (CWE-22)."""
+def _require_safe_slug(value: str, field_name: str) -> str:
+    """Validate a path/query slug parameter, raising clean HTTP 400 on traversal or invalid format."""
+    try:
+        return validate_safe_slug(value, field_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _sanitize_client_params(
+    params: dict[str, Any] | None,
+    *,
+    _depth: int = 0,
+) -> dict[str, Any]:
+    """Strip client-supplied filesystem path keys and sanitize prompt/text fields before execution."""
+    if _depth > _MAX_PARAMS_DEPTH:
+        raise ValueError("params nesting depth exceeds maximum allowed limit.")
     if not isinstance(params, dict):
         return {}
     cleaned: dict[str, Any] = {}
     for key, val in params.items():
         if key in _STRIPPED_CLIENT_PARAM_KEYS:
             continue
-        if isinstance(val, dict):
-            cleaned[key] = _sanitize_client_params(val)
+        if key in _PROMPT_PARAM_KEYS:
+            if val is None:
+                continue
+            if not isinstance(val, str):
+                raise ValueError(f"Parameter '{key}' must be a string.")
+            text = val.replace("\x00", "").strip()
+            if not text:
+                continue
+            if len(text) > _MAX_WORKFLOW_PROMPT_CHARS:
+                raise ValueError(
+                    f"Parameter '{key}' exceeds maximum length of {_MAX_WORKFLOW_PROMPT_CHARS} characters."
+                )
+            cleaned[key] = text
+        elif key == "base_template_id":
+            if val is None:
+                continue
+            if not isinstance(val, str):
+                raise ValueError("Parameter 'base_template_id' must be a string.")
+            tpl_id = val.strip()
+            if tpl_id:
+                cleaned[key] = validate_safe_slug(tpl_id, "base_template_id")
+        elif isinstance(val, dict):
+            cleaned[key] = _sanitize_client_params(val, _depth=_depth + 1)
         else:
             cleaned[key] = val
     return cleaned
+
+
+def _extract_compliance_score(run: WorkflowRunRecord) -> int | None:
+    """Derive a canonical 0-100 compliance score from decision verdict, validation, or payloads."""
+    if run.decision is not None:
+        return max(0, min(100, round(run.decision.composite_score)))
+    if run.validation is not None:
+        return max(0, min(100, round(run.validation.deterministic_score)))
+    for payload in (run.final_payload, run.draft_payload):
+        if not isinstance(payload, dict):
+            continue
+        for key in ("compliance_score", "composite_score", "score"):
+            raw_val = payload.get(key)
+            if isinstance(raw_val, (int, float)) and not isinstance(raw_val, bool):
+                return max(0, min(100, round(raw_val)))
+        comp = payload.get("compliance")
+        if (
+            isinstance(comp, dict)
+            and isinstance(comp.get("score"), (int, float))
+            and not isinstance(comp.get("score"), bool)
+        ):
+            return max(0, min(100, round(comp["score"])))
+    return None
+
+
+def _parse_clickhouse_run(raw: dict[str, Any]) -> WorkflowRunRecord | None:
+    """Best-effort parse of a ClickHouse `workflow_runs` payload into `WorkflowRunRecord`."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        record = WorkflowRunRecord.model_validate(raw)
+        validate_safe_slug(record.run_id, "run_id")
+        return record
+    except (ValidationError, ValueError):
+        pass
+
+    run_id = str(raw.get("run_id") or "").strip()
+    if not run_id:
+        return None
+    try:
+        validate_safe_slug(run_id, "run_id")
+    except ValueError:
+        return None
+
+    hydrated = dict(raw)
+    hydrated.setdefault("brand_id", "unknown")
+    hydrated.setdefault("brand_name", str(hydrated.get("brand_id") or "Unknown Brand"))
+    hydrated.setdefault("brand_path", "")
+    hydrated.setdefault("pipeline_type", "presentation")
+    hydrated.setdefault("status", "queued")
+    hydrated.setdefault("review_mode", "autonomous")
+    hydrated.setdefault("current_stage", str(hydrated.get("status") or "queued"))
+    hydrated.setdefault("created_at", str(hydrated.get("updated_at") or ""))
+    hydrated.setdefault("updated_at", str(hydrated.get("created_at") or ""))
+
+    if isinstance(hydrated.get("decision"), dict):
+        dec = dict(hydrated["decision"])
+        dec.setdefault("decision_model", "clickhouse-archived")
+        dec.setdefault("evaluation_mode", "deterministic_decision_fallback")
+        dec.setdefault("rationale", "Loaded from ClickHouse workflow run archive.")
+        dec.setdefault("confidence", 1.0)
+        dec.setdefault("composite_score", int(hydrated.get("composite_score") or 0))
+        hydrated["decision"] = dec
+
+    try:
+        return WorkflowRunRecord.model_validate(hydrated)
+    except ValidationError:
+        return None
+
+
+def _find_run_in_clickhouse(safe_run_id: str) -> WorkflowRunRecord | None:
+    """Fall back to ClickHouse `workflow_runs` when `safe_run_id` is absent from local SQLite/JSON."""
+    try:
+        ch_runs = list_workflow_runs_from_db(limit=200)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "ClickHouse workflow run lookup fallback failed for '%s': %s",
+            safe_run_id,
+            type(exc).__name__,
+        )
+        return None
+    for raw in ch_runs:
+        if isinstance(raw, dict) and str(raw.get("run_id") or "").strip() == safe_run_id:
+            parsed = _parse_clickhouse_run(raw)
+            if parsed is not None:
+                return parsed
+    return None
+
+
+def _list_runs_with_clickhouse_fallback(
+    *,
+    brand_id: str | None,
+    pipeline_type: str | None,
+    status: str | None,
+    pending_only: bool,
+    limit: int,
+) -> tuple[list[WorkflowRunRecord], int]:
+    """List workflow runs from local SQLite/JSON, merging remote ClickHouse runs when available."""
+    store = get_run_store()
+    local_runs = store.list_runs(
+        brand_id=brand_id,
+        pipeline_type=pipeline_type,
+        status=status,
+        pending_only=pending_only,
+        limit=limit,
+    )
+    pending_count = store.count_pending_approvals(brand_id=brand_id)
+
+    try:
+        ch_raw_runs = list_workflow_runs_from_db(brand_id=brand_id, limit=max(limit, 50))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "ClickHouse workflow runs listing fallback failed: %s",
+            type(exc).__name__,
+        )
+        ch_raw_runs = []
+
+    if not ch_raw_runs:
+        return local_runs, pending_count
+
+    merged_by_id: dict[str, WorkflowRunRecord] = {r.run_id: r for r in local_runs}
+    extra_pending_ids: set[str] = set()
+
+    for raw in ch_raw_runs:
+        parsed = _parse_clickhouse_run(raw)
+        if parsed is None or parsed.run_id in merged_by_id:
+            continue
+        # Local SQLite/JSON store is authoritative whenever a run_id exists locally.
+        try:
+            if store.get_run(parsed.run_id) is not None:
+                continue
+        except ValueError:
+            continue
+
+        if brand_id and parsed.brand_id != brand_id:
+            continue
+        if parsed.status in _AWAITING_HUMAN_STATUSES:
+            extra_pending_ids.add(parsed.run_id)
+        if pipeline_type and parsed.pipeline_type != pipeline_type:
+            continue
+        if status and parsed.status != status:
+            continue
+        if pending_only and parsed.status not in _AWAITING_HUMAN_STATUSES:
+            continue
+        merged_by_id[parsed.run_id] = parsed
+
+    merged = sorted(
+        merged_by_id.values(),
+        key=lambda r: (r.updated_at or "", r.created_at or ""),
+        reverse=True,
+    )[:limit]
+    return merged, pending_count + len(extra_pending_ids)
+
+
+def _summarize_runs(runs: list[dict[str, Any]], pending_count: int) -> dict[str, Any]:
+    """Build clean aggregate summary metadata for Studio and Platform dashboards."""
+    by_status: dict[str, int] = {}
+    scores: list[int] = []
+    for item in runs:
+        st = str(item.get("status") or "unknown")
+        by_status[st] = by_status.get(st, 0) + 1
+        sc = item.get("compliance_score")
+        if isinstance(sc, (int, float)) and not isinstance(sc, bool):
+            scores.append(round(sc))
+    avg_score = round(sum(scores) / len(scores)) if scores else None
+    return {
+        "total": len(runs),
+        "pending_approvals": pending_count,
+        "by_status": by_status,
+        "average_compliance_score": avg_score,
+    }
 
 
 def _to_safe_public_ref(raw_path: str, *, allow_pytest_tmp: bool = False) -> str:
@@ -180,6 +404,8 @@ def _sanitize_run_for_http(run: WorkflowRunRecord) -> dict[str, Any]:
             sanitized[key] = "Workflow execution failed. Check server logs for details."
         else:
             sanitized[key] = _sanitize_nested_http_value(val)
+    sanitized["compliance_score"] = _extract_compliance_score(run)
+    sanitized["decision_verdict"] = run.decision.verdict if run.decision is not None else None
     return sanitized
 
 
@@ -210,6 +436,18 @@ class StartWorkflowRunRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     stream: bool = False
 
+    @field_validator("params", mode="before")
+    @classmethod
+    def _coerce_null_params(cls, value: Any) -> Any:
+        if value is None:
+            return {}
+        return value
+
+    @field_validator("params")
+    @classmethod
+    def _validate_and_sanitize_params(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return _sanitize_client_params(value)
+
 
 class UploadBaseTemplateJsonRequest(BaseModel):
     """JSON base64 fallback payload for `POST /api/assets/base-templates/upload`."""
@@ -230,10 +468,19 @@ def start_workflow_run_endpoint(
     stream: bool = Query(default=False, description="Enable live SSE streaming via query param"),
 ) -> Any:
     """Start any of the 8 unified Markedown workflows in synchronous JSON or live SSE streaming mode."""
-    resolved_brand_path = (
-        str(resolve_safe_brand_path(request.brand_path)) if request.brand_path else None
-    )
-    safe_params = _sanitize_client_params(request.params)
+    resolved_brand_path: str | None = None
+    if request.brand_path:
+        try:
+            resolved_brand_path = str(resolve_safe_brand_path(request.brand_path))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Brand file not found.") from exc
+
+    try:
+        safe_params = _sanitize_client_params(request.params)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if request.stream or stream:
         event_queue: queue.Queue[tuple[str, dict[str, Any]] | object] = queue.Queue()
@@ -340,14 +587,25 @@ def start_workflow_run_endpoint(
             headers={"X-Accel-Buffering": "no"},
         )
 
-    run = start_workflow_run(
-        request.pipeline_type,
-        brand_path=resolved_brand_path,
-        params=safe_params,
-        review_mode=request.review_mode,
-        max_revisions=request.max_revisions,
-        escalation_confidence_threshold=request.escalation_confidence_threshold,
-    )
+    try:
+        run = start_workflow_run(
+            request.pipeline_type,
+            brand_path=resolved_brand_path,
+            params=safe_params,
+            review_mode=request.review_mode,
+            max_revisions=request.max_revisions,
+            escalation_confidence_threshold=request.escalation_confidence_threshold,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Requested brand or workflow resource not found.",
+        ) from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail="Invalid workflow run configuration.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=_sanitize_sse_error(exc)) from exc
+
     return {
         "status": run.status,
         "run": _sanitize_run_for_http(run),
@@ -362,35 +620,43 @@ def list_workflow_runs_endpoint(
     pending_only: bool = Query(default=False),
     limit: int = Query(default=30, ge=1, le=200),
 ) -> dict[str, Any]:
-    """List durable workflow runs ordered most-recent first alongside pending approval counts."""
+    """List durable workflow runs ordered most-recent first with ClickHouse fallback & summary metadata."""
     safe_brand = (
-        validate_safe_slug(brand_id, "brand_id")
+        _require_safe_slug(brand_id, "brand_id")
         if brand_id is not None and brand_id.strip()
         else None
     )
-    store = get_run_store()
-    runs = store.list_runs(
+    clean_pipeline = pipeline_type.strip() if pipeline_type and pipeline_type.strip() else None
+    clean_status = status.strip() if status and status.strip() else None
+
+    runs, pending_count = _list_runs_with_clickhouse_fallback(
         brand_id=safe_brand,
-        pipeline_type=pipeline_type,
-        status=status,
+        pipeline_type=clean_pipeline,
+        status=clean_status,
         pending_only=pending_only,
         limit=limit,
     )
+    sanitized_runs = [_sanitize_run_for_http(r) for r in runs]
     return {
-        "count": len(runs),
-        "pending_count": store.count_pending_approvals(brand_id=safe_brand),
-        "runs": [_sanitize_run_for_http(r) for r in runs],
+        "count": len(sanitized_runs),
+        "pending_count": pending_count,
+        "runs": sanitized_runs,
+        "summary": _summarize_runs(sanitized_runs, pending_count),
     }
 
 
 @router.get("/api/workflows/runs/{run_id}")
 def get_workflow_run_endpoint(run_id: str) -> dict[str, Any]:
-    """Return a single persisted `WorkflowRunRecord` by `run_id`."""
-    safe_run_id = validate_safe_slug(run_id, "run_id")
+    """Return a single persisted `WorkflowRunRecord` by `run_id` (local store with ClickHouse fallback)."""
+    safe_run_id = _require_safe_slug(run_id, "run_id")
     run = get_run_store().get_run(safe_run_id)
+    source = "local"
+    if run is None:
+        run = _find_run_in_clickhouse(safe_run_id)
+        source = "clickhouse"
     if run is None:
         raise HTTPException(status_code=404, detail=f"Workflow run '{safe_run_id}' not found.")
-    return {"run": _sanitize_run_for_http(run)}
+    return {"run": _sanitize_run_for_http(run), "source": source}
 
 
 def _sanitized_replay_stream(run_id: str) -> Iterator[str]:
@@ -413,15 +679,47 @@ def _sanitized_replay_stream(run_id: str) -> Iterator[str]:
         yield frame
 
 
+def _sanitized_replay_stream_for_record(record: WorkflowRunRecord) -> Iterator[str]:
+    """Replay SSE frames directly from a `WorkflowRunRecord` (used for ClickHouse-only fallback)."""
+    for evt in record.events:
+        payload = {
+            "run_id": record.run_id,
+            "pipeline_type": record.pipeline_type,
+            "status": record.status,
+            **evt.model_dump(mode="json"),
+        }
+        yield format_sse_event(evt.event_type, _sanitize_nested_http_value(payload))
+
+    state_payload = {
+        "run_id": record.run_id,
+        "pipeline_type": record.pipeline_type,
+        "brand_id": record.brand_id,
+        "status": record.status,
+        "current_stage": record.current_stage,
+        "revision_count": record.revision_count,
+        "preview_url": record.preview_url,
+        "before_preview_url": record.before_preview_url,
+        "compliance_score": _extract_compliance_score(record),
+        "decision": record.decision.model_dump(mode="json") if record.decision else None,
+        "error": record.error,
+    }
+    yield format_sse_event("state", _sanitize_nested_http_value(state_payload))
+
+
 @router.get("/api/workflows/runs/{run_id}/stream")
 def stream_workflow_run_events_endpoint(run_id: str) -> StreamingResponse:
     """Replay stored workflow events and current snapshot for `run_id` as an SSE stream."""
-    safe_run_id = validate_safe_slug(run_id, "run_id")
-    run = get_run_store().get_run(safe_run_id)
-    if run is None:
-        raise HTTPException(status_code=404, detail=f"Workflow run '{safe_run_id}' not found.")
+    safe_run_id = _require_safe_slug(run_id, "run_id")
+    local_run = get_run_store().get_run(safe_run_id)
+    if local_run is not None:
+        stream_iter = _sanitized_replay_stream(safe_run_id)
+    else:
+        ch_run = _find_run_in_clickhouse(safe_run_id)
+        if ch_run is None:
+            raise HTTPException(status_code=404, detail=f"Workflow run '{safe_run_id}' not found.")
+        stream_iter = _sanitized_replay_stream_for_record(ch_run)
     return StreamingResponse(
-        _sanitized_replay_stream(safe_run_id),
+        stream_iter,
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no"},
     )
@@ -433,31 +731,72 @@ def respond_workflow_run_endpoint(
     body: HumanResponseRequest,
 ) -> dict[str, Any]:
     """Resume a paused or escalated workflow run with a human review decision."""
-    safe_run_id = validate_safe_slug(run_id, "run_id")
+    safe_run_id = _require_safe_slug(run_id, "run_id")
+
+    cleaned_feedback = (body.feedback or "").replace("\x00", "").strip()
+    if len(cleaned_feedback) > _MAX_WORKFLOW_FEEDBACK_CHARS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"feedback must be at most {_MAX_WORKFLOW_FEEDBACK_CHARS} characters.",
+        )
+
+    cleaned_targets: list[str] = []
+    for raw_target in body.target_ids[:_MAX_TARGET_IDS]:
+        target_str = str(raw_target or "").replace("\x00", "").strip()
+        if not target_str:
+            continue
+        if ".." in target_str or "/" in target_str or "\\" in target_str or len(target_str) > 128:
+            raise HTTPException(status_code=400, detail="Invalid target_ids entry.")
+        cleaned_targets.append(target_str)
+
+    cleaned_plan_edits: dict[str, Any] | None = None
+    if body.plan_edits is not None:
+        try:
+            cleaned_plan_edits = _sanitize_client_params(body.plan_edits)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    cleaned_template_id: str | None = None
     if body.base_template_id is not None and body.base_template_id.strip():
-        validate_safe_slug(body.base_template_id, "base_template_id")
+        cleaned_template_id = _require_safe_slug(body.base_template_id, "base_template_id")
+
+    cleaned_base_url: str | None = None
     if body.base_image_url is not None:
-        cleaned_base_url = body.base_image_url.strip()
+        stripped_url = body.base_image_url.strip()
         if "\x00" in body.base_image_url or ".." in body.base_image_url:
             raise HTTPException(status_code=400, detail="Invalid base_image_url.")
-        if cleaned_base_url and (
-            not cleaned_base_url.startswith(("/outputs/", "/base-templates/"))
-            or resolve_safe_asset_path(cleaned_base_url) is None
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid base_image_url. Must reference an existing asset under /outputs/ or /base-templates/.",
-            )
+        if stripped_url:
+            if (
+                not stripped_url.startswith(("/outputs/", "/base-templates/"))
+                or resolve_safe_asset_path(stripped_url) is None
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid base_image_url. Must reference an existing asset under /outputs/ or /base-templates/.",
+                )
+            cleaned_base_url = stripped_url
+
+    sanitized_body = body.model_copy(
+        update={
+            "feedback": cleaned_feedback,
+            "target_ids": cleaned_targets,
+            "plan_edits": cleaned_plan_edits,
+            "base_template_id": cleaned_template_id,
+            "base_image_url": cleaned_base_url,
+        }
+    )
 
     try:
-        run = resume_workflow_run(safe_run_id, body)
+        run = resume_workflow_run(safe_run_id, sanitized_body)
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
             detail=f"Workflow run '{safe_run_id}' not found.",
         ) from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail="Invalid human response payload.") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=_sanitize_sse_error(exc)) from exc
 
     return {
         "status": run.status,
@@ -472,12 +811,12 @@ def list_base_templates_endpoint(
 ) -> dict[str, Any]:
     """List curated studio blank base templates plus optional brand-specific custom uploads."""
     safe_brand = (
-        validate_safe_slug(brand_id, "brand_id")
+        _require_safe_slug(brand_id, "brand_id")
         if brand_id is not None and brand_id.strip()
         else None
     )
     safe_item_type = (
-        validate_safe_slug(item_type, "item_type")
+        _require_safe_slug(item_type, "item_type")
         if item_type is not None and item_type.strip()
         else None
     )

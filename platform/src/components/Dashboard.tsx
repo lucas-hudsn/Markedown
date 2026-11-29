@@ -12,9 +12,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
-import { greeting, type ChatImageAttachment, type ChatStreamEvent, type ClientAction, type LiveThinking, type Message, type PageName } from "@/lib/copilot";
+import {
+  greeting,
+  type ChatImageAttachment,
+  type ChatStreamEvent,
+  type ClientAction,
+  type LiveThinking,
+  type Message,
+  type PageName,
+  type WorkflowRunCard,
+} from "@/lib/copilot";
 import { seedActivity, type ActivityEntry, type Artifact, type GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
 import { PAGE_TO_ROUTE, pageFromPathname } from "@/lib/routes";
@@ -27,7 +36,6 @@ import { FieldEditor } from "./FieldEditor";
 import { GlobalSearch } from "./GlobalSearch";
 import { Sidebar } from "./Sidebar";
 import { SourceViewer } from "./SourceViewer";
-import "./embed.css";
 
 export type Page = PageName;
 
@@ -287,7 +295,9 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
     [upsertBrandRecord],
   );
 
-  useEffect(() => {
+  const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsoLayoutEffect(() => {
     if (window.innerWidth < 820) setSidebarOpen(false);
 
     const params = new URLSearchParams(window.location.search);
@@ -300,14 +310,19 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       storedEmbed = false;
     }
 
-    if (embedParam === "1" || framed) {
+    const shouldEmbed =
+      embedParam === "1" ||
+      framed ||
+      storedEmbed ||
+      document.documentElement.dataset.embedded === "true";
+
+    if (shouldEmbed) {
+      document.documentElement.dataset.embedded = "true";
       try {
         window.sessionStorage.setItem(EMBED_SESSION_KEY, "1");
       } catch {
         // Ignore sessionStorage restrictions in sandboxed frames
       }
-      setIsEmbedded(true);
-    } else if (storedEmbed) {
       setIsEmbedded(true);
     }
 
@@ -611,7 +626,9 @@ function Workspace({
     return () => {
       cancelled = true;
     };
-  }, [brand]);
+    // Key on stable identity/version fields so object identity churn never double-fetches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brand.brand_id, brand.updated_at, brand.onboarding.rule_set_version]);
 
   const emptyPending = useMemo<Pending>(() => ({}), []);
   const view = brand;
@@ -639,6 +656,77 @@ function Workspace({
     if (persistedVisuals.length > 0) setGenerated(persistedVisuals);
     return next;
   }, []);
+
+  const updateWorkflowRun = useCallback(
+    async (
+      runId: string,
+      patch: Partial<WorkflowRunCard>,
+      opts?: { syncArtifact?: boolean; activityNote?: string },
+    ): Promise<void> => {
+      const existingCard = latest.current.messages
+        .flatMap((msg) => msg.workflowRuns ?? [])
+        .find((r) => r.runId === runId);
+
+      setMessages((list) =>
+        list.map((msg) => {
+          if (!msg.workflowRuns?.some((r) => r.runId === runId)) return msg;
+          return {
+            ...msg,
+            workflowRuns: msg.workflowRuns.map((r) => (r.runId === runId ? { ...r, ...patch } : r)),
+          };
+        }),
+      );
+
+      if (opts?.activityNote) {
+        setActivity((act) => [
+          {
+            time: fmtTime(new Date().toISOString()),
+            agent: "You",
+            text: opts.activityNote!,
+            tone: "sage",
+          },
+          ...act,
+        ]);
+      }
+
+      if (opts?.syncArtifact) {
+        const artifactId = patch.artifactId ?? existingCard?.artifactId;
+        const curBrandId = latest.current.brand.brand_id;
+        const existing = artifactId
+          ? latest.current.artifacts.find((a) => a.id === artifactId)
+          : undefined;
+        if (existing) {
+          const rawStatus = (patch.status ?? "").toLowerCase();
+          const mappedArtifactStatus: Artifact["status"] =
+            rawStatus.startsWith("approved") || rawStatus === "completed"
+              ? "Approved"
+              : rawStatus === "rejected" || rawStatus === "failed"
+                ? "Needs fixes"
+                : "In review";
+
+          await fetch("/api/artifacts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              brandId: curBrandId,
+              actor: "You",
+              artifact: {
+                ...existing,
+                status: mappedArtifactStatus,
+                score:
+                  typeof patch.compositeScore === "number"
+                    ? Math.max(0, Math.min(100, Math.round(patch.compositeScore)))
+                    : existing.score,
+                summary: patch.summary ?? existing.summary,
+                updated: "Just now",
+              },
+            }),
+          }).catch(() => {});
+        }
+      }
+    },
+    [],
+  );
 
   const openEditor: OpenEditor = useCallback(
     (path, label, preset) => {
@@ -834,7 +922,14 @@ function Workspace({
             if (ev.actions?.length) applyClientActions(ev.actions);
             setMessages((m) => [
               ...m,
-              { from: "agent", text: ev.text, refs: ev.refs, tools: ev.tools, images: ev.images },
+              {
+                from: "agent",
+                text: ev.text,
+                refs: ev.refs,
+                tools: ev.tools,
+                images: ev.images,
+                ...(ev.workflowRuns?.length ? { workflowRuns: ev.workflowRuns } : {}),
+              },
             ]);
             if (via === "voice" && voiceRef.current && voiceRef.current.state.mode !== "text") {
               void voiceRef.current.speak([ev.text]);
@@ -1135,6 +1230,9 @@ function Workspace({
             onToggleVoice={() => setVoiceOn((v) => !v)}
             onMic={() => void toggleMic()}
             onCollapse={() => setChatOpen(false)}
+            onNavigate={navigate}
+            onRefreshArtifacts={refreshArtifacts}
+            onUpdateWorkflowRun={updateWorkflowRun}
             overlay={narrow}
           />
         )}

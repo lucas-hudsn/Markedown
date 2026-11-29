@@ -42,9 +42,10 @@ npm --prefix onboarding run check:color
 npm --prefix onboarding run build
 
 echo "================================================================"
-echo "  [3/3] Platform Track (Typecheck + Build)"
+echo "  [3/3] Platform Track (Typecheck + Tests + Build)"
 echo "================================================================"
 npm --prefix platform run typecheck
+npm --prefix platform test
 npm --prefix platform run build
 
 echo "================================================================"

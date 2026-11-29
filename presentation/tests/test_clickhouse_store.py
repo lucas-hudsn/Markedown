@@ -10,8 +10,13 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from src.api import advisor_router as advisor_router_mod
+from src.api import workflows_router as workflows_router_mod
 from src.context import clickhouse_store
 from src.context.brand_store import SAMPLE_MASTER_BRAND_PATH, load_brand
+from src.workflows.run_store import WorkflowRunStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_SQL_PATH = REPO_ROOT / "db" / "init" / "01_schema.sql"
@@ -598,3 +603,235 @@ def test_ensure_workflow_runs_table_ddl_matches_01_schema_sql() -> None:
         assert _normalize_sql(stmt) in normalized_schema, (
             f"DDL statement drifted from db/init/01_schema.sql:\n{stmt}"
         )
+
+
+# ---------------------------------------------------------------------------
+# 7. Router Integration: Workflow Run Fallback & Advisor Apply Sync Resilience
+# ---------------------------------------------------------------------------
+
+
+def test_workflows_router_clickhouse_list_get_stream_fallback_and_input_hardening(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `workflows_router` falls back to ClickHouse on list/get/stream and rejects bad inputs cleanly."""
+    server = InMemoryClickHouseServer(online=True)
+    clickhouse_store.set_clickhouse_transport(httpx.MockTransport(server.handler))
+
+    # Empty local store forces ClickHouse fallback for list/get/stream
+    empty_store = WorkflowRunStore(runs_dir=tmp_path / "empty_pipeline_runs")
+    monkeypatch.setattr(workflows_router_mod, "get_run_store", lambda: empty_store)
+
+    assert clickhouse_store.upsert_workflow_run_to_db(
+        {
+            "run_id": "run-ch-pres-001",
+            "brand_id": "telli",
+            "brand_name": "telli",
+            "pipeline_type": "presentation",
+            "status": "awaiting_final_approval",
+            "review_mode": "final_approval",
+            "current_stage": "human_review_gate",
+            "updated_at": "2026-11-28T23:10:00.000Z",
+            "decision": {
+                "verdict": "APPROVE",
+                "composite_score": 93,
+                "confidence": 0.92,
+            },
+            "preview_url": "/outputs/decks/run-ch-pres-001/index.html",
+        }
+    )
+    assert clickhouse_store.upsert_workflow_run_to_db(
+        {
+            "run_id": "run-ch-doc-002",
+            "brand_id": "mustermann-prazisionstechnik",
+            "brand_name": "Mustermann Präzisionstechnik",
+            "pipeline_type": "business_document",
+            "status": "approved",
+            "review_mode": "autonomous",
+            "current_stage": "finalize_and_learn",
+            "updated_at": "2026-11-28T23:12:00.000Z",
+            "validation": {
+                "deterministic_score": 87,
+            },
+            "preview_url": "/outputs/documents/run-ch-doc-002.html",
+        }
+    )
+
+    app = FastAPI()
+    app.include_router(workflows_router_mod.router)
+    client = TestClient(app)
+
+    # 1. GET /api/workflows/runs merges ClickHouse fallback with clean summary & compliance_score
+    list_resp = client.get("/api/workflows/runs")
+    assert list_resp.status_code == 200, list_resp.text
+    list_body = list_resp.json()
+    assert list_body["count"] == 2
+    assert list_body["pending_count"] == 1
+    assert list_body["summary"]["total"] == 2
+    assert list_body["summary"]["pending_approvals"] == 1
+    assert list_body["summary"]["average_compliance_score"] == 90
+    assert list_body["summary"]["by_status"] == {
+        "approved": 1,
+        "awaiting_final_approval": 1,
+    }
+
+    runs_by_id = {r["run_id"]: r for r in list_body["runs"]}
+    assert runs_by_id["run-ch-pres-001"]["compliance_score"] == 93
+    assert runs_by_id["run-ch-pres-001"]["decision"]["verdict"] == "APPROVE"
+    assert runs_by_id["run-ch-pres-001"]["decision_verdict"] == "APPROVE"
+    assert runs_by_id["run-ch-pres-001"]["status"] == "awaiting_final_approval"
+    assert runs_by_id["run-ch-doc-002"]["compliance_score"] == 87
+    assert runs_by_id["run-ch-doc-002"]["status"] == "approved"
+
+    # 2. Filtered ClickHouse fallback list (`brand_id` + `pending_only`)
+    filtered = client.get(
+        "/api/workflows/runs",
+        params={"brand_id": "telli", "pending_only": "true"},
+    )
+    assert filtered.status_code == 200
+    assert filtered.json()["count"] == 1
+    assert filtered.json()["runs"][0]["run_id"] == "run-ch-pres-001"
+
+    # 3. GET /api/workflows/runs/{run_id} falls back to ClickHouse cleanly
+    get_resp = client.get("/api/workflows/runs/run-ch-pres-001")
+    assert get_resp.status_code == 200, get_resp.text
+    assert get_resp.json()["source"] == "clickhouse"
+    assert get_resp.json()["run"]["compliance_score"] == 93
+    assert get_resp.json()["run"]["decision"]["verdict"] == "APPROVE"
+
+    # 4. GET /api/workflows/runs/{run_id}/stream replays terminal state for ClickHouse-only run
+    stream_resp = client.get("/api/workflows/runs/run-ch-pres-001/stream")
+    assert stream_resp.status_code == 200
+    assert "event: state" in stream_resp.text
+    assert "run-ch-pres-001" in stream_resp.text
+
+    # 5. Missing run returns clean 404
+    missing_resp = client.get("/api/workflows/runs/run-missing-404")
+    assert missing_resp.status_code == 404
+
+    # 6. Standalone router traversal & prompt/feedback length hardening (400 / 422, never 500)
+    for bad_run_id in ("..hidden", "bad..traversal", "evil%5Cescape"):
+        assert client.get(f"/api/workflows/runs/{bad_run_id}").status_code == 400
+        assert client.get(f"/api/workflows/runs/{bad_run_id}/stream").status_code == 400
+        assert (
+            client.post(
+                f"/api/workflows/runs/{bad_run_id}/respond",
+                json={"action": "approve"},
+            ).status_code
+            == 400
+        )
+
+    assert client.get("/api/workflows/runs", params={"brand_id": "../etc"}).status_code == 400
+
+    oversized_start = client.post(
+        "/api/workflows/runs",
+        json={
+            "pipeline_type": "presentation",
+            "params": {"prompt": "p" * 4001},
+        },
+    )
+    assert oversized_start.status_code == 422
+
+    oversized_feedback = client.post(
+        "/api/workflows/runs/run-ch-pres-001/respond",
+        json={"action": "revise", "feedback": "f" * 4001},
+    )
+    assert oversized_feedback.status_code == 422
+
+
+def test_advisor_apply_clickhouse_sync_online_and_non_fatal_offline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify advisor `/apply` writes through to ClickHouse when online and succeeds non-fatally when offline."""
+    from src.context import qontext_client as qontext_mod
+    from src.context.qontext_client import QontextClient
+
+    monkeypatch.setattr(
+        qontext_mod,
+        "_DEFAULT_CLIENT",
+        QontextClient(api_key="", local_dir=tmp_path / "qontext_memory"),
+    )
+
+    server = InMemoryClickHouseServer(online=True)
+    clickhouse_store.set_clickhouse_transport(httpx.MockTransport(server.handler))
+
+    ch_brand = json.loads(SAMPLE_MASTER_BRAND_PATH.read_text(encoding="utf-8"))
+    ch_brand["brand_id"] = "ch-advisor-sync-brand"
+    ch_brand["identity"]["name"] = "CH Advisor Sync GmbH"
+    ch_brand["visuals"]["colors"]["text_secondary"] = "#CBD5E1"
+    assert clickhouse_store.upsert_brand_to_db(ch_brand) is True
+
+    app = FastAPI()
+    app.include_router(advisor_router_mod.router)
+    client = TestClient(app)
+
+    # 1. Online ClickHouse-only brand apply writes updated brand back into ClickHouse
+    online_resp = client.post(
+        "/api/advisor/apply",
+        json={
+            "brand_id": "ch-advisor-sync-brand",
+            "persist": True,
+            "proposed_patch": {
+                "field_patches": {"visuals": {"colors": {"text_secondary": "#334155"}}},
+                "rule_to_add": "Use #334155 secondary text for AA compliance.",
+                "rule_scope": "document_rules",
+                "preview_summary": "Update text_secondary to #334155.",
+            },
+        },
+    )
+    assert online_resp.status_code == 200, online_resp.text
+    assert online_resp.json()["status"] == "applied"
+
+    reloaded_ch = clickhouse_store.get_brand_from_db("ch-advisor-sync-brand")
+    assert reloaded_ch is not None
+    assert reloaded_ch["visuals"]["colors"]["text_secondary"] == "#334155"
+    assert (
+        "Use #334155 secondary text for AA compliance."
+        in reloaded_ch["learned_preferences"]["document_rules"]
+    )
+
+    # 2. ClickHouse offline -> advisor apply still persists to disk and returns HTTP 200 non-fatally
+    server.online = False
+    assert clickhouse_store.is_clickhouse_available(force=True) is False
+
+    local_brand_file = tmp_path / "offline_apply_brand.json"
+    local_brand_file.write_text(json.dumps(ch_brand, indent=2), encoding="utf-8")
+
+    offline_resp = client.post(
+        "/api/advisor/apply",
+        json={
+            "brand_path": str(local_brand_file),
+            "persist": True,
+            "proposed_patch": {
+                "field_patches": {"visuals": {"colors": {"text_secondary": "#1E293B"}}},
+                "rule_to_add": "Offline ClickHouse fallback rule.",
+                "rule_scope": "presentation_rules",
+                "preview_summary": "Update text_secondary while ClickHouse is offline.",
+            },
+        },
+    )
+    assert offline_resp.status_code == 200, offline_resp.text
+    assert offline_resp.json()["status"] == "applied"
+    assert offline_resp.json()["persisted"] is True
+    disk_brand = json.loads(local_brand_file.read_text(encoding="utf-8"))
+    assert disk_brand["visuals"]["colors"]["text_secondary"] == "#1E293B"
+
+    # 3. Even if ClickHouse upsert raises an unexpected exception, advisor apply stays non-fatal
+    def _boom(*args: Any, **kwargs: Any) -> bool:
+        raise RuntimeError("Simulated ClickHouse driver failure")
+
+    monkeypatch.setattr(advisor_router_mod, "upsert_brand_to_db", _boom)
+    resilient_resp = client.post(
+        "/api/advisor/apply",
+        json={
+            "brand": ch_brand,
+            "persist": True,
+            "proposed_patch": {
+                "field_patches": {"visuals": {"colors": {"text_secondary": "#0F172A"}}},
+                "preview_summary": "Ensure advisor apply survives ClickHouse exception.",
+            },
+        },
+    )
+    assert resilient_resp.status_code == 200, resilient_resp.text
+    assert resilient_resp.json()["updated_brand"]["visuals"]["colors"]["text_secondary"] == "#0F172A"

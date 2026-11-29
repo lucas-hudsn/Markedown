@@ -341,6 +341,9 @@ export async function chSyncBrandOutputs(opts: {
   /** DESIGN.md text, written once onboarding is done: the brand's (doc_id "_brand") and one per document. */
   designMd?: { brand: string; documents: Record<string, string> } | null;
 }): Promise<void> {
+  // The tests run with the memory store (tests/setup.mjs sets this): they must not write their invented brands
+  // into the shared brand store that platform/ lists.
+  if (process.env.ONBOARDING_MEMORY_FALLBACK === "1") return;
   const { session, masterBrand, profile, designSystems, designMd } = opts;
   const brandId = String(masterBrand.brand_id ?? "").trim();
   if (!brandId) return;

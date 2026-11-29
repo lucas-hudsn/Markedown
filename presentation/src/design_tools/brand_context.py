@@ -123,17 +123,99 @@ def is_industrial_or_manufacturing_brand(brand: BrandMaster) -> bool:
     )
 
 
+def is_cnc_machining_brand(brand: BrandMaster) -> bool:
+    """Return True ONLY when the brand specifically performs CNC machining, turning, milling,
+    or precision metal-parts manufacturing (e.g., Mustermann Präzisionstechnik).
+
+    Use this strict predicate before applying CNC-specific copy, alloy specs (42CrMo4 /
+    EN AW-6082), Zeiss CMM metrology metrics, or Mustermann C-block iconography so
+    non-CNC industrial, energy, robotics, and engineering brands never inherit CNC copy.
+    """
+    parts = [
+        brand.brand_id or "",
+        brand.identity.name or "",
+        brand.identity.tagline or "",
+        brand.identity.mission or "",
+        " ".join(brand.identity.keywords or []),
+    ]
+    if brand.onboarding:
+        parts.append(brand.onboarding.summary or "")
+        if brand.onboarding.sector:
+            parts.extend([
+                brand.onboarding.sector.sector or "",
+                brand.onboarding.sector.category or "",
+            ])
+    cp = brand.identity.company_profile
+    if cp:
+        parts.extend([cp.legal_name or "", cp.boilerplate_short or ""])
+        for off in cp.flagship_offerings or []:
+            parts.extend(
+                [
+                    off.name or "",
+                    str(getattr(off, "category", "") or ""),
+                    off.drawing_or_sku or "",
+                    " ".join(off.materials or []),
+                    " ".join(off.key_specs or []),
+                    off.qa_standard or "",
+                    str(getattr(off, "summary", "") or ""),
+                    " ".join(getattr(off, "specs", None) or []),
+                ]
+            )
+    blob = " ".join(parts).lower()
+    cnc_markers = (
+        "mustermann",
+        "cnc",
+        "präzisionstechnik",
+        "prazisionstechnik",
+        "machine shop",
+        "42crmo4",
+        "aw-6082",
+        "5-axis",
+        "drive shaft",
+        "bearing housing",
+        "turned and milled",
+        "turning and milling",
+        "zeiss contura",
+        "3d cmm",
+        "din iso 2768",
+        "precision parts",
+        "lohnfertigung",
+        "zerspanung",
+    )
+    return any(marker in blob for marker in cnc_markers)
+
+
 def is_retail_or_fashion_brand(brand: BrandMaster) -> bool:
-    """Return True for retail, fashion, ecommerce, or consumer apparel brands."""
+    """Return True ONLY for apparel, fashion, footwear, or e-commerce retail marketplace brands
+    (e.g., Zalando) — NOT general consumer hospitality, food & beverage, or lifestyle brands."""
+    parts = [
+        brand.brand_id or "",
+        brand.identity.name or "",
+        brand.identity.mission or "",
+        brand.identity.tagline or "",
+    ]
     if brand.onboarding and brand.onboarding.sector:
-        blob = (
-            f"{brand.onboarding.sector.sector} {brand.onboarding.sector.family} "
-            f"{brand.onboarding.sector.category}"
-        ).lower()
-        if any(k in blob for k in ("retail", "fashion", "apparel", "clothing", "shopping", "consumer")):
-            return True
-    blob = f"{brand.identity.name} {brand.identity.mission} {brand.identity.tagline}".lower()
-    return any(k in blob for k in ("fashion", "apparel", "retailer", "shoes", "zalando"))
+        parts.extend([
+            brand.onboarding.sector.sector or "",
+            brand.onboarding.sector.family or "",
+            brand.onboarding.sector.category or "",
+        ])
+    blob = " ".join(parts).lower()
+    return any(
+        k in blob
+        for k in (
+            "zalando",
+            "fashion",
+            "apparel",
+            "clothing",
+            "footwear",
+            "retailer",
+            "e-commerce marketplace",
+            "shoes",
+            "streetwear",
+            "garment",
+        )
+    )
 
 
 def is_transport_or_logistics_brand(brand: BrandMaster) -> bool:
@@ -149,15 +231,39 @@ def is_transport_or_logistics_brand(brand: BrandMaster) -> bool:
     return any(k in blob for k in ("rail", "bahn", "freight", "logistics", "mobility"))
 
 
+def is_telli_voice_ai_brand(brand: BrandMaster) -> bool:
+    """Return True ONLY for telli or dedicated real-time AI voice-agent / call-center platforms.
+
+    Uses word-boundary matching so words like 'intelligence' or 'intelligent' never
+    false-positive on 'telli'.
+    """
+    bid = (brand.brand_id or "").strip().lower()
+    bname = (brand.identity.name or "").strip().lower()
+    if bid == "telli" or bname == "telli":
+        return True
+    blob = (
+        f"{bid} {bname} {brand.identity.tagline or ''} "
+        f"{brand.identity.mission or ''} {brand.onboarding.summary if brand.onboarding else ''}"
+    ).lower()
+    if re.search(r"\btelli\b", blob):
+        return True
+    return any(
+        k in blob
+        for k in ("voice agent", "customer call", "conversational ai", "call center ai")
+    )
+
+
 def is_voice_or_ai_brand(brand: BrandMaster) -> bool:
     """Return True for AI, voice agent, or B2B/B2C software platforms."""
+    if is_telli_voice_ai_brand(brand):
+        return True
     blob = (
         f"{brand.brand_id} {brand.identity.name} {brand.identity.tagline} "
         f"{brand.identity.mission} {brand.onboarding.summary if brand.onboarding else ''}"
     ).lower()
     return any(
         k in blob
-        for k in ("telli", "voice agent", "customer call", "conversational ai", "saas", "software", "ai ")
+        for k in ("saas", "software", " ai ", "artificial intelligence", "copilot")
     )
 
 
@@ -536,49 +642,85 @@ def extract_print_swatches(
     return swatches
 
 
+_METRIC_TOKEN_RE = re.compile(
+    r"(?:24/7|(?:[><≤≥±+]\s*)?\d[\d.,]*(?:\s*(?:%|×|\+)|\s*(?:x|mm|µm|um|cm|km/h|km|m/s|ms|sec|s|min|hrs|hours|h|days|wks|weeks|yrs|years|MW|GW|kW|kWh|MWh|GWh|rpm|bar|kg|t|TEU|M|K)\b))",
+    re.IGNORECASE,
+)
+
+
 def extract_brand_metrics(brand: BrandMaster) -> list[dict[str, str]]:
-    """Extract verifiable domain metrics from `BrandMaster` (`messaging_pillars`, `personas`, `mission`, sector)."""
+    """Extract verifiable domain metrics from `BrandMaster` (`messaging_pillars`, `personas`, `flagship_offerings`, `tagline`, `mission`, `onboarding.summary`, sector)."""
     metrics: list[dict[str, str]] = []
     seen_vals: set[str] = set()
+
+    def _add_metric(value: str, label: str, source: str) -> None:
+        tok = value.strip()
+        if not tok or tok.lower() in seen_vals:
+            return
+        seen_vals.add(tok.lower())
+        clean_label = re.sub(r"\s+", " ", (label or "").strip())
+        if len(clean_label) > 64:
+            clean_label = clean_label[:65].rsplit(" ", 1)[0].rstrip(" ,;:-·/") or clean_label[:64]
+        metrics.append({"value": tok, "label": clean_label or brand.identity.name, "source": source})
+
+    def _extract_from_text(
+        text: str | None,
+        source: str,
+        fallback_label: str = "",
+        *,
+        first_only: bool = True,
+    ) -> None:
+        cleaned = re.sub(r"\s+", " ", (text or "").strip())
+        if not cleaned:
+            return
+        if first_only:
+            m = _METRIC_TOKEN_RE.search(cleaned)
+            if m:
+                _add_metric(m.group(0), fallback_label or cleaned, source)
+            return
+        for m in _METRIC_TOKEN_RE.finditer(cleaned):
+            _add_metric(m.group(0), fallback_label or cleaned, source)
 
     if brand.identity.messaging_pillars:
         for pillar in brand.identity.messaging_pillars:
             val = (pillar.example_metric or "").strip()
-            if val and val.lower() not in seen_vals:
-                seen_vals.add(val.lower())
-                metrics.append({"value": val, "label": pillar.title, "source": "messaging_pillar"})
+            if val:
+                _add_metric(val, pillar.title, "messaging_pillar")
             for pt in pillar.proof_points:
-                m = re.search(
-                    r"(?:[><±+]\s*)?\d[\d.,]*(?:\s*(?:%|x|×|mm|ms|s|wks|weeks|hrs|hours|km/h|\+|M|K))",
-                    pt,
-                    re.IGNORECASE,
-                )
-                if m:
-                    tok = m.group(0).strip()
-                    if tok.lower() not in seen_vals:
-                        seen_vals.add(tok.lower())
-                        metrics.append({"value": tok, "label": pt[:64], "source": "proof_point"})
+                _extract_from_text(pt, "proof_point", first_only=True)
 
     if brand.identity.personas:
         for persona in brand.identity.personas:
             for em in persona.evaluation_metrics:
-                m = re.search(
-                    r"(?:[><±+]\s*)?\d[\d.,]*(?:\s*(?:%|x|×|mm|ms|s|wks|weeks|hrs|hours|km/h|\+|M|K))",
-                    em,
-                    re.IGNORECASE,
-                )
-                if m:
-                    tok = m.group(0).strip()
-                    if tok.lower() not in seen_vals:
-                        seen_vals.add(tok.lower())
-                        metrics.append({"value": tok, "label": em[:64], "source": "persona_kpi"})
+                _extract_from_text(em, "persona_kpi", first_only=True)
+
+    if brand.identity.company_profile and brand.identity.company_profile.flagship_offerings:
+        for off in brand.identity.company_profile.flagship_offerings:
+            for spec in off.key_specs or []:
+                _extract_from_text(spec, "flagship_offering", first_only=True)
+            for extra_spec in getattr(off, "specs", None) or []:
+                _extract_from_text(str(extra_spec), "flagship_offering", first_only=True)
+            _extract_from_text(getattr(off, "summary", None), "flagship_offering", off.name, first_only=False)
+            _extract_from_text(off.typical_lead_time, "flagship_offering", off.name, first_only=True)
+            _extract_from_text(off.qa_standard, "flagship_offering", off.name, first_only=True)
+
+    _extract_from_text(brand.identity.tagline, "tagline", first_only=False)
+    _extract_from_text(brand.identity.mission, "mission", first_only=False)
+    if brand.onboarding and brand.onboarding.summary:
+        _extract_from_text(brand.onboarding.summary, "onboarding_summary", first_only=False)
 
     if not metrics:
-        if is_industrial_or_manufacturing_brand(brand):
+        if is_cnc_machining_brand(brand):
             metrics = [
                 {"value": "± 0.01 mm", "label": "CNC Repeatability & First-Article QA", "source": "sector"},
                 {"value": "100% 3D CMM", "label": "Coordinate Measurement Verification", "source": "sector"},
                 {"value": "6 wks", "label": "Confirmed Series Delivery Lead Time", "source": "sector"},
+            ]
+        elif is_industrial_or_manufacturing_brand(brand):
+            metrics = [
+                {"value": "99.5%", "label": "Operational Reliability & Uptime", "source": "sector_engineering"},
+                {"value": "ISO-Aligned", "label": "Auditable Quality Assurance", "source": "sector_engineering"},
+                {"value": "Turnkey", "label": "End-to-End Field Deployment", "source": "sector_engineering"},
             ]
         elif is_transport_or_logistics_brand(brand):
             metrics = [
@@ -913,6 +1055,7 @@ class BrandDesignContext(BaseModel):
     style_archetype: str = "swiss-editorial-specimen"
     is_editorial_modern: bool = False
     is_industrial: bool = False
+    is_cnc_machining: bool = False
     is_retail: bool = False
     is_transport: bool = False
     is_voice_ai: bool = False
@@ -1033,6 +1176,7 @@ def build_brand_design_context(
         style_archetype=brand.visuals.layout_preferences.style_archetype,
         is_editorial_modern=is_editorial_modern_brand(brand),
         is_industrial=is_industrial_or_manufacturing_brand(brand),
+        is_cnc_machining=is_cnc_machining_brand(brand),
         is_retail=is_retail_or_fashion_brand(brand),
         is_transport=is_transport_or_logistics_brand(brand),
         is_voice_ai=is_voice_or_ai_brand(brand),

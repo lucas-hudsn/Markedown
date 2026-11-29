@@ -1,11 +1,17 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
+import type { Rule } from "@/lib/types";
+import { buildPlatformHandoffUrl, buildStudioHandoffUrl, resolveBrandId, resolveDesignMdFilename } from "@/lib/handoff";
+import { guideRulesByState, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
-import { DesignGallery } from "./design-gallery";
+import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
+import { ExampleSets } from "./example-sets";
+import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
+import { SocialFacts, SocialPreview } from "./social-preview";
 
 type Example = Health["example"] | undefined;
 
@@ -198,141 +204,7 @@ export function PlanCard(props: {
 
 // ------------------------------------------------------------------------------- 3 upload
 
-type Found = { url: string; kind: string; title: string; why: string; score: number; gated: boolean; measurable: boolean; default_on: boolean };
-
-/**
- * "Find my brand sources": one website address in, a list of pages to tick. Nothing is read before the
- * owner says so. A page behind a login and a PDF are listed, greyed, with what to do about them.
- */
-function SourceFinder(props: { session: Session; busy: boolean; onUrls: (urls: string[]) => void }) {
-  const [site, setSite] = useState(props.session.company?.website ?? "");
-  const [state, setState] = useState<"idle" | "looking" | "done">("idle");
-  const [found, setFound] = useState<{ domain: string; sources: Found[]; notes: string[]; requests: number } | null>(null);
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [error, setError] = useState("");
-  const have = new Set(props.session.files.map((f) => f.url).filter(Boolean));
-  const look = async () => {
-    setState("looking");
-    setError("");
-    try {
-      const res = await fetch("/api/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: props.session.id, url: site.trim() }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? res.statusText);
-      setFound(data);
-      setTicked(new Set((data.sources as Found[]).filter((s) => s.default_on && s.measurable).map((s) => s.url)));
-    } catch (err) {
-      setFound(null);
-      setError(err instanceof Error ? err.message : String(err));
-    }
-    setState("done");
-  };
-  const toggle = (url: string) => setTicked((old) => (old.has(url) ? new Set([...old].filter((u) => u !== url)) : new Set([...old, url])));
-  const chosen = [...ticked].filter((u) => !have.has(u));
-  return (
-    <div className="finder">
-      <form className="row center" onSubmit={(e) => (e.preventDefault(), site.trim() && void look())}>
-        <input className="grow" placeholder="Your website, and I look for your brand pages" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Website to search for brand pages" />
-        <button disabled={props.busy || state === "looking" || !site.trim()}>{state === "looking" ? "Looking …" : "Find my brand pages"}</button>
-      </form>
-      {error && <p className="hint">{error}</p>}
-      {found && (
-        <>
-          <p className="hint">
-            {found.sources.length ? `Found on ${found.domain}, in ${found.requests} requests. Tick what I should read.` : `Nothing found on ${found.domain}.`}
-          </p>
-          <ul style={{ listStyle: "none", padding: 0, margin: "8px 0", textAlign: "left" }}>
-            {found.sources.map((s) => (
-              <li key={s.url} style={{ padding: "6px 0", opacity: s.measurable ? 1 : 0.6 }}>
-                <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                  <input type="checkbox" disabled={!s.measurable || have.has(s.url)} checked={ticked.has(s.url) || have.has(s.url)} onChange={() => toggle(s.url)} style={{ marginTop: 4 }} />
-                  <span>
-                    <b>{s.title || s.url}</b> <span className="count">· {s.kind.replace(/-/g, " ")}</span>
-                    <br />
-                    <span className="count">
-                      <a href={s.url} target="_blank" rel="noreferrer">
-                        {s.url.replace(/^https?:\/\//, "").slice(0, 70)}
-                      </a>{" "}
-                      · {s.why}
-                      {have.has(s.url) ? " · already read" : s.gated ? " · behind a login: export it as a PDF and drop it in" : !s.measurable ? " · a file: download it and drop it in" : ""}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {found.notes.map((n) => (
-            <p className="hint" key={n}>
-              {n}
-            </p>
-          ))}
-          <div className="row center">
-            <button disabled={props.busy || !chosen.length} onClick={() => props.onUrls(chosen)}>
-              {chosen.length ? `Read ${chosen.length === 1 ? "this page" : `these ${chosen.length} pages`}` : "Nothing ticked"}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
-
-/**
- * One click instead of the file dialog: the example sets in local-examples/. The documents are read from this
- * laptop's disk, one after the other; a set's web pages are a second, smaller click.
- */
-function ExampleSets(props: { sets: ExampleInfo[]; session: Session; busy: boolean; onSet: (id: string) => void; onPages: (id: string) => void }) {
-  const { files, company } = props.session;
-  const names = new Set(files.filter((f) => f.kind !== "web").map((f) => f.name));
-  const urls = new Set(files.flatMap((f) => (f.url ? [bare(f.url)] : [])));
-  const own = (company?.name ?? "").trim().toLowerCase();
-  const sets = props.sets.filter((s) => s.files.length || s.urls.length);
-  if (!sets.length) return null;
-  const absent = sets.flatMap((s) => {
-    const n = s.files.filter((f) => !f.present).length;
-    return n ? [`${n} of the ${s.name} ${n === 1 ? "file" : "files"} (local-examples/${s.id}/documents/)`] : [];
-  });
-  return (
-    <div className="sets">
-      <p className="hint">Or one click: real documents that are on this laptop.</p>
-      <div className="row center">
-        {sets.map((s) => {
-          const here = s.files.filter((f) => f.present);
-          const todo = here.filter((f) => !names.has(f.name));
-          const pages = s.urls.filter((u) => !urls.has(bare(u)));
-          const noun = s.files.every((f) => /\.pdf$/i.test(f.name)) ? "PDF" : "file";
-          const isOwn = !!own && (own === s.name.toLowerCase() || own.startsWith(s.name.toLowerCase() + " "));
-          return (
-            <span className="set" key={s.id}>
-              {s.files.length > 0 && (
-                <button
-                  className={isOwn && todo.length ? "primary" : ""}
-                  disabled={props.busy || !todo.length}
-                  onClick={() => props.onSet(s.id)}
-                  title={here.map((f) => f.name).join("\n")}
-                >
-                  {s.name} ·{" "}
-                  {!here.length
-                    ? "not on this laptop"
-                    : !todo.length
-                      ? `${here.length} ${noun}s in ✓`
-                      : `${here.length < s.files.length ? `${here.length} of ${s.files.length}` : here.length} ${noun}${s.files.length === 1 ? "" : "s"}`}
-                </button>
-              )}
-              {pages.length > 0 && (
-                <button className="link" disabled={props.busy} onClick={() => props.onPages(s.id)} title={pages.map(bare).join("\n")}>
-                  {s.files.length ? "+" : `${s.name} ·`} {pages.length} web {pages.length === 1 ? "page" : "pages"}
-                </button>
-              )}
-            </span>
-          );
-        })}
-      </div>
-      {absent.length > 0 && <p className="hint">Not on this laptop: {absent.join("; ")}.</p>}
-    </div>
-  );
-}
+// The list of web pages lives in source-list.tsx, the example sets of this company in example-sets.tsx.
 
 export function UploadCard(props: {
   session: Session;
@@ -340,16 +212,24 @@ export function UploadCard(props: {
   example?: Example;
   sets: ExampleInfo[];
   onUpload: (files: File[]) => void;
-  onUrl: (url: string) => void;
-  onUrls: (urls: string[]) => void;
+  onRead: (sources: SourceToRead[], report: ReadReport) => Promise<unknown> | void;
   onExample: () => void;
   onSet: (id: string) => void;
   onSetPages: (id: string) => void;
+  onContinue: () => void;
+  /** what /api/health says about the Instagram reader: decides whether a profile row can be read on this server */
+  social?: Health["social"];
 }) {
   const { files, id, step } = props.session;
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [url, setUrl] = useState("");
+  // The way on from this card, whatever is or is not in it. What the button says is what the guide will do.
+  const own = files.filter((f) => !f.found_by_guide).length;
+  const goOn = !files.length
+    ? { label: "Continue without files", primary: false, hint: "I then have nothing to measure: your brand file will list colours, typefaces and logo as not found yet. You can add files or pages later, from any step." }
+    : !own
+      ? { label: "Continue with what I read on your website", primary: true, hint: "Nothing of your own yet. You can add files or pages later, from any step." }
+      : { label: "That’s all I have", primary: true, hint: "On to the documents you need. You can add files or pages later, from any step." };
   // every file of a drop or a selection, not only the first
   const take = (list: FileList | null) => {
     const all = Array.from(list ?? []);
@@ -380,32 +260,32 @@ export function UploadCard(props: {
         </div>
         <ExampleSets sets={props.sets} session={props.session} busy={props.busy} onSet={props.onSet} onPages={props.onSetPages} />
         <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
-        <form
-          className="row center"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!url.trim()) return;
-            props.onUrl(url.trim());
-            setUrl("");
-          }}
-        >
-          <input className="grow" placeholder="Or a web page: your brand portal, your homepage …" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Web page address" />
-          <button disabled={props.busy || !url.trim()}>Read page</button>
-        </form>
-        <SourceFinder session={props.session} busy={props.busy} onUrls={props.onUrls} />
-        <p className="hint">Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; the vision model only labels what each one is.</p>
+        <SourceList session={props.session} busy={props.busy} onRead={props.onRead} social={props.social} />
+        <p className="hint">
+          Files stay on this laptop; pages are opened in a headless browser here. Code measures fonts and colours; the vision model only labels what each one is. An Instagram profile is the
+          exception: it is read by Apify, a service outside this laptop, which is sent the profile&rsquo;s name and nothing else.
+        </p>
       </div>
+      {step === "upload" && (
+        <div className="go-on">
+          <p className="hint">{goOn.hint}</p>
+          <button className={goOn.primary ? "primary" : ""} disabled={props.busy} onClick={props.onContinue}>
+            {goOn.label}
+          </button>
+        </div>
+      )}
       {files.map((f) => (
         <div className="file" key={f.id}>
           <div className="thumbs">
-            {f.thumbs.map((t, i) => {
+            {/* a social profile shows its first three post pictures here; all of them are in the panel below */}
+            {(f.kind === "social" ? f.thumbs.slice(0, 3) : f.thumbs).map((t, i) => {
               const label = f.labels.find((l) => l.page === i + 1);
               return (
                 <figure key={t}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/file?sessionId=${id}&name=${t}`} alt={`${f.name}, page ${i + 1}`} />
                   <figcaption title={label?.note}>
-                    {f.kind !== "web" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
+                    {f.kind !== "web" && f.kind !== "social" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
                     {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)} %</em>}
                   </figcaption>
                 </figure>
@@ -423,7 +303,9 @@ export function UploadCard(props: {
               )}
             </h3>
             <p>
-              {f.kind === "web"
+              {f.kind === "social"
+                ? `Instagram profile, ${f.social?.specimen ? "an invented specimen" : f.social?.via === "recording" ? "from a recorded answer" : "read through Apify"} · social content, not a brand guide`
+                : f.kind === "web"
                 ? f.read_by === "firecrawl"
                   ? "your own site, as Firecrawl's brand scan reads it (experiment)"
                   : f.found_by_guide
@@ -432,6 +314,17 @@ export function UploadCard(props: {
                 : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}
             </p>
             <ul>
+              {/* a profile has no pages, typefaces or stated values: it lists what it has instead */}
+              {f.kind === "social" && f.social && <SocialFacts file={f} />}
+              {f.kind !== "social" && (
+                <>
+                  {f.design_system && (
+                    <li>
+                      <b>{f.design_system.tokens}</b> design tokens read from its stylesheet: {f.design_system.colors} colours in {f.design_system.palettes} palettes, {f.design_system.type_styles} type styles
+                      {f.design_system.components ? `, ${f.design_system.components} components` : ""}
+                      {f.design_system.guidelines ? `; guidance read from ${f.design_system.guidelines} of its pages` : ""}
+                    </li>
+                  )}
               <li>
                 <b>{f.stats.colors}</b> {f.picture_only ? "colours counted in the pixels" : "colours measured"}
               </li>
@@ -447,6 +340,8 @@ export function UploadCard(props: {
               <li>
                 <b>{f.stats.declared}</b> values stated in writing
               </li>
+                </>
+              )}
               <li className="hint-li">
                 {f.labels[0]?.note}
               </li>
@@ -460,6 +355,7 @@ export function UploadCard(props: {
             </ul>
           </div>
           {f.scan && <BrandScanPreview scan={f.scan} site={f.name.replace(/ \(.*$/, "")} />}
+          {f.social && <SocialPreview file={f} sessionId={id} />}
         </div>
       ))}
     </Card>
@@ -609,103 +505,222 @@ const EXPORTS = {
 
 // ------------------------------------------------------------------------------- rules a guide states in words
 
-/** Sentences from a brand guide's own text that read as rules. The owner confirms or drops each; nothing counts before. */
-export function GuideRulesCard(props: { session: Session; busy: boolean; onDecide: (ids: string[] | "all", action: "confirm" | "drop") => void }) {
-  const rules = props.session.rules.filter((r) => r.check_spec.type === "guide_statement");
-  const open = rules.filter((r) => r.status === "candidate");
+/** What a rule's status means for whoever reads the developer list: only a confirmed rule is checked. */
+const RULE_STATE: Record<Rule["status"], (r: Rule) => string> = {
+  confirmed: (r) => `${r.check_kind === "exact" ? "exact check" : "confirmed, read by a person first"} · v${r.version}`,
+  flexible: () => "flexible, not checked",
+  candidate: () => "not decided yet, not checked",
+  unsure: () => "marked unsure, to review, not checked",
+};
+
+type DecideRules = (ids: string[] | "all", action: RuleAction) => void;
+const decidedAt = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+
+/**
+ * One sentence from the guide with the owner's three answers. The answers are one control: no, unsure, yes, in
+ * that order on screen and for the Tab key, the yes last and filled. An unsure rule keeps the control, so it can
+ * still be confirmed or dropped; pressing "Unsure" again puts it back among the undecided ones.
+ */
+function GuideRuleRow({ rule: r, busy, onDecide }: { rule: Rule; busy: boolean; onDecide: DecideRules }) {
+  const voice = voiceFact(r);
+  const unsure = r.status === "unsure";
   return (
-    <Card n={5} title="Rules your guide states" state={open.length ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to confirm` : `${rules.length} confirmed`}</span>}>
+    <div className={`q ${r.status === "confirmed" ? "done" : "current"}`}>
+      {voice ? (
+        <p>
+          <b>{voice.kind === "tone" ? "your tone of voice" : "who you speak to"}</b> ·{" "}
+          {voice.kind === "tone" && voice.words.map((w) => <span className="sheet-chip" key={w}>{w}</span>)}
+          <span className="reason">from: “{r.statement}”</span>
+        </p>
+      ) : (
+        <p>
+          <b>{String(r.check_spec.topic ?? "rule")}</b> · {r.statement}
+        </p>
+      )}
       <p className="reason">
-        Copied word for word from your brand guide. The model only marked which sentences are rules, and which words describe your voice; you decide which ones count.
+        {String(r.check_spec.source_name ?? "")}
+        {unsure && ` · marked unsure by ${r.unsure_by ?? "the owner"}${r.unsure_at ? `, ${decidedAt(r.unsure_at)}` : ""}`}
       </p>
-      {rules.map((r) => {
-        const voice = r.check_spec.voice as { kind: "tone" | "audience"; words?: string[] } | undefined;
-        return (
-        <div className={`q ${r.status === "candidate" ? "current" : "done"}`} key={r.id}>
-          {voice ? (
-            <p>
-              <b>{voice.kind === "tone" ? "your tone of voice" : "who you speak to"}</b> ·{" "}
-              {voice.kind === "tone" && (voice.words ?? []).map((w) => <span className="sheet-chip" key={w}>{w}</span>)}
-              <span className="reason">from: “{r.statement}”</span>
-            </p>
-          ) : (
-            <p>
-              <b>{String(r.check_spec.topic ?? "rule")}</b> · {r.statement}
-            </p>
-          )}
-          <p className="reason">{String(r.check_spec.source_name ?? "")}</p>
-          {r.status === "candidate" ? (
-            <div className="row end">
-              <button disabled={props.busy} onClick={() => props.onDecide([r.id], "drop")}>
-                {voice ? "Not us" : "Not a rule"}
-              </button>
-              <button disabled={props.busy} onClick={() => props.onDecide([r.id], "confirm")}>
-                Confirm
-              </button>
-            </div>
-          ) : (
-            <p className="reason">confirmed</p>
-          )}
-        </div>
-        );
-      })}
-      {open.length > 1 && (
-        <div className="row end">
-          <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
-            Confirm all {open.length}
+      {r.status === "confirmed" ? (
+        <p className="reason">
+          confirmed{r.confirmed_at ? ` ${decidedAt(r.confirmed_at)}` : ""} ·{" "}
+          <button className="link" disabled={busy} onClick={() => onDecide([r.id], "reopen")}>
+            Reopen
+          </button>
+        </p>
+      ) : (
+        <div className="row end decide" role="group" aria-label={`${voice ? "Is this you" : "Is this a rule"}: ${r.statement.slice(0, 90)}`}>
+          <button disabled={busy} onClick={() => onDecide([r.id], "drop")}>
+            {voice ? "Not us" : "Not a rule"}
+          </button>
+          <button
+            disabled={busy}
+            aria-pressed={unsure}
+            title={unsure ? "Marked unsure. Press again to put it back among the ones to decide." : "You cannot say yet: it is kept for review and not used as a rule."}
+            onClick={() => onDecide([r.id], unsure ? "reopen" : "unsure")}
+          >
+            Unsure
+          </button>
+          <button className="primary" disabled={busy} onClick={() => onDecide([r.id], "confirm")}>
+            Confirm
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Sentences from a brand guide's own text that read as rules. The owner says yes, no or "unsure" to each; nothing
+ * counts before a yes. Unsure rules get their own group and do not hold up the end of the onboarding.
+ */
+export function GuideRulesCard(props: { session: Session; busy: boolean; onDecide: DecideRules }) {
+  const { undecided, unsure, confirmed } = guideRulesByState(props.session.rules);
+  const count = [undecided.length ? `${undecided.length} to decide` : "", unsure.length ? `${unsure.length} to review` : ""].filter(Boolean).join(", ") || `${confirmed.length} confirmed`;
+  const groups = [
+    { title: "To decide", note: "", rules: undecided },
+    { title: "To review", note: "You marked these unsure. They are kept, and they are not used or exported as rules. Decide them whenever you can.", rules: unsure },
+    { title: "Confirmed", note: "", rules: confirmed },
+  ].filter((g) => g.rules.length);
+  return (
+    <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} aside={<span className="count">{count}</span>}>
+      <p className="reason">
+        Copied word for word from your sources; each sentence names where it stands. The model only marked which sentences are rules, and which words describe your voice; you decide which ones count. If you
+        cannot say yet, choose Unsure: the sentence is kept for review and does not count.
+      </p>
+      {groups.map((g) => (
+        <section className="rule-group" key={g.title}>
+          <h3 className="sub">
+            {g.title} · {g.rules.length}
+          </h3>
+          {g.note && <p className="hint">{g.note}</p>}
+          {g.rules.map((r) => (
+            <GuideRuleRow rule={r} busy={props.busy} onDecide={props.onDecide} key={r.id} />
+          ))}
+          {g.rules === undecided && undecided.length > 1 && (
+            <div className="row end">
+              <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
+                Confirm all {undecided.length}
+              </button>
+            </div>
+          )}
+        </section>
+      ))}
     </Card>
   );
 }
 
-function brandSlug(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
+function isEmbeddedWindow(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("embed") === "1" || window.self !== window.top;
+  } catch {
+    return true;
+  }
 }
 
 export function ResultCard({ session, masterBrandPath }: { session: Session; masterBrandPath?: string | null }) {
+  const designMdPanelId = useId();
   const [json, setJson] = useState<string | null>(null);
-  const [open, setOpen] = useState<keyof typeof EXPORTS | null>(null);
+  const [open, setOpen] = useState<Exclude<keyof typeof EXPORTS, "md"> | null>(null);
+  const [designMdOpen, setDesignMdOpen] = useState(false);
+  const [designMdText, setDesignMdText] = useState<string | null>(null);
+  const [designMdLoading, setDesignMdLoading] = useState(false);
+  const [designMdError, setDesignMdError] = useState<string | null>(null);
+  const [designMdCopied, setDesignMdCopied] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncState, setSyncState] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
-  const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
-  const brandId = brandSlug(session.company?.name ?? "unnamed") || "unnamed";
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const show = async (which: keyof typeof EXPORTS) => {
+  const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
+  const brandId = resolveBrandId(session);
+  const platformUrl = buildPlatformHandoffUrl(session);
+  const studioUrl = buildStudioHandoffUrl(session);
+  const designMdFilename = resolveDesignMdFilename(session);
+  const designMdDownloadHref = `/api/design-md?sessionId=${encodeURIComponent(session.id)}&download=1`;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const fetchDesignMd = useCallback(
+    async (signal?: AbortSignal) => {
+      setDesignMdLoading(true);
+      setDesignMdError(null);
+      try {
+        const res = await fetch(`/api/design-md?sessionId=${encodeURIComponent(session.id)}`, { signal });
+        if (!res.ok) throw new Error(`Could not load DESIGN.md (HTTP ${res.status}).`);
+        const text = await res.text();
+        setDesignMdText(text);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setDesignMdError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setDesignMdLoading(false);
+      }
+    },
+    [session.id],
+  );
+
+  // Keep the DESIGN.md preview live as the session evolves (e.g. advisor fixes or depth edits).
+  useEffect(() => {
+    if (!designMdOpen) return;
+    const ctrl = new AbortController();
+    void fetchDesignMd(ctrl.signal);
+    return () => ctrl.abort();
+  }, [designMdOpen, session.id, session.rule_set_version, session.updated_at, fetchDesignMd]);
+
+  const showJsonExport = async (which: Exclude<keyof typeof EXPORTS, "md">) => {
     if (open === which) return setOpen(null);
     const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
     setJson(await res.text());
     setOpen(which);
   };
 
-  const continueToPlatform = () => {
-    let embedded = false;
+  const toggleDesignMd = () => {
+    setDesignMdOpen((prev) => !prev);
+  };
+
+  const copyDesignMd = async () => {
+    if (!designMdText) return;
     try {
-      embedded = typeof window !== "undefined" && window.self !== window.top;
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(designMdText);
+      } else if (typeof document !== "undefined") {
+        const ta = document.createElement("textarea");
+        ta.value = designMdText;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setDesignMdCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setDesignMdCopied(false), 2200);
     } catch {
-      embedded = true;
+      setDesignMdError("Copy failed — select and copy from the preview below.");
     }
-    if (embedded) {
-      try {
-        window.parent.postMessage(
-          { type: "markedown:navigate", target: "platform", brandId },
-          "*",
-        );
-        return;
-      } catch {}
-    }
-    if (typeof window !== "undefined") {
-      const targetUrl = "http://localhost:3200/brand-kit";
-      const opened = window.open(targetUrl, "_blank", "noopener,noreferrer");
-      if (!opened) window.location.assign(targetUrl);
-    }
+  };
+
+  const handleHandoffClick = (e: React.MouseEvent<HTMLAnchorElement>, target: "platform" | "studio") => {
+    if (!isEmbeddedWindow()) return;
+    e.preventDefault();
+    try {
+      window.parent.postMessage(
+        { type: "markedown:brand-updated", brand_id: brandId, brandId, navigate: target },
+        "*",
+      );
+      window.parent.postMessage(
+        { type: "markedown:navigate", target, brandId, brand_id: brandId },
+        "*",
+      );
+    } catch {}
   };
 
   const syncToEngine = async () => {
@@ -721,8 +736,9 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       });
       if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
       const data = await syncRes.json();
+      const syncedId = data.brand?.brand_id ?? brandId;
       setSyncState({
-        text: `Synced ‘${data.brand?.brand_id ?? brandId}’ to Qontext & compiled Brand Design Kit.`,
+        text: `Synced ‘${syncedId}’ to Qontext & compiled Brand Design Kit.`,
         tone: "ok",
       });
       try {
@@ -731,6 +747,8 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             {
               type: "markedown:onboarding-updated",
               sessionId: session.id,
+              brand_id: syncedId,
+              brandId: syncedId,
               brandName: session.company?.name,
               step: session.step,
               source: "engine-sync",
@@ -749,13 +767,23 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
     }
   };
 
+  const designMdLineCount = designMdText ? designMdText.split("\n").length : 0;
+
   return (
     <Card
-      n={7}
+      n={8}
       title="Your brand file"
       state={session.step === "done" ? "now" : "idle"}
       aside={<span className="count">rule set v{session.rule_set_version}</span>}
     >
+      {session.tokens.length === 0 && (
+        // the owner went on without a usable source: say what this file is, before a sheet full of "not found yet"
+        <p className="note warn">
+          <b>{session.files.length ? "No colour and no typeface could be taken from what I read." : "No file or web page was measured."}</b> This brand file holds your company, your
+          sector and your document plan. Colours, typefaces{session.files.length ? "" : ", logo"} and design systems are missing, and the file says so instead of guessing. Add a file
+          or a web page on card 2 and they fill in.
+        </p>
+      )}
       <BrandSheet session={session} />
 
       {missing.length > 0 && (
@@ -769,18 +797,97 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <span className="eyebrow">Next step</span>
           <h3>Ready for Brand Platform &amp; Creation Studio</h3>
           <p>
-            Review tokens, rules, and brand kit previews in Brand Platform, or push directly to the live Agentic Engine &amp; Qontext memory.
+            Review tokens, rules, and brand kit previews in Brand Platform, launch presentations in Creation Studio, or inspect your live{" "}
+            <code>DESIGN.md</code> specification.
           </p>
         </div>
         <div className="result-handoff-actions">
-          <button type="button" className="primary handoff-cta" onClick={continueToPlatform}>
-            Continue in Brand Platform →
+          <a
+            className="button primary handoff-cta"
+            href={platformUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => handleHandoffClick(e, "platform")}
+          >
+            Open in Brand Platform →
+          </a>
+          <a
+            className="button handoff-studio"
+            href={studioUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => handleHandoffClick(e, "studio")}
+          >
+            Open in Creation Studio →
+          </a>
+          <button
+            type="button"
+            className={`handoff-preview-btn ${designMdOpen ? "active" : ""}`}
+            aria-expanded={designMdOpen}
+            aria-controls={designMdPanelId}
+            onClick={toggleDesignMd}
+          >
+            {designMdOpen ? "Hide DESIGN.md" : "Preview / Copy DESIGN.md"}
           </button>
           <button type="button" className="handoff-sync" disabled={syncing} onClick={() => void syncToEngine()}>
             {syncing ? "Syncing …" : "Sync to Agentic Engine"}
           </button>
         </div>
-        {syncState && <p className={`handoff-status ${syncState.tone}`}>{syncState.text}</p>}
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {syncState && <p className={`handoff-status ${syncState.tone}`}>{syncState.text}</p>}
+        </div>
+
+        {designMdOpen && (
+          <div id={designMdPanelId} className="design-md-panel" aria-label="Live DESIGN.md preview">
+            <div className="design-md-bar">
+              <div className="design-md-meta">
+                <code className="design-md-file">{designMdFilename}</code>
+                {designMdText && !designMdLoading && (
+                  <span className="count">{designMdLineCount} lines · live</span>
+                )}
+                {designMdLoading && <span className="count">Refreshing…</span>}
+              </div>
+              <div className="design-md-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!designMdText || designMdLoading}
+                  onClick={() => void copyDesignMd()}
+                >
+                  {designMdCopied ? "Copied ✓" : "Copy DESIGN.md"}
+                </button>
+                <a className="button" href={designMdDownloadHref} download={designMdFilename}>
+                  Download .md
+                </a>
+                <button
+                  type="button"
+                  className="link"
+                  aria-label="Close DESIGN.md preview"
+                  onClick={() => setDesignMdOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {designMdCopied ? `${designMdFilename} copied to clipboard.` : ""}
+            </div>
+            {designMdError ? (
+              <div className="design-md-error" role="alert">
+                <span>{designMdError}</span>
+                <button type="button" onClick={() => void fetchDesignMd()}>
+                  Retry
+                </button>
+              </div>
+            ) : designMdLoading && !designMdText ? (
+              <p className="hint design-md-loading">Compiling live DESIGN.md specification…</p>
+            ) : (
+              <pre className="design-md-code" tabIndex={0} aria-label={`${designMdFilename} source`}>
+                {designMdText ?? ""}
+              </pre>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="exports">
@@ -790,10 +897,12 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </h3>
           <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
           <div className="row">
-            <a className="button primary" href={`/api/master-brand?sessionId=${session.id}&download=1`}>
+            <a className="button primary" href={`/api/master-brand?sessionId=${encodeURIComponent(session.id)}&download=1`}>
               Download
             </a>
-            <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
+            <button type="button" onClick={() => void showJsonExport("master")}>
+              {open === "master" ? "Hide the file" : "Show the file (JSON)"}
+            </button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
         </div>
@@ -806,10 +915,12 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             question and answer.
           </p>
           <div className="row">
-            <a className="button" href={`/api/profile?sessionId=${session.id}&download=1`}>
+            <a className="button" href={`/api/profile?sessionId=${encodeURIComponent(session.id)}&download=1`}>
               Download
             </a>
-            <button onClick={() => show("full")}>{open === "full" ? "Hide the file" : "Show the file (JSON)"}</button>
+            <button type="button" onClick={() => void showJsonExport("full")}>
+              {open === "full" ? "Hide the file" : "Show the file (JSON)"}
+            </button>
           </div>
         </div>
         <div className="export">
@@ -821,10 +932,17 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             under Known Gaps. Each document&apos;s own DESIGN.md is with its design above.
           </p>
           <div className="row">
-            <a className="button" href={`/api/design-md?sessionId=${session.id}&download=1`}>
-              Download
+            <a className="button" href={designMdDownloadHref} download={designMdFilename}>
+              Download .md
             </a>
-            <button onClick={() => show("md")}>{open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}</button>
+            <button
+              type="button"
+              aria-expanded={designMdOpen}
+              aria-controls={designMdPanelId}
+              onClick={toggleDesignMd}
+            >
+              {designMdOpen ? "Hide preview" : "Preview / Copy"}
+            </button>
           </div>
         </div>
       </div>
@@ -864,7 +982,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <h3>Rules</h3>
             {session.rules.map((r) => (
               <p key={r.id}>
-                <code>{r.id}</code> {r.statement} <em>exact check · v{r.version}</em>
+                <code>{r.id}</code> {r.statement} <em>{RULE_STATE[r.status](r)}</em>
               </p>
             ))}
           </div>
@@ -876,12 +994,15 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
 
 // ------------------------------------------------------------------------------- 6 design systems
 
-/** One design system per planned document: a picture of each, its facts next to it, and the files. */
-export function DesignSystemsCard({ session, path }: { session: Session; path?: string | null }) {
+/**
+ * One design system per planned document: a picture of each, its facts next to it, and the files.
+ * `onChoose`: the owner picked another value for a part of a picture (or took a pick back); resolves true once saved.
+ */
+export function DesignSystemsCard({ session, path, onChoose, busy }: { session: Session; path?: string | null; onChoose?: (request: DesignChoiceRequest) => Promise<boolean>; busy?: boolean }) {
   const planned = session.plan.filter((p) => p.selected).length;
   return (
     <Card n={6} title="Design systems" state={session.step === "done" ? "now" : "idle"} aside={<span className="count">{planned} {planned === 1 ? "document" : "documents"}</span>}>
-      <DesignGallery session={session} path={path} />
+      <DesignGallery session={session} path={path} onChoose={onChoose} busy={busy} />
     </Card>
   );
 }

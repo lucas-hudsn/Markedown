@@ -71,13 +71,14 @@ export type Measurement = {
   declared: Declared[];
   text: string[]; // plain text per page
   unit?: "pt" | "px"; // sizes are print points in a PDF, CSS pixels on a web page
-  source?: "pdf" | "web" | "office"; // office: a PowerPoint or Word file, read from its XML (office.ts)
+  source?: "pdf" | "web" | "office" | "social"; // office: a PowerPoint or Word file, read from its XML (office.ts); social: an Instagram profile, each post picture a "page" (social/instagram.ts)
   headline?: string; // the largest line of text near the top (web pages)
   pixels?: PixelColor[]; // colours of picture-only pages; on a web page, the flat colours in its large pictures
   picture_pages?: number; // how many of the measured pages are pictures without text
   page_size?: [number, number]; // width and height of the first page, in the source's unit
   fingerprint?: number[][]; // a coarse brightness grid of the first pages: the same document saved twice has the same one
   css?: CssFacts; // web pages only
+  social_links?: string[]; // web pages only: links to Instagram profiles found on the page, as written there (untrusted; social/handle.ts decides what is a profile)
 };
 
 export type Line = { page: number; bbox: number[]; text: string };

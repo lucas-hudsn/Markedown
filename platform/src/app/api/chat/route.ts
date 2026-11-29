@@ -152,6 +152,12 @@ async function toGeminiContents(
         const list = m.images.map((img) => `"${img.label}" (${img.url})`).join(", ");
         parts.push({ text: `[Generated images: ${list}]` });
       }
+      if (m.workflowRuns?.length) {
+        const list = m.workflowRuns
+          .map((run) => `${run.pipelineType} "${run.title}" (runId=${run.runId}, status=${run.status})`)
+          .join(", ");
+        parts.push({ text: `[Workflow runs: ${list}]` });
+      }
     }
 
     if (parts.length > 0) {
@@ -288,6 +294,7 @@ export async function POST(req: Request) {
         actions: [],
         refs: new Set<string>(),
         images: [],
+        workflowRuns: [],
         turnReferenceImages,
         recentReferenceImages,
         resolveImage,
@@ -388,6 +395,7 @@ export async function POST(req: Request) {
           tools: toolCalls,
           actions: ctx.actions,
           images: ctx.images,
+          ...(ctx.workflowRuns?.length ? { workflowRuns: ctx.workflowRuns } : {}),
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Chat request failed";

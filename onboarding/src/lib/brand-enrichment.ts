@@ -3,8 +3,15 @@
 // component_tokens, channel_guidelines, logo_guidelines, grammar, sonic_motion, completeness)
 // compatible with presentation/src/models/brand.py (`BrandMaster.model_validate`).
 
-import { contrast } from "./color";
+import { contrast, hexToOklch } from "./color";
 import { compileColorSystem, type ExtendedColorSystem } from "./color-system";
+import {
+  DESIGN_SECTORS,
+  sectorDesignDefault,
+  sectorDesignPattern,
+  type Coverage,
+  type DesignPattern,
+} from "./sector-design";
 import type {
   BrandCompanyProfile,
   BrandCompetitorPositioning,
@@ -17,9 +24,23 @@ import type {
   BrandPersona,
   BrandStyleArchetype,
   BrandVoiceProfile,
+  Company,
   CompletenessPillar,
   Session,
 } from "./types";
+
+export type SectorDesignContext = {
+  sector: string;
+  family: string | null;
+  scope: "family" | "sector";
+  coverage: Coverage;
+  is_strong_default: boolean;
+  pattern: DesignPattern;
+  top_hues: string[];
+  top_fonts: string[];
+  suggested_fonts: string[];
+  examples: string[];
+};
 
 export type FontFamilyMeta = {
   name: string;
@@ -232,6 +253,8 @@ const GOOGLE_FONTS = new Set([
   "fira code",
   "geist",
   "geist mono",
+  "montserrat",
+  "dm serif display",
 ]);
 const SYSTEM_FONTS = new Set([
   "helvetica neue",
@@ -248,6 +271,148 @@ const SYSTEM_FONTS = new Set([
   "courier new",
   "system-ui",
 ]);
+
+const GENERIC_CSS_FONTS = new Set([
+  "-apple-system",
+  "blinkmacsystemfont",
+  "system-ui",
+  "ui-sans-serif",
+  "ui-serif",
+  "ui-monospace",
+  "sans-serif",
+  "serif",
+  "monospace",
+]);
+
+/**
+ * Safely look up 701-company sector design conventions from `sector-design.ts`.
+ * Returns `null` for missing, unknown, or zero-coverage sectors without ever throwing.
+ * Patterns are statistical hints only — never company evidence or confirmed values.
+ */
+export function resolveSectorDesignContext(
+  company: Pick<Company, "sector" | "family"> | Partial<Company> | null | undefined,
+  avoidFonts: string[] = [],
+): SectorDesignContext | null {
+  try {
+    if (!company || typeof company !== "object") return null;
+    const rawSector = typeof company.sector === "string" ? company.sector.trim() : "";
+    if (!rawSector) return null;
+
+    const matchedSector = DESIGN_SECTORS.includes(rawSector)
+      ? rawSector
+      : DESIGN_SECTORS.find((s) => s.toLowerCase() === rawSector.toLowerCase());
+    if (!matchedSector) return null;
+
+    const rawFamily = typeof company.family === "string" ? company.family.trim() : "";
+    const strong = sectorDesignDefault(matchedSector, rawFamily || undefined);
+
+    let scope: "family" | "sector";
+    let pattern: DesignPattern | undefined;
+    let is_strong_default = false;
+
+    if (strong) {
+      scope = strong.scope;
+      pattern = strong.pattern;
+      is_strong_default = true;
+    } else {
+      const fam = rawFamily ? sectorDesignPattern(matchedSector, rawFamily) : undefined;
+      const sec = sectorDesignPattern(matchedSector);
+      if (fam && fam.decent >= 10) {
+        scope = "family";
+        pattern = fam;
+      } else if (sec && sec.decent > 0) {
+        scope = "sector";
+        pattern = sec;
+      } else if (fam && fam.decent > 0) {
+        scope = "family";
+        pattern = fam;
+      } else {
+        return null;
+      }
+    }
+
+    if (!pattern || pattern.coverage === "none" || pattern.decent <= 0) return null;
+
+    const banned = new Set(avoidFonts.map((f) => f.trim().toLowerCase()).filter(Boolean));
+    const top_hues = Object.keys(pattern.brand_hues ?? {})
+      .filter((h) => h && !h.toLowerCase().startsWith("none"))
+      .slice(0, 4);
+    const top_fonts = Object.keys(pattern.top_fonts ?? {})
+      .map((f) => f.trim())
+      .filter((f) => f && !GENERIC_CSS_FONTS.has(f.toLowerCase()))
+      .slice(0, 5);
+    const suggested_fonts = top_fonts.filter((f) => {
+      const low = f.toLowerCase();
+      return !banned.has(low) && (GOOGLE_FONTS.has(low) || SYSTEM_FONTS.has(low));
+    });
+
+    return {
+      sector: matchedSector,
+      family: scope === "family" && rawFamily ? rawFamily : null,
+      scope,
+      coverage: pattern.coverage,
+      is_strong_default,
+      pattern,
+      top_hues,
+      top_fonts,
+      suggested_fonts,
+      examples: (pattern.examples ?? []).slice(0, 5),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Format a resolved sector benchmark as an honest, non-evidentiary prompt block for Gemini synthesis. */
+export function formatSectorDesignContextForPrompt(ctx: SectorDesignContext | null): string {
+  if (!ctx) return "";
+  const scopeLabel = ctx.family ? `${ctx.sector} > ${ctx.family}` : ctx.sector;
+  const darkPct =
+    ctx.pattern.dark_canvas_share !== null && Number.isFinite(ctx.pattern.dark_canvas_share)
+      ? `${Math.round(ctx.pattern.dark_canvas_share * 100)}%`
+      : "unknown";
+  const radiusText = ctx.pattern.median_radius_px !== null ? `${ctx.pattern.median_radius_px}px` : "unknown";
+  const lines = [
+    "Sector visual conventions (701-company public DESIGN.md benchmark — background hint ONLY, never company evidence):",
+    `- Benchmark scope: ${scopeLabel} (coverage: ${ctx.coverage}, ${ctx.pattern.decent} decent public examples${ctx.is_strong_default ? ", eligible as strong default" : ", advisory hint only"})`,
+    ctx.top_hues.length ? `- Frequent sector brand hues: ${ctx.top_hues.join(", ")}` : "",
+    `- Median border-radius: ${radiusText}; dark-canvas share: ${darkPct}`,
+    ctx.top_fonts.length ? `- Observed sector typefaces: ${ctx.top_fonts.join(", ")}` : "",
+    ctx.examples.length ? `- Public sector reference names: ${ctx.examples.join(", ")}` : "",
+    "- Rule: Use these patterns only to calibrate style_archetype, density, and visual grammar when the company has no measured visual tokens; NEVER claim these examples, hues, or metrics belong to this company.",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+function pickDerivedFont(
+  kind: "heading" | "body" | "mono",
+  archetype: BrandStyleArchetype,
+  avoidFonts: string[],
+  sectorCtx: SectorDesignContext | null,
+): string {
+  const banned = new Set(avoidFonts.map((f) => f.trim().toLowerCase()).filter(Boolean));
+  const candidates: string[] = [];
+
+  if (kind === "heading") {
+    if (sectorCtx?.is_strong_default && sectorCtx.suggested_fonts.length) {
+      candidates.push(...sectorCtx.suggested_fonts);
+    }
+    if (archetype === "swiss-editorial-specimen") candidates.push("IBM Plex Sans", "Inter", "Plus Jakarta Sans");
+    else if (archetype === "editorial-warm") candidates.push("Newsreader", "Lora", "Georgia", "Inter");
+    else if (archetype === "bold-modern") candidates.push("Space Grotesk", "Plus Jakarta Sans", "Inter");
+    else candidates.push("Inter", "Plus Jakarta Sans", "IBM Plex Sans");
+  } else if (kind === "body") {
+    if (archetype === "swiss-editorial-specimen") candidates.push("IBM Plex Sans", "Inter", "Plus Jakarta Sans");
+    else if (archetype === "editorial-warm") candidates.push("Plus Jakarta Sans", "Inter", "Source Sans 3");
+    else if (archetype === "bold-modern") candidates.push("Inter", "Plus Jakarta Sans", "DM Sans");
+    else candidates.push("Plus Jakarta Sans", "Inter", "IBM Plex Sans");
+  } else {
+    if (archetype === "swiss-editorial-specimen") candidates.push("IBM Plex Mono", "JetBrains Mono", "Fira Code");
+    else candidates.push("JetBrains Mono", "IBM Plex Mono", "Fira Code");
+  }
+
+  return candidates.find((c) => !banned.has(c.toLowerCase())) ?? (kind === "mono" ? "JetBrains Mono" : "Inter");
+}
 
 function quoteFont(name: string): string {
   return /\s/.test(name) && !/^['"]/.test(name) ? `'${name}'` : name;
@@ -355,7 +520,7 @@ function toSlideRem(val: string | null, role: "h1" | "h2" | "body"): string {
   return `${Math.round(Math.max(1.05, Math.min(1.25, (n / 16) * 1.08)) * 100) / 100}rem`;
 }
 
-function inferStyleArchetype(input: CompileV2Input): BrandStyleArchetype {
+function inferStyleArchetype(input: CompileV2Input, sectorCtx: SectorDesignContext | null): BrandStyleArchetype {
   const explicit = input.session.enrichment?.style_archetype ?? input.layout_preferences.style_archetype;
   if (
     explicit === "swiss-editorial-specimen" ||
@@ -365,17 +530,32 @@ function inferStyleArchetype(input: CompileV2Input): BrandStyleArchetype {
   ) {
     return explicit;
   }
-  const sectorBlob = `${input.session.company?.sector ?? ""} ${input.session.company?.family ?? ""} ${input.session.company?.category ?? ""}`.toLowerCase();
+  const c = input.session.company;
+  const sectorBlob = `${c?.sector ?? ""} ${c?.family ?? ""} ${c?.category ?? ""} ${c?.name ?? ""} ${c?.summary ?? ""}`.toLowerCase();
   const isPrint = (input.typography.scale.h1 ?? "").toLowerCase().endsWith("pt");
   const isZeroRadius = input.layout_preferences.border_radius === "0px" || input.shape?.box_radius === "0px";
-  if (isPrint || isZeroRadius || /(manufactur|machine|industrial|engineering|precision|aerospace|automotive)/.test(sectorBlob)) {
+  const isIndustrial = /(manufactur|machine|industrial|engineering|precision|aerospace|automotive|robotics|turbine|wind|energy|hardware)/.test(
+    sectorBlob,
+  );
+  if (isPrint || isZeroRadius || isIndustrial) {
     return "swiss-editorial-specimen";
   }
-  if (/(hospitality|food|fashion|retail|design|media|publishing|lifestyle)/.test(sectorBlob)) {
+  // Measured editorial serif heading on web/SaaS or editorial canvas
+  if (input.typography.heading_font && SERIF_HINTS.test(input.typography.heading_font)) {
     return "editorial-warm";
   }
-  if (/(consumer|entertainment|sport|marketing|creative)/.test(sectorBlob)) {
+  if (/(hospitality|food|fashion|retail|design|media|publishing|lifestyle|wellness|beauty)/.test(sectorBlob)) {
+    return "editorial-warm";
+  }
+  if (/(consumer|entertainment|sport|marketing|creative|gaming|games|events)/.test(sectorBlob)) {
     return "bold-modern";
+  }
+  // Fall back to grounded sector DESIGN.md pattern hints when no company-specific visual cues exist
+  if (sectorCtx) {
+    if ((sectorCtx.pattern.dark_canvas_share ?? 0) >= 0.3) return "bold-modern";
+    if (sectorCtx.pattern.median_radius_px !== null && sectorCtx.pattern.median_radius_px >= 11) {
+      return "editorial-warm";
+    }
   }
   return "minimal-technical";
 }
@@ -473,7 +653,13 @@ function normalizeVoiceProfile(raw: BrandVoiceProfile | undefined, tone: string[
   };
 }
 
-function compileGrammar(archetype: BrandStyleArchetype, enrichment?: BrandEnrichment): CompiledV2Enrichment["grammar"] {
+function compileGrammar(
+  archetype: BrandStyleArchetype,
+  enrichment?: BrandEnrichment,
+  sectorCtx?: SectorDesignContext | null,
+  bgHex?: string,
+  hasMeasuredBg = false,
+): CompiledV2Enrichment["grammar"] {
   const notes = enrichment?.visual_grammar_notes;
   const LIGHTING_ALLOWED = [
     "high-key-clinical-daylight",
@@ -491,10 +677,14 @@ function compileGrammar(archetype: BrandStyleArchetype, enrichment?: BrandEnrich
     "minimal-kpi-sparkline",
   ] as const;
 
+  const isMeasuredDarkBg = hasMeasuredBg && Boolean(bgHex) && /^#[0-9a-f]{6}$/i.test(bgHex!) && hexToOklch(bgHex!).L < 0.45;
+  const sectorPrefersDark = !hasMeasuredBg && (sectorCtx?.pattern.dark_canvas_share ?? 0) >= 0.35;
+  const preferDarkStage = isMeasuredDarkBg || sectorPrefersDark;
+
   const defaultLighting: (typeof LIGHTING_ALLOWED)[number] =
     archetype === "editorial-warm"
       ? "warm-editorial-directional"
-      : archetype === "bold-modern"
+      : preferDarkStage || archetype === "bold-modern"
         ? "dark-studio-rim-lit"
         : archetype === "minimal-technical"
           ? "clean-architectural-diffused"
@@ -511,12 +701,11 @@ function compileGrammar(archetype: BrandStyleArchetype, enrichment?: BrandEnrich
         : archetype === "bold-modern"
           ? "isometric-product-cutout"
           : "human-in-the-loop-operations";
-  const background_treatment =
-    archetype === "swiss-editorial-specimen"
+  const background_treatment = preferDarkStage || archetype === "bold-modern"
+    ? "brand-primary-dark-stage"
+    : archetype === "swiss-editorial-specimen"
       ? "subtle-surface-gradient"
-      : archetype === "bold-modern"
-        ? "brand-primary-dark-stage"
-        : "pure-paper-isolated";
+      : "pure-paper-isolated";
 
   const stroke_weight_px = STROKE_ALLOWED.find((x) => x === notes?.iconography_stroke) ?? (archetype === "bold-modern" ? "2.0px" : "1.5px");
   const corner_join = archetype === "swiss-editorial-specimen" || archetype === "minimal-technical" ? "miter" : "round";
@@ -615,7 +804,9 @@ export function computeBrandCompleteness(
   identityV2: CompiledV2Enrichment["identityV2"],
 ): BrandCompletenessReport {
   const { session, identity, colors, typography, assets, layout_preferences, learned_preferences, avoid } = input;
-  const openQuestions = session.questions.filter((q) => q.status === "open").length;
+  const questions = Array.isArray(session.questions) ? session.questions : [];
+  const files = Array.isArray(session.files) ? session.files : [];
+  const openQuestions = questions.filter((q) => q.status === "open").length;
 
   // 1. Core Identity, Heritage & Legal Imprint (weight 0.20)
   let coreScore = 0;
@@ -814,12 +1005,12 @@ export function computeBrandCompleteness(
   const overall_score = Math.round(pillars.reduce((acc, p) => acc + p.score * p.weight, 0));
   const market_ready = overall_score >= 80 && pillars.every((p) => p.score >= 60);
 
-  const hasFiles = session.files.length > 0;
-  const hasPdf = session.files.some((f) => (f.kind ?? "pdf") === "pdf" || f.kind === "office");
-  const hasGuide = session.files.some((f) => f.labels.some((l) => l.doc_type === "brand-guideline"));
+  const hasFiles = files.length > 0;
+  const hasPdf = files.some((f) => (f.kind ?? "pdf") === "pdf" || f.kind === "office");
+  const hasGuide = files.some((f) => (f.labels ?? []).some((l) => l.doc_type === "brand-guideline"));
   const arrival_scenario: BrandCompletenessReport["arrival_scenario"] = !hasFiles
     ? "C_zero_assets"
-    : market_ready && (hasGuide || session.files.length >= 2)
+    : market_ready && (hasGuide || files.length >= 2)
       ? "D_complete_brand"
       : hasPdf
         ? "B_unstructured_pdfs"
@@ -863,21 +1054,25 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
   const { session, identity, colors, typography, layout_preferences, avoid, field_status, shape } = input;
   const enrichment = session.enrichment;
   const brandName = identity.name || session.company?.name || "Unnamed Brand";
-  const archetype = inferStyleArchetype(input);
+  const sectorCtx = resolveSectorDesignContext(session.company, avoid.fonts);
+  const archetype = inferStyleArchetype(input, sectorCtx);
   const density = inferDensity(input);
 
   // 1. Meta
-  const sourceNames = session.files.slice(0, 4).map((f) => f.name);
+  const files = Array.isArray(session.files) ? session.files : [];
+  const sourceNames = files.slice(0, 4).map((f) => f.name);
   const meta: BrandMetaV2 = {
     schema_version: "markedown.brand/v2.0",
-    brand_version: `${Math.max(1, session.rule_set_version)}.0.0`,
+    brand_version: `${Math.max(1, session.rule_set_version ?? 1)}.0.0`,
     design_system_name: `${brandName} Design System`,
     status: "active",
     maintainers: [`${brandName} Brand Office`, "Markedown Design Token Engine"],
     accessibility_standard: "WCAG_2.2_AA",
     source_authority: sourceNames.length
-      ? `Measured from ${session.files.length} source${session.files.length === 1 ? "" : "s"} (${sourceNames.join(", ")}) + Markedown Onboarding`
-      : "Markedown Onboarding Session",
+      ? `Measured from ${files.length} source${files.length === 1 ? "" : "s"} (${sourceNames.join(", ")}) + Markedown Onboarding`
+      : sectorCtx
+        ? `Markedown Onboarding Session (derived with ${sectorCtx.sector} sector benchmark)`
+        : "Markedown Onboarding Session",
   };
 
   // 2. Color System
@@ -893,9 +1088,9 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
   });
 
   // 3. Typography v2 (stacks excluding avoid.fonts, dual print & slide scales, rules)
-  const headingFont = typography.heading_font || typography.body_font || "Inter";
-  const bodyFont = typography.body_font || typography.heading_font || "Plus Jakarta Sans";
-  const monoFont = typography.mono_font || "JetBrains Mono";
+  const headingFont = typography.heading_font || typography.body_font || pickDerivedFont("heading", archetype, avoid.fonts, sectorCtx);
+  const bodyFont = typography.body_font || typography.heading_font || pickDerivedFont("body", archetype, avoid.fonts, sectorCtx);
+  const monoFont = typography.mono_font || pickDerivedFont("mono", archetype, avoid.fonts, sectorCtx);
 
   const serifFromScale = (input.typeScale ?? []).find((r) => SERIF_HINTS.test(r.font))?.font ?? null;
   const editorial_font = serifFromScale && serifFromScale !== headingFont ? serifFromScale : null;
@@ -1017,7 +1212,11 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
   const surfaceHex = color_system.swatches[4].hex;
   const borderHex = color_system.swatches[7].hex;
   const darkBgHex = color_system.dark_mode_tokens.background;
-  const foundLogoFile = session.files.find((f) => f.logo);
+  const isDarkBg = hexToOklch(bgHex).L < 0.45;
+  const lightPaletteHexes = (input.palette ?? [])
+    .filter((p) => /^#[0-9a-f]{6}$/i.test(p.value) && hexToOklch(p.value).L > 0.85)
+    .map((p) => p.value.toUpperCase());
+  const foundLogoFile = files.find((f) => f.logo);
   const clearMult = foundLogoFile?.logo?.clear_space ?? 1.0;
 
   const logo_guidelines: LogoGuidelinesV2 = {
@@ -1027,26 +1226,37 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
     clearspace_rule: `Maintain an unobstructed exclusion zone equal to ${clearMult.toFixed(1)}x mark height on all four sides.`,
     minimum_size_print_mm: { mark_only: 8.0, full_lockup_width: 45.0 },
     minimum_size_digital_px: { mark_only: 24, full_lockup_width: 140 },
-    allowed_backgrounds_light_logo: [...new Set([bgHex, surfaceHex])],
-    allowed_backgrounds_dark_logo: [...new Set([primaryHex, secondaryHex, color_system.swatches[5].hex, darkBgHex])],
+    allowed_backgrounds_light_logo: isDarkBg
+      ? [...new Set([...lightPaletteHexes, "#FFFFFF", color_system.tonal_scales.neutral["50"]])]
+      : [...new Set([bgHex, surfaceHex, ...lightPaletteHexes])],
+    allowed_backgrounds_dark_logo: isDarkBg
+      ? [...new Set([bgHex, surfaceHex, primaryHex, secondaryHex, darkBgHex])]
+      : [...new Set([primaryHex, secondaryHex, color_system.swatches[5].hex, darkBgHex])],
     misuse_rules: [
       "Never stretch, rotate, outline, or apply drop shadows or outer glows to the brand mark.",
-      `Never place the light-background logo directly over busy photography without a solid ${bgHex} backing panel.`,
+      `Never place the light-background logo directly over busy photography without a solid ${isDarkBg ? (lightPaletteHexes[0] ?? "#FFFFFF") : bgHex} backing panel.`,
       ...avoid.colors.map((c) => `Never recolor the logo mark in rejected color ${c}.`),
       ...avoid.fonts.map((f) => `Never substitute ${f} in the brand wordmark.`),
     ],
   };
 
-  // 5. Spatial & Surface tokens grounded in archetype + measured CSS radii/spacing
+  // 5. Spatial & Surface tokens grounded in archetype + measured CSS radii/spacing + sector benchmark
   const measuredRadius = layout_preferences.border_radius ?? shape?.box_radius ?? null;
+  const sectorRadius =
+    sectorCtx?.pattern.median_radius_px !== null &&
+    sectorCtx?.pattern.median_radius_px !== undefined &&
+    (sectorCtx.is_strong_default || (sectorCtx.pattern.decent >= 10 && archetype === "minimal-technical"))
+      ? `${Math.round(sectorCtx.pattern.median_radius_px)}px`
+      : null;
   const defaultRadius =
     archetype === "swiss-editorial-specimen"
       ? "0px"
-      : archetype === "editorial-warm"
-        ? "14px"
-        : archetype === "bold-modern"
-          ? "12px"
-          : "8px";
+      : sectorRadius ??
+        (archetype === "editorial-warm"
+          ? "14px"
+          : archetype === "bold-modern"
+            ? "12px"
+            : "8px");
   const cardRadius = measuredRadius ?? defaultRadius;
   const buttonRadius = shape?.button_radius === "pill" ? "999px" : (shape?.button_radius ?? cardRadius);
   const parsedHintUnit = input.spacingHints?.[0]?.base_unit ? parseInt(input.spacingHints[0].base_unit, 10) : NaN;
@@ -1140,6 +1350,22 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
     },
     breakpoints: { mobile: "480px", tablet: "768px", desktop: "1024px", wide: "1280px" },
     omitted_styles,
+    sector_reference: sectorCtx
+      ? {
+          sector: sectorCtx.sector,
+          family: sectorCtx.family,
+          scope: sectorCtx.scope,
+          coverage: sectorCtx.coverage,
+          decent_examples: sectorCtx.pattern.decent,
+          is_strong_default: sectorCtx.is_strong_default,
+          median_radius_px: sectorCtx.pattern.median_radius_px,
+          dark_canvas_share: sectorCtx.pattern.dark_canvas_share,
+          top_hues: sectorCtx.top_hues,
+          top_fonts: sectorCtx.top_fonts,
+          provenance: "derived",
+          note: "Statistical benchmark from 701 public DESIGN.md reconstructions; hint only, never measured brand evidence.",
+        }
+      : null,
   };
 
   // 6. Component tokens & channel guidelines
@@ -1205,7 +1431,9 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
       mandatory_footer: "Legal company name, street address, commercial register, and VAT ID in 7.5pt secondary text",
     },
     web_and_portal: {
-      theme_default: `Light editorial surface (${bgHex} / ${surfaceHex})`,
+      theme_default: isDarkBg
+        ? `Dark canvas surface (${bgHex} / ${surfaceHex})${lightPaletteHexes.length ? ` with warm light accent surface (${lightPaletteHexes[0]})` : ""}`
+        : `Light editorial surface (${bgHex} / ${surfaceHex})`,
       dark_mode: `Supported via dark_mode_tokens (${darkBgHex} / ${color_system.dark_mode_tokens.surface})`,
     },
     email_signature: {
@@ -1226,7 +1454,7 @@ export function compileV2BrandEnrichment(input: CompileV2Input): CompiledV2Enric
   };
 
   // 8. Visual Grammar & Sonic/Motion
-  const grammar = compileGrammar(archetype, enrichment);
+  const grammar = compileGrammar(archetype, enrichment, sectorCtx, bgHex, Boolean(colors.background));
   const sonic_motion = compileSonicMotion(archetype, enrichment);
 
   // 9. 6-Pillar Completeness Scorecard

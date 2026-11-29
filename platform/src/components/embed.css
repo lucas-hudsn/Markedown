@@ -4,6 +4,11 @@
 
 /* ========== Embed Mode Shell (?embed=1 / iframe inside Unified Studio :8000) */
 
+html[data-embedded="true"] .sidebar {
+  display: none !important;
+}
+
+html[data-embedded="true"] .app .main,
 .app[data-embedded="true"] .main {
   width: 100%;
 }

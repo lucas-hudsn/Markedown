@@ -13,8 +13,9 @@
 //     contract has no place for (palette, sector, document plan, rejected values). Pass strict to leave it out.
 
 import { compileV2BrandEnrichment } from "./brand-enrichment";
-import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
+import { contrast, deltaE00, hexToOklch, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { config } from "./config";
+import { designChoicesExport } from "./design-overrides";
 import type { CssFacts, Measurement } from "./measure";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
@@ -32,6 +33,7 @@ export type FieldStatus =
   | "open_question" // the sources disagree and the question is not answered; the value is the current leader
   | "picked_by_model" // code cropped the candidates and a vision model said which one is the logo; nobody has confirmed it yet
   | "guide_text" // words copied from a brand guide's text by code; a model only pointed at them; nobody has confirmed them yet
+  | "social_profile" // counted in the pictures of a social profile's posts and seen nowhere else: approximate; nobody has confirmed it yet
   | "brand_scan" // read by Firecrawl's brand scan of the company's website and by nothing else; nobody has confirmed it yet
   | "css_variable" // the website's stylesheet names it (--radius, --font-mono, --muted-foreground) and the page uses it; a hint, not a brand statement
   | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
@@ -42,8 +44,18 @@ type Loaded = { file: SourceFile; m: Measurement };
 
 export async function buildMasterBrand(session: Session, opts: { strict?: boolean } = {}) {
   const c = session.company;
+  const tokens = Array.isArray(session.tokens) ? session.tokens : [];
+  const evidence = Array.isArray(session.evidence) ? session.evidence : [];
+  const files = Array.isArray(session.files) ? session.files : [];
+  const questions = Array.isArray(session.questions) ? session.questions : [];
+  const rules = Array.isArray(session.rules) ? session.rules : [];
+  const plan = Array.isArray(session.plan) ? session.plan : [];
   const status: Record<string, FieldStatus> = {};
-  const token = (p: string) => session.tokens.find((t) => t.path === p && t.status !== "accident");
+  const token = (p: string) => tokens.find((t) => t.path === p && t.status !== "accident");
+  // A value whose only evidence is the pictures of a social profile's posts: approximate pixel counts, not a
+  // measurement in the owner's files and pages. It gets a status of its own, like a value only the brand scan read.
+  const fromSocial = new Set(evidence.filter((e) => e.source_doc_type === "social-profile").map((e) => e.id));
+  const onlySocial = (t: Token) => t.evidence.length > 0 && t.evidence.every((id) => fromSocial.has(id));
   const pick = (field: string, t: Token | undefined): string | null => {
     status[field] = !t
       ? "not_found"
@@ -55,17 +67,19 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
             ? "open_question"
             : t.declared
               ? "declared"
-              : "measured";
+              : onlySocial(t)
+                ? "social_profile"
+                : "measured";
     return t ? t.value : null;
   };
   const missing = (...fields: string[]) => fields.forEach((f) => (status[f] = "not_found"));
 
   const loaded: Loaded[] = [];
-  for (const file of session.files) {
+  for (const file of files) {
     const m = await loadMeasurement(session.id, file.id);
     if (m) loaded.push({ file, m });
   }
-  const typeOf = (f: SourceFile) => f.labels[0]?.doc_type ?? "";
+  const typeOf = (f: SourceFile) => f.labels?.[0]?.doc_type ?? "";
   const guides = loaded.filter((l) => typeOf(l.file) === "brand-guideline");
   const websites = loaded.filter((l) => typeOf(l.file) === "website");
 
@@ -79,7 +93,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const text = token("color.text");
   // Secondary: a colour the brand names as such; else the declared colour listed right after the primary
   // (a consumer would otherwise fill the gap with a default that is not a brand colour at all).
-  const chromaticDeclared = session.tokens.filter((t) => t.$type === "color" && t.declared && t.status !== "accident" && !/^color\.(text|background|surface|accent|primary)$/.test(t.path) && hasHue(t.value));
+  const chromaticDeclared = tokens.filter((t) => t.$type === "color" && t.declared && t.status !== "accident" && !/^color\.(text|background|surface|accent|primary)$/.test(t.path) && hasHue(t.value));
   const afterPrimary = token("color.secondary") ? null : (token("color.primary")?.declared ? (chromaticDeclared[0] ?? null) : null);
   const colors = {
     primary: pick("visuals.colors.primary", token("color.primary")),
@@ -94,7 +108,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
 
   // Secondary text: the next dark neutral that text is set in. A value the owner was asked about and
   // rejected is not it; neither is a trace below half a percent of the text evidence.
-  const asked = new Set(session.questions.filter((q) => q.token_path === "color.text").flatMap((q) => q.options.map((o) => o.value)));
+  const asked = new Set(questions.filter((q) => q.token_path === "color.text").flatMap((q) => (q.options ?? []).map((o) => o.value)));
   const measuredSecondary = text?.score_breakdown.find((x) => x.value !== text.value && !asked.has(x.value) && x.share >= 0.005)?.value ?? null;
   colors.text_secondary = measuredSecondary;
   status["visuals.colors.text_secondary"] = measuredSecondary ? "measured" : "not_found";
@@ -107,7 +121,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     status["visuals.colors.text_secondary"] = "css_variable";
   }
   // experiment (FEATURE_BRAND_IMPORT): what Firecrawl's scan read and nothing else did fills a gap, marked as such
-  const scans = session.files.filter((f) => f.read_by === "firecrawl" && f.scan).map((f) => ({ file: f, scan: f.scan! }));
+  const scans = files.filter((f) => f.read_by === "firecrawl" && f.scan).map((f) => ({ file: f, scan: f.scan! }));
   const scanMuted = scans.map((s) => s.scan.colors.textMuted).find((v): v is string => !!v);
   if (!colors.text_secondary && scanMuted && scanMuted !== colors.text_primary && !asked.has(scanMuted)) {
     colors.text_secondary = scanMuted;
@@ -120,7 +134,20 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     if (!colors.secondary) colors.secondary = derive("visuals.colors.secondary", colors.primary, "No secondary colour in the sources: repeats the primary.");
     if (!colors.accent) colors.accent = derive("visuals.colors.accent", colors.primary, "No accent colour in the sources: repeats the primary.");
   }
-  if (colors.background && !colors.surface) colors.surface = derive("visuals.colors.surface", colors.background, "No second light neutral in the sources: repeats the background.");
+  if (colors.background && !colors.surface) {
+    if (opts.strict) {
+      colors.surface = derive("visuals.colors.surface", colors.background, "No second light neutral in the sources: repeats the background.");
+    } else {
+      const lifted = deriveSubtleSurface(colors.background, colors.text_primary);
+      colors.surface = derive(
+        "visuals.colors.surface",
+        lifted,
+        lifted === colors.background
+          ? "No second light neutral in the sources: repeats the background."
+          : `No second neutral in the sources: subtle tonal lift from background (${colors.background} → ${lifted}) for card and panel separation.`,
+      );
+    }
+  }
   if (colors.text_primary && !colors.text_secondary) {
     const paper = colors.background ?? "#FFFFFF";
     colors.text_secondary = derive(
@@ -133,8 +160,9 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   // ---- typography: families from the tokens; sizes from a declared type scale, else measured
   const heading = token("font.heading");
   const body = token("font.body");
+  const mono = token("font.mono");
   // every family name onboarding knows, declared ones first: "Diatype" in a type scale is "ABC Diatype"
-  const knownFonts = [heading, body]
+  const knownFonts = [heading, body, mono]
     .flatMap((t) => t?.score_breakdown ?? [])
     .sort((a, b) => Number(b.declared) - Number(a.declared))
     .map((c) => c.value);
@@ -157,13 +185,19 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     scale[k] = r ? `${r.size}${declaredScale!.unit}` : measured[k];
     status[`visuals.typography.scale.${k}`] = r ? "declared" : measured[k] ? "measured" : "not_found";
   }
+  const monoFromToken = pick("visuals.typography.mono_font", mono);
+  const monoCssVar = cssVar("mono", "font");
+  const monoFromScan = scans.map((s) => s.scan.typography.monoFont).find((v): v is string => !!v) ?? null;
+  const monoFont = monoFromToken ?? monoCssVar?.value ?? monoFromScan ?? null;
+  if (!monoFromToken) {
+    status["visuals.typography.mono_font"] = monoCssVar ? "css_variable" : monoFromScan ? "brand_scan" : "not_found";
+  }
   const typography = {
     heading_font: pick("visuals.typography.heading_font", heading),
     body_font: pick("visuals.typography.body_font", body),
-    mono_font: cssVar("mono", "font")?.value ?? scans.map((s) => s.scan.typography.monoFont).find((v): v is string => !!v) ?? null,
+    mono_font: monoFont,
     scale,
   };
-  status["visuals.typography.mono_font"] = cssVar("mono", "font") ? "css_variable" : typography.mono_font ? "brand_scan" : "not_found";
   // heading_font and scale.h1 describe the same thing, the top heading. When the brand's own type scale
   // sets that level in another face than the heading token (a serif for the main headline only), the
   // stated face is exported, unless the owner chose the heading face in an A/B answer.
@@ -192,7 +226,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const declaredTagline = statement(/^(tagline|claim|slogan)$/);
   // A website headline is a tagline only if it is the front page's and a local model read it as one.
   // Any headline used to be taken: for Zalando that put a news item into the brand file.
-  const headlines = session.files.filter((f) => f.headline && typeOf(f) !== "brand-guideline" && f.read_by !== "firecrawl").map((f) => ({ ...f.headline!, source: f.name }));
+  const headlines = files.filter((f) => f.headline && typeOf(f) !== "brand-guideline" && f.read_by !== "firecrawl").map((f) => ({ ...f.headline!, source: f.name }));
   const headline = headlines.find((h) => h.home && h.kind === "tagline")?.text ?? null;
   const tagline = declaredTagline ?? headline;
   status["identity.tagline"] = declaredTagline ? "declared" : headline ? "website_headline" : "not_found";
@@ -200,27 +234,46 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   status["onboarding.values"] = values ? "declared" : "not_found";
   status["onboarding.purpose"] = purpose ? "declared" : "not_found";
   const voice = session.voice;
-  const voiceStatus: FieldStatus = voice?.confirmed ? "confirmed" : "guide_text";
-  status["identity.target_audience"] = voice?.target_audience ? voiceStatus : "not_found";
-  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? voiceStatus : "not_found";
-  status["identity.keywords"] = voice?.keywords.length ? "guide_text" : "not_found";
   // voice a model pointed at in the guide's own text: counted only after the owner's yes (they sit with the rules)
   const isVoiceFact = (r: Rule) => typeof r.check_spec.voice === "object" && r.check_spec.voice !== null;
-  const voiceCandidates = session.rules
+  // "Confirmed" is said per value, from the sentences the owner said yes to: one yes to a tone word does not
+  // confirm an audience the owner never saw, nor the words a guide states next to it. A tone list that mixes
+  // confirmed and unconfirmed words stays "guide_text" as a whole.
+  const saidYes = rules.filter((r) => r.status === "confirmed" && isVoiceFact(r));
+  const voiceFact = (r: Rule) => r.check_spec.voice as { kind: string; words?: string[] };
+  const yesWords = new Set(saidYes.flatMap((r) => (voiceFact(r).words ?? []).map((w) => w.toLowerCase())));
+  const audienceYes = saidYes.some((r) => voiceFact(r).kind === "audience" && r.statement === voice?.target_audience);
+  const toneYes = !!(voice?.tone_of_voice ?? []).length && (voice?.tone_of_voice ?? []).every((w) => yesWords.has(w.toLowerCase()));
+  status["identity.target_audience"] = voice?.target_audience ? (audienceYes ? "confirmed" : "guide_text") : "not_found";
+  status["identity.tone_of_voice"] = (voice?.tone_of_voice ?? []).length ? (toneYes ? "confirmed" : "guide_text") : "not_found";
+  status["identity.keywords"] = (voice?.keywords ?? []).length ? "guide_text" : "not_found";
+  const voiceCandidates = rules
     .filter((r) => r.status === "candidate" && isVoiceFact(r))
     .map((r) => {
       const fact = r.check_spec.voice as { kind: string; words?: string[] };
       return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? "") };
     });
+  // Marked unsure by the owner: kept for a later decision, with who said so and when. An unsure sentence is not a
+  // rule and its words are not the brand's voice, so it appears in these two lists and nowhere else in this file.
+  const unsure = rules.filter((r) => r.status === "unsure");
+  const markedBy = (r: Rule) => ({ unsure_by: r.unsure_by ?? null, unsure_at: r.unsure_at ?? null });
+  const voiceToReview = unsure.filter(isVoiceFact).map((r) => {
+    const fact = r.check_spec.voice as { kind: string; words?: string[] };
+    return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? ""), ...markedBy(r) };
+  });
+  const rulesToReview = unsure
+    .filter((r) => !isVoiceFact(r))
+    .map((r) => ({ id: r.id, statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null, ...markedBy(r) }));
   // ---- assets: the logo found in the sources, by the background it is for; the website's own icon
   // a crop taken behind a cookie banner is dimmed: any clean mark goes before it (seen with deutschebahn.com)
-  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0);
-  const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
+  // a social profile's picture comes last: it is a small copy, often on a coloured ground, and never confirmed by "looks right"
+  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
+  const withLogo = files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
   const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
   // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds
   const forLight = withLogo.find((f) => f.logo!.tone !== "light");
   const forDark = withLogo.find((f) => f.logo!.tone === "light");
-  const favicon = session.files.find((f) => f.favicon)?.favicon ?? null;
+  const favicon = files.find((f) => f.favicon)?.favicon ?? null;
   const logoStatus = (f?: SourceFile): FieldStatus => (!f ? "not_found" : f.logo!.confirmed ? "confirmed" : f.logo!.picked_by === "model" ? "picked_by_model" : "measured");
   status["visuals.assets.logo_light"] = logoStatus(forLight);
   status["visuals.assets.logo_dark"] = logoStatus(forDark);
@@ -261,7 +314,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const pair = (name: string, fg: string | null, bg: string | null) => (fg && bg ? [{ pair: name, ratio: Math.round(contrast(fg, bg) * 100) / 100, passes_aa: contrast(fg, bg) >= 4.5 }] : []);
   // the colour of rules and frames: named by the website, else the grey most thin lines are drawn in
   const lines = new Map<string, number>();
-  for (const e of session.evidence) if (e.kind === "color" && e.role === "divider" && isNeutral(e.raw_value)) lines.set(e.raw_value, (lines.get(e.raw_value) ?? 0) + e.salience * e.authority);
+  for (const e of evidence) if (e.kind === "color" && e.role === "divider" && isNeutral(e.raw_value)) lines.set(e.raw_value, (lines.get(e.raw_value) ?? 0) + e.salience * e.authority);
   const borderVar = cssVar("border", "color");
   const commonLine = [...lines.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const companions = {
@@ -298,10 +351,10 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
 
   // ---- what the owner rejected: useful for a critic
   const avoid = { colors: [] as string[], fonts: [] as string[] };
-  for (const q of session.questions) {
+  for (const q of questions) {
     if (q.status !== "answered" || (q.answer?.choice !== "A" && q.answer?.choice !== "B")) continue;
-    const rejected = q.options.find((o) => o.key !== q.answer!.choice)!.value;
-    (q.kind === "color" ? avoid.colors : avoid.fonts).push(rejected);
+    const rejected = (q.options ?? []).find((o) => o.key !== q.answer!.choice)?.value;
+    if (rejected) (q.kind === "color" ? avoid.colors : avoid.fonts).push(rejected);
   }
 
   const website = c?.website ? (/^https?:\/\//i.test(c.website) ? c.website : `https://${c.website}`) : null;
@@ -343,7 +396,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     ? ((status["visuals.layout_preferences.density"] = enrStatus("density")), enr.density)
     : null;
 
-  const confirmedPresentationRules = session.rules.filter((r) => r.status === "confirmed" && !isVoiceFact(r)).map((r) => r.statement);
+  const confirmedPresentationRules = rules.filter((r) => r.status === "confirmed" && !isVoiceFact(r)).map((r) => r.statement);
 
   const contract = {
     brand_id: slug(c?.name ?? "unnamed"),
@@ -381,13 +434,13 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   };
   if (opts.strict) return contract;
 
-  const paletteOut = session.tokens
+  const paletteOut = tokens
     .filter((t) => t.$type === "color" && t.status !== "accident")
     .map((t) => ({
       token: t.path,
       name: t.name ?? null,
       value: t.value,
-      status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status,
+      status: t.status === "derived" ? (t.declared ? "declared" : onlySocial(t) ? "social_profile" : "measured") : t.status,
       ...(printOf(t.value) ? { print: printOf(t.value) } : {}),
     }));
   const printMap: Record<string, Record<string, string>> = {};
@@ -410,8 +463,10 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     copywriting_rules: enr?.copywriting_rules ? [...enr.copywriting_rules] : ([] as string[]),
   };
 
+  const safeSession: Session = { ...session, files, tokens, evidence, questions, rules, plan };
+
   const compiledV2 = compileV2BrandEnrichment({
-    session,
+    session: safeSession,
     identity: contract.identity,
     colors: contract.visuals.colors,
     typography: contract.visuals.typography,
@@ -464,6 +519,13 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         "Extension written by the onboarding app; not part of the master_brand.json contract. " +
         "null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. " +
         "A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+      // Set when the owner went on without a usable source: the visual fields are null because nothing was
+      // measured, not because the brand has none. null as soon as one source gave a colour or a typeface.
+      nothing_measured: tokens.length
+        ? null
+        : files.length
+          ? `${files.length} ${files.length === 1 ? "source was" : "sources were"} read, but no colour and no typeface could be taken from ${files.length === 1 ? "it" : "them"}. Add a file or a web page in onboarding to fill the visual fields.`
+          : "No file and no web page was measured. This file holds the company, its sector and the document plan. Add a file or a web page in onboarding to fill the visual fields.",
       summary: c?.summary ?? null,
       vision,
       // what the sources state under "Values" and "Purpose", word for word; null when no source has such a heading
@@ -473,6 +535,8 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       tagline_candidates: headlines.filter((h) => h.text !== tagline).map((h) => ({ text: h.text, source: h.source, front_page: h.home, read_as: h.kind })),
       // tone words and the audience a model pointed at in the brand's own text; they wait for the owner's yes
       voice_candidates: voiceCandidates,
+      // tone words and the audience the owner marked unsure: on the review list, not in identity
+      voice_to_review: voiceToReview,
       // Firecrawl's reading of the voice from the front page: a model's guess, kept apart and used nowhere else
       voice_hints: scans
         .filter((s) => s.scan.voice.tone || s.scan.voice.energy || s.scan.voice.audience)
@@ -487,13 +551,18 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
         : null,
       // rules a brand guide states in words that the owner has not confirmed yet (confirmed ones are in learned_preferences)
-      rule_candidates: session.rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
+      rule_candidates: rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
+      // rules from a guide the owner marked unsure: on the review list, not in learned_preferences, and not to be enforced
+      rules_to_review: rulesToReview,
       // where a source contradicts itself
       source_notes: sourceNotes,
       type_scale: typeScaleOut,
       // the three contract levels with what the brand's type scale states for each: face, weight, size, line height as a ratio
       typography_roles: declaredScale ? { h1: level("h1"), h2: level("h2"), body: level("body") } : null,
-      document_plan: session.plan.filter((p) => p.selected || p.covered_by.length).map((p) => ({ id: p.id, label: p.label, has_example: p.covered_by.length > 0 })),
+      document_plan: plan.filter((p) => p.selected || (p.covered_by ?? []).length).map((p) => ({ id: p.id, label: p.label, has_example: (p.covered_by ?? []).length > 0 })),
+      // values the owner picked by hand for the design of a document (card 6). They change that document's design
+      // system only; every value in this file stays as measured.
+      design_choices: designChoicesExport(safeSession),
       field_status: status,
       // field → the fixed rule that produced a value marked "derived"
       derived,
@@ -506,12 +575,22 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       dark: Object.keys(darkSet).length ? darkSet : null,
       avoid,
       // a number: the generation engine's loader reads it as an integer
-      open_questions: session.questions.filter((q) => q.status === "open").length,
-      open_question_details: session.questions.filter((q) => q.status === "open").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value) })),
+      open_questions: questions.filter((q) => q.status === "open").length,
+      open_question_details: questions.filter((q) => q.status === "open").map((q) => ({ token: q.token_path, question: q.title, options: (q.options ?? []).map((o) => o.value) })),
       // disagreements that were not asked: the leading value is exported, unconfirmed
-      parked_questions: session.questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value), priority: q.priority ?? null })),
-      sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256 })),
-      rule_set_version: session.rule_set_version,
+      parked_questions: questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: (q.options ?? []).map((o) => o.value), priority: q.priority ?? null })),
+      sources: files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels?.[0]?.doc_type ?? null, sha256: f.sha256 })),
+      // Social profiles among the sources, as read. Social content, not a brand guide: their colours are in the
+      // evidence at low authority, a word of theirs is in the voice only after the owner's yes, and the hashtags
+      // are listed here and used for nothing. null when no profile was read.
+      social: files.some((f) => f.social)
+        ? files.flatMap((f) =>
+            f.social
+              ? [{ network: f.social.network, handle: f.social.handle, url: f.url ?? null, bio: f.social.bio, link_in_bio: f.social.external_url, link_leads_to_website: f.social.site_match === "match" ? true : f.social.site_match === "other" ? false : null, posts_read: f.social.posts.length, pictures_kept: f.social.pictures, hashtags: f.social.hashtags, specimen: f.social.specimen }]
+              : [],
+          )
+        : null,
+      rule_set_version: session.rule_set_version ?? 1,
       completeness: compiledV2.completeness,
     },
   };
@@ -523,6 +602,38 @@ const hasHue = (hex: string) => !isNeutral(hex);
 function canonical(family: string, ...names: (string | undefined)[]): string {
   for (const n of names) if (n && n !== family && new RegExp(`(^|[^a-z0-9])${family.toLowerCase().replace(/[^a-z0-9 ]/g, "")}([^a-z0-9]|$)`).test(n.toLowerCase())) return n;
   return family;
+}
+
+/** Subtle tonal lift for a derived surface so cards and panels separate cleanly from the canvas. */
+function deriveSubtleSurface(background: string, textPrimary: string | null): string {
+  const bg = background.trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(bg)) return background;
+  const { L } = hexToOklch(bg);
+  let candidate: string;
+  if (L >= 0.82) {
+    // Tinted light canvas (e.g. #F5F8FA) lifts cleanly to #FFFFFF; pure/near-white (#FFFFFF) steps to #F7F8FA.
+    if (deltaE00(bg, "#FFFFFF") >= 1.2) {
+      candidate = "#FFFFFF";
+    } else if (bg === "#FFFFFF") {
+      candidate = "#F7F8FA";
+    } else {
+      const a = hexToRgb(bg);
+      const b: RGB = [0.94, 0.95, 0.97];
+      candidate = rgbToHex(a.map((v, i) => v * 0.25 + b[i] * 0.75) as RGB);
+    }
+  } else if (L < 0.5) {
+    // Dark canvas (e.g. #101D27) elevates subtly while preserving its undertone.
+    const [r, g, b] = hexToRgb(bg);
+    candidate = rgbToHex([Math.min(1, r * 1.15 + 0.035), Math.min(1, g * 1.15 + 0.035), Math.min(1, b * 1.15 + 0.035)]);
+  } else {
+    // Mid-tone canvas lifts gently toward white.
+    const a = hexToRgb(bg);
+    candidate = rgbToHex(a.map((v) => v + (1 - v) * 0.14) as RGB);
+  }
+  if (textPrimary && /^#[0-9A-F]{6}$/i.test(textPrimary) && contrast(textPrimary, bg) >= 4.5 && contrast(textPrimary, candidate) < 4.5) {
+    return bg;
+  }
+  return deltaE00(candidate, bg) >= 0.8 ? candidate : bg;
 }
 
 /** The text colour mixed towards the background, as far as 4.5:1 against the background allows. */

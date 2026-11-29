@@ -43,6 +43,7 @@ from src.design_tools.brand_context import (
     best_contrast_text,
     build_brand_design_context,
     build_enriched_visual_prompt,
+    is_cnc_machining_brand,
     is_editorial_modern_brand,
     is_industrial_or_manufacturing_brand,
     is_retail_or_fashion_brand,
@@ -268,7 +269,9 @@ def _is_structural_or_architecture_brand(brand: BrandMaster) -> bool:
     return any(
         k in blob
         for k in (
-            "structural",
+            "structural engineering",
+            "structural calculation",
+            "structural design",
             "tragwerk",
             "architecture",
             "bridge",
@@ -639,8 +642,8 @@ def _brand_mark_inner_geometry(
             f'C32.5 6.8 28.6 3.2 21.8 3.2Z" fill="{fill}" />'
         )
 
-    # 2. Industrial / Manufacturing (e.g. Mustermann) — 0px Swiss chamfered caliper aperture + calibration tick
-    if is_industrial_or_manufacturing_brand(brand):
+    # 2. Precision CNC Machining (e.g. Mustermann) — 0px Swiss chamfered caliper aperture + calibration tick
+    if is_cnc_machining_brand(brand):
         tick_fill = fill if monochrome else acc
         return (
             f'<polygon points="2,2 30,2 30,10 10,10 10,30 30,30 30,22 38,22 38,38 2,38" fill="{fill}" />'
@@ -684,22 +687,45 @@ def _brand_mark_inner_geometry(
             f'<polygon points="15,12 25,12 25,22 15,30" fill="{tick_fill}" />'
         )
 
-    # 6. Editorial-Modern / Software / General — geometric overlapping portal mark matching border_radius
+    # 6. General / Non-CNC Industrial / Energy / Robotics / Software —
+    #    architectural 2-letter geometric monogram emblem with chamfered corner accent notch
+    initials = _esc(_brand_monogram_initials(brand))
+    h_font = _safe_heading_stack(brand)
     rad = _parse_border_radius_px(brand.visuals.layout_preferences.border_radius, brand)
-    if rad >= 6:
-        r_outer = min(10, rad)
-        dot_fill = fill if monochrome else acc
-        return (
-            f'<rect x="3" y="3" width="22" height="34" rx="{r_outer}" fill="{fill}" />'
-            f'<rect x="17" y="9" width="20" height="22" rx="{max(4, r_outer - 2)}" '
-            f'fill="none" stroke="{fill}" stroke-width="3.2" />'
-            f'<circle cx="27" cy="20" r="4" fill="{dot_fill}" />'
+    r_corner = min(6, rad // 2) if rad >= 6 else 0
+    mono_ink = _norm_hex(best_contrast_text(fill, brand, min_ratio=4.5))
+    if _is_hex_banned(mono_ink, avoid):
+        candidates = [
+            cand
+            for cand in ("#FFFFFF", _norm_hex(c.text_primary), _norm_hex(c.background))
+            if not _is_hex_banned(cand, avoid)
+        ]
+        mono_ink = max(candidates, key=lambda cand: wcag_contrast(cand, fill)) if candidates else "#FFFFFF"
+    notch_fill = fill if monochrome else (acc if acc != fill else mono_ink)
+    edge_stroke = (
+        f' stroke="{mono_ink}" stroke-width="1.4"'
+        if surface_bg and wcag_contrast(fill, _norm_hex(surface_bg)) < 1.3
+        else ""
+    )
+
+    if r_corner >= 3:
+        r_notch = min(3, r_corner)
+        frame_svg = (
+            f'<path d="M {2 + r_corner} 2 L 29 2 L 38 11 L 38 {38 - r_corner} '
+            f'Q 38 38 {38 - r_corner} 38 L {2 + r_corner} 38 '
+            f'Q 2 38 2 {38 - r_corner} L 2 {2 + r_corner} Q 2 2 {2 + r_corner} 2 Z" '
+            f'fill="{fill}"{edge_stroke} />'
+            f'<path d="M 32 2 L {38 - r_notch} 2 Q 38 2 38 {2 + r_notch} L 38 8 Z" fill="{notch_fill}" />'
         )
-    tick_fill = fill if monochrome else acc
+    else:
+        frame_svg = (
+            f'<polygon points="2,2 29,2 38,11 38,38 2,38" fill="{fill}"{edge_stroke} />'
+            f'<polygon points="32,2 38,2 38,8" fill="{notch_fill}" />'
+        )
     return (
-        f'<rect x="3" y="3" width="22" height="34" fill="{fill}" />'
-        f'<rect x="17" y="9" width="20" height="22" fill="none" stroke="{fill}" stroke-width="3.2" />'
-        f'<rect x="24" y="17" width="6" height="6" fill="{tick_fill}" />'
+        f"{frame_svg}"
+        f'<text x="19.5" y="25.5" text-anchor="middle" font-family="{_esc(h_font)}" '
+        f'font-size="14" font-weight="800" letter-spacing="0.03em" fill="{mono_ink}">{initials}</text>'
     )
 
 
@@ -840,53 +866,210 @@ def _max_chars_for_width(
     return max(4, int(avail_px / (font_size * factor)))
 
 
-def _fit_svg_text(text: str | None, max_chars: int) -> str:
-    """Cleanly trim single-line SVG text at word boundaries without dangling punctuation or mid-word ellipses."""
+def _recover_full_metric_label(brand: BrandMaster, raw_label: str) -> str:
+    """Recover full untruncated proof/KPI label from `BrandMaster` when upstream sliced it at 64 chars."""
+    cleaned = re.sub(r"\s+", " ", (raw_label or "").strip())
+    if not cleaned:
+        return ""
+    candidates: list[str] = []
+    for pillar in brand.identity.messaging_pillars or []:
+        candidates.append(pillar.title)
+        candidates.extend(pillar.proof_points or [])
+    for persona in brand.identity.personas or []:
+        candidates.extend(persona.evaluation_metrics or [])
+    for cand in candidates:
+        cand_clean = re.sub(r"\s+", " ", (cand or "").strip())
+        if len(cand_clean) > len(cleaned) and cand_clean.startswith(cleaned):
+            return cand_clean
+    return cleaned
+
+
+_MATERIAL_NO_PAREN_RE = re.compile(
+    r"\(\s*(?:Material\s+No\.?|Werkstoff-?Nr\.?|Mat\.?\s*No\.?)\s*([0-9A-Za-z._/-]+)[^)]*\)",
+    re.IGNORECASE,
+)
+_STD_CODE_PAREN_RE = re.compile(
+    r"\(\s*((?:DIN|EN|ISO|ASTM|SIA)\s+[A-Za-z0-9._/-]+)[^)]*\)",
+    re.IGNORECASE,
+)
+_ALLOY_CODE_TOKEN_RE = re.compile(
+    r"^(?:[A-Z][a-z]?[0-9A-Za-z._/-]*\d[0-9A-Za-z._/-]*|[A-Z]{2,}[0-9A-Za-z._/-]*)$"
+)
+
+
+def _strip_unclosed_parens(text: str) -> str:
+    """Remove any trailing unclosed `(` clause so truncated SVG labels never leave dangling parentheses."""
+    s = text
+    while s.count("(") > s.count(")"):
+        open_idx = s.rfind("(")
+        if open_idx <= 0:
+            s = s.replace("(", "", 1).strip()
+            break
+        prefix = s[:open_idx].rstrip(" ,;:-—–/&·.")
+        if not prefix:
+            break
+        s = prefix
+    return s
+
+
+def _clean_blueprint_spec(text: str | None, max_chars: int) -> str:
+    """Condense engineering & material specs cleanly for blueprints without unclosed parentheses or awkward ellipsis."""
     limit = max(4, int(max_chars))
     cleaned = re.sub(r"\s+", " ", (text or "").strip())
     if len(cleaned) <= limit:
         return cleaned
+
+    # 1. Condense verbose material number qualifiers: `42CrMo4 (Material No. 1.7225, ...)` -> `42CrMo4 (1.7225)`
+    condensed = _MATERIAL_NO_PAREN_RE.sub(
+        lambda m: f"({m.group(1).rstrip('.,;:')})",
+        cleaned,
+    )
+    condensed = re.sub(r"\s+", " ", condensed).strip()
+    if len(condensed) <= limit:
+        return condensed
+
+    # 2. Condense verbose standard qualifiers: `(EN 10025-2 structural steel)` -> `(EN 10025-2)`
+    condensed_std = _STD_CODE_PAREN_RE.sub(
+        lambda m: f"({m.group(1).rstrip('.,;:')})",
+        condensed,
+    )
+    condensed_std = re.sub(r"\s+", " ", condensed_std).strip()
+    if len(condensed_std) <= limit:
+        return condensed_std
+
+    # 3. For `Base (AlloyCode long prose...)`, keep `Base (AlloyCode)` if it fits, else drop the parenthetical cleanly
+    paren_match = re.match(r"^(.+?)\s*\(([^()]+)\)(.*)$", condensed_std)
+    if paren_match:
+        base = paren_match.group(1).strip()
+        inside = paren_match.group(2).strip()
+        tail = paren_match.group(3).strip()
+        first_tok = inside.split(" ")[0].rstrip(",;:") if inside else ""
+        if first_tok and _ALLOY_CODE_TOKEN_RE.match(first_tok):
+            short_paren = f"{base} ({first_tok})" + (f" {tail}" if tail else "")
+            if len(short_paren) <= limit:
+                return short_paren
+        without_paren = f"{base} {tail}".strip() if tail else base
+        if without_paren and len(without_paren) <= limit:
+            return without_paren
+        condensed_std = without_paren or condensed_std
+
+    return _fit_svg_text(condensed_std, limit)
+
+
+def _fit_svg_text(text: str | None, max_chars: int) -> str:
+    """Trim single-line SVG text strictly at word/punctuation boundaries, appending `…` only when truncated."""
+    limit = max(4, int(max_chars))
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if len(cleaned) <= limit:
+        return cleaned
+
+    budget = max(1, limit - 1)
     words = cleaned.split(" ")
     out = ""
     for word in words:
         candidate = f"{out} {word}".strip() if out else word
-        if len(candidate) <= limit:
+        if len(candidate) <= budget:
             out = candidate
         else:
             break
-    if not out:
-        out = cleaned[:limit]
-    return out.rstrip(" ,;:-—–/&(") or cleaned[:limit]
+    if out:
+        trimmed = _strip_unclosed_parens(out.rstrip(" ,;:-—–/&(."))
+        if trimmed:
+            remainder = cleaned[len(trimmed) :].strip()
+            if remainder and re.fullmatch(r"\([^()]*\)", remainder):
+                return trimmed
+            return f"{trimmed}…"
+
+    # Single leading token exceeds budget: break only at an internal punctuation boundary
+    first = words[0]
+    parts = [p for p in re.split(r"([-/:_·—–.])", first) if p]
+    seg = ""
+    for part in parts:
+        if len(seg) + len(part) <= budget:
+            seg += part
+        else:
+            break
+    seg = _strip_unclosed_parens(seg.rstrip(" ,;:-—–/&(._·"))
+    if seg and len(seg) < len(first):
+        return f"{seg}…"
+
+    # Unbreakable single word: never chop inside the word
+    return f"{first}…" if len(words) > 1 else first
 
 
 def _wrap_svg_text(text: str, max_chars: int = 36, max_lines: int = 3) -> list[str]:
-    """Word-wrap text into bounded lines so SVG headings and cards never clip or mid-word truncate."""
+    """Word-wrap SVG text into bounded lines, never cutting mid-word and appending `…` only when truncated."""
     limit = max(4, int(max_chars))
     line_cap = max(1, int(max_lines))
     cleaned = re.sub(r"\s+", " ", (text or "").strip())
     if not cleaned:
         return [""]
-    words = cleaned.split(" ")
+
+    # Expand only tokens exceeding `limit` along internal hyphen/slash punctuation boundaries
+    tokens: list[tuple[str, bool]] = []
+    for raw_word in cleaned.split(" "):
+        if len(raw_word) > limit and re.search(r"[-/–—]", raw_word):
+            sub_parts = [p for p in re.split(r"(?<=[-/–—])", raw_word) if p]
+            for p_idx, part in enumerate(sub_parts):
+                tokens.append((part, p_idx == 0))
+        else:
+            tokens.append((raw_word, True))
+
     lines: list[str] = []
     current = ""
-    for word in words:
-        # Handle unusually long single token safely
-        if len(word) > limit:
-            word = word[:limit]
-        candidate = f"{current} {word}".strip() if current else word
-        if len(candidate) <= limit:
+    truncated = False
+    for tok, needs_space in tokens:
+        sep = " " if (current and needs_space) else ""
+        candidate = f"{current}{sep}{tok}"
+        if not current or len(candidate) <= limit:
             current = candidate
         else:
-            if current:
-                lines.append(current)
-            current = word
+            lines.append(current)
             if len(lines) >= line_cap:
+                truncated = True
+                current = ""
                 break
-    if current and len(lines) < line_cap:
-        lines.append(current)
-    # Strip dangling punctuation if truncated before end of sentence (never emit ugly mid-word `...`)
-    if lines:
-        lines[-1] = lines[-1].rstrip(",;:-—–/&(") or lines[-1]
+            current = tok
+
+    if current:
+        if len(lines) < line_cap:
+            lines.append(current)
+        else:
+            truncated = True
+
+    if truncated and lines:
+        last = lines[-1].rstrip(" ,;:-—–/&(.")
+        while len(last) + 1 > limit and " " in last:
+            last = last.rsplit(" ", 1)[0].rstrip(" ,;:-—–/&(.")
+
+        # Never leave an unclosed `(` across wrapped lines
+        lines[-1] = last
+        while " ".join(lines).count("(") > " ".join(lines).count(")"):
+            cur = lines[-1]
+            if "(" in cur:
+                open_idx = cur.rfind("(")
+                prefix = cur[:open_idx].rstrip(" ,;:-—–/&·.")
+                if prefix:
+                    lines[-1] = prefix
+                elif len(lines) > 1:
+                    lines.pop()
+                else:
+                    lines[-1] = _strip_unclosed_parens(cur)
+                    break
+            elif len(lines) > 1:
+                lines.pop()
+            else:
+                break
+
+        last = lines[-1].rstrip(" ,;:-—–/&(.")
+        if last:
+            prefix_text = " ".join([*lines[:-1], last]).strip()
+            remainder = cleaned[len(prefix_text) :].strip() if cleaned.startswith(prefix_text) else ""
+            if remainder and re.fullmatch(r"\([^()]*\)", remainder):
+                lines[-1] = last
+            else:
+                lines[-1] = f"{last}…"
+
     return lines[:line_cap] or [""]
 
 
@@ -1139,9 +1322,29 @@ def _build_deterministic_scene_plan(
 ) -> SvgScenePlan:
     """Build a deeply domain-grounded, prompt-aware `SvgScenePlan` offline with zero cross-brand leakage."""
     title = _clean_prompt_to_headline(prompt, brand)
-    metrics = ctx.verified_metrics
+    is_cnc = is_cnc_machining_brand(brand)
+    raw_metrics = list(ctx.verified_metrics or [])
+    if not is_cnc:
+        # Guard against upstream sector-fallback CNC metrics leaking onto non-CNC industrial/robotics brands
+        metrics = [
+            m
+            for m in raw_metrics
+            if not (
+                m.get("source") == "sector"
+                and any(
+                    tok in f"{m.get('value', '')} {m.get('label', '')}".lower()
+                    for tok in ("cmm", "cnc", "0.01 mm", "42crmo4", "first-article")
+                )
+            )
+        ]
+    else:
+        metrics = raw_metrics
     top_metric = metrics[0]["value"] if metrics else "99.9%"
-    top_metric_label = metrics[0]["label"] if metrics else f"{brand.identity.name} Standard"
+    top_metric_label = (
+        _recover_full_metric_label(brand, metrics[0]["label"])
+        if metrics
+        else f"{brand.identity.name} Standard"
+    )
 
     # Subtitle grounded in brand identity / onboarding summary
     subtitle = (
@@ -1160,18 +1363,24 @@ def _build_deterministic_scene_plan(
         for idx, pillar in enumerate(brand.identity.messaging_pillars[:4], start=1):
             nodes.append(
                 {
-                    "label": pillar.title[:36],
+                    "label": _fit_svg_text(pillar.title, 56),
                     "metric": pillar.example_metric or (metrics[idx - 1]["value"] if idx <= len(metrics) else f"0{idx}"),
-                    "detail": (pillar.value_claim or (pillar.proof_points[0] if pillar.proof_points else ""))[:82],
+                    "detail": _fit_svg_text(
+                        pillar.value_claim or (pillar.proof_points[0] if pillar.proof_points else ""),
+                        180,
+                    ),
                 }
             )
     elif brand.identity.company_profile and brand.identity.company_profile.flagship_offerings:
         for idx, off in enumerate(brand.identity.company_profile.flagship_offerings[:4], start=1):
             nodes.append(
                 {
-                    "label": off.name[:36],
+                    "label": _fit_svg_text(off.name, 56),
                     "metric": off.drawing_or_sku or f"0{idx}",
-                    "detail": (off.key_specs[0] if off.key_specs else off.qa_standard)[:82],
+                    "detail": _fit_svg_text(
+                        off.key_specs[0] if off.key_specs else off.qa_standard,
+                        180,
+                    ),
                 }
             )
 
@@ -1246,7 +1455,7 @@ def _build_deterministic_scene_plan(
                     "detail": "Public infrastructure acceptance and lifecycle monitoring",
                 },
             ]
-        elif is_industrial_or_manufacturing_brand(brand):
+        elif is_cnc:
             nodes = [
                 {
                     "label": "CAD / DFM Review",
@@ -1277,9 +1486,9 @@ def _build_deterministic_scene_plan(
                 kw = kws[idx % len(kws)]
                 nodes.append(
                     {
-                        "label": kw[:34],
+                        "label": _fit_svg_text(kw, 38),
                         "metric": m_item["value"],
-                        "detail": m_item["label"][:80],
+                        "detail": _fit_svg_text(_recover_full_metric_label(brand, m_item["label"]), 140),
                     }
                 )
 
@@ -1311,7 +1520,7 @@ def _build_deterministic_scene_plan(
         ),
         "technical_blueprint": (
             "cnc_assembly"
-            if is_industrial_or_manufacturing_brand(brand)
+            if is_cnc
             else "rail_corridor"
             if is_transport_or_logistics_brand(brand)
             else "bridge_elevation"
@@ -1331,7 +1540,7 @@ def _build_deterministic_scene_plan(
         kicker=kicker_map[category],
         accent_metric=top_metric,
         nodes=nodes[:4],
-        callout_label=top_metric_label[:48],
+        callout_label=_fit_svg_text(top_metric_label, 56),
         visual_motif=motif_map[category],
         surface_theme=surface_theme,
     )
@@ -1389,9 +1598,9 @@ def plan_svg_scene(
                 for idx, item in enumerate(planned.nodes[:4]):
                     normalized_nodes.append(
                         {
-                            "label": str(item.get("label") or f"Stage 0{idx + 1}")[:38],
-                            "metric": str(item.get("metric") or f"0{idx + 1}")[:20],
-                            "detail": str(item.get("detail") or "")[:88],
+                            "label": _fit_svg_text(str(item.get("label") or f"Stage 0{idx + 1}"), 56),
+                            "metric": _fit_svg_text(str(item.get("metric") or f"0{idx + 1}"), 24),
+                            "detail": _fit_svg_text(str(item.get("detail") or ""), 180),
                         }
                     )
                 planned.nodes = normalized_nodes
@@ -1411,6 +1620,34 @@ def _svg_open(W: int, H: int, aria_label: str) -> str:
         f'width="{W}" height="{H}" preserveAspectRatio="xMidYMid meet" '
         f'role="img" aria-label="{_esc(aria_label)}">'
     )
+
+
+def _pick_contrasting_layer(
+    base_hex: str,
+    candidates: tuple[str, ...],
+    *,
+    min_ratio: float = 1.65,
+) -> str:
+    """Return the first palette candidate that visibly contrasts with `base_hex`, else the highest-contrast candidate."""
+    base_norm = _norm_hex(base_hex)
+    best_hex = ""
+    best_ratio = 0.0
+    for cand in candidates:
+        if not cand or not cand.startswith("#"):
+            continue
+        norm = _norm_hex(cand)
+        if norm == base_norm:
+            continue
+        try:
+            ratio = wcag_contrast(norm, base_norm)
+        except (ValueError, TypeError):
+            continue
+        if ratio >= min_ratio:
+            return norm
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_hex = norm
+    return best_hex or ("#FFFFFF" if _is_dark_hex(base_norm) else "#1F2933")
 
 
 def _render_editorial_illustration(
@@ -1441,26 +1678,82 @@ def _render_editorial_illustration(
             return target_hex.upper()
         return fallback
 
-    layers: list[str] = [f'  <rect width="{W}" height="{H}" fill="{bg}" />']
+    layers: list[str] = []
 
     if is_retail_or_fashion_brand(brand):
         # Bold contemporary European editorial runway & prism composition (e.g. Zalando)
         stripe_w = round(W * 0.38)
         right_x = W - stripe_w
         panel_alt = pal.dark_card if is_dark else pal.surface
+        panel_clip_id = f"edPanelClip-{uid}"
+        prism_outer = _pick_contrasting_layer(
+            pal.primary,
+            (
+                pal.dark_surface if not is_dark else pal.surface,
+                pal.secondary,
+                pal.surface,
+                pal.canvas,
+                pal.on_primary,
+            ),
+            min_ratio=2.2,
+        )
+        prism_inner = _pick_contrasting_layer(
+            prism_outer,
+            (pal.accent, pal.primary, pal.primary_tint, pal.on_primary),
+            min_ratio=1.8,
+        )
+        panel_grid = _pick_contrasting_layer(
+            pal.primary,
+            (pal.on_primary, pal.accent, pal.primary_tint, pal.on_dark),
+            min_ratio=2.4,
+        )
+        med_bg = _pick_contrasting_layer(
+            pal.primary,
+            (pal.canvas if not is_dark else pal.dark_surface, pal.surface, pal.on_primary),
+            min_ratio=3.0,
+        )
+        med_mark_fill = _pick_contrasting_layer(
+            med_bg,
+            (pal.primary, pal.text_primary, pal.on_dark),
+            min_ratio=4.5,
+        )
+        med_r = round(min(stripe_w, H) * 0.14)
+        med_cx = right_x + round(stripe_w * 0.72)
+        med_cy = round(H * 0.20)
+        mark_sz = round(med_r * 1.12)
         layers.extend(
             [
+                "  <defs>",
+                f'    <clipPath id="{panel_clip_id}"><rect x="{right_x}" y="0" width="{stripe_w}" height="{H}" /></clipPath>',
+                "  </defs>",
+                f'  <rect width="{W}" height="{H}" fill="{bg}" />',
                 f'  <rect x="{right_x}" y="0" width="{stripe_w}" height="{H}" fill="{pal.primary}" />',
                 f'  <rect x="{right_x - round(W * 0.08)}" y="0" width="{round(W * 0.08)}" height="{H}" fill="{panel_alt}" />',
-                # Geometric sculptural fashion plinth & prism lines (0px sharp)
-                (f'  <polygon points="{right_x + round(stripe_w * 0.14)},{round(H * 0.14)} '
-                f'{W - pad},{round(H * 0.36)} {right_x + round(stripe_w * 0.14)},{round(H * 0.86)}" '
-                f'fill="{pal.dark_surface if not is_dark else pal.surface}" />'),
-                (f'  <polygon points="{right_x + round(stripe_w * 0.34)},{round(H * 0.28)} '
-                f'{W - round(pad * 1.4)},{round(H * 0.44)} {right_x + round(stripe_w * 0.34)},{round(H * 0.72)}" '
-                f'fill="{pal.primary}" />'),
-                (f'  <line x1="{pad}" y1="{round(H * 0.84)}" x2="{right_x - pad}" y2="{round(H * 0.84)}" '
-                f'stroke="{fg_main}" stroke-width="2" />'),
+                f'  <g clip-path="url(#{panel_clip_id})">',
+                # Subtle editorial hairline grid & orbital ring strictly clipped to the right panel
+                f'    <line x1="{right_x + round(stripe_w * 0.33)}" y1="0" x2="{right_x + round(stripe_w * 0.33)}" y2="{H}" stroke="{panel_grid}" stroke-width="1" stroke-opacity="0.20" />',
+                f'    <line x1="{right_x + round(stripe_w * 0.67)}" y1="0" x2="{right_x + round(stripe_w * 0.67)}" y2="{H}" stroke="{panel_grid}" stroke-width="1" stroke-opacity="0.20" />',
+                f'    <line x1="{right_x}" y1="{round(H * 0.50)}" x2="{W}" y2="{round(H * 0.50)}" stroke="{panel_grid}" stroke-width="1" stroke-opacity="0.20" />',
+                f'    <circle cx="{right_x + round(stripe_w * 0.52)}" cy="{round(H * 0.52)}" r="{round(stripe_w * 0.44)}" fill="none" stroke="{panel_grid}" stroke-width="1.3" stroke-opacity="0.34" />',
+                # Geometric sculptural fashion plinth & prism lines (guaranteed high contrast)
+                (
+                    f'    <polygon points="{right_x + round(stripe_w * 0.12)},{round(H * 0.16)} '
+                    f'{W - round(pad * 0.7)},{round(H * 0.42)} {right_x + round(stripe_w * 0.12)},{round(H * 0.86)}" '
+                    f'fill="{prism_outer}" />'
+                ),
+                (
+                    f'    <polygon points="{right_x + round(stripe_w * 0.28)},{round(H * 0.32)} '
+                    f'{W - round(pad * 1.4)},{round(H * 0.48)} {right_x + round(stripe_w * 0.28)},{round(H * 0.72)}" '
+                    f'fill="{prism_inner}" />'
+                ),
+                # Monogram emblem medallion in upper-right panel corner
+                f'    <circle cx="{med_cx}" cy="{med_cy}" r="{med_r}" fill="{med_bg}" stroke="{panel_grid}" stroke-width="1.4" />',
+                f"    {inline_brand_mark_group(brand, med_mark_fill, med_cx - mark_sz / 2, med_cy - mark_sz / 2, mark_sz, accent_color=pal.accent, surface_bg=med_bg)}",
+                "  </g>",
+                (
+                    f'  <line x1="{pad}" y1="{round(H * 0.84)}" x2="{right_x - pad}" y2="{round(H * 0.84)}" '
+                    f'stroke="{fg_main}" stroke-width="2" />'
+                ),
             ]
         )
         # Editorial headline directly on crisp studio cyclorama (left 54%)
@@ -1539,6 +1832,7 @@ def _render_editorial_illustration(
             f'{_esc(proof_line)}</text>'
         )
     elif is_transport_or_logistics_brand(brand):
+        layers.append(f'  <rect width="{W}" height="{H}" fill="{bg}" />')
         # Architectural European rail horizon & viaduct (e.g. Deutsche Bahn)
         sky_band = pal.dark_card if is_dark else pal.surface
         hill_col = pal.secondary if pal.secondary != pal.primary else pal.border
@@ -1547,9 +1841,11 @@ def _render_editorial_illustration(
             [
                 f'  <rect x="0" y="0" width="{W}" height="{horizon_y}" fill="{sky_band}" />',
                 # Stepped European hills in DB secondary green / muted tone
-                (f'  <path d="M0 {horizon_y} L0 {round(H * 0.50)} Q {round(W * 0.28)} {round(H * 0.40)} '
-                f'{round(W * 0.56)} {round(H * 0.52)} T {W} {round(H * 0.46)} L {W} {horizon_y} Z" '
-                f'fill="{hill_col}" fill-opacity="0.28" />'),
+                (
+                    f'  <path d="M0 {horizon_y} L0 {round(H * 0.50)} Q {round(W * 0.28)} {round(H * 0.40)} '
+                    f'{round(W * 0.56)} {round(H * 0.52)} T {W} {round(H * 0.46)} L {W} {horizon_y} Z" '
+                    f'fill="{hill_col}" fill-opacity="0.28" />'
+                ),
                 # Architectural viaduct deck & clean rhythmic arches
                 f'  <rect x="0" y="{horizon_y - 10}" width="{W}" height="14" fill="{pal.text_primary if not is_dark else pal.on_dark}" />',
                 f'  <rect x="0" y="{horizon_y + 4}" width="{W}" height="{H - horizon_y}" fill="{bg}" />',
@@ -1572,14 +1868,20 @@ def _render_editorial_illustration(
         train_body = pal.surface if not is_dark else pal.on_dark
         layers.extend(
             [
-                (f'  <path d="M {tx} {ty + th} L {tx + round(26 * scale)} {ty} L {tx + tw} {ty} L {tx + tw} {ty + th} Z" '
-                f'fill="{train_body}" stroke="{pal.text_primary if not is_dark else pal.dark_border}" stroke-width="1.5" />'),
+                (
+                    f'  <path d="M {tx} {ty + th} L {tx + round(26 * scale)} {ty} L {tx + tw} {ty} L {tx + tw} {ty + th} Z" '
+                    f'fill="{train_body}" stroke="{pal.text_primary if not is_dark else pal.dark_border}" stroke-width="1.5" />'
+                ),
                 # Signature red rail stripe
-                (f'  <rect x="{tx + round(10 * scale)}" y="{ty + round(th * 0.62)}" '
-                f'width="{tw - round(10 * scale)}" height="{max(4, round(th * 0.22))}" fill="{pal.primary}" />'),
+                (
+                    f'  <rect x="{tx + round(10 * scale)}" y="{ty + round(th * 0.62)}" '
+                    f'width="{tw - round(10 * scale)}" height="{max(4, round(th * 0.22))}" fill="{pal.primary}" />'
+                ),
                 # Cabin window ribbon
-                (f'  <rect x="{tx + round(32 * scale)}" y="{ty + round(th * 0.22)}" '
-                f'width="{tw - round(52 * scale)}" height="{max(4, round(th * 0.24))}" fill="{pal.dark_surface}" />'),
+                (
+                    f'  <rect x="{tx + round(32 * scale)}" y="{ty + round(th * 0.22)}" '
+                    f'width="{tw - round(52 * scale)}" height="{max(4, round(th * 0.24))}" fill="{pal.dark_surface}" />'
+                ),
             ]
         )
         # Crisp floating civic editorial plate on left
@@ -1593,13 +1895,17 @@ def _render_editorial_illustration(
         )
         layers.extend(
             [
-                (f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
-                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
+                (
+                    f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
+                    f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'
+                ),
                 f'  <rect x="{pad}" y="{plate_y}" width="{plate_w}" height="4" fill="{pal.primary}" />',
                 f"  {inline_brand_mark_group(brand, pal.primary, pad + 18, plate_y + 18, round(28 * scale), accent_color=pal.accent, surface_bg=card_bg)}",
-                (f'  <text x="{pad + 18 + round(36 * scale)}" y="{plate_y + 18 + round(19 * scale)}" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" font-weight="700" '
-                f'letter-spacing="0.09em" fill="{fg_muted}">{_esc(rail_kicker)}</text>'),
+                (
+                    f'  <text x="{pad + 18 + round(36 * scale)}" y="{plate_y + 18 + round(19 * scale)}" '
+                    f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" font-weight="700" '
+                    f'letter-spacing="0.09em" fill="{fg_muted}">{_esc(rail_kicker)}</text>'
+                ),
             ]
         )
         head_lines = _wrap_svg_text(
@@ -1656,51 +1962,201 @@ def _render_editorial_illustration(
         )
         layers.extend(
             [
-                (f'  <rect x="{pad}" y="{H - pad - round(34 * scale)}" width="{pill_w}" '
-                f'height="{round(30 * scale)}" rx="{r}" fill="{pal.primary}" />'),
-                (f'  <text x="{pad + round(72.5 * scale)}" y="{H - pad - round(15 * scale)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(11.5 * scale)}" font-weight="700" '
-                f'fill="{pal.on_primary}">{_esc(rail_metric)}</text>'),
-                (f'  <text x="{pad + round(160 * scale)}" y="{H - pad - round(15 * scale)}" '
-                f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{fg_muted}">'
-                f'{_esc(rail_callout)}</text>'),
+                (
+                    f'  <rect x="{pad}" y="{H - pad - round(34 * scale)}" width="{pill_w}" '
+                    f'height="{round(30 * scale)}" rx="{r}" fill="{pal.primary}" />'
+                ),
+                (
+                    f'  <text x="{pad + round(72.5 * scale)}" y="{H - pad - round(15 * scale)}" text-anchor="middle" '
+                    f'font-family="{_esc(pal.font_mono)}" font-size="{round(11.5 * scale)}" font-weight="700" '
+                    f'fill="{pal.on_primary}">{_esc(rail_metric)}</text>'
+                ),
+                (
+                    f'  <text x="{pad + round(160 * scale)}" y="{H - pad - round(15 * scale)}" '
+                    f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{fg_muted}">'
+                    f'{_esc(rail_callout)}</text>'
+                ),
             ]
         )
     else:
-        # Layered painterly flat-vector horizon (flagship telli / editorial-modern & architectural brands)
+        # Layered painterly flat-vector horizon + crisp right-hand focal architectural/emblem stage
+        wide = (W / H) >= 1.25
+        plate_w = round(W * (0.54 if wide else 0.78))
+        plate_h = round(H * (0.58 if wide else 0.44))
+        plate_x = pad
+        plate_y = pad
+        stage_gap = round(18 * scale)
+        stage_x = plate_x + plate_w + stage_gap
+        stage_y = plate_y
+        stage_w = max(120, W - stage_x - pad)
+        stage_h = plate_h
+
+        canvas_clip_id = f"edCanvasClip-{uid}"
+        stage_clip_id = f"edStageClip-{uid}"
+
         sky_band_1 = pal.dark_card if is_dark else pal.background
         sky_band_2 = pal.primary_tint if not is_dark else pal.dark_border
         warm_band = _pick_swatch("#FF926D", pal.accent_tint)
         meadow_col = _pick_swatch("#304F2E", pal.secondary)
-        sun_col = pal.accent
-        horizon_col = pal.dark_surface if not is_dark else pal.primary
-        layers.extend(
-            [
-                f'  <rect x="0" y="0" width="{W}" height="{round(H * 0.58)}" fill="{sky_band_1}" />',
-                # Stepped flat sky bands (zero gradients!)
-                f'  <rect x="0" y="{round(H * 0.24)}" width="{W}" height="{round(H * 0.16)}" fill="{sky_band_2}" fill-opacity="0.55" />',
-                f'  <rect x="0" y="{round(H * 0.40)}" width="{W}" height="{round(H * 0.18)}" fill="{warm_band}" fill-opacity="0.45" />',
-                # Geometric horizon sun disc on right visual field
-                f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.14)}" fill="{sun_col}" />',
-                (f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.21)}" '
-                f'fill="none" stroke="{pal.primary}" stroke-width="1.5" stroke-opacity="0.38" />'),
-                (f'  <circle cx="{round(W * 0.74)}" cy="{round(H * 0.44)}" r="{round(min(W, H) * 0.28)}" '
-                f'fill="none" stroke="{pal.primary}" stroke-width="1.2" stroke-opacity="0.22" />'),
-                # Layered flat hills / architectural horizon contours
-                (f'  <path d="M0 {round(H * 0.62)} Q {round(W * 0.24)} {round(H * 0.48)} {round(W * 0.52)} {round(H * 0.59)} '
-                f'T {W} {round(H * 0.53)} L {W} {H} L 0 {H} Z" fill="{pal.primary}" fill-opacity="0.22" />'),
-                (f'  <path d="M0 {round(H * 0.70)} Q {round(W * 0.34)} {round(H * 0.58)} {round(W * 0.68)} {round(H * 0.67)} '
-                f'T {W} {round(H * 0.62)} L {W} {H} L 0 {H} Z" fill="{meadow_col}" fill-opacity="0.72" />'),
-                (f'  <path d="M0 {round(H * 0.80)} Q {round(W * 0.38)} {round(H * 0.73)} {round(W * 0.74)} {round(H * 0.79)} '
-                f'T {W} {round(H * 0.75)} L {W} {H} L 0 {H} Z" fill="{horizon_col}" />'),
-            ]
+        sun_col = _pick_contrasting_layer(
+            sky_band_1,
+            (pal.accent, pal.secondary, pal.primary_tint, pal.on_dark),
+            min_ratio=1.6,
+        )
+        horizon_col = (
+            _pick_contrasting_layer(
+                bg,
+                (pal.dark_card, pal.secondary, pal.primary, pal.dark_border),
+                min_ratio=1.3,
+            )
+            if is_dark
+            else pal.dark_surface
+        )
+        hill_mid = _pick_contrasting_layer(
+            horizon_col,
+            (meadow_col, pal.secondary, pal.accent, pal.primary_tint),
+            min_ratio=1.3,
+        )
+        ring_stroke = _pick_contrasting_layer(
+            sky_band_1,
+            (pal.primary_ink_on_dark if is_dark else pal.primary, pal.accent, pal.on_dark if is_dark else pal.text_primary),
+            min_ratio=2.2,
         )
 
+        defs_lines = [
+            "  <defs>",
+            f'    <clipPath id="{canvas_clip_id}"><rect x="0" y="0" width="{W}" height="{H}" /></clipPath>',
+        ]
+        if wide:
+            defs_lines.append(
+                f'    <clipPath id="{stage_clip_id}"><rect x="{stage_x}" y="{stage_y}" width="{stage_w}" height="{stage_h}" rx="{r}" /></clipPath>'
+            )
+        defs_lines.append("  </defs>")
+        layers.extend(defs_lines)
+        layers.append(f'  <rect width="{W}" height="{H}" fill="{bg}" />')
+
+        # Clipped full-bleed flat horizon contours (zero gradients)
+        layers.extend(
+            [
+                f'  <g clip-path="url(#{canvas_clip_id})">',
+                f'    <rect x="0" y="0" width="{W}" height="{round(H * 0.58)}" fill="{sky_band_1}" />',
+                f'    <rect x="0" y="{round(H * 0.24)}" width="{W}" height="{round(H * 0.16)}" fill="{sky_band_2}" fill-opacity="0.55" />',
+                f'    <rect x="0" y="{round(H * 0.40)}" width="{W}" height="{round(H * 0.18)}" fill="{warm_band}" fill-opacity="0.42" />',
+                (
+                    f'    <path d="M0 {round(H * 0.64)} Q {round(W * 0.24)} {round(H * 0.52)} {round(W * 0.52)} {round(H * 0.61)} '
+                    f'T {W} {round(H * 0.56)} L {W} {H} L 0 {H} Z" fill="{pal.primary}" fill-opacity="0.22" />'
+                ),
+                (
+                    f'    <path d="M0 {round(H * 0.72)} Q {round(W * 0.34)} {round(H * 0.61)} {round(W * 0.68)} {round(H * 0.69)} '
+                    f'T {W} {round(H * 0.64)} L {W} {H} L 0 {H} Z" fill="{hill_mid}" fill-opacity="0.72" />'
+                ),
+                (
+                    f'    <path d="M0 {round(H * 0.81)} Q {round(W * 0.38)} {round(H * 0.75)} {round(W * 0.74)} {round(H * 0.80)} '
+                    f'T {W} {round(H * 0.76)} L {W} {H} L 0 {H} Z" fill="{horizon_col}" />'
+                ),
+            ]
+        )
+        if not wide:
+            # Square/vertical aspect: crisp sun + orbital emblem centered cleanly in lower-right horizon zone
+            sun_cx = round(W * 0.72)
+            sun_cy = round(H * 0.64)
+            sun_r = round(min(W, H) * 0.11)
+            layers.extend(
+                [
+                    f'    <circle cx="{sun_cx}" cy="{sun_cy}" r="{sun_r}" fill="{sun_col}" />',
+                    f'    <circle cx="{sun_cx}" cy="{sun_cy}" r="{round(sun_r * 1.48)}" fill="none" stroke="{ring_stroke}" stroke-width="1.5" stroke-opacity="0.45" />',
+                    f'    <circle cx="{sun_cx}" cy="{sun_cy}" r="{round(sun_r * 1.95)}" fill="none" stroke="{ring_stroke}" stroke-width="1.2" stroke-opacity="0.26" />',
+                ]
+            )
+        layers.append("  </g>")
+
+        if wide:
+            # Intentional, high-contrast right-hand focal stage clipped strictly to its panel
+            stage_base = pal.primary if not is_dark else pal.dark_card
+            stage_sec = _pick_contrasting_layer(
+                stage_base,
+                (pal.secondary, pal.dark_card, pal.primary_tint, pal.surface),
+                min_ratio=1.45,
+            )
+            stage_acc = _pick_contrasting_layer(
+                stage_base,
+                (pal.accent, pal.accent_tint, pal.primary_tint, pal.on_primary),
+                min_ratio=1.65,
+            )
+            stage_ring = _pick_contrasting_layer(
+                stage_base,
+                (pal.accent, pal.on_primary, pal.primary_tint, pal.on_dark),
+                min_ratio=2.4,
+            )
+            stage_grid = pal.on_primary if not is_dark else pal.on_dark
+            med_bg = _pick_contrasting_layer(
+                stage_base,
+                (pal.canvas if not is_dark else pal.dark_surface, pal.surface, pal.on_primary),
+                min_ratio=3.0,
+            )
+            med_mark_fill = (
+                pal.text_primary
+                if _is_telli_brand(brand) and wcag_contrast(pal.text_primary, med_bg) >= 4.5
+                else _pick_contrasting_layer(med_bg, (pal.primary, pal.text_primary, pal.on_dark), min_ratio=4.5)
+            )
+            scx = stage_x + stage_w / 2.0
+            scy = stage_y + stage_h * 0.45
+            s_rad = min(stage_w, stage_h) * 0.30
+            med_r = s_rad * 0.62
+            mark_sz = med_r * 1.18
+            bar_y = stage_y + stage_h - round(34 * scale)
+            sw_h = round(10 * scale)
+            sw_w = round(24 * scale)
+            stage_metric = _fit_svg_text(plan.accent_metric, 14)
+            stage_metric_ink = _pick_contrasting_layer(
+                stage_sec,
+                (pal.on_primary, pal.on_dark, pal.canvas, pal.text_primary),
+                min_ratio=4.5,
+            )
+
+            layers.extend(
+                [
+                    f'  <rect x="{stage_x}" y="{stage_y}" width="{stage_w}" height="{stage_h}" rx="{r}" fill="{stage_base}" />',
+                    f'  <g clip-path="url(#{stage_clip_id})">',
+                    # Layered flat secondary architectural plane & warm accent quarter-disc
+                    (
+                        f'    <polygon points="{stage_x},{stage_y + round(stage_h * 0.66)} '
+                        f'{stage_x + stage_w},{stage_y + round(stage_h * 0.48)} '
+                        f'{stage_x + stage_w},{stage_y + stage_h} {stage_x},{stage_y + stage_h}" '
+                        f'fill="{stage_sec}" fill-opacity="0.88" />'
+                    ),
+                    (
+                        f'    <circle cx="{stage_x + stage_w - round(12 * scale)}" cy="{stage_y + round(16 * scale)}" '
+                        f'r="{round(s_rad * 0.92)}" fill="{stage_acc}" fill-opacity="0.92" />'
+                    ),
+                    # Subtle 3x3 hairline architectural grid
+                    f'    <line x1="{stage_x + round(stage_w * 0.33)}" y1="{stage_y}" x2="{stage_x + round(stage_w * 0.33)}" y2="{stage_y + stage_h}" stroke="{stage_grid}" stroke-width="1" stroke-opacity="0.16" />',
+                    f'    <line x1="{stage_x + round(stage_w * 0.67)}" y1="{stage_y}" x2="{stage_x + round(stage_w * 0.67)}" y2="{stage_y + stage_h}" stroke="{stage_grid}" stroke-width="1" stroke-opacity="0.16" />',
+                    f'    <line x1="{stage_x}" y1="{scy:.1f}" x2="{stage_x + stage_w}" y2="{scy:.1f}" stroke="{stage_grid}" stroke-width="1" stroke-opacity="0.16" />',
+                    # Concentric orbital rings + compass ticks
+                    f'    <circle cx="{scx:.1f}" cy="{scy:.1f}" r="{s_rad * 1.24:.1f}" fill="none" stroke="{stage_ring}" stroke-width="1.2" stroke-opacity="0.46" />',
+                    f'    <circle cx="{scx:.1f}" cy="{scy:.1f}" r="{s_rad * 0.92:.1f}" fill="none" stroke="{stage_ring}" stroke-width="1.5" stroke-opacity="0.78" />',
+                    f'    <line x1="{scx:.1f}" y1="{scy - s_rad * 1.38:.1f}" x2="{scx:.1f}" y2="{scy - s_rad * 1.06:.1f}" stroke="{stage_ring}" stroke-width="1.4" stroke-opacity="0.72" />',
+                    f'    <line x1="{scx:.1f}" y1="{scy + s_rad * 1.06:.1f}" x2="{scx:.1f}" y2="{scy + s_rad * 1.38:.1f}" stroke="{stage_ring}" stroke-width="1.4" stroke-opacity="0.72" />',
+                    # High-contrast centerpiece emblem medallion
+                    f'    <circle cx="{scx:.1f}" cy="{scy:.1f}" r="{med_r:.1f}" fill="{med_bg}" stroke="{stage_acc}" stroke-width="1.8" />',
+                    f"    {inline_brand_mark_group(brand, med_mark_fill, scx - mark_sz / 2, scy - mark_sz / 2, mark_sz, accent_color=pal.accent, surface_bg=med_bg)}",
+                    # Compact 3-swatch brand palette bar + verified metric token along panel footer
+                    f'    <line x1="{stage_x + round(16 * scale)}" y1="{bar_y - round(10 * scale)}" x2="{stage_x + stage_w - round(16 * scale)}" y2="{bar_y - round(10 * scale)}" stroke="{stage_grid}" stroke-width="1" stroke-opacity="0.24" />',
+                    f'    <rect x="{stage_x + round(16 * scale)}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{pal.primary}" stroke="{stage_grid}" stroke-width="0.8" stroke-opacity="0.55" />',
+                    f'    <rect x="{stage_x + round(16 * scale) + sw_w + 6}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{stage_sec}" stroke="{stage_grid}" stroke-width="0.8" stroke-opacity="0.55" />',
+                    f'    <rect x="{stage_x + round(16 * scale) + (sw_w + 6) * 2}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{stage_acc}" />',
+                    (
+                        f'    <text x="{stage_x + stage_w - round(16 * scale)}" y="{bar_y + sw_h - 1}" text-anchor="end" '
+                        f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" font-weight="700" '
+                        f'fill="{stage_metric_ink}">{_esc(stage_metric)}</text>'
+                    ),
+                    "  </g>",
+                    f'  <rect x="{stage_x}" y="{stage_y}" width="{stage_w}" height="{stage_h}" rx="{r}" fill="none" stroke="{rule_col}" stroke-width="1.2" />',
+                ]
+            )
+
         # Floating editorial gallery card (left-aligned) with real brand mark & title
-        plate_w = round(W * (0.56 if W / H >= 1.25 else 0.78))
-        plate_h = round(H * (0.54 if W / H >= 1.25 else 0.44))
-        plate_x = pad
-        plate_y = pad
         plate_inner_w = max(160, plate_w - round(44 * scale))
         mark_fill = pal.on_dark if is_dark else (pal.text_primary if _is_telli_brand(brand) else pal.primary)
         ed_brand_name = _fit_svg_text(
@@ -1714,19 +2170,27 @@ def _render_editorial_illustration(
 
         layers.extend(
             [
-                (f'  <rect x="{plate_x}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
-                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
+                (
+                    f'  <rect x="{plate_x}" y="{plate_y}" width="{plate_w}" height="{plate_h}" rx="{r}" '
+                    f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'
+                ),
                 f"  {inline_brand_mark_group(brand, mark_fill, plate_x + round(22 * scale), plate_y + round(20 * scale), round(28 * scale), accent_color=pal.accent, surface_bg=card_bg)}",
-                (f'  <text x="{plate_x + round(58 * scale)}" y="{plate_y + round(39 * scale)}" '
-                f'font-family="{_esc(pal.font_editorial if _is_telli_brand(brand) else pal.font_heading)}" '
-                f'font-size="{round(17 * scale)}" font-weight="600" fill="{fg_main}">{_esc(ed_brand_name)}</text>'),
-                (f'  <line x1="{plate_x + round(22 * scale)}" y1="{plate_y + round(58 * scale)}" '
-                f'x2="{plate_x + plate_w - round(22 * scale)}" y2="{plate_y + round(58 * scale)}" '
-                f'stroke="{rule_col}" stroke-width="1" />'),
-                (f'  <text x="{plate_x + round(22 * scale)}" y="{plate_y + round(80 * scale)}" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
-                f'letter-spacing="0.1em" fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">'
-                f'{_esc(ed_kicker)}</text>'),
+                (
+                    f'  <text x="{plate_x + round(58 * scale)}" y="{plate_y + round(39 * scale)}" '
+                    f'font-family="{_esc(pal.font_editorial if _is_telli_brand(brand) else pal.font_heading)}" '
+                    f'font-size="{round(17 * scale)}" font-weight="600" fill="{fg_main}">{_esc(ed_brand_name)}</text>'
+                ),
+                (
+                    f'  <line x1="{plate_x + round(22 * scale)}" y1="{plate_y + round(58 * scale)}" '
+                    f'x2="{plate_x + plate_w - round(22 * scale)}" y2="{plate_y + round(58 * scale)}" '
+                    f'stroke="{rule_col}" stroke-width="1" />'
+                ),
+                (
+                    f'  <text x="{plate_x + round(22 * scale)}" y="{plate_y + round(80 * scale)}" '
+                    f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
+                    f'letter-spacing="0.1em" fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">'
+                    f'{_esc(ed_kicker)}</text>'
+                ),
             ]
         )
 
@@ -1778,13 +2242,9 @@ def _render_editorial_illustration(
         # Crisp proof stat anchored on horizon footer strip with guaranteed WCAG AA contrast
         foot_y = H - pad - round(6 * scale)
         horizon_ink = (
-            pal.on_primary
-            if is_dark
-            else (
-                pal.on_dark
-                if wcag_contrast(pal.on_dark, horizon_col) >= 4.5
-                else _norm_hex(best_contrast_text(horizon_col, brand, min_ratio=4.5))
-            )
+            pal.on_dark
+            if wcag_contrast(pal.on_dark, horizon_col) >= 4.5
+            else _norm_hex(best_contrast_text(horizon_col, brand, min_ratio=4.5))
         )
         pill_w = round(132 * scale)
         foot_metric = _fit_svg_text(
@@ -1797,14 +2257,20 @@ def _render_editorial_illustration(
         )
         layers.extend(
             [
-                (f'  <rect x="{pad}" y="{foot_y - round(24 * scale)}" width="{pill_w}" '
-                f'height="{round(28 * scale)}" rx="{min(8, r)}" fill="{pal.accent}" />'),
-                (f'  <text x="{pad + pill_w / 2:.1f}" y="{foot_y - round(6 * scale)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
-                f'fill="{pal.on_accent}">{_esc(foot_metric)}</text>'),
-                (f'  <text x="{pad + pill_w + round(14 * scale)}" y="{foot_y - round(6 * scale)}" '
-                f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{horizon_ink}">'
-                f'{_esc(foot_callout)}</text>'),
+                (
+                    f'  <rect x="{pad}" y="{foot_y - round(24 * scale)}" width="{pill_w}" '
+                    f'height="{round(28 * scale)}" rx="{min(8, r)}" fill="{pal.accent}" />'
+                ),
+                (
+                    f'  <text x="{pad + pill_w / 2:.1f}" y="{foot_y - round(6 * scale)}" text-anchor="middle" '
+                    f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
+                    f'fill="{pal.on_accent}">{_esc(foot_metric)}</text>'
+                ),
+                (
+                    f'  <text x="{pad + pill_w + round(14 * scale)}" y="{foot_y - round(6 * scale)}" '
+                    f'font-family="{_esc(pal.font_body)}" font-size="{round(12 * scale)}" fill="{horizon_ink}">'
+                    f'{_esc(foot_callout)}</text>'
+                ),
             ]
         )
 
@@ -1831,7 +2297,7 @@ def _render_technical_blueprint(
     scale = max(0.95, min(1.38, min(W / 800.0, H / 500.0)))
     m = round(16 * scale)
     hdr_h = round(42 * scale)
-    tb_h = round(84 * scale)
+    tb_h = round(96 * scale)
     draw_top = m + hdr_h
     draw_bot = H - m - tb_h
     draw_h = draw_bot - draw_top
@@ -1850,45 +2316,86 @@ def _render_technical_blueprint(
         f'  <line x1="{m}" y1="{draw_top}" x2="{W - m}" y2="{draw_top}" stroke="{rule_col}" stroke-width="1" />',
     ]
 
-    # Header with real brand mark & dynamic document reference (bounded so left header never collides with right ref)
+    # Determine engineering domain & right-side document reference first so top bar uses its full real width
+    is_cnc = is_cnc_machining_brand(brand)
+    is_rail = is_transport_or_logistics_brand(brand)
+    is_struct = _is_structural_or_architecture_brand(brand)
+    offerings = (
+        brand.identity.company_profile.flagship_offerings
+        if (brand.identity.company_profile and brand.identity.company_profile.flagship_offerings)
+        else []
+    )
+    if is_cnc:
+        right_ref = offerings[0].drawing_or_sku if offerings and offerings[0].drawing_or_sku else "ISO 2768-mK · REV B"
+    elif is_rail:
+        right_ref = "UIC CORRIDOR · REV 2026"
+    elif is_struct:
+        right_ref = "SIA 260 / EC5 · ELEVATION 1:100"
+    else:
+        right_ref = (
+            offerings[0].drawing_or_sku
+            if offerings and offerings[0].drawing_or_sku
+            else "SCHEMATIC · SPEC REV 2.0"
+        )
+
+    # Header with real brand mark & dynamic document reference (full width between mark and right_ref)
     mark_fill = pal.on_dark if is_dark else (pal.text_primary if _is_telli_brand(brand) else pal.primary)
     parts.append(
         f"  {inline_brand_mark_group(brand, mark_fill, m + round(14 * scale), m + round(9 * scale), round(24 * scale), accent_color=pal.accent, surface_bg=bg)}"
     )
-    bp_hdr_avail = max(140, draw_w - round(250 * scale))
-    bp_hdr_txt = _fit_svg_text(
-        f"{brand.identity.name}  ·  {plan.title}",
-        _max_chars_for_width(bp_hdr_avail, 12.5 * scale, bold=True),
-    )
+    hdr_x = m + round(46 * scale)
+    right_ref_x = W - m - round(14 * scale)
+    right_ref_px = max(round(88 * scale), round((len(right_ref) * 6.5 + 14) * scale))
+    bp_hdr_avail = max(140.0, right_ref_x - right_ref_px - hdr_x - round(18 * scale))
+    raw_title = plan.title.strip()
+    if raw_title.lower().startswith(brand.identity.name.strip().lower()):
+        bp_hdr_raw = raw_title
+    else:
+        bp_hdr_raw = f"{brand.identity.name} · {raw_title}"
+    # Proportional bold heading averages ~0.55em; pick crisp size so complete title renders without `…`
+    if len(bp_hdr_raw) * (13.0 * scale * 0.55) <= bp_hdr_avail:
+        hdr_fs = round(13.0 * scale, 1)
+    elif len(bp_hdr_raw) * (12.0 * scale * 0.55) <= bp_hdr_avail:
+        hdr_fs = round(12.0 * scale, 1)
+    else:
+        hdr_fs = round(11.2 * scale, 1)
+    bp_hdr_max_c = min(92, max(16, int(bp_hdr_avail / (hdr_fs * 0.55))))
+    bp_hdr_txt = _clean_blueprint_spec(bp_hdr_raw, bp_hdr_max_c)
     parts.append(
-        f'  <text x="{m + round(46 * scale)}" y="{m + round(25 * scale)}" '
-        f'font-family="{_esc(pal.font_heading)}" font-size="{round(12.5 * scale)}" font-weight="700" '
+        f'  <text x="{hdr_x}" y="{m + round(25 * scale)}" '
+        f'font-family="{_esc(pal.font_heading)}" font-size="{hdr_fs:.1f}" font-weight="700" '
         f'fill="{fg_main}">{_esc(bp_hdr_txt)}</text>'
     )
+    parts.append(
+        f'  <text x="{right_ref_x}" y="{m + round(25 * scale)}" text-anchor="end" '
+        f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" fill="{fg_muted}">{_esc(right_ref)}</text>'
+    )
 
-    # Determine engineering domain drawing & title block specs strictly from BrandMaster
-    is_ind = is_industrial_or_manufacturing_brand(brand)
-    is_rail = is_transport_or_logistics_brand(brand)
-    is_struct = _is_structural_or_architecture_brand(brand)
-
-    if is_ind:
-        offerings = (
-            brand.identity.company_profile.flagship_offerings
-            if (brand.identity.company_profile and brand.identity.company_profile.flagship_offerings)
-            else []
+    if is_cnc:
+        part_a_name = offerings[0].name if offerings else "Precision Turned Shaft Assembly"
+        part_a_mat_raw = (
+            offerings[0].materials[0]
+            if (offerings and offerings[0].materials)
+            else "Alloy Steel · Hardened"
         )
-        dwg_no = offerings[0].drawing_or_sku if offerings and offerings[0].drawing_or_sku else "ISO 2768-mK · REV B"
-        part_a_name = offerings[0].name[:38] if offerings else "Precision Turned Shaft Assembly"
-        part_a_mat = offerings[0].materials[0][:36] if (offerings and offerings[0].materials) else "Alloy Steel · Hardened"
-        part_b_mat = offerings[1].materials[0][:36] if (len(offerings) > 1 and offerings[1].materials) else "Anodised Aluminium"
-        qa_spec = offerings[0].qa_standard[:40] if offerings and offerings[0].qa_standard else "100% 3D CMM First-Article QA"
-        lead_spec = offerings[0].typical_lead_time[:38] if offerings and offerings[0].typical_lead_time else "Series Lead Time Verified"
+        part_b_mat_raw = (
+            offerings[1].materials[0]
+            if (len(offerings) > 1 and offerings[1].materials)
+            else "Anodised Aluminium"
+        )
+        part_a_mat = _clean_blueprint_spec(part_a_mat_raw, 30)
+        part_b_mat = _clean_blueprint_spec(part_b_mat_raw, 30)
+        qa_raw = (
+            offerings[0].qa_standard
+            if offerings and offerings[0].qa_standard
+            else "100% 3D CMM First-Article QA"
+        )
+        lead_raw = (
+            offerings[0].typical_lead_time
+            if offerings and offerings[0].typical_lead_time
+            else "Series Lead Time Verified"
+        )
         tol_badge = plan.accent_metric if any(ch.isdigit() for ch in plan.accent_metric) else "± 0.01 mm"
-
-        parts.append(
-            f'  <text x="{W - m - round(14 * scale)}" y="{m + round(25 * scale)}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" fill="{fg_muted}">{_esc(dwg_no)}</text>'
-        )
 
         # Centerline Datum A-A
         parts.extend(
@@ -1954,24 +2461,26 @@ def _render_technical_blueprint(
                 (f'  <text x="{hx0 + round(134 * s)}" y="{cy - round(124 * s)}" text-anchor="middle" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(11 * scale)}" font-weight="700" '
                 f'fill="{pal.on_accent}">{_esc(tol_badge)}</text>'),
-                # Part labels
+                # Part labels (balanced alloy codes, zero unclosed parentheses)
                 (f'  <text x="{hx0 + hw // 2}" y="{cy + round(124 * s)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 2 · {_esc(part_b_mat[:30])}</text>'),
+                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 2 · {_esc(part_b_mat)}</text>'),
                 (f'  <text x="{hx0 + round(310 * s)}" y="{cy + round(74 * s)}" text-anchor="middle" '
-                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 1 · {_esc(part_a_mat[:30])}</text>'),
+                f'font-family="{_esc(pal.font_mono)}" font-size="{round(10 * scale)}" fill="{fg_muted}">Pos. 1 · {_esc(part_a_mat)}</text>'),
             ]
         )
+        if " + " in qa_raw and len(qa_raw) > 54:
+            qa_main, qa_extra = [seg.strip() for seg in qa_raw.split(" + ", 1)]
+            qa_sub = f"Tol. {tol_badge} · {qa_extra}"
+        else:
+            qa_main = qa_raw
+            qa_sub = f"Mating tolerance: {tol_badge}"
         tb_cols = [
             ("WORKPIECE & ALLOY", part_a_name, part_a_mat),
-            ("QUALITY ASSURANCE", qa_spec, f"Mating tolerance: {tol_badge}"),
-            ("SERIES & DELIVERY", lead_spec, f"{brand.identity.name}"),
+            ("QUALITY ASSURANCE", qa_main, qa_sub),
+            ("SERIES & DELIVERY", lead_raw, f"{brand.identity.name}"),
         ]
     elif is_rail:
         # European Rail Corridor & Rolling-Stock Elevation Schematic (e.g. Deutsche Bahn)
-        parts.append(
-            f'  <text x="{W - m - round(14 * scale)}" y="{m + round(25 * scale)}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" fill="{fg_muted}">UIC CORRIDOR · REV 2026</text>'
-        )
         rail_y = cy + round(draw_h * 0.08)
         cat_y = cy - round(draw_h * 0.24)
         left_x = m + round(44 * scale)
@@ -2045,16 +2554,12 @@ def _render_technical_blueprint(
                 f'fill="{fg_main}">{_esc(_fit_svg_text(node["label"], station_max_c))}</text>'
             )
         tb_cols = [
-            ("CORRIDOR SYSTEM", plan.title[:34], "Intermodal Passenger & Freight Rail"),
+            ("CORRIDOR SYSTEM", plan.title, "Intermodal Passenger & Freight Rail"),
             ("TRACTION & ENERGY", plan.accent_metric, "Electric 15 kV AC · Pan-European"),
-            ("NETWORK OPERATOR", brand.identity.name, plan.callout_label[:36]),
+            ("NETWORK OPERATOR", brand.identity.name, plan.callout_label),
         ]
     elif is_struct:
         # Timber-Concrete Composite Bridge Span Elevation (e.g. Kessler Tragwerksplanung)
-        parts.append(
-            f'  <text x="{W - m - round(14 * scale)}" y="{m + round(25 * scale)}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" fill="{fg_muted}">SIA 260 / EC5 · ELEVATION 1:100</text>'
-        )
         left_x = m + round(54 * scale)
         right_x = W - m - round(54 * scale)
         span_w = right_x - left_x
@@ -2088,16 +2593,12 @@ def _render_technical_blueprint(
             ]
         )
         tb_cols = [
-            ("STRUCTURAL SYSTEM", plan.title[:34], "Timber-Concrete Composite Deck"),
+            ("STRUCTURAL SYSTEM", plan.title, "Timber-Concrete Composite Deck"),
             ("DESIGN CODE", "SIA 260 / Eurocode 5", f"Verified: {plan.accent_metric}"),
             ("ENGINEERING OFFICE", brand.identity.name, "Public Infrastructure"),
         ]
     else:
         # Modular Platform / Hardware Schematic Blueprint (telli, Zalando, general tech brands)
-        parts.append(
-            f'  <text x="{W - m - round(14 * scale)}" y="{m + round(25 * scale)}" text-anchor="end" '
-            f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" fill="{fg_muted}">SCHEMATIC · SPEC REV 2.0</text>'
-        )
         # Subtle drafting crosshairs grid
         for gx in range(m + 60, W - m - 40, 80):
             parts.append(f'  <line x1="{gx}" y1="{draw_top + 12}" x2="{gx}" y2="{draw_bot - 12}" stroke="{rule_col}" stroke-width="0.6" stroke-dasharray="2,6" />')
@@ -2141,7 +2642,7 @@ def _render_technical_blueprint(
                     f'fill="{line_primary}">MOD 0{idx + 1}</text>'),
                 ]
             )
-            lbl_lines = _wrap_svg_text(node["label"], max_chars=mod_lbl_max_c, max_lines=2)
+            lbl_lines = _wrap_svg_text(node["label"], max_chars=mod_lbl_max_c, max_lines=3)
             parts.append(
                 "  "
                 + _svg_multiline_text(
@@ -2173,9 +2674,10 @@ def _render_technical_blueprint(
             ("SYSTEM OWNER", brand.identity.name, _extract_domain(brand.source_url) or brand.brand_id),
         ]
 
-    # ISO 7200 3-column engineering title block
-    col1_x = m + round(draw_w * 0.36)
-    col2_x = m + round(draw_w * 0.70)
+    # ISO 7200 3-column engineering title block (2-line wrapped titles + crisp balanced mono specs)
+    col1_x = m + round(draw_w * 0.35)
+    col2_x = m + round(draw_w * 0.69)
+    col_pad = round(14 * scale)
     parts.extend(
         [
             f'  <rect x="{m}" y="{draw_bot}" width="{draw_w}" height="{tb_h}" fill="{panel_bg}" />',
@@ -2184,25 +2686,40 @@ def _render_technical_blueprint(
             f'  <line x1="{col2_x}" y1="{draw_bot}" x2="{col2_x}" y2="{H - m}" stroke="{rule_col}" stroke-width="1" />',
         ]
     )
-    col_starts = (m + round(16 * scale), col1_x + round(16 * scale), col2_x + round(16 * scale))
+    col_starts = (m + col_pad, col1_x + col_pad, col2_x + col_pad)
     col_widths = (
-        col1_x - m - round(32 * scale),
-        col2_x - col1_x - round(32 * scale),
-        (W - m) - col2_x - round(32 * scale),
+        col1_x - m - 2 * col_pad,
+        col2_x - col1_x - 2 * col_pad,
+        (W - m) - col2_x - 2 * col_pad,
     )
+    main_fs = round(11.8 * scale, 1)
+    main_lh = round(14.8 * scale, 1)
+    sub_fs = round(9.5 * scale, 1)
     for (kicker, main_val, sub_val), cx_txt, col_w in zip(tb_cols, col_starts, col_widths, strict=False):
-        main_fit = _fit_svg_text(main_val, _max_chars_for_width(col_w, 11.5 * scale, bold=True))
-        sub_fit = _fit_svg_text(sub_val, _max_chars_for_width(col_w, 9.5 * scale, mono=True))
-        parts.extend(
-            [
-                (f'  <text x="{cx_txt}" y="{draw_bot + round(23 * scale)}" font-family="{_esc(pal.font_heading)}" '
-                f'font-size="{round(9.5 * scale)}" font-weight="700" letter-spacing="0.06em" '
-                f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(kicker)}</text>'),
-                (f'  <text x="{cx_txt}" y="{draw_bot + round(44 * scale)}" font-family="{_esc(pal.font_body)}" '
-                f'font-size="{round(11.5 * scale)}" font-weight="600" fill="{fg_main}">{_esc(main_fit)}</text>'),
-                (f'  <text x="{cx_txt}" y="{draw_bot + round(64 * scale)}" font-family="{_esc(pal.font_mono)}" '
-                f'font-size="{round(9.5 * scale)}" fill="{fg_muted}">{_esc(sub_fit)}</text>'),
-            ]
+        main_max_c = max(14, int(col_w / (main_fs * 0.59)))
+        main_lines = _wrap_svg_text(main_val, max_chars=main_max_c, max_lines=2)
+        sub_fit = _clean_blueprint_spec(sub_val, _max_chars_for_width(col_w, sub_fs, mono=True))
+        parts.append(
+            f'  <text x="{cx_txt}" y="{draw_bot + round(20 * scale)}" font-family="{_esc(pal.font_heading)}" '
+            f'font-size="{round(9.0 * scale, 1):.1f}" font-weight="700" letter-spacing="0.06em" '
+            f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(kicker)}</text>'
+        )
+        parts.append(
+            "  "
+            + _svg_multiline_text(
+                cx_txt,
+                draw_bot + round(40 * scale),
+                main_lines,
+                line_height=main_lh,
+                font_family=pal.font_body,
+                font_size=main_fs,
+                fill=fg_main,
+                font_weight="600",
+            )
+        )
+        parts.append(
+            f'  <text x="{cx_txt}" y="{draw_bot + round(79 * scale)}" font-family="{_esc(pal.font_mono)}" '
+            f'font-size="{sub_fs:.1f}" fill="{fg_muted}">{_esc(sub_fit)}</text>'
         )
 
     return _svg_open(W, H, f"{brand.identity.name} — {plan.title}") + "\n" + "\n".join(parts) + "\n</svg>\n"
@@ -2297,6 +2814,7 @@ def _render_system_architecture(
     grid_w = W - 2 * pad
     use_2x2 = (W / H) < 1.25
 
+    is_dense_4col = (not use_2x2) and len(nodes) >= 4
     if use_2x2:
         cols = 2
         gap_x = round(24 * scale)
@@ -2305,10 +2823,19 @@ def _render_system_architecture(
         ch = (grid_h - gap_y) / 2.0
     else:
         cols = len(nodes)
-        gap_x = round(22 * scale)
+        gap_x = round((18 if is_dense_4col else 22) * scale)
         gap_y = 0
         cw = (grid_w - gap_x * (cols - 1)) / max(1, cols)
         ch = grid_h
+
+    card_pad_x = round((13 if is_dense_4col else 16) * scale)
+    title_fs = min(15.0, round(11.8 * scale, 1)) if is_dense_4col else round(14.5 * scale, 1)
+    title_lh = round(title_fs * 1.33, 1) if is_dense_4col else float(round(19 * scale))
+    title_max_lines = 3 if len(nodes) >= 4 else 2
+    title_offset_y = round((58 if is_dense_4col else 62) * scale)
+    det_fs = min(13.0, round(9.8 * scale, 1)) if is_dense_4col else round(11.2 * scale, 1)
+    det_lh = round(det_fs * 1.42, 1) if is_dense_4col else float(round(16 * scale))
+    det_gap_y = round((9 if is_dense_4col else 6) * scale)
 
     for idx, node in enumerate(nodes):
         col = idx % cols
@@ -2331,14 +2858,14 @@ def _render_system_architecture(
                 f'fill="{fill_box}" stroke="{stroke_col}" stroke-width="1.2" />'),
                 (f'  <rect x="{cx:.1f}" y="{cy:.1f}" width="{cw:.1f}" height="4" '
                 f'fill="{pal.accent if is_anchor else pal.primary}" />'),
-                (f'  <text x="{cx + round(16 * scale):.1f}" y="{cy + round(30 * scale):.1f}" '
+                (f'  <text x="{cx + card_pad_x:.1f}" y="{cy + round(30 * scale):.1f}" '
                 f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
                 f'fill="{num_col}">0{idx + 1}</text>'),
             ]
         )
 
         # Metric badge top-right inside card (strictly bounded so it never collides with `01..04` on left)
-        max_badge_w = max(round(48 * scale), cw - round(54 * scale))
+        max_badge_w = max(round(48 * scale), cw - round((48 if is_dense_4col else 54) * scale))
         m_max_c = _max_chars_for_width(max_badge_w - round(16 * scale), 9.5 * scale, mono=True)
         m_txt = _fit_svg_text(node["metric"], m_max_c)
         m_w = min(max_badge_w, max(round(46 * scale), round((len(m_txt) * 6.8 + 16) * scale)))
@@ -2354,41 +2881,41 @@ def _render_system_architecture(
             ]
         )
 
-        card_text_w = max(80.0, cw - round(32 * scale))
-        max_c_lbl = _max_chars_for_width(card_text_w, 14.5 * scale, bold=True)
-        lbl_lines = _wrap_svg_text(node["label"], max_chars=max_c_lbl, max_lines=2)
+        card_text_w = max(80.0, cw - 2 * card_pad_x)
+        max_c_lbl = _max_chars_for_width(card_text_w, title_fs, bold=True)
+        lbl_lines = _wrap_svg_text(node["label"], max_chars=max_c_lbl, max_lines=title_max_lines)
+        title_y = cy + title_offset_y
         parts.append(
             "  "
             + _svg_multiline_text(
-                cx + round(16 * scale),
-                cy + round(62 * scale),
+                cx + card_pad_x,
+                title_y,
                 lbl_lines,
-                line_height=round(19 * scale),
+                line_height=title_lh,
                 font_family=pal.font_heading,
-                font_size=round(14.5 * scale),
+                font_size=title_fs,
                 fill=txt_box,
                 font_weight="700",
             )
         )
-        det_y = cy + round(62 * scale) + len(lbl_lines) * round(19 * scale) + round(6 * scale)
-        det_lh = round(16 * scale)
+        det_y = title_y + len(lbl_lines) * title_lh + det_gap_y
         avail_det_h = (cy + ch - round(10 * scale)) - det_y
         if avail_det_h >= det_lh:
-            max_c_det = _max_chars_for_width(card_text_w, 11.2 * scale)
+            max_c_det = _max_chars_for_width(card_text_w, det_fs)
             det_lines = _wrap_svg_text(
                 node["detail"],
                 max_chars=max_c_det,
-                max_lines=max(1, min(3, int(avail_det_h / max(1, det_lh)))),
+                max_lines=max(1, min(5, int(avail_det_h / max(1.0, det_lh)))),
             )
             parts.append(
                 "  "
                 + _svg_multiline_text(
-                    cx + round(16 * scale),
+                    cx + card_pad_x,
                     det_y,
                     det_lines,
                     line_height=det_lh,
                     font_family=pal.font_body,
-                    font_size=round(11.2 * scale),
+                    font_size=det_fs,
                     fill=sub_box,
                     font_weight="400",
                 )
@@ -2494,7 +3021,19 @@ def _render_data_infographic(
     body_w = W - 2 * pad
     stacked = (W / H) < 1.25
 
-    metrics = ctx.verified_metrics[:4] or [
+    is_cnc = is_cnc_machining_brand(brand)
+    metrics = [
+        {**m, "label": _recover_full_metric_label(brand, str(m.get("label") or ""))}
+        for m in ctx.verified_metrics[:4]
+        if is_cnc
+        or not (
+            m.get("source") == "sector"
+            and any(
+                tok in f"{m.get('value', '')} {m.get('label', '')}".lower()
+                for tok in ("cmm", "cnc", "0.01 mm", "42crmo4", "first-article")
+            )
+        )
+    ] or [
         {"value": n["metric"], "label": n["label"], "source": "plan"} for n in plan.nodes[:4]
     ]
     while len(metrics) < 3:
@@ -2508,7 +3047,7 @@ def _render_data_infographic(
         chart_w = body_w
         chart_h = body_h - kpi_h - round(18 * scale)
     else:
-        kpi_w = round(body_w * 0.37)
+        kpi_w = round(body_w * 0.38)
         kpi_h = body_h
         chart_x = pad + kpi_w + round(20 * scale)
         chart_y = body_top
@@ -2524,8 +3063,9 @@ def _render_data_infographic(
         if wcag_contrast(pal.accent_ink_on_dark, anchor_bg) >= 4.5
         else anchor_fg
     )
-    hero_h = kpi_h if stacked else round(kpi_h * 0.56)
-    hero_inner_w = max(120, kpi_w - round(40 * scale))
+    hero_h = kpi_h if stacked else round(kpi_h * 0.52)
+    hero_pad = round(18 * scale)
+    hero_inner_w = max(120, kpi_w - 2 * hero_pad)
     m0_val_raw = str(metrics[0]["value"] or "").strip()
     val_fs = 32 * scale if len(m0_val_raw) <= 9 else (25 * scale if len(m0_val_raw) <= 13 else 20 * scale)
     m0_val_fit = _fit_svg_text(m0_val_raw, _max_chars_for_width(hero_inner_w, val_fs, bold=True))
@@ -2533,26 +3073,26 @@ def _render_data_infographic(
         [
             f'  <rect x="{pad}" y="{body_top}" width="{kpi_w}" height="{hero_h}" rx="{r}" fill="{anchor_bg}" />',
             f'  <rect x="{pad}" y="{body_top}" width="{kpi_w}" height="4" fill="{pal.accent}" />',
-            (f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(30 * scale)}" '
+            (f'  <text x="{pad + hero_pad}" y="{body_top + round(28 * scale)}" '
             f'font-family="{_esc(pal.font_mono)}" font-size="{round(9.5 * scale)}" font-weight="700" '
             f'letter-spacing="0.08em" fill="{anchor_kicker_col}">HEADLINE BENCHMARK</text>'),
-            (f'  <text x="{pad + round(20 * scale)}" y="{body_top + round(74 * scale)}" '
+            (f'  <text x="{pad + hero_pad}" y="{body_top + round(70 * scale)}" '
             f'font-family="{_esc(pal.font_heading)}" font-size="{round(val_fs)}" font-weight="700" '
             f'fill="{anchor_fg}">{_esc(m0_val_fit)}</text>'),
         ]
     )
     m0_lh = round(17 * scale)
-    m0_avail_h = (body_top + hero_h - round(12 * scale)) - (body_top + round(98 * scale))
+    m0_avail_h = (body_top + hero_h - round(12 * scale)) - (body_top + round(94 * scale))
     m0_lines = _wrap_svg_text(
         metrics[0]["label"],
         max_chars=_max_chars_for_width(hero_inner_w, 12 * scale),
-        max_lines=max(1, min(2, int(m0_avail_h / max(1, m0_lh)))) if m0_avail_h > 0 else 1,
+        max_lines=max(1, min(3, int(m0_avail_h / max(1, m0_lh)))) if m0_avail_h > 0 else 1,
     )
     parts.append(
         "  "
         + _svg_multiline_text(
-            pad + round(20 * scale),
-            body_top + round(98 * scale),
+            pad + hero_pad,
+            body_top + round(94 * scale),
             m0_lines,
             line_height=m0_lh,
             font_family=pal.font_body,
@@ -2568,35 +3108,67 @@ def _render_data_infographic(
         sub_h = kpi_h - hero_h - round(14 * scale)
         sub_gap = round(12 * scale)
         sub_w = (kpi_w - sub_gap) / 2.0
-        sub_inner_w = max(60.0, sub_w - round(28 * scale))
+        sub_pad_x = round(12 * scale)
+        sub_inner_w = max(68.0, sub_w - 2 * sub_pad_x)
+        sub_lbl_fs = round(11.2 * scale, 1)
+        sub_lbl_lh = round(15.0 * scale, 1)
+        sub_lbl_max_c = max(12, int(sub_inner_w / (sub_lbl_fs * 0.55)))
         for idx, m_item in enumerate(metrics[1:3]):
             sx = pad + idx * (sub_w + sub_gap)
             mv_raw = str(m_item["value"] or "").strip()
-            mv_fs = 18 * scale if len(mv_raw) <= 8 else 14.5 * scale
-            mv_fit = _fit_svg_text(mv_raw, _max_chars_for_width(sub_inner_w, mv_fs, bold=True))
-            parts.extend(
-                [
-                    (f'  <rect x="{sx:.1f}" y="{sub_top}" width="{sub_w:.1f}" height="{sub_h}" rx="{r}" '
-                    f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'),
-                    (f'  <text x="{sx + round(14 * scale):.1f}" y="{sub_top + round(36 * scale)}" '
-                    f'font-family="{_esc(pal.font_heading)}" font-size="{round(mv_fs)}" font-weight="700" '
-                    f'fill="{pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light}">{_esc(mv_fit)}</text>'),
-                ]
-            )
-            ml = _wrap_svg_text(
-                m_item["label"],
-                max_chars=_max_chars_for_width(sub_inner_w, 10.5 * scale),
-                max_lines=2,
+            if len(mv_raw) <= 6:
+                mv_fs = 22.0 * scale
+            elif len(mv_raw) <= 10:
+                mv_fs = 18.0 * scale
+            elif len(mv_raw) <= 14:
+                mv_fs = 15.0 * scale
+            else:
+                mv_fs = 13.0 * scale
+            # Fit the entire KPI metric cleanly inside `sub_inner_w` without ellipsis
+            if mv_raw and len(mv_raw) * mv_fs * 0.59 > sub_inner_w:
+                mv_fs = max(11.5 * scale, sub_inner_w / (len(mv_raw) * 0.59))
+            mv_fs = round(mv_fs, 1)
+            if not mv_raw or len(mv_raw) * mv_fs * 0.59 <= sub_inner_w + 0.5:
+                mv_lines = [mv_raw]
+            else:
+                mv_cap = max(6, int(sub_inner_w / (mv_fs * 0.59)))
+                mv_lines = _wrap_svg_text(mv_raw, max_chars=mv_cap, max_lines=2)
+            mv_lh = round(mv_fs * 1.18, 1)
+            mv_y = sub_top + round(34 * scale)
+            parts.append(
+                f'  <rect x="{sx:.1f}" y="{sub_top}" width="{sub_w:.1f}" height="{sub_h}" rx="{r}" '
+                f'fill="{card_bg}" stroke="{rule_col}" stroke-width="1.2" />'
             )
             parts.append(
                 "  "
                 + _svg_multiline_text(
-                    sx + round(14 * scale),
-                    sub_top + round(58 * scale),
+                    sx + sub_pad_x,
+                    mv_y,
+                    mv_lines,
+                    line_height=mv_lh,
+                    font_family=pal.font_heading,
+                    font_size=mv_fs,
+                    fill=pal.primary_ink_on_dark if is_dark else pal.primary_ink_on_light,
+                    font_weight="700",
+                )
+            )
+            sub_lbl_y = mv_y + (len(mv_lines) - 1) * mv_lh + round(22 * scale)
+            avail_lbl_h = (sub_top + sub_h - round(12 * scale)) - (sub_lbl_y - sub_lbl_fs)
+            lbl_max_lines = max(1, min(4, int(avail_lbl_h / max(1.0, sub_lbl_lh))))
+            ml = _wrap_svg_text(
+                m_item["label"],
+                max_chars=sub_lbl_max_c,
+                max_lines=lbl_max_lines,
+            )
+            parts.append(
+                "  "
+                + _svg_multiline_text(
+                    sx + sub_pad_x,
+                    sub_lbl_y,
                     ml,
-                    line_height=round(15 * scale),
+                    line_height=sub_lbl_lh,
                     font_family=pal.font_body,
-                    font_size=round(10.5 * scale),
+                    font_size=sub_lbl_fs,
                     fill=fg_muted,
                     font_weight="400",
                 )
@@ -2709,61 +3281,252 @@ def _render_social_card(
         motif_h = H - motif_y - pad - round(24 * scale)
         text_max_w = W - 2 * pad
 
-    # Right (or lower) geometric brand sculpture
+    # Right (or lower) geometric brand sculpture — strictly clipped to its panel bounds
     motif_bg = pal.dark_card if is_dark else pal.surface
-    parts.append(
-        f'  <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{motif_h}" rx="{r}" '
-        f'fill="{motif_bg}" stroke="{rule_col}" stroke-width="1.2" />'
+    motif_clip_id = f"scMotifClip-{uid}"
+    parts.extend(
+        [
+            "  <defs>",
+            f'    <clipPath id="{motif_clip_id}"><rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{motif_h}" rx="{r}" /></clipPath>',
+            "  </defs>",
+            f'  <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{motif_h}" rx="{r}" fill="{motif_bg}" />',
+        ]
     )
 
     mx = motif_x + motif_w / 2.0
     my = motif_y + motif_h / 2.0
     rad_base = min(motif_w, motif_h) * 0.34
+    motif_inner: list[str] = []
+
     if is_retail_or_fashion_brand(brand):
-        parts.extend(
+        facet_main = _pick_contrasting_layer(
+            pal.primary,
+            (
+                pal.dark_surface if not is_dark else pal.surface,
+                pal.secondary,
+                pal.surface,
+                pal.canvas,
+                pal.on_primary,
+            ),
+            min_ratio=2.2,
+        )
+        facet_accent = _pick_contrasting_layer(
+            facet_main,
+            (pal.accent, pal.primary, pal.primary_tint, pal.on_primary),
+            min_ratio=1.8,
+        )
+        grid_ink = _pick_contrasting_layer(
+            pal.primary,
+            (pal.on_primary, pal.accent, pal.primary_tint, pal.on_dark),
+            min_ratio=2.4,
+        )
+        med_bg = _pick_contrasting_layer(
+            pal.primary,
+            (pal.canvas if not is_dark else pal.dark_surface, pal.surface, pal.on_primary),
+            min_ratio=3.0,
+        )
+        med_mark = _pick_contrasting_layer(
+            med_bg,
+            (pal.primary, pal.text_primary, pal.on_dark),
+            min_ratio=4.5,
+        )
+        med_r = round(min(motif_w, motif_h) * 0.14)
+        med_cx = motif_x + motif_w - med_r - round(18 * scale)
+        med_cy = motif_y + med_r + round(18 * scale)
+        mark_sz = round(med_r * 1.12)
+        motif_inner.extend(
             [
-                f'  <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{round(motif_h * 0.56)}" fill="{pal.primary}" />',
-                (f'  <polygon points="{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.18)} '
-                f'{motif_x + round(motif_w * 0.86)},{motif_y + round(motif_h * 0.48)} '
-                f'{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.82)}" fill="{pal.dark_surface}" />'),
-                (f'  <polygon points="{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.34)} '
-                f'{motif_x + round(motif_w * 0.68)},{motif_y + round(motif_h * 0.48)} '
-                f'{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.64)}" fill="{pal.primary}" />'),
+                f'    <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{round(motif_h * 0.58)}" fill="{pal.primary}" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.33)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.33)}" y2="{motif_y + motif_h}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.18" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.67)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.67)}" y2="{motif_y + motif_h}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.18" />',
+                f'    <circle cx="{mx:.1f}" cy="{my:.1f}" r="{rad_base * 1.15:.1f}" fill="none" stroke="{grid_ink}" stroke-width="1.2" stroke-opacity="0.34" />',
+                (
+                    f'    <polygon points="{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.18)} '
+                    f'{motif_x + round(motif_w * 0.86)},{motif_y + round(motif_h * 0.48)} '
+                    f'{motif_x + round(motif_w * 0.16)},{motif_y + round(motif_h * 0.82)}" fill="{facet_main}" />'
+                ),
+                (
+                    f'    <polygon points="{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.34)} '
+                    f'{motif_x + round(motif_w * 0.68)},{motif_y + round(motif_h * 0.48)} '
+                    f'{motif_x + round(motif_w * 0.34)},{motif_y + round(motif_h * 0.64)}" fill="{facet_accent}" />'
+                ),
+                f'    <circle cx="{med_cx}" cy="{med_cy}" r="{med_r}" fill="{med_bg}" stroke="{grid_ink}" stroke-width="1.3" />',
+                f"    {inline_brand_mark_group(brand, med_mark, med_cx - mark_sz / 2, med_cy - mark_sz / 2, mark_sz, accent_color=pal.accent, surface_bg=med_bg)}",
             ]
         )
     elif is_transport_or_logistics_brand(brand):
-        parts.extend(
+        corridor_dark = _pick_contrasting_layer(
+            motif_bg,
+            (pal.dark_surface if not is_dark else pal.on_dark, fg_main, pal.secondary),
+            min_ratio=3.0,
+        )
+        motif_inner.extend(
             [
-                f'  <rect x="{motif_x + 18}" y="{my - 48:.1f}" width="{motif_w - 36}" height="14" fill="{pal.primary}" />',
-                f'  <rect x="{motif_x + 18}" y="{my - 22:.1f}" width="{round((motif_w - 36) * 0.78)}" height="14" fill="{pal.dark_surface if not is_dark else pal.on_dark}" />',
-                f'  <rect x="{motif_x + 18}" y="{my + 4:.1f}" width="{round((motif_w - 36) * 0.62)}" height="14" fill="{pal.secondary}" />',
-                f'  <rect x="{motif_x + 18}" y="{my + 30:.1f}" width="{motif_w - 36}" height="3" fill="{rule_col}" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.25)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.25)}" y2="{motif_y + motif_h}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.75)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.75)}" y2="{motif_y + motif_h}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                f'    <rect x="{motif_x + 18}" y="{my - 48:.1f}" width="{motif_w - 36}" height="14" fill="{pal.primary}" />',
+                f'    <rect x="{motif_x + 18}" y="{my - 22:.1f}" width="{round((motif_w - 36) * 0.78)}" height="14" fill="{corridor_dark}" />',
+                f'    <rect x="{motif_x + 18}" y="{my + 4:.1f}" width="{round((motif_w - 36) * 0.62)}" height="14" fill="{pal.secondary}" />',
+                f'    <rect x="{motif_x + 18}" y="{my + 30:.1f}" width="{motif_w - 36}" height="3" fill="{rule_col}" />',
+                f'    <circle cx="{motif_x + motif_w - 28}" cy="{my - 41:.1f}" r="5" fill="{pal.accent}" />',
             ]
         )
     elif is_industrial_or_manufacturing_brand(brand) or _is_structural_or_architecture_brand(brand):
-        sq = round(rad_base * 1.7)
-        parts.extend(
+        focal_cy = motif_y + (motif_h * 0.45 if (wide and motif_h >= 240) else motif_h * 0.50)
+        sq = round(rad_base * 1.62)
+        line_col = pal.primary_ink_on_dark if is_dark else pal.primary
+        sec_col = _pick_contrasting_layer(
+            motif_bg,
+            (pal.secondary, pal.primary_tint if not is_dark else pal.dark_border, line_col),
+            min_ratio=1.6,
+        )
+        med_bg = pal.primary if not is_dark else pal.dark_surface
+        med_mark = _pick_contrasting_layer(
+            med_bg,
+            (pal.on_primary, pal.on_dark, pal.canvas, pal.text_primary),
+            min_ratio=4.5,
+        )
+        med_sz = round(rad_base * 0.66)
+        motif_inner.extend(
             [
-                (f'  <line x1="{motif_x + 16}" y1="{my:.1f}" x2="{motif_x + motif_w - 16}" y2="{my:.1f}" '
-                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'),
-                (f'  <line x1="{mx:.1f}" y1="{motif_y + 16}" x2="{mx:.1f}" y2="{motif_y + motif_h - 16}" '
-                f'stroke="{pal.primary}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'),
-                (f'  <rect x="{mx - sq / 2:.1f}" y="{my - sq / 2:.1f}" width="{sq}" height="{sq}" '
-                f'fill="none" stroke="{fg_main}" stroke-width="2" />'),
-                f'  <circle cx="{mx:.1f}" cy="{my:.1f}" r="{rad_base * 0.52:.1f}" fill="none" stroke="{pal.primary}" stroke-width="2" />',
-                f'  <rect x="{mx + sq / 2 - 18:.1f}" y="{my - sq / 2:.1f}" width="18" height="18" fill="{pal.accent}" />',
+                # Crisp Swiss blueprint top header rule & subtle secondary corner plane
+                f'    <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="6" fill="{pal.primary}" />',
+                (
+                    f'    <polygon points="{motif_x},{motif_y + round(motif_h * 0.72)} '
+                    f'{motif_x + motif_w},{motif_y + round(motif_h * 0.58)} '
+                    f'{motif_x + motif_w},{motif_y + motif_h} {motif_x},{motif_y + motif_h}" '
+                    f'fill="{sec_col}" fill-opacity="0.14" />'
+                ),
+                f'    <line x1="{motif_x + round(motif_w * 0.25)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.25)}" y2="{motif_y + motif_h}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.75)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.75)}" y2="{motif_y + motif_h}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                f'    <line x1="{motif_x}" y1="{motif_y + round(motif_h * 0.25)}" x2="{motif_x + motif_w}" y2="{motif_y + round(motif_h * 0.25)}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                f'    <line x1="{motif_x}" y1="{motif_y + round(motif_h * 0.75)}" x2="{motif_x + motif_w}" y2="{motif_y + round(motif_h * 0.75)}" stroke="{rule_col}" stroke-width="1" stroke-opacity="0.45" />',
+                (
+                    f'    <line x1="{motif_x + 16}" y1="{focal_cy:.1f}" x2="{motif_x + motif_w - 16}" y2="{focal_cy:.1f}" '
+                    f'stroke="{line_col}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'
+                ),
+                (
+                    f'    <line x1="{mx:.1f}" y1="{motif_y + 16}" x2="{mx:.1f}" y2="{motif_y + motif_h - 16}" '
+                    f'stroke="{line_col}" stroke-width="1.2" stroke-dasharray="10,4,2,4" />'
+                ),
+                (
+                    f'    <rect x="{mx - sq / 2:.1f}" y="{focal_cy - sq / 2:.1f}" width="{sq}" height="{sq}" '
+                    f'fill="none" stroke="{fg_main}" stroke-width="2" />'
+                ),
+                f'    <circle cx="{mx:.1f}" cy="{focal_cy:.1f}" r="{rad_base * 0.64:.1f}" fill="none" stroke="{line_col}" stroke-width="1.8" />',
+                f'    <rect x="{mx - med_sz / 2 - 8:.1f}" y="{focal_cy - med_sz / 2 - 8:.1f}" width="{med_sz + 16}" height="{med_sz + 16}" rx="{min(6, r)}" fill="{med_bg}" />',
+                f"    {inline_brand_mark_group(brand, med_mark, mx - med_sz / 2, focal_cy - med_sz / 2, med_sz, accent_color=pal.accent, surface_bg=med_bg)}",
+                f'    <rect x="{mx + sq / 2 - 18:.1f}" y="{focal_cy - sq / 2:.1f}" width="18" height="18" fill="{pal.accent}" />',
             ]
         )
+        if wide and motif_h >= 240:
+            bar_y = motif_y + motif_h - round(34 * scale)
+            sw_h = round(11 * scale)
+            sw_w = round(26 * scale)
+            metric_tok = _fit_svg_text(plan.accent_metric, 14)
+            motif_inner.extend(
+                [
+                    f'    <line x1="{motif_x + round(18 * scale)}" y1="{bar_y - round(10 * scale)}" x2="{motif_x + motif_w - round(18 * scale)}" y2="{bar_y - round(10 * scale)}" stroke="{rule_col}" stroke-width="1" />',
+                    f'    <rect x="{motif_x + round(18 * scale)}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{pal.primary}" />',
+                    f'    <rect x="{motif_x + round(18 * scale) + sw_w + 6}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{pal.secondary}" />',
+                    f'    <rect x="{motif_x + round(18 * scale) + (sw_w + 6) * 2}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{pal.accent}" />',
+                    (
+                        f'    <text x="{motif_x + motif_w - round(18 * scale)}" y="{bar_y + sw_h - 1}" text-anchor="end" '
+                        f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
+                        f'fill="{fg_main}">{_esc(metric_tok)}</text>'
+                    ),
+                ]
+            )
     else:
-        # Editorial-modern concentric resonance & brand mark sculpture
-        parts.extend(
+        # Layered editorial/consumer/AI focal stage — rich brand geometry with guaranteed contrast
+        panel_base = pal.primary if not is_dark else pal.dark_card
+        panel_sec = _pick_contrasting_layer(
+            panel_base,
+            (pal.secondary, pal.dark_card, pal.primary_tint, pal.surface),
+            min_ratio=1.45,
+        )
+        panel_acc = _pick_contrasting_layer(
+            panel_base,
+            (pal.accent, pal.accent_tint, pal.primary_tint, pal.on_primary),
+            min_ratio=1.65,
+        )
+        ring_ink = _pick_contrasting_layer(
+            panel_base,
+            (pal.accent, pal.on_primary, pal.primary_tint, pal.on_dark),
+            min_ratio=2.4,
+        )
+        grid_ink = pal.on_primary if not is_dark else pal.on_dark
+        med_bg = _pick_contrasting_layer(
+            panel_base,
+            (pal.canvas if not is_dark else pal.dark_surface, pal.surface, pal.on_primary),
+            min_ratio=3.0,
+        )
+        med_mark = (
+            pal.text_primary
+            if _is_telli_brand(brand) and wcag_contrast(pal.text_primary, med_bg) >= 4.5
+            else _pick_contrasting_layer(med_bg, (pal.primary, pal.text_primary, pal.on_dark), min_ratio=4.5)
+        )
+        focal_cy = motif_y + (motif_h * 0.45 if (wide and motif_h >= 240) else motif_h * 0.50)
+        med_r = rad_base * 0.56
+        mark_sz = med_r * 1.18
+        motif_inner.extend(
             [
-                f'  <circle cx="{mx:.1f}" cy="{my:.1f}" r="{rad_base * 1.15:.1f}" fill="{pal.primary_tint if not is_dark else pal.dark_surface}" />',
-                f'  <circle cx="{mx:.1f}" cy="{my:.1f}" r="{rad_base * 0.78:.1f}" fill="{pal.primary}" />',
-                f'  <circle cx="{mx + rad_base * 0.42:.1f}" cy="{my - rad_base * 0.36:.1f}" r="{rad_base * 0.28:.1f}" fill="{pal.accent}" />',
-                f"  {inline_brand_mark_group(brand, pal.on_primary, mx - rad_base * 0.34, my - rad_base * 0.34, rad_base * 0.68, accent_color=pal.accent, surface_bg=pal.primary, monochrome=True)}",
+                f'    <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{motif_h}" fill="{panel_base}" />',
+                (
+                    f'    <polygon points="{motif_x},{motif_y + round(motif_h * 0.68)} '
+                    f'{motif_x + motif_w},{motif_y + round(motif_h * 0.48)} '
+                    f'{motif_x + motif_w},{motif_y + motif_h} {motif_x},{motif_y + motif_h}" '
+                    f'fill="{panel_sec}" fill-opacity="0.88" />'
+                ),
+                (
+                    f'    <circle cx="{motif_x + motif_w - round(12 * scale)}" cy="{motif_y + round(14 * scale)}" '
+                    f'r="{rad_base * 0.88:.1f}" fill="{panel_acc}" fill-opacity="0.92" />'
+                ),
+                # Subtle architectural hairline grid
+                f'    <line x1="{motif_x + round(motif_w * 0.33)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.33)}" y2="{motif_y + motif_h}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.15" />',
+                f'    <line x1="{motif_x + round(motif_w * 0.67)}" y1="{motif_y}" x2="{motif_x + round(motif_w * 0.67)}" y2="{motif_y + motif_h}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.15" />',
+                f'    <line x1="{motif_x}" y1="{focal_cy:.1f}" x2="{motif_x + motif_w}" y2="{focal_cy:.1f}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.15" />',
+                # Concentric orbital rings + cardinal ticks
+                f'    <circle cx="{mx:.1f}" cy="{focal_cy:.1f}" r="{rad_base * 1.16:.1f}" fill="none" stroke="{ring_ink}" stroke-width="1.2" stroke-opacity="0.45" />',
+                f'    <circle cx="{mx:.1f}" cy="{focal_cy:.1f}" r="{rad_base * 0.86:.1f}" fill="none" stroke="{ring_ink}" stroke-width="1.6" stroke-opacity="0.78" />',
+                f'    <line x1="{mx:.1f}" y1="{focal_cy - rad_base * 1.30:.1f}" x2="{mx:.1f}" y2="{focal_cy - rad_base * 1.00:.1f}" stroke="{ring_ink}" stroke-width="1.4" stroke-opacity="0.72" />',
+                f'    <line x1="{mx:.1f}" y1="{focal_cy + rad_base * 1.00:.1f}" x2="{mx:.1f}" y2="{focal_cy + rad_base * 1.30:.1f}" stroke="{ring_ink}" stroke-width="1.4" stroke-opacity="0.72" />',
+                # Centerpiece emblem medallion
+                f'    <circle cx="{mx:.1f}" cy="{focal_cy:.1f}" r="{med_r:.1f}" fill="{med_bg}" stroke="{panel_acc}" stroke-width="1.8" />',
+                f"    {inline_brand_mark_group(brand, med_mark, mx - mark_sz / 2, focal_cy - mark_sz / 2, mark_sz, accent_color=pal.accent, surface_bg=med_bg)}",
             ]
         )
+        if wide and motif_h >= 240:
+            bar_y = motif_y + motif_h - round(34 * scale)
+            sw_h = round(11 * scale)
+            sw_w = round(26 * scale)
+            metric_tok = _fit_svg_text(plan.accent_metric, 14)
+            metric_ink = _pick_contrasting_layer(
+                panel_sec,
+                (pal.on_primary, pal.on_dark, pal.canvas, pal.text_primary),
+                min_ratio=4.5,
+            )
+            motif_inner.extend(
+                [
+                    f'    <line x1="{motif_x + round(18 * scale)}" y1="{bar_y - round(10 * scale)}" x2="{motif_x + motif_w - round(18 * scale)}" y2="{bar_y - round(10 * scale)}" stroke="{grid_ink}" stroke-width="1" stroke-opacity="0.24" />',
+                    f'    <rect x="{motif_x + round(18 * scale)}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{pal.primary}" stroke="{grid_ink}" stroke-width="0.8" stroke-opacity="0.55" />',
+                    f'    <rect x="{motif_x + round(18 * scale) + sw_w + 6}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{panel_sec}" stroke="{grid_ink}" stroke-width="0.8" stroke-opacity="0.55" />',
+                    f'    <rect x="{motif_x + round(18 * scale) + (sw_w + 6) * 2}" y="{bar_y}" width="{sw_w}" height="{sw_h}" rx="{min(3, r)}" fill="{panel_acc}" />',
+                    (
+                        f'    <text x="{motif_x + motif_w - round(18 * scale)}" y="{bar_y + sw_h - 1}" text-anchor="end" '
+                        f'font-family="{_esc(pal.font_mono)}" font-size="{round(10.5 * scale)}" font-weight="700" '
+                        f'fill="{metric_ink}">{_esc(metric_tok)}</text>'
+                    ),
+                ]
+            )
+
+    parts.append(f'  <g clip-path="url(#{motif_clip_id})">')
+    parts.extend(motif_inner)
+    parts.append("  </g>")
+    parts.append(
+        f'  <rect x="{motif_x}" y="{motif_y}" width="{motif_w}" height="{motif_h}" rx="{r}" '
+        f'fill="none" stroke="{rule_col}" stroke-width="1.2" />'
+    )
 
     # Left typography zone: Logo lockup + Kicker + Display Headline + Subtitle + Single Proof Badge
     mark_fill = pal.on_dark if is_dark else (pal.text_primary if _is_telli_brand(brand) else pal.primary)
@@ -3115,11 +3878,11 @@ def enforce_svg_geometry(
         h_match = _NUMERIC_DIM_RE.match(h_raw or "")
 
         if vb_nums is not None:
-            vb_w = int(round(vb_nums[2])) if vb_nums[2].is_integer() else round(vb_nums[2], 2)
-            vb_h = int(round(vb_nums[3])) if vb_nums[3].is_integer() else round(vb_nums[3], 2)
+            vb_w = round(vb_nums[2]) if vb_nums[2].is_integer() else round(vb_nums[2], 2)
+            vb_h = round(vb_nums[3]) if vb_nums[3].is_integer() else round(vb_nums[3], 2)
         else:
-            vb_w = max(1, int(round(float(w_match.group(1))))) if w_match and float(w_match.group(1)) > 0 else default_width
-            vb_h = max(1, int(round(float(h_match.group(1))))) if h_match and float(h_match.group(1)) > 0 else default_height
+            vb_w = max(1, round(float(w_match.group(1)))) if w_match and float(w_match.group(1)) > 0 else default_width
+            vb_h = max(1, round(float(h_match.group(1)))) if h_match and float(h_match.group(1)) > 0 else default_height
             attrs = _set_or_replace_attr(attrs, "viewBox", f"0 0 {vb_w} {vb_h}")
 
         if not _get_attr("xmlns"):
@@ -3370,7 +4133,10 @@ def refine_svg_scene_plan(
 
     if ctx.verified_metrics and (not updated.accent_metric or "metric" in combined_lower):
         updated.accent_metric = ctx.verified_metrics[0]["value"]
-        updated.callout_label = ctx.verified_metrics[0]["label"][:48]
+        updated.callout_label = _fit_svg_text(
+            _recover_full_metric_label(brand, ctx.verified_metrics[0]["label"]),
+            56,
+        )
 
     for directive in directives or []:
         if not isinstance(directive, dict):
@@ -3389,7 +4155,7 @@ def refine_svg_scene_plan(
             if cleaned_title:
                 updated.title = cleaned_title
         else:
-            updated.subtitle = feedback_clean[:108]
+            updated.subtitle = _fit_svg_text(feedback_clean, 108)
 
     updated.title = _scrub_scene_plan_text(brand, ctx, updated.title) or plan.title
     updated.subtitle = _scrub_scene_plan_text(brand, ctx, updated.subtitle) or plan.subtitle
@@ -3399,9 +4165,18 @@ def refine_svg_scene_plan(
     for idx, node in enumerate(updated.nodes[:4]):
         normalized_nodes.append(
             {
-                "label": _scrub_scene_plan_text(brand, ctx, str(node.get("label") or f"Stage 0{idx + 1}"))[:38],
-                "metric": _scrub_scene_plan_text(brand, ctx, str(node.get("metric") or f"0{idx + 1}"))[:20],
-                "detail": _scrub_scene_plan_text(brand, ctx, str(node.get("detail") or ""))[:88],
+                "label": _fit_svg_text(
+                    _scrub_scene_plan_text(brand, ctx, str(node.get("label") or f"Stage 0{idx + 1}")),
+                    44,
+                ),
+                "metric": _fit_svg_text(
+                    _scrub_scene_plan_text(brand, ctx, str(node.get("metric") or f"0{idx + 1}")),
+                    24,
+                ),
+                "detail": _fit_svg_text(
+                    _scrub_scene_plan_text(brand, ctx, str(node.get("detail") or "")),
+                    180,
+                ),
             }
         )
     if len(normalized_nodes) >= 3:

@@ -1,0 +1,198 @@
+[
+  {
+    "message": "'use' is not a recognized typography property. Valid properties: fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, fontFeature, fontVariation.",
+    "path": "typography.button.use",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-search.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-search.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-search.pressed",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-search.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-search.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.link-nav.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.link-nav.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.link-nav.pressed",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.link-nav.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.link-nav.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-ghost.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-ghost.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'pressed' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-ghost.pressed",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-ghost.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.button-ghost.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'type' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-station.type",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'border' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-station.border",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'hover' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-station.hover",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-station.focus",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "'use' is not a recognized component sub-token. Valid sub-tokens: backgroundColor, textColor, typography, rounded, padding, size, height, width.",
+    "path": "components.input-station.use",
+    "rule": "broken-ref",
+    "severity": "warning"
+  },
+  {
+    "message": "textColor (#282d37) on backgroundColor (#00000000) has contrast ratio 1.52:1, below WCAG AA minimum of 4.5:1.",
+    "path": "components.link-nav",
+    "rule": "contrast-ratio",
+    "severity": "warning"
+  },
+  {
+    "message": "textColor (#16181b) on backgroundColor (#00000000) has contrast ratio 1.18:1, below WCAG AA minimum of 4.5:1.",
+    "path": "components.button-ghost",
+    "rule": "contrast-ratio",
+    "severity": "warning"
+  },
+  {
+    "message": "'primary-hover' is defined but never referenced by any component.",
+    "path": "colors.primary-hover",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'foreground' is defined but never referenced by any component.",
+    "path": "colors.foreground",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'ink-strong' is defined but never referenced by any component.",
+    "path": "colors.ink-strong",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'field' is defined but never referenced by any component.",
+    "path": "colors.field",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'border' is defined but never referenced by any component.",
+    "path": "colors.border",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'focus' is defined but never referenced by any component.",
+    "path": "colors.focus",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'accent' is defined but never referenced by any component.",
+    "path": "colors.accent",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "'canvas' is defined but never referenced by any component.",
+    "path": "colors.canvas",
+    "rule": "orphaned-tokens",
+    "severity": "warning"
+  },
+  {
+    "message": "Design system defines 9 colors, 1 typography scale, 2 rounding levels, 4 components.",
+    "rule": "token-summary",
+    "severity": "info"
+  },
+  {
+    "message": "spacing intentionally omitted — no spacing tokens will be validated",
+    "path": "omitted.spacing",
+    "rule": "declared-omission",
+    "severity": "info"
+  }
+]

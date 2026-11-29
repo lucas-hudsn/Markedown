@@ -19,6 +19,7 @@ from src.agents.advisor.brand_advisor import (
     apply_advisor_recommendation,
     chat_brand_advisor,
 )
+from src.api import advisor_router as advisor_router_mod
 from src.api.advisor_router import router as advisor_router
 from src.context.brand_store import PROJECT_ROOT, REPO_ROOT, load_brand
 from src.design_tools.consistency_tools import contrast_ratio
@@ -465,4 +466,212 @@ def test_consumer_playful_brand_with_clinical_posture_and_brand_id_lookup() -> N
     assert resp.status_code == 200
     assert resp.json()["brand_id"] == "mustermann-prazisionstechnik"
     assert resp.json()["overall_alignment_score"] >= 90
+
+
+def test_api_clickhouse_only_brand_lookup_and_apply_sync(
+    monkeypatch: Any,
+    tmp_path: Path,
+) -> None:
+    """Verify ClickHouse-only brand lookup fallback and `persist=True/False` ClickHouse upsert sync."""
+    from src.context import qontext_client as qontext_mod
+    from src.context.qontext_client import QontextClient
+
+    monkeypatch.setattr(
+        qontext_mod,
+        "_DEFAULT_CLIENT",
+        QontextClient(api_key="", local_dir=tmp_path / "qontext_memory"),
+    )
+
+    ch_brand = json.loads(
+        (PROJECT_ROOT / "data" / "sample_master_brand.json").read_text(encoding="utf-8")
+    )
+    ch_brand["brand_id"] = "ch-only-orbit-labs"
+    ch_brand["identity"]["name"] = "Orbit Precision Labs"
+    ch_brand["visuals"]["colors"]["text_secondary"] = "#CBD5E1"  # Failing WCAG on white
+
+    lookup_calls: list[str] = []
+    synced_brands: list[dict[str, Any]] = []
+
+    def _fake_get_brand(brand_id: str) -> dict[str, Any] | None:
+        lookup_calls.append(brand_id)
+        return ch_brand if brand_id == "ch-only-orbit-labs" else None
+
+    def _fake_upsert_brand(brand: Any, **kwargs: Any) -> bool:
+        synced_brands.append(dict(brand))
+        return True
+
+    monkeypatch.setattr(advisor_router_mod, "get_brand_from_db", _fake_get_brand)
+    monkeypatch.setattr(advisor_router_mod, "upsert_brand_to_db", _fake_upsert_brand)
+
+    client = _build_test_client()
+
+    # 1. Advise resolves ClickHouse-only brand cleanly (not on local disk)
+    adv_resp = client.post(
+        "/api/advisor/advise",
+        json={"brand_id": "ch-only-orbit-labs", "use_llm": False},
+    )
+    assert adv_resp.status_code == 200, adv_resp.text
+    adv_body = adv_resp.json()
+    assert adv_body["brand_id"] == "ch-only-orbit-labs"
+    assert adv_body["brand_name"] == "Orbit Precision Labs"
+    assert len(adv_body["lens_scores"]) == 6
+    assert "ch-only-orbit-labs" in lookup_calls
+
+    # 2. Chat resolves ClickHouse-only brand cleanly
+    chat_resp = client.post(
+        "/api/advisor/chat",
+        json={
+            "brand_id": "ch-only-orbit-labs",
+            "message": "  Why is our secondary text color failing WCAG contrast?  ",
+            "use_llm": False,
+        },
+    )
+    assert chat_resp.status_code == 200, chat_resp.text
+    assert chat_resp.json()["model_used"] == "deterministic-offline"
+    assert len(chat_resp.json()["cited_findings"]) >= 1
+
+    # 3. Apply with persist=True syncs updated brand dict to ClickHouse
+    patch_payload = {
+        "field_patches": {"visuals": {"colors": {"text_secondary": "#334155"}}},
+        "rule_to_add": "Keep secondary text at #334155 or darker on white surfaces.",
+        "rule_scope": "document_rules",
+        "preview_summary": "Darken text_secondary to #334155 for WCAG AA.",
+    }
+    apply_persist = client.post(
+        "/api/advisor/apply",
+        json={
+            "brand_id": "ch-only-orbit-labs",
+            "recommendation_id": "color-wcag-text-secondary-bg",
+            "proposed_patch": patch_payload,
+            "persist": True,
+        },
+    )
+    assert apply_persist.status_code == 200, apply_persist.text
+    assert apply_persist.json()["status"] == "applied"
+    assert apply_persist.json()["updated_brand"]["visuals"]["colors"]["text_secondary"] == "#334155"
+    assert len(synced_brands) == 1
+    assert synced_brands[0]["brand_id"] == "ch-only-orbit-labs"
+    assert synced_brands[0]["visuals"]["colors"]["text_secondary"] == "#334155"
+    assert (
+        "Keep secondary text at #334155 or darker on white surfaces."
+        in synced_brands[0]["learned_preferences"]["document_rules"]
+    )
+
+    # 4. Apply with persist=False skips ClickHouse upsert cleanly
+    apply_preview = client.post(
+        "/api/advisor/apply",
+        json={
+            "brand_id": "ch-only-orbit-labs",
+            "recommendation_id": "color-wcag-text-secondary-bg",
+            "proposed_patch": patch_payload,
+            "persist": False,
+        },
+    )
+    assert apply_preview.status_code == 200, apply_preview.text
+    assert apply_preview.json()["status"] == "applied"
+    assert len(synced_brands) == 1
+
+    # 5. Unknown brand_id absent from disk and ClickHouse returns clean 404
+    missing_resp = client.post(
+        "/api/advisor/advise",
+        json={"brand_id": "unknown-brand-999", "use_llm": False},
+    )
+    assert missing_resp.status_code == 404
+    assert "unknown-brand-999" in missing_resp.json()["detail"]
+
+
+def test_api_advisor_input_hardening_traversal_message_limits_and_history_cap(
+    monkeypatch: Any,
+) -> None:
+    """Verify traversal brand_id returns 400, blank/oversized messages return 422, and history caps to 20 turns."""
+    client = _build_test_client()
+    mustermann_raw = json.loads(
+        (PROJECT_ROOT / "data" / "sample_master_brand.json").read_text(encoding="utf-8")
+    )
+
+    # 1. Path traversal in brand_id -> 400 across all advisor endpoints
+    for bad_id in ("../etc", "..\\secret", "foo/bar", "   "):
+        adv_bad = client.post(
+            "/api/advisor/advise",
+            json={"brand_id": bad_id, "use_llm": False},
+        )
+        assert adv_bad.status_code == 400, f"Expected 400 on /advise for brand_id={bad_id!r}"
+        assert "Traceback" not in adv_bad.text
+
+        chat_bad = client.post(
+            "/api/advisor/chat",
+            json={"brand_id": bad_id, "message": "Check colors", "use_llm": False},
+        )
+        assert chat_bad.status_code == 400, f"Expected 400 on /chat for brand_id={bad_id!r}"
+
+        apply_bad = client.post(
+            "/api/advisor/apply",
+            json={
+                "brand_id": bad_id,
+                "proposed_patch": {"preview_summary": "No-op"},
+                "persist": False,
+            },
+        )
+        assert apply_bad.status_code == 400, f"Expected 400 on /apply for brand_id={bad_id!r}"
+
+    # 2. Blank / whitespace-only / oversized message -> 422
+    for bad_msg in ("", "   \n\t  ", "x" * 4001):
+        resp = client.post(
+            "/api/advisor/chat",
+            json={"brand": mustermann_raw, "message": bad_msg, "use_llm": False},
+        )
+        assert resp.status_code == 422, f"Expected 422 for message length={len(bad_msg)}"
+
+    # 3. History with >20 turns is cleanly capped to last 20 non-empty turns & message is stripped
+    captured: dict[str, Any] = {}
+    real_chat_fn = advisor_router_mod.chat_brand_advisor
+
+    def _spy_chat(
+        brand: BrandMaster,
+        message: str,
+        *,
+        history: list[dict[str, str]] | None = None,
+        recent_artifacts: list[dict[str, Any]] | None = None,
+        use_llm: bool = True,
+    ) -> Any:
+        captured["message"] = message
+        captured["history"] = history
+        return real_chat_fn(
+            brand,
+            message,
+            history=history,
+            recent_artifacts=recent_artifacts,
+            use_llm=use_llm,
+        )
+
+    monkeypatch.setattr(advisor_router_mod, "chat_brand_advisor", _spy_chat)
+
+    raw_history = [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"Turn {i}"}
+        for i in range(30)
+    ] + [{"role": "user", "content": "   "}]  # Blank turn should be dropped
+
+    cap_resp = client.post(
+        "/api/advisor/chat",
+        json={
+            "brand": mustermann_raw,
+            "message": "  Audit our typography scale  ",
+            "history": raw_history,
+            "use_llm": False,
+        },
+    )
+    assert cap_resp.status_code == 200, cap_resp.text
+    assert captured["message"] == "Audit our typography scale"
+    assert len(captured["history"]) == 20
+    assert captured["history"][0]["content"] == "Turn 10"
+    assert captured["history"][-1]["content"] == "Turn 29"
+
+    # 4. Invalid inline brand payload -> clean 422 without stack trace
+    bad_inline = client.post(
+        "/api/advisor/advise",
+        json={"brand": {"brand_id": "broken-only-id"}, "use_llm": False},
+    )
+    assert bad_inline.status_code == 422
+    assert "Traceback" not in bad_inline.text
+    assert "Invalid inline brand payload" in bad_inline.json()["detail"]
 

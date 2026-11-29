@@ -15,7 +15,14 @@ import {
   publishPending,
   type Pending,
 } from "./brand";
-import type { ChatImageAttachment, ClientAction, PageName } from "./copilot";
+import {
+  isAwaitingApprovalStatus,
+  normalizeEnginePreviewUrl,
+  type ChatImageAttachment,
+  type ClientAction,
+  type PageName,
+  type WorkflowRunCard,
+} from "./copilot";
 import { dbGetArtifact, dbListArtifacts, dbUpsertArtifact } from "./db";
 import type { ArtifactCategory, ArtifactStatus } from "./demo";
 import { generateBrandAssetImage, MAX_REFERENCE_IMAGES, type AssetKind, type ReferenceImage } from "./image-gen";
@@ -50,6 +57,8 @@ export interface ToolContext {
   refs: Set<string>;
   /** Images generated during this turn (rendered directly inside the chat bubble). */
   images: ChatImageAttachment[];
+  /** Interactive Agentic Engine workflow run cards emitted during this turn. */
+  workflowRuns?: WorkflowRunCard[];
   /** Reference images attached to the latest user message in this turn. */
   turnReferenceImages?: ReferenceImage[];
   /** Most recent user-attached reference images from earlier in the chat. */
@@ -656,7 +665,8 @@ export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         review_mode: {
           type: "STRING",
           enum: ["autonomous", "final_approval", "staged_checkpoints"],
-          description: "Workflow review mode (defaults to 'autonomous').",
+          description:
+            "Workflow review mode: use 'final_approval' when the user asks to review/approve before publishing, 'staged_checkpoints' for plan + final checkpoints, or 'autonomous' otherwise.",
         },
         open_artifacts: {
           type: "BOOLEAN",
@@ -1612,17 +1622,7 @@ function runLocalBrandAdvisorFallback(
 }
 
 function toProxiedEngineUrl(rawUrl: string | null | undefined): string | null {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("/api/engine/") || /^https?:\/\//i.test(trimmed)) return trimmed;
-  if (trimmed.startsWith("/outputs/") || trimmed.startsWith("/base-templates/")) {
-    return `/api/engine${trimmed}`;
-  }
-  if (trimmed.startsWith("outputs/") || trimmed.startsWith("base-templates/")) {
-    return `/api/engine/${trimmed}`;
-  }
-  return trimmed;
+  return normalizeEnginePreviewUrl(rawUrl);
 }
 
 function extractCriticFindings(run: Record<string, unknown>): string[] {
@@ -2702,9 +2702,17 @@ export async function executeBrandTool(
       const prompt = cleanString(args.prompt);
       if (!prompt) return { error: "prompt is required to run a generation pipeline." };
 
-      const reviewRaw = String(args.review_mode || "autonomous");
+      const reviewRaw = cleanString(args.review_mode);
+      const wantsHumanReview =
+        /\b(review|approve|approval|checkpoint|confirm before|before publishing|human[- ]in[- ]the[- ]loop|hitl)\b/i.test(
+          prompt,
+        );
       const reviewMode =
-        reviewRaw === "final_approval" || reviewRaw === "staged_checkpoints" ? reviewRaw : "autonomous";
+        reviewRaw === "autonomous" || reviewRaw === "final_approval" || reviewRaw === "staged_checkpoints"
+          ? reviewRaw
+          : wantsHumanReview
+            ? "final_approval"
+            : "autonomous";
 
       const extraParams: Record<string, unknown> = {};
       const incomingParams = asRecord(args.params);
@@ -2774,17 +2782,22 @@ export async function executeBrandTool(
       }
 
       const runObj = asRecord(runRes.data.run) ?? runRes.data;
-      const runId = cleanString(runObj.run_id) ?? `run-${userPipelineKey}-${Date.now().toString(36)}`;
+      const returnedRunId = cleanString(runObj.run_id);
+      const runId = returnedRunId ?? `run-${userPipelineKey}-${Date.now().toString(36)}`;
       const runStatus = cleanString(runObj.status) ?? cleanString(runRes.data.status) ?? "approved";
       const validationObj = asRecord(runObj.validation);
       const decisionObj = asRecord(runObj.decision);
       const finalObj = asRecord(runObj.final_payload);
       const draftObj = asRecord(runObj.draft_payload);
 
-      const criticScore =
-        (typeof decisionObj?.composite_score === "number" ? decisionObj.composite_score : undefined) ??
-        (typeof validationObj?.deterministic_score === "number" ? validationObj.deterministic_score : undefined) ??
-        90;
+      const rawCompositeScore =
+        typeof decisionObj?.composite_score === "number"
+          ? Math.max(0, Math.min(100, Math.round(decisionObj.composite_score)))
+          : typeof validationObj?.deterministic_score === "number"
+            ? Math.max(0, Math.min(100, Math.round(validationObj.deterministic_score)))
+            : null;
+      const criticScore = rawCompositeScore ?? 90;
+      const awaitingApproval = isAwaitingApprovalStatus(runStatus);
 
       const rawPreview =
         cleanString(runObj.preview_url) ??
@@ -2874,9 +2887,27 @@ export async function executeBrandTool(
         ctx.actions.push({ type: "navigate", page: "Artifacts" });
       }
 
+      if (returnedRunId) {
+        if (!ctx.workflowRuns) ctx.workflowRuns = [];
+        ctx.workflowRuns.push({
+          runId: returnedRunId,
+          pipelineType: userPipelineKey,
+          title: rawTitle,
+          status: runStatus,
+          reviewMode,
+          compositeScore: rawCompositeScore,
+          summary,
+          ...(proxiedPreviewUrl ? { previewUrl: proxiedPreviewUrl } : {}),
+          artifactId: artifact.id,
+          awaitingApproval,
+        });
+      }
+
       return {
         status: runStatus,
         run_id: runId,
+        review_mode: reviewMode,
+        awaiting_approval: awaitingApproval,
         pipeline_type: userPipelineKey,
         engine_pipeline_type: enginePipeline,
         artifact_id: artifact.id,

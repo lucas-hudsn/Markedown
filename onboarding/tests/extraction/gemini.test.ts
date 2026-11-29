@@ -210,3 +210,56 @@ test("runGeminiCall supports maxTokens up to 4096 without capping at 1024", asyn
   assert.equal(res.json?.ok, true);
   assert.equal(capturedMaxTokens, 4096);
 });
+
+test("runGeminiCall retries with higher budget and falls back cleanly on MAX_TOKENS thinking exhaustion", async () => {
+  process.env.GEMINI_API_KEY = "test-key-thinking";
+  delete process.env.MODEL_PROVIDER;
+  await setModelProvider(null, { persist: false });
+
+  const attempts: Array<{ url: string; maxOutputTokens?: number; thinkingBudget?: number }> = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}")) as {
+      generationConfig?: { maxOutputTokens?: number; thinkingConfig?: { thinkingBudget?: number } };
+    };
+    attempts.push({
+      url: String(input),
+      maxOutputTokens: body.generationConfig?.maxOutputTokens,
+      thinkingBudget: body.generationConfig?.thinkingConfig?.thinkingBudget,
+    });
+    if (attempts.length === 1) {
+      // Simulate a thinking model rejecting thinkingBudget: 0
+      return new Response(JSON.stringify({ error: { message: "Thinking budget 0 is not supported for this model" } }), {
+        status: 400,
+      });
+    }
+    if (attempts.length === 2) {
+      // Simulate hitting MAX_TOKENS on the first model even without thinkingBudget: 0
+      return new Response(
+        JSON.stringify({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "" }] } }] }),
+        { status: 200 },
+      );
+    }
+    // Third call falls back to gemini-4-hydrogen and returns clean JSON
+    return new Response(
+      JSON.stringify({
+        candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"sector":"Architecture"}' }] } }],
+      }),
+      { status: 200 },
+    );
+  }) as typeof fetch;
+
+  const res = await sparkChat<{ sector: string }>({
+    purpose: "classify sector",
+    model: config.spark.models.reason,
+    user: "Classify Public Realm Lab",
+    schema: { type: "object", properties: { sector: { type: "string" } }, required: ["sector"] },
+    maxTokens: 400,
+  });
+
+  assert.equal(res.json?.sector, "Architecture");
+  assert.equal(attempts.length, 3);
+  assert.equal(attempts[0].maxOutputTokens, 4096);
+  assert.equal(attempts[0].thinkingBudget, 0);
+  assert.equal(attempts[1].maxOutputTokens, 8192);
+  assert.match(attempts[2].url, /gemini-4-hydrogen/);
+});

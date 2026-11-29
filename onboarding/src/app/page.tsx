@@ -6,8 +6,11 @@ import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard
 import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
+import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
+import { hasUnsafeUrlScheme, normalizeQuickStartInput, QUICKSTART_PRESETS, type QuickStartPreset } from "@/lib/quickstart";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
+import type { RuleAction } from "@/lib/rule-decisions";
 
 type VisualStep = Step | "enrich";
 const STEPS: { id: VisualStep; label: string }[] = [
@@ -29,6 +32,13 @@ export default function Page() {
   const [voiceOn, setVoiceOn] = useState(true);
   const [switchingProvider, setSwitchingProvider] = useState(false);
   const [isEmbedded, setIsEmbedded] = useState(false);
+  const [quickStartName, setQuickStartName] = useState("");
+  const [quickStartWebsite, setQuickStartWebsite] = useState("");
+  const [pendingLookup, setPendingLookup] = useState<{
+    sessionId: string;
+    companyName: string;
+    website?: string;
+  } | null>(null);
   const engine = useMemo(() => new VoiceEngine(), []);
   const [voice, setVoice] = useState<VoiceState>(engine.state);
   const sessionRef = useRef<Session | null>(null);
@@ -74,13 +84,28 @@ export default function Page() {
     // pick up where we left off after a reload
     let id: string | null = null;
     try {
-      id = localStorage.getItem(STORE_KEY);
+      const storedId = localStorage.getItem(STORE_KEY);
+      if (storedId !== null && !storedId.trim()) {
+        localStorage.removeItem(STORE_KEY);
+      } else {
+        id = storedId?.trim() || null;
+      }
       if (localStorage.getItem(VOICE_KEY) === "off") setVoiceOn(false);
     } catch {}
     if (id)
       fetch(`/api/session?id=${encodeURIComponent(id)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: EngineResult | null) => d && setSession(d.session))
+        .then((r) => {
+          if (r.status === 404) {
+            try {
+              localStorage.removeItem(STORE_KEY);
+            } catch {}
+            return null;
+          }
+          return r.ok ? r.json() : null;
+        })
+        .then((d: EngineResult | null) => {
+          if (d?.session) setSession(d.session);
+        })
         .catch(() => {});
   }, []);
 
@@ -95,7 +120,7 @@ export default function Page() {
 
   /** Every state change goes through here: call the server, take the new session, let the guide speak. True if it worked. */
   const run = useCallback(
-    async (label: string | null, request: () => Promise<Response>): Promise<boolean> => {
+    async (label: string | null, request: () => Promise<Response>, onResult?: (result: EngineResult) => void): Promise<boolean> => {
       engine.stopSpeaking();
       if (label) {
         setBusy(label);
@@ -104,9 +129,17 @@ export default function Page() {
       setError(null);
       try {
         const res = await request();
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        // A server that fell over answers with an empty body or an error page, not with JSON: say that,
+        // instead of "Unexpected end of JSON input".
+        const body = await res.text();
+        let data: (Partial<EngineResult> & { error?: string }) | null = null;
+        try {
+          data = body ? JSON.parse(body) : null;
+        } catch {}
+        if (!res.ok) throw new Error(data?.error ?? `The onboarding server failed (HTTP ${res.status}). ${res.status >= 500 ? "Its session store may be down: is ClickHouse running?" : ""}`.trim());
+        if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
+        onResult?.(result);
         setSession(result.session);
         notifyParentFrame(result.session, result.session.step === "done" ? "onboarding-complete" : "onboarding-step");
         try {
@@ -136,10 +169,80 @@ export default function Page() {
       localStorage.setItem(VOICE_KEY, on ? "on" : "off");
     } catch {}
   };
-  const begin = async () => {
-    await engine.unlock();
-    if (voiceOn && engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
+  const beginVoice = async (wantVoice = true) => {
+    changeVoice(wantVoice);
+    if (health) {
+      engine.configure({
+        gradium: health.gradium.configured,
+        language: health.gradium.language,
+        voiceId: health.gradium.voice_id,
+        enabled: wantVoice,
+      });
+    }
+    if (wantVoice) {
+      await engine.unlock();
+      if (engine.state.mode !== "text" && !engine.state.micOn) await engine.toggleMic();
+    } else {
+      engine.stopSpeaking();
+      engine.stopMic();
+    }
     await run("Starting", () => fetch("/api/session", { method: "POST" }));
+  };
+  const beginWithText = async (name: string, website?: string) => {
+    const normalized = normalizeQuickStartInput(name, website);
+    if (normalized.error) {
+      setError(normalized.error);
+      return;
+    }
+    const { companyName: cleanName, website: cleanWebsite } = normalized;
+    setQuickStartName(cleanName);
+    setQuickStartWebsite(cleanWebsite ?? "");
+    setPendingLookup(null);
+    changeVoice(false);
+    if (health) {
+      engine.configure({
+        gradium: health.gradium.configured,
+        language: health.gradium.language,
+        voiceId: health.gradium.voice_id,
+        enabled: false,
+      });
+    }
+    engine.stopSpeaking();
+    engine.stopMic();
+    let created: Session | null = null;
+    const started = await run(
+      `Starting session for ${cleanName}`,
+      () => fetch("/api/session", { method: "POST" }),
+      (result) => {
+        created = result.session;
+      },
+    );
+    if (!started || !created) return;
+    const sessionId = (created as Session).id;
+    const m = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+    const where = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
+    const lookupOk = await run(
+      `Looking up ${cleanName} · Tavily, then ${m?.reason.name ?? "the model"} ${where}`,
+      post("/api/company", { sessionId, name: cleanName, website: cleanWebsite }),
+    );
+    if (lookupOk) {
+      setPendingLookup(null);
+    } else {
+      setPendingLookup({ sessionId, companyName: cleanName, website: cleanWebsite });
+    }
+  };
+  const retryCompanyLookup = async () => {
+    if (!pendingLookup || busy) return;
+    const { sessionId, companyName: cleanName, website: cleanWebsite } = pendingLookup;
+    const m = health?.provider === "gemini" ? health.gemini.models : health?.spark.models;
+    const where = health?.provider === "gemini" ? "on Gemini" : "on the Spark";
+    const lookupOk = await run(
+      `Looking up ${cleanName} · Tavily, then ${m?.reason.name ?? "the model"} ${where}`,
+      post("/api/company", { sessionId, name: cleanName, website: cleanWebsite }),
+    );
+    if (lookupOk) {
+      setPendingLookup(null);
+    }
   };
   /** The one mic button: interrupt the guide, turn the microphone on, or mute it. */
   const pressMic = async () => {
@@ -158,6 +261,11 @@ export default function Page() {
     try {
       localStorage.removeItem(STORE_KEY);
     } catch {}
+    if (session?.company) {
+      setQuickStartName("");
+      setQuickStartWebsite("");
+    }
+    setPendingLookup(null);
     setSession(null);
     setError(null);
   };
@@ -206,12 +314,33 @@ export default function Page() {
   }, [engine, sayToGuide]);
 
   const actions = {
-    company: (name: string, website?: string, description?: string) =>
-      session &&
-      run(
-        `Looking up ${name} · Tavily, then ${activeModels?.reason.name ?? "the model"} ${providerPlace}`,
-        post("/api/company", { sessionId: session.id, name, website, description }),
-      ),
+    company: async (name: string, website?: string, description?: string) => {
+      if (!session) return false;
+      const normalized = normalizeQuickStartInput(name, website);
+      if (normalized.error) {
+        setError(normalized.error);
+        return false;
+      }
+      const ok = await run(
+        `Looking up ${normalized.companyName} · Tavily, then ${activeModels?.reason.name ?? "the model"} ${providerPlace}`,
+        post("/api/company", {
+          sessionId: session.id,
+          name: normalized.companyName,
+          website: normalized.website,
+          description,
+        }),
+      );
+      if (ok) {
+        setPendingLookup(null);
+      } else if (!session.company) {
+        setPendingLookup({
+          sessionId: session.id,
+          companyName: normalized.companyName,
+          website: normalized.website,
+        });
+      }
+      return ok;
+    },
     togglePlan: (id: string, selected: boolean) => {
       if (!session) return;
       setSession({ ...session, plan: session.plan.map((p) => (p.id === id ? { ...p, selected } : p)) });
@@ -232,14 +361,42 @@ export default function Page() {
         );
       }
     },
-    url: (url: string) =>
-      session &&
-      run(
-        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
-        post("/api/upload", { sessionId: session.id, url }),
-      ),
-    urls: (urls: string[]) =>
-      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model ${providerPlace}`, post("/api/upload", { sessionId: session.id, urls })),
+    // "That is all I have" on card 2, also when that is nothing: on to the document plan.
+    continue: () => session && run("Going on with what is there", post("/api/continue", { sessionId: session.id })),
+    // The list of web pages on card 2. One request per address, so each row shows how it went while the others
+    // wait; a closing request compares everything once and lets the guide speak, also when a page failed.
+    readSources: async (sources: SourceToRead[], report: ReadReport) => {
+      if (!session) return;
+      const read: string[] = [];
+      let failed = 0;
+      let have = 0; // pages the session held already: not read in this click, so not reported as read
+      for (const [i, source] of sources.entries()) {
+        report({ input: source.url, state: "reading" });
+        let answered = false;
+        const nth = sources.length > 1 ? ` (${i + 1} of ${sources.length})` : "";
+        // An Instagram profile goes the same way as a page: its address in { urls }. The server reads it through
+        // Apify (or a recording) instead of the headless browser, and says in the row's reason when it cannot.
+        const profile = source.kind === "instagram";
+        const what = source.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 40);
+        await run(
+          profile
+            ? `Reading ${what}${nth} · ${health?.social?.mode === "live" && health.social.key ? "Apify, which can take a minute" : "a recorded answer"}`
+            : `Reading ${what}${nth} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
+          post("/api/upload", { sessionId: session.id, urls: [source.url], more: true }),
+          (result) => {
+            for (const page of result.pages ?? []) {
+              answered = true;
+              report(page);
+              if (page.state === "read" && page.url) read.push(page.url);
+              else if (page.state === "have") have++;
+              else if (page.state === "failed") failed++;
+            }
+          },
+        );
+        if (!answered) (report({ input: source.url, state: "failed", reason: "The request for this page failed on the way to the server or in it." }), failed++);
+      }
+      await run("Comparing what I read", post("/api/upload", { sessionId: session.id, urls: [], earlier: read, failed, have }));
+    },
     example: () =>
       session &&
       run(
@@ -261,7 +418,7 @@ export default function Page() {
           `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} ${providerPlace}`,
           post("/api/upload", { sessionId: session.id, example: id, file: file.path, more: true }),
         );
-        if (!ok) return;
+        if (!ok) break; // the files that did come in are still compared below: stored but never analysed was a dead end
       }
       await run(`Comparing the ${set.name} documents`, post("/api/upload", { sessionId: session.id, example: id, only: "files", summary: true }));
     },
@@ -276,11 +433,23 @@ export default function Page() {
         )
       );
     },
-    rules: (ids: string[] | "all", action: "confirm" | "drop") =>
-      session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
+    rules: (ids: string[] | "all", action: RuleAction) =>
+      session &&
+      run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
     choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
+    chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
+      if (!session) return false;
+      // Every request saves the whole session. A pick sent while another step is still running would overwrite
+      // that step's result, or be overwritten by it.
+      if (busy) {
+        setError("Another step is still running. Pick again when it has finished.");
+        return false;
+      }
+      return run(null, post("/api/design-systems", { sessionId: session.id, ...request }));
+    },
   };
 
   const handleSessionUpdate = useCallback(
@@ -302,6 +471,9 @@ export default function Page() {
       : session.step
     : null;
   const stepIndex = visualStep ? STEPS.findIndex((s) => s.id === visualStep) : -1;
+  const canRetryLookup = Boolean(
+    pendingLookup && session && pendingLookup.sessionId === session.id && !session.company,
+  );
 
   return (
     <div className={`shell${isEmbedded ? " is-embedded" : ""}`}>
@@ -332,8 +504,15 @@ export default function Page() {
           health={health}
           voiceOn={voiceOn}
           setVoiceOn={changeVoice}
-          onStart={begin}
+          companyName={quickStartName}
+          companyWebsite={quickStartWebsite}
+          onChangeName={setQuickStartName}
+          onChangeWebsite={setQuickStartWebsite}
+          onClearError={() => setError(null)}
+          onStartVoice={beginVoice}
+          onStartText={beginWithText}
           busy={!!busy}
+          busyLabel={busy}
           error={error}
           switching={switchingProvider}
           onProvider={changeProvider}
@@ -350,8 +529,26 @@ export default function Page() {
               ))}
             </ol>
             {error && (
-              <div className="alert" role="alert">
-                {error}
+              <div className={canRetryLookup ? "alert alert-with-action" : "alert"} role="alert">
+                <div className="alert-body">
+                  <span>{error}</span>
+                  {canRetryLookup && pendingLookup && (
+                    <span className="alert-meta">
+                      Saved input: <strong>{pendingLookup.companyName}</strong>
+                      {pendingLookup.website ? ` (${pendingLookup.website})` : ""}
+                    </span>
+                  )}
+                </div>
+                {canRetryLookup && (
+                  <button
+                    type="button"
+                    className="alert-retry"
+                    disabled={!!busy}
+                    onClick={retryCompanyLookup}
+                  >
+                    {busy ? "Retrying …" : "Retry lookup"}
+                  </button>
+                )}
               </div>
             )}
             <CompanyCard session={session} busy={!!busy} sets={health?.examples ?? []} onSubmit={actions.company} />
@@ -362,18 +559,25 @@ export default function Page() {
                 example={health?.example}
                 sets={health?.examples ?? []}
                 onUpload={actions.upload}
-                onUrl={actions.url}
-                onUrls={actions.urls}
+                onRead={actions.readSources}
+                onContinue={actions.continue}
                 onExample={actions.example}
                 onSet={actions.exampleSet}
                 onSetPages={actions.examplePages}
+                social={health?.social}
               />
             )}
-            {session.company && session.files.length > 0 && session.step !== "upload" && (
+            {/* the plan follows card 2 also when no file came in: "continue without files" leads here */}
+            {session.company && session.step !== "company" && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
+                With nothing measured the brand file is still shown at the end: it says what is missing. The design
+                systems and the proof slide need at least one measured value and stay away until there is one. */}
+            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
+            {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && (
               <IdentityDepthCard
                 session={session}
@@ -388,9 +592,7 @@ export default function Page() {
                 onSessionChange={handleSessionUpdate}
               />
             )}
-            {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
+            {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">
             <GuidePanel
@@ -497,15 +699,15 @@ function StatusChips({
       </span>
       {health.clickhouse && (
         <span
-          className={`chip ${health.clickhouse.reachable ? "ok" : "warn"}`}
+          className={`chip ${health.clickhouse.reachable ? "ok" : "bad"}`}
           title={
             health.clickhouse.reachable
               ? `ClickHouse connected (${health.clickhouse.database} at ${health.clickhouse.url})`
-              : `ClickHouse offline at ${health.clickhouse.url} (using local file fallback)`
+              : `Sessions are kept in ClickHouse, which does not answer at ${health.clickhouse.url}. Start it with: docker compose up -d clickhouse (in the repo root).`
           }
         >
           <i />
-          {health.clickhouse.reachable ? "ClickHouse" : "ClickHouse · local"}
+          {health.clickhouse.reachable ? "ClickHouse" : "Session store · ClickHouse down"}
         </span>
       )}
       {/* experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan of the company's site, as one more source */}
@@ -524,6 +726,22 @@ function StatusChips({
           {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
         </span>
       )}
+      {/* a company's Instagram profile as one more source in card 2, read through Apify */}
+      {health.social && (
+        <span
+          className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
+          title={
+            health.social.mode === "live" && health.social.key
+              ? "Apify key set: an Instagram profile you add in card 2 is read through Apify (about $0.003 per profile, kept for 7 days)"
+              : health.social.key
+                ? "APIFY_MOCK is on: only profiles recorded in fixtures/instagram are read, at no cost"
+                : "No APIFY_API_KEY in .env.local: Instagram profiles cannot be read, except the recorded specimen"
+          }
+        >
+          <i />
+          {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
+        </span>
+      )}
     </>
   );
 }
@@ -532,8 +750,15 @@ function Welcome(props: {
   health: Health | null;
   voiceOn: boolean;
   setVoiceOn: (v: boolean) => void;
-  onStart: () => void;
+  companyName: string;
+  companyWebsite: string;
+  onChangeName: (v: string) => void;
+  onChangeWebsite: (v: string) => void;
+  onClearError: () => void;
+  onStartVoice: (wantVoice: boolean) => void;
+  onStartText: (name: string, website?: string) => void;
   busy: boolean;
+  busyLabel: string | null;
   error: string | null;
   switching: boolean;
   onProvider: (p: "spark" | "gemini") => void;
@@ -541,28 +766,181 @@ function Welcome(props: {
   const h = props.health;
   const isGemini = h?.provider === "gemini";
   const modelReady = h ? (isGemini ? h.gemini.configured && h.gemini.reachable : h.spark.reachable) : false;
+  const [explicitMute, setExplicitMute] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const presets = useMemo<QuickStartPreset[]>(() => {
+    const merged: QuickStartPreset[] = [...QUICKSTART_PRESETS];
+    const seen = new Set(merged.map((p) => p.companyName.toLowerCase()));
+    for (const s of h?.examples ?? []) {
+      if (!s.company?.name) continue;
+      const key = s.company.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        id: `example-${s.id}`,
+        label: s.company.name,
+        companyName: s.company.name,
+        website: s.company.website,
+      });
+    }
+    return merged;
+  }, [h?.examples]);
+
+  const liveUnsafeError =
+    hasUnsafeUrlScheme(props.companyName) || hasUnsafeUrlScheme(props.companyWebsite)
+      ? normalizeQuickStartInput(props.companyName, props.companyWebsite).error
+      : null;
+  const inlineError = validationError ?? liveUnsafeError;
+  const hasInput = Boolean(props.companyName.trim() || props.companyWebsite.trim());
+
   return (
     <section className="welcome">
       <p className="eyebrow">Brand onboarding</p>
       <h1>
         Get your brand in.
         <br />
-        <em>By talking, not by filling in forms.</em>
+        <em>By link, file, or voice — zero forms.</em>
       </h1>
       <p className="lede">
-        Tell the guide your company name. It looks you up, works out which documents a company like yours needs, measures the files you drop in, and asks
-        only where they disagree. You leave with one brand file every agent can read.
+        Start with your company name and website URL, or talk live with the voice guide. Markedown researches your sector, measures your files and
+        pages, asks only where they disagree, and leaves you with one brand file every agent can read.
       </p>
-      <div className="start-row">
-        <button className="primary big" onClick={props.onStart} disabled={props.busy || !h}>
-          {props.busy ? "Starting …" : "Start onboarding"}
-        </button>
-        <label className="switch">
-          <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
-          <span>Talk with the guide (voice and microphone)</span>
-        </label>
+
+      <div className="welcome-paths">
+        <div className="welcome-path welcome-path-text">
+          <div className="welcome-path-head">
+            <span className="welcome-pill accent">No mic needed</span>
+            <h2>Text &amp; Website Link</h2>
+            <p>Jump straight in with a company name or website URL — voice stays off unless you turn it on later.</p>
+          </div>
+          <form
+            className="welcome-form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (props.busy || !h) return;
+              const normalized = normalizeQuickStartInput(props.companyName, props.companyWebsite);
+              if (normalized.error) {
+                setValidationError(normalized.error);
+                return;
+              }
+              setValidationError(null);
+              props.onClearError();
+              props.onStartText(normalized.companyName, normalized.website);
+            }}
+          >
+            <input
+              type="text"
+              placeholder="Company name or website URL (e.g. https://telli.com)"
+              value={props.companyName}
+              onChange={(e) => {
+                props.onChangeName(e.target.value);
+                setValidationError(null);
+              }}
+              aria-label="Company name or website URL"
+              aria-invalid={Boolean(inlineError)}
+              aria-describedby={inlineError ? "welcome-validation-error" : undefined}
+              disabled={props.busy}
+            />
+            <input
+              type="text"
+              inputMode="url"
+              placeholder="Website URL (optional, e.g. https://acme.com)"
+              value={props.companyWebsite}
+              onChange={(e) => {
+                props.onChangeWebsite(e.target.value);
+                setValidationError(null);
+              }}
+              aria-label="Website URL (optional)"
+              aria-invalid={Boolean(inlineError)}
+              aria-describedby={inlineError ? "welcome-validation-error" : undefined}
+              disabled={props.busy}
+            />
+            {inlineError && (
+              <p id="welcome-validation-error" className="welcome-validation" role="alert">
+                {inlineError}
+              </p>
+            )}
+            <button type="submit" className="primary big welcome-submit" disabled={props.busy || !h || !hasInput}>
+              {props.busy ? (props.busyLabel || "Starting …") : "Start with Text & URL →"}
+            </button>
+          </form>
+          <div className="welcome-presets" role="group" aria-label="Example companies">
+            <span className="welcome-presets-label">Try example:</span>
+            <div className="welcome-preset-chips">
+              {presets.map((preset) => {
+                const active =
+                  props.companyName.trim().toLowerCase() === preset.companyName.toLowerCase() &&
+                  props.companyWebsite.trim().toLowerCase() === (preset.website ?? "").toLowerCase();
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`welcome-preset-chip${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    disabled={props.busy}
+                    onClick={() => {
+                      props.onChangeName(preset.companyName);
+                      props.onChangeWebsite(preset.website ?? "");
+                      setValidationError(null);
+                      props.onClearError();
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="welcome-path welcome-path-voice">
+          <div className="welcome-path-head">
+            <span className="welcome-pill sage">Spoken conversation</span>
+            <h2>Voice-Guided Onboarding</h2>
+            <p>Talk with the guide out loud — it asks what matters, opens your mic, and walks through every decision with you.</p>
+          </div>
+          <div className="welcome-voice-actions">
+            <button
+              type="button"
+              className="big welcome-voice-btn"
+              onClick={() => props.onStartVoice(!explicitMute)}
+              disabled={props.busy || !h}
+            >
+              {props.busy ? "Starting …" : "Start with Voice Guide"}
+            </button>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={props.voiceOn}
+                onChange={(e) => {
+                  setExplicitMute(!e.target.checked);
+                  props.setVoiceOn(e.target.checked);
+                }}
+              />
+              <span>Talk with the guide (voice and microphone)</span>
+            </label>
+          </div>
+        </div>
       </div>
-      {props.error && <div className="alert">{props.error}</div>}
+
+      <p className="welcome-step2-note">
+        <b>In Step 2 (“Your files and pages”):</b> paste <b>website links</b>, <b>brand guidelines URLs</b>, or <b>Instagram @handles</b>, drop{" "}
+        <b>PDF, PPTX, or DOCX</b> files — or click <b>Continue without files</b>.
+      </p>
+
+      {props.error && (
+        <div className="alert" role="alert">
+          {props.error}
+        </div>
+      )}
+      {h?.clickhouse && !h.clickhouse.reachable && (
+        <p className="note warn" role="status">
+          <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
+          <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
+        </p>
+      )}
       {h && (
         <ul className="setup">
           <li className={modelReady ? "ok" : "bad"}>
@@ -606,12 +984,27 @@ function Welcome(props: {
             )}
           </li>
           {h.clickhouse && (
-            <li className={h.clickhouse.reachable ? "ok" : "warn"}>
+            <li className={h.clickhouse.reachable ? "ok" : "bad"}>
               <b>Brand store</b>
               {h.clickhouse.reachable ? (
                 <span>ClickHouse connected ({h.clickhouse.database} at {h.clickhouse.url}).</span>
               ) : (
-                <span>ClickHouse unreachable at {h.clickhouse.url}; saving sessions and exports locally on disk.</span>
+                <span>ClickHouse does not answer at {h.clickhouse.url}. Start it with docker compose up -d clickhouse in the repo root, then reload.</span>
+              )}
+            </li>
+          )}
+          {h.social && (
+            <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
+              <b>Social media</b>
+              {h.social.mode === "live" && h.social.key ? (
+                <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
+              ) : h.social.key ? (
+                <span>APIFY_MOCK is on: only Instagram profiles recorded in fixtures/instagram are read. Set APIFY_MOCK=false in onboarding/.env.local to read real ones.</span>
+              ) : (
+                <span>
+                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add APIFY_API_KEY to
+                  onboarding/.env.local and restart.
+                </span>
               )}
             </li>
           )}

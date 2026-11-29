@@ -51,6 +51,7 @@ from src.design_tools.brand_context import (
     build_brand_design_context,
     build_enriched_visual_prompt,
     extract_print_swatches,
+    is_cnc_machining_brand,
     load_multimodal_asset_bytes,
     pick_dark_surface,
     resolve_local_asset_path,
@@ -225,6 +226,23 @@ def _trim_words(text: str | None, max_chars: int) -> str:
     if cut:
         return cut
     return cleaned[:max_chars].rstrip(" ,;:-·/")
+
+
+def _build_lookbook_hero_title(brand_name: str, campaign_theme: str) -> str:
+    """Build the lookbook hero H1 without ever duplicating `brand_name`."""
+    clean_name = re.sub(r"\s+", " ", (brand_name or "").strip())
+    clean_theme = re.sub(r"\s+", " ", (campaign_theme or "").strip())
+    if not clean_theme:
+        return f"{clean_name} — Merchandise & Packaging Lookbook" if clean_name else "Merchandise & Packaging Lookbook"
+    if not clean_name:
+        return clean_theme
+    if clean_theme.lower().startswith(clean_name.lower()) or re.search(
+        rf"(?<!\w){re.escape(clean_name)}(?!\w)",
+        clean_theme,
+        flags=re.IGNORECASE,
+    ):
+        return clean_theme
+    return f"{clean_name} — {clean_theme}"
 
 
 def _parse_radius_px(border_radius: str) -> int:
@@ -437,11 +455,19 @@ def _extract_inline_logo_svg(
                 h = root.attrib.get("height", "40").replace("px", "")
                 viewbox = f"0 0 {w} {h}"
 
-            # Detect generic monogram square (<rect x="3" y="3" width="34" height="34"> + centered initial <text x="20">)
+            # Detect monogram badge (<rect 34x34> OR chamfered <path>/<polygon> + centered monogram <text x="19.5"|"20">)
             has_monogram_box = False
             for el in root.iter():
                 tag = el.tag.split("}")[-1]
                 if tag == "rect" and el.attrib.get("width") == "34" and el.attrib.get("height") == "34":
+                    has_monogram_box = True
+                    break
+                if (
+                    tag == "text"
+                    and el.attrib.get("text-anchor") == "middle"
+                    and el.attrib.get("x") in {"19.5", "20"}
+                    and len((el.text or "").strip()) <= 3
+                ):
                     has_monogram_box = True
                     break
 
@@ -455,8 +481,12 @@ def _extract_inline_logo_svg(
                     ff = el.attrib.get("font-family", "")
                     if not ff or any(bf in ff.lower() for bf in avoid_fonts_lower):
                         el.attrib["font-family"] = safe_head_stack
-                    # Monogram initial inside square badge gets punched out in surface color for crisp legibility
-                    if has_monogram_box and el.attrib.get("x") == "20" and el.attrib.get("text-anchor") == "middle":
+                    # Monogram initials inside square/chamfered badge get punched out in surface color for crisp legibility
+                    if (
+                        has_monogram_box
+                        and el.attrib.get("x") in {"19.5", "20"}
+                        and el.attrib.get("text-anchor") == "middle"
+                    ):
                         el.attrib["fill"] = target_surface
                     else:
                         el.attrib["fill"] = target_ink
@@ -592,6 +622,53 @@ def _resolve_colorway(
     return resolved_theme, body_hex, ink_hex, accent_hex
 
 
+def _is_consumer_hospitality_or_warm_editorial(brand: BrandMaster) -> bool:
+    """Return True for warm editorial, food & beverage, hospitality, or consumer lifestyle brands (non-fashion)."""
+    arch = (brand.visuals.layout_preferences.style_archetype or "").strip().lower()
+    if any(k in arch for k in ("editorial-warm", "warm-editorial", "hospitality", "craft")):
+        return True
+    parts = [
+        brand.brand_id or "",
+        brand.identity.name or "",
+        brand.identity.tagline or "",
+        brand.identity.mission or "",
+        " ".join(brand.identity.keywords or []),
+    ]
+    if brand.onboarding:
+        parts.append(brand.onboarding.summary or "")
+        if brand.onboarding.sector:
+            parts.extend(
+                [
+                    brand.onboarding.sector.sector or "",
+                    brand.onboarding.sector.family or "",
+                    brand.onboarding.sector.category or "",
+                ]
+            )
+    blob = " ".join(parts).lower()
+    return any(
+        k in blob
+        for k in (
+            "hospitality",
+            "food",
+            "beverage",
+            "roastery",
+            "coffee",
+            "espresso",
+            "cafe",
+            "café",
+            "bakery",
+            "culinary",
+            "hotel",
+            "dining",
+            "restaurant",
+            "artisan",
+            "consumer",
+            "wellness",
+            "botanical",
+        )
+    )
+
+
 def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
     """Return a sector-intelligent curated merchandise & packaging lineup grounded in `BrandMaster`."""
     ctx = build_brand_design_context(brand)
@@ -603,10 +680,11 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
     )
 
     if ctx.is_industrial:
+        is_cnc = is_cnc_machining_brand(brand)
         return [
             {
                 "item_type": "apparel",
-                "product_name": "Heavyweight Workwear Softshell",
+                "product_name": "Heavyweight Workwear Softshell" if is_cnc else "All-Weather Technical Field Jacket",
                 "material_spec": "340 GSM Ripstop Softshell · Windproof DWR Matte Weave",
                 "finish_mode": "apparel_stitch",
                 "surface_theme": "dark",
@@ -628,14 +706,26 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             },
             {
                 "item_type": "packaging_box",
-                "product_name": "Precision Parts Dispatch Box",
+                "product_name": "Precision Parts Dispatch Box" if is_cnc else "Field Equipment Dispatch Box",
                 "material_spec": "E-Flute Rigid Corrugated Board · 420 GSM Uncoated Matte",
                 "finish_mode": "foil_stamp",
                 "surface_theme": "light",
-                "logo_placement": "Top lid centered + interior lid QA inspection message",
+                "logo_placement": (
+                    "Top lid centered + interior lid QA inspection message"
+                    if is_cnc
+                    else "Top lid centered + interior lid field deployment checklist"
+                ),
                 "logo_width_mm": 110.0,
-                "copy": f"Inspected & Dispatched · {_trim_words(tagline, 42)}",
-                "care_note": "Single-ink print + calibrated inspection seal tape; 100% recyclable FSC board.",
+                "copy": (
+                    f"Inspected & Dispatched · {_trim_words(tagline, 42)}"
+                    if is_cnc
+                    else f"Calibrated & Dispatched · {_trim_words(tagline, 42)}"
+                ),
+                "care_note": (
+                    "Single-ink print + calibrated inspection seal tape; 100% recyclable FSC board."
+                    if is_cnc
+                    else "Single-ink print + tamper-evident dispatch seal; 100% recyclable FSC board."
+                ),
             },
             {
                 "item_type": "event_signage",
@@ -650,14 +740,18 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
             },
             {
                 "item_type": "notebook_stationery",
-                "product_name": "Shop-Floor Engineering Notebook",
+                "product_name": "Shop-Floor Engineering Notebook" if is_cnc else "Technical Field Notebook",
                 "material_spec": "Hardcover Bookcloth A5 · 120 GSM 5 mm Dot-Grid Paper",
                 "finish_mode": "product_emboss",
                 "surface_theme": "dark",
                 "logo_placement": "Upper center cover blind deboss + accent elastic band",
                 "logo_width_mm": 64.0,
                 "copy": _trim_words(metric_line, 52),
-                "care_note": "Lay-flat Smyth-sewn binding with oil-resistant matte bookcloth cover.",
+                "care_note": (
+                    "Lay-flat Smyth-sewn binding with oil-resistant matte bookcloth cover."
+                    if is_cnc
+                    else "Lay-flat Smyth-sewn binding with weather-resistant matte bookcloth cover."
+                ),
             },
         ]
 
@@ -813,6 +907,65 @@ def recommend_merch_lineup(brand: BrandMaster) -> list[dict[str, Any]]:
                 "logo_width_mm": 380.0,
                 "copy": _trim_words(tagline, 54),
                 "care_note": "High-legibility European civic wayfinding grid; indoor/concourse rated.",
+            },
+        ]
+
+    if _is_consumer_hospitality_or_warm_editorial(brand):
+        return [
+            {
+                "item_type": "tote_bag",
+                "product_name": "Heavyweight Organic Canvas Tote",
+                "material_spec": "420 GSM Unbleached Organic Cotton Canvas · Reinforced Flat Gusset",
+                "finish_mode": "screen_print",
+                "surface_theme": "light",
+                "logo_placement": "Optical center front panel lockup + woven side-seam accent tab",
+                "logo_width_mm": 130.0,
+                "copy": _trim_words(tagline, 56),
+                "care_note": "Two-pass water-based archival pigment print; cold gentle wash.",
+            },
+            {
+                "item_type": "drinkware",
+                "product_name": "Matte Ceramic Insulated Tumbler",
+                "material_spec": "Double-Wall Ceramic-Lined 18/8 Vessel · 350 ml Matte Tactile Coat",
+                "finish_mode": "laser_engrave",
+                "surface_theme": "dark",
+                "logo_placement": "Front barrel optical center, precision matte-core laser mark",
+                "logo_width_mm": 42.0,
+                "copy": _trim_words(metric_line, 52),
+                "care_note": "Ceramic interior preserves pure aroma and flavor; BPA-free press-fit lid.",
+            },
+            {
+                "item_type": "packaging_box",
+                "product_name": "Signature Rigid Packaging Box",
+                "material_spec": "400 GSM FSC Uncoated Tactile Board · Hinged Tuck-Lid Architecture",
+                "finish_mode": "foil_stamp",
+                "surface_theme": "light",
+                "logo_placement": "Exterior lid centered lockup + interior lid origin & craft note",
+                "logo_width_mm": 118.0,
+                "copy": _trim_words(tagline, 54),
+                "care_note": "Matte pigment foil stamp with plastic-free paper tamper seal strip.",
+            },
+            {
+                "item_type": "notebook_stationery",
+                "product_name": "Debossed Linen Editorial Notebook",
+                "material_spec": "Natural Book Linen A5 · 120 GSM Warm Ivory Acid-Free Paper",
+                "finish_mode": "product_emboss",
+                "surface_theme": "dark",
+                "logo_placement": "Centered upper cover blind deboss + brand-accent elastic closure",
+                "logo_width_mm": 64.0,
+                "copy": _trim_words(tagline, 52),
+                "care_note": "Lay-flat Smyth-sewn binding paired with anodised matte roller pen.",
+            },
+            {
+                "item_type": "apparel",
+                "product_name": "Heavyweight Organic Studio Crewneck",
+                "material_spec": "440 GSM Combed Organic Loopback Cotton · Garment-Dyed Matte Knit",
+                "finish_mode": "apparel_stitch",
+                "surface_theme": "dark",
+                "logo_placement": "Left chest satin-stitch embroidery + signature accent woven hem tag",
+                "logo_width_mm": 76.0,
+                "copy": _trim_words(tagline, 56),
+                "care_note": "Pre-shrunk relaxed cut; color-locked high-density Madeira thread.",
             },
         ]
 
@@ -1281,15 +1434,15 @@ def _render_product_silhouette_svg(
   {hl_svg}
   <rect x="108" y="346" width="224" height="72" rx="{min(6, rx)}" fill="{body_panel_light}" stroke="{ctx.border_hex}" stroke-width="1" />
   <rect x="108" y="346" width="5" height="72" fill="{accent}" />
-  <text x="124" y="376" font-family="{h_font}" font-size="22" font-weight="700" fill="{ink}">{html.escape(m0['value'][:16])}</text>
-  <text x="124" y="398" font-family="{b_font}" font-size="10.5" fill="{ink}" opacity="0.82">{html.escape(m0['label'][:30])}</text>
+  <text x="124" y="376" font-family="{h_font}" font-size="22" font-weight="700" fill="{ink}">{html.escape(_trim_words(m0['value'], 16))}</text>
+  <text x="124" y="398" font-family="{b_font}" font-size="10.5" fill="{ink}" opacity="0.82">{html.escape(_trim_words(m0['label'], 30))}</text>
 
   <!-- Right Contrast Architectural Pillar Panel -->
   <rect x="370" y="82" width="156" height="368" fill="{dark_panel}" />
   <rect x="370" y="82" width="156" height="6" fill="{accent}" />
   <text x="388" y="124" font-family="{m_font}" font-size="9" font-weight="700" letter-spacing="0.12em" fill="{dark_ink}" opacity="0.72">BENCHMARK</text>
-  <text x="388" y="168" font-family="{h_font}" font-size="26" font-weight="700" fill="{dark_ink}">{html.escape(m1['value'][:12])}</text>
-  <text x="388" y="192" font-family="{b_font}" font-size="10.5" fill="{dark_ink}" opacity="0.85">{html.escape(m1['label'][:22])}</text>
+  <text x="388" y="168" font-family="{h_font}" font-size="26" font-weight="700" fill="{dark_ink}">{html.escape(_trim_words(m1['value'], 12))}</text>
+  <text x="388" y="192" font-family="{b_font}" font-size="10.5" fill="{dark_ink}" opacity="0.85">{html.escape(_trim_words(m1['label'], 22))}</text>
   <line x1="388" y1="224" x2="508" y2="224" stroke="{dark_ink}" stroke-width="0.8" opacity="0.3" />
   <!-- Geometric Brand Accent Bars -->
   <rect x="388" y="254" width="120" height="14" rx="{min(3, rx)}" fill="{accent}" />
@@ -2074,7 +2227,8 @@ def _render_lookbook_html(
     is_ed = ctx.is_editorial_modern
     css_vars_block = _build_safe_css_vars_block(brand, ctx)
     safe_name = html.escape(brand.identity.name)
-    safe_theme = html.escape(campaign_theme)
+    hero_title = _build_lookbook_hero_title(brand.identity.name, campaign_theme)
+    safe_hero_title = html.escape(hero_title)
 
     # Header logo inline SVG
     header_bg = ctx.canvas_hex if is_ed else ctx.dark_surface_hex
@@ -2275,7 +2429,7 @@ def _render_lookbook_html(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{safe_name} — Brand Merchandise &amp; Packaging Lookbook</title>
+  <title>{safe_hero_title}</title>
 {ctx.google_fonts_link}
   <style>
     :root {{
@@ -2297,14 +2451,17 @@ def _render_lookbook_html(
       background-color: {header_bg};
       color: {header_ink};
       border-radius: {card_radius};
-      padding: 44px 48px;
+      padding: 40px 44px;
       margin-bottom: 36px;
       border: {card_border};
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 28px;
-      flex-wrap: wrap;
+      gap: 24px;
+    }}
+    .hero-copy {{
+      flex: 1 1 0%;
+      min-width: 0;
     }}
     .hero-header .kicker {{
       font-family: var(--brand-font-mono);
@@ -2316,22 +2473,29 @@ def _render_lookbook_html(
     }}
     .hero-header h1 {{
       font-family: var(--brand-font-heading);
-      font-size: 2.35rem;
-      line-height: 1.1;
+      font-size: clamp(1.75rem, 2.8vw, 2.25rem);
+      line-height: 1.12;
       letter-spacing: -0.025em;
       margin-bottom: 10px;
+      overflow-wrap: break-word;
     }}
     .hero-header p {{
       font-family: {'var(--brand-font-editorial)' if is_ed else 'var(--brand-font-body)'};
       font-size: 1.05rem;
-      max-width: 640px;
+      max-width: 620px;
       opacity: 0.9;
     }}
     .hero-meta {{
+      flex: 0 0 auto;
+      display: grid;
+      gap: 4px;
       font-family: var(--brand-font-mono);
       font-size: 12px;
+      line-height: 1.5;
       text-align: right;
-      opacity: 0.86;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      opacity: 0.88;
     }}
     .section-title {{
       font-family: var(--brand-font-heading);
@@ -2564,6 +2728,18 @@ def _render_lookbook_html(
       font-family: var(--brand-font-mono);
       font-size: 11.5px;
     }}
+    @media (max-width: 768px) {{
+      .hero-header {{
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 26px 20px;
+        gap: 18px;
+      }}
+      .hero-meta {{
+        text-align: left;
+        white-space: normal;
+      }}
+    }}
     @media print {{
       body {{ padding: 0; background: {page_bg}; }}
       .stage-tabs {{ display: none; }}
@@ -2574,10 +2750,10 @@ def _render_lookbook_html(
 <body>
   <div class="container">
     <header class="hero-header">
-      <div>
+      <div class="hero-copy">
         {header_logo_wrapped}
         <div class="kicker">MERCHANDISE, PACKAGING &amp; PHYSICAL BRAND STUDIO</div>
-        <h1>{safe_name} — {safe_theme}</h1>
+        <h1>{safe_hero_title}</h1>
         <p>{html.escape(hero_subtitle)}</p>
       </div>
       <div class="hero-meta">

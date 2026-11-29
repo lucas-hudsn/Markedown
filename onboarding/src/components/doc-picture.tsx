@@ -8,14 +8,17 @@
 // a deck is a row of slides. The words are sample words (a made-up customer, made-up prices): what they show
 // is where things go and how they are set, not what the company would write.
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { deltaE00, hexToOklch } from "@/lib/color";
+import type { PickTarget } from "@/lib/design-overrides";
 
-export type DsColor = { role?: string; token: string | null; value: string; name?: string | null; status?: string; computed?: string };
+/** A value the owner picked by hand in card 6: for which documents, and what stood there before. */
+export type DsChosen = { by: string; at: string; scope: "document" | "all"; replaces: { value: string; status: string } };
+export type DsColor = { role?: string; token: string | null; value: string; name?: string | null; status?: string; computed?: string; chosen?: DsChosen };
 export type DsType = { font: string; size: string; weight: number; line_height: number; source?: string };
 export type DsBlock = { id: string; label: string; required: boolean; holds: string[]; type_role: string; typography: DsType; colors: Record<string, DsColor>; contrast: { pair: string; ratio: number; needs: number; passes: boolean }[] };
 export type DsPage = { format?: string; width?: number; height?: number | null; unit?: string; orientation?: string; margins?: Record<string, number>; columns?: number };
-export type DsLogo = { url: string; source: string; found: string; background: string; tone: string | null; vector_copy: boolean };
+export type DsLogo = { url: string; source: string; found: string; background: string; tone: string | null; vector_copy: boolean; chosen?: DsChosen };
 export type DsDoc = {
   brand: { id: string; name: string | null };
   document: { id: string; label: string; why?: string; archetype: { id: string; label: string }; medium: string; page: DsPage };
@@ -25,8 +28,27 @@ export type DsDoc = {
   blocks: DsBlock[];
   rules: { brand: { id: string; statement: string }[]; avoid: { colors: string[]; fonts: string[] }; format_guidance: string[] };
   examples: { source: string; page_images?: string[]; drift: { what: string; expected: string; found: string }[] }[];
+  owner_choices?: { part: string; label: string; value: string; scope: string; applied: boolean }[];
   status: { ready: boolean; notes: string[]; open_questions: string[] };
 };
+
+/**
+ * What makes the parts of the picture clickable (card 6). Without it the picture is only a picture.
+ * `name`: the accessible name of a part ("Subject line: primary colour #004FE1. Change"), or null if nothing
+ * can be picked for it. A part without a name is not a target. `open` is called with the element to anchor to.
+ */
+export type Picking = { name: (target: PickTarget) => string | null; open: (target: PickTarget, anchor: HTMLElement) => void };
+/** Empty for an element that is not a target; otherwise all of it. */
+type HitProps = Partial<{
+  className: string;
+  role: "button" | "group";
+  tabIndex: number;
+  "aria-label": string;
+  "aria-haspopup": "dialog";
+  "data-hit": string;
+  onClick: (e: MouseEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+}>;
 
 const MM = 96 / 25.4;
 const PT = 96 / 72;
@@ -67,16 +89,55 @@ type Ctx = {
   /** the block's own typeface, size, weight and text colour */
   of: (b: DsBlock) => CSSProperties;
   fill: (b: DsBlock | undefined) => string | undefined;
+  /** whether single blocks are targets: only where the picture is large enough to hit them; below that the whole sheet is one target */
+  fine: boolean;
+  /** the attributes that make an element a click and keyboard target for a part; nothing when the picture is not for picking */
+  target: (t: PickTarget, tabIndex?: number) => HitProps;
+  /** the same for a block of the document, spread onto the element that draws it */
+  hit: (b: DsBlock | undefined) => HitProps;
 };
 
 const typeStyle = (t: DsType, color?: string): CSSProperties => ({ fontFamily: fontOf(t.font), fontSize: px(t.size), fontWeight: t.weight, lineHeight: t.line_height, color });
 
-function context(doc: DsDoc): Ctx {
+const hitKey = (t: PickTarget) => (t.kind === "block" ? `block:${t.block}` : t.kind === "logo" ? `logo:${t.on}` : t.kind === "slot" ? `slot:${t.slot}` : "sheet");
+
+function context(doc: DsDoc, width: number, pick?: Picking): Ctx {
   const p = doc.document.page;
   const unit = p.unit ?? "mm";
   const roles = doc.typography.roles;
   const ink = doc.colors.text?.value ?? "#1A1A1A";
+  const kind = doc.document.archetype.id;
+  // the width one sheet gets in the picture (see DocPicture): two to a row for slides and report pages
+  const sheet = kind === "slides" || kind === "report" ? (width - 10) / 2 : kind === "large-format" ? width * 0.8 : width;
+  const fine = sheet / px(p.width ?? 210, unit) >= 0.3;
+  const target = (t: PickTarget, tabIndex = -1): HitProps => {
+    const name = pick?.name(t);
+    if (!pick || !name) return {};
+    return {
+      className: "dp-hit",
+      // A sheet holds its parts, which are buttons themselves: as a button it would hide them from a screen
+      // reader (a button's content is presentational), so it is a group that also answers to Enter.
+      role: t.kind === "sheet" ? "group" : "button",
+      // one tab stop per sheet (the sheet itself); the arrow keys move between its parts (see Sheet)
+      tabIndex,
+      "aria-label": t.kind === "sheet" ? `${name} Arrow keys move between its parts.` : name,
+      "aria-haspopup": "dialog",
+      "data-hit": hitKey(t),
+      onClick: (e) => {
+        e.stopPropagation(); // the innermost part under the pointer is the one meant
+        pick.open(t, e.currentTarget);
+      },
+      onKeyDown: (e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        pick.open(t, e.currentTarget);
+      },
+    };
+  };
   return {
+    fine,
+    target,
+    hit: (b) => (b && fine ? target({ kind: "block", block: b.id }) : {}),
     doc,
     name: doc.brand.name ?? "Company",
     u: px(doc.typography.body_size),
@@ -202,25 +263,27 @@ function Mark({ c, on, h }: { c: Ctx; on: string; h: number }) {
   const free = candidates.find(shows);
   const pick = free ?? candidates.find(same) ?? candidates[0] ?? null;
   const cut = useCutOut(pick, !!free);
+  // the logo is a target of its own inside the block it stands in: which version depends on the surface under it
+  const hit = c.fine ? c.target({ kind: "logo", on: dark ? "dark" : "light" }) : {};
   if (!pick)
     return (
-      <span className="dp-nologo" style={{ height: h, width: h * 2.8, fontSize: h * 0.34, color: dark ? "#FFFFFF" : c.ink }}>
+      <span {...hit} className={`dp-nologo ${hit.className ?? ""}`} style={{ height: h, width: h * 2.8, fontSize: h * 0.34, color: dark ? "#FFFFFF" : c.ink }}>
         logo
       </span>
     );
   const size: CSSProperties = { height: h, maxWidth: h * 5.5, objectFit: "contain", objectPosition: "left center", display: "block" };
   // eslint-disable-next-line @next/next/no-img-element
-  if (free && cut) return <img src={cut} alt="" style={size} />;
+  if (free && cut) return <img {...hit} src={cut} alt="" style={size} />;
   // eslint-disable-next-line @next/next/no-img-element
-  if (same(pick)) return <img src={pick.url} alt="" style={size} />;
+  if (same(pick)) return <img {...hit} src={pick.url} alt="" style={size} />;
   // until the cut-out is there, and for a mark in several colours cropped on white: white disappears into a
   // lighter surface, black into a darker one
   const cropL = lightness(pick.background);
   const blend = cropL > 0.9 && onL > 0.4 && (free || onL > 0.85) ? "multiply" : cropL < 0.2 && onL < 0.8 && free ? "screen" : null;
   // eslint-disable-next-line @next/next/no-img-element
-  if (blend) return <img src={pick.url} alt="" style={{ ...size, mixBlendMode: blend }} />;
+  if (blend) return <img {...hit} src={pick.url} alt="" style={{ ...size, mixBlendMode: blend }} />;
   return (
-    <span style={{ display: "inline-flex", background: pick.background, padding: h * 0.22, borderRadius: h * 0.14, flex: "none" }}>
+    <span {...hit} style={{ display: "inline-flex", background: pick.background, padding: h * 0.22, borderRadius: h * 0.14, flex: "none" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={pick.url} alt="" style={size} />
     </span>
@@ -247,7 +310,7 @@ function ItemsTable({ c, b, rows = 3 }: { c: Ctx; b: DsBlock; rows?: number }) {
   const pad = `${size * 0.42}px ${size * 0.6}px`;
   const rule = b.colors.rule?.value ?? `${c.ink}22`;
   return (
-    <div style={{ ...c.of(b), display: "grid", gridTemplateColumns: cols.map((h) => (/description|chart|name/.test(h) ? "3.2fr" : h === "position" ? "0.6fr" : "1.1fr")).join(" ") }}>
+    <div {...c.hit(b)} style={{ ...c.of(b), display: "grid", gridTemplateColumns: cols.map((h) => (/description|chart|name/.test(h) ? "3.2fr" : h === "position" ? "0.6fr" : "1.1fr")).join(" ") }}>
       {cols.map((h) => (
         <span key={h} style={{ background: b.colors.header_fill?.value, color: b.colors.header_text?.value, padding: pad, fontWeight: 700, textAlign: numeric(h) ? "right" : "left" }}>
           {COLUMN_NAME[h] ?? sentence(h)}
@@ -266,7 +329,20 @@ function ItemsTable({ c, b, rows = 3 }: { c: Ctx; b: DsBlock; rows?: number }) {
 
 // ------------------------------------------------------------------------------- the page and its scale
 
-function Sheet({ doc, width, pad, background, children, height }: { doc: DsDoc; width: number; pad?: string; background?: string; children: ReactNode; height?: number }) {
+/** The arrow keys move between the parts of one sheet; a part drawn in several places (the body text of a letter) is one stop. */
+function moveBetweenParts(e: KeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+  if (!step && e.key !== "Home" && e.key !== "End") return;
+  const page = e.currentTarget;
+  const stops = [page, ...Array.from(page.querySelectorAll<HTMLElement>("[data-hit]"))].filter((el, i, all) => all.findIndex((x) => x.dataset.hit === el.dataset.hit) === i);
+  if (stops.length < 2) return;
+  const at = stops.findIndex((el) => el.dataset.hit === (document.activeElement as HTMLElement | null)?.dataset?.hit);
+  const next = e.key === "Home" ? 0 : e.key === "End" ? stops.length - 1 : (Math.max(0, at) + step + stops.length) % stops.length;
+  e.preventDefault();
+  stops[next].focus();
+}
+
+function Sheet({ doc, width, pad, background, children, height, c, title = "Page", blocks }: { doc: DsDoc; width: number; pad?: string; background?: string; children: ReactNode; height?: number; c?: Ctx; title?: string; blocks?: (DsBlock | undefined)[] }) {
   const p = doc.document.page;
   const unit = p.unit ?? "mm";
   const w = px(p.width ?? 210, unit);
@@ -274,9 +350,17 @@ function Sheet({ doc, width, pad, background, children, height }: { doc: DsDoc; 
   const k = width / w;
   const m = p.margins ?? {};
   const padding = pad ?? ["top", "right", "bottom", "left"].map((s) => `${px(m[s] ?? (unit === "mm" ? 20 : w * 0.06), unit)}px`).join(" ");
+  // The sheet is a target too, and the one tab stop of its parts. Where the blocks are large enough to hit, it
+  // stands for the paper alone; on a small sheet (a slide, a report page) it stands for everything drawn on it.
+  const hit = c ? c.target({ kind: "sheet", title, blocks: c.fine ? null : (blocks ?? doc.blocks).filter((b): b is DsBlock => !!b).map((b) => b.id) }, 0) : {};
+  const keys = (e: KeyboardEvent<HTMLElement>) => {
+    hit.onKeyDown?.(e);
+    if (!e.defaultPrevented) moveBetweenParts(e);
+  };
   return (
-    <div className="dp-frame" style={{ width, height: h * k }}>
-      <div className="dp-page" style={{ width: w, height: h, transform: `scale(${k})`, background: background ?? doc.colors.background?.value ?? "#FFFFFF", color: doc.colors.text?.value, padding }}>
+    // --dp-k: the scale of the page, so that an outline drawn inside it can be as wide as one outside
+    <div className="dp-frame" style={{ width, height: h * k, ["--dp-k" as string]: k }}>
+      <div {...hit} className={`dp-page ${hit.className ?? ""}`} onKeyDown={hit.onKeyDown ? keys : undefined} style={{ width: w, height: h, transform: `scale(${k})`, background: background ?? doc.colors.background?.value ?? "#FFFFFF", color: doc.colors.text?.value, padding }}>
         {children}
       </div>
     </div>
@@ -297,14 +381,14 @@ function Letter({ c }: { c: Ctx }) {
   return (
     <>
       {head && (
-        <div style={{ ...c.of(head), display: "flex", alignItems: "center", minHeight: 15 * mm, justifyContent: /centre/.test(position) ? "center" : "space-between", flexDirection: /right/.test(position) ? "row-reverse" : "row" }}>
+        <div {...c.hit(head)} style={{ ...c.of(head), display: "flex", alignItems: "center", minHeight: 15 * mm, justifyContent: /centre/.test(position) ? "center" : "space-between", flexDirection: /right/.test(position) ? "row-reverse" : "row" }}>
           <Mark c={c} on={c.bg} h={11 * mm} />
           {!/centre/.test(position) && <span style={{ opacity: 0.7 }}>{c.name}</span>}
         </div>
       )}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 * mm, marginTop: 9 * mm }}>
         {rec && (
-          <div style={{ ...c.of(rec), width: 85 * mm, minHeight: 34 * mm }}>
+          <div {...c.hit(rec)} style={{ ...c.of(rec), width: 85 * mm, minHeight: 34 * mm }}>
             <div style={{ ...caption, opacity: 0.6, borderBottom: `1px solid ${c.ink}40`, paddingBottom: 0.8 * mm, marginBottom: 2.4 * mm, whiteSpace: "nowrap", overflow: "hidden" }}>{c.name} · 1 Sample Street · 12345 Sample City</div>
             <div>Sample Customer Ltd</div>
             <div>Ms Jane Doe</div>
@@ -313,7 +397,7 @@ function Letter({ c }: { c: Ctx }) {
           </div>
         )}
         {reference && (
-          <div style={{ ...c.of(reference), display: "grid", gridTemplateColumns: "auto auto", gap: `${1 * mm}px ${5 * mm}px`, alignContent: "start", justifyContent: "end" }}>
+          <div {...c.hit(reference)} style={{ ...c.of(reference), display: "grid", gridTemplateColumns: "auto auto", gap: `${1 * mm}px ${5 * mm}px`, alignContent: "start", justifyContent: "end" }}>
             {[["Date", "28 Nov 2026"], [priced ? `${kind} no.` : "Our reference", priced ? "2026-0042" : "JS-0042"], ["Contact", "J. Smith"]].map(([k, v]) => (
               <span key={k} style={{ display: "contents" }}>
                 <span style={{ opacity: 0.6 }}>{k}</span>
@@ -323,9 +407,9 @@ function Letter({ c }: { c: Ctx }) {
           </div>
         )}
       </div>
-      {subject && <div style={{ ...c.of(subject), marginTop: 10 * mm }}>{priced ? `${kind} 2026-0042` : "What this letter is about"}</div>}
+      {subject && <div {...c.hit(subject)} style={{ ...c.of(subject), marginTop: 10 * mm }}>{priced ? `${kind} 2026-0042` : "What this letter is about"}</div>}
       {body && (
-        <div style={{ ...c.of(body), marginTop: 4.5 * mm }}>
+        <div {...c.hit(body)} style={{ ...c.of(body), marginTop: 4.5 * mm }}>
           <div>Dear Ms Doe,</div>
           <Para lines={table ? 2 : 4} />
           {!table && <Para lines={5} last={48} />}
@@ -338,7 +422,7 @@ function Letter({ c }: { c: Ctx }) {
         </div>
       )}
       {totals && (
-        <div style={{ ...c.of(totals), marginTop: 3 * mm, marginLeft: "auto", width: "44%", display: "grid", gridTemplateColumns: "1fr auto", gap: `${1.1 * mm}px ${4 * mm}px` }}>
+        <div {...c.hit(totals)} style={{ ...c.of(totals), marginTop: 3 * mm, marginLeft: "auto", width: "44%", display: "grid", gridTemplateColumns: "1fr auto", gap: `${1.1 * mm}px ${4 * mm}px` }}>
           <span style={{ opacity: 0.7 }}>Net</span>
           <span style={{ textAlign: "right" }}>2,390.00</span>
           <span style={{ opacity: 0.7 }}>VAT 19 %</span>
@@ -348,14 +432,14 @@ function Letter({ c }: { c: Ctx }) {
           <span style={{ textAlign: "right", fontWeight: 700 }}>2,844.10</span>
         </div>
       )}
-      {notice && <div style={{ ...c.of(notice), background: c.fill(notice), marginTop: 6 * mm, padding: `${2.4 * mm}px ${3.4 * mm}px`, borderRadius: 1.2 * mm }}>{priced ? `This ${kind.toLowerCase()} is valid until 31 December 2026.` : "One deadline or condition, set apart so it is not missed."}</div>}
+      {notice && <div {...c.hit(notice)} style={{ ...c.of(notice), background: c.fill(notice), marginTop: 6 * mm, padding: `${2.4 * mm}px ${3.4 * mm}px`, borderRadius: 1.2 * mm }}>{priced ? `This ${kind.toLowerCase()} is valid until 31 December 2026.` : "One deadline or condition, set apart so it is not missed."}</div>}
       {body && table && (
-        <div style={c.of(body)}>
+        <div {...c.hit(body)} style={c.of(body)}>
           <Para lines={2} last={54} gap={1.3} />
         </div>
       )}
       {closing && (
-        <div style={{ ...c.of(closing), marginTop: 7 * mm }}>
+        <div {...c.hit(closing)} style={{ ...c.of(closing), marginTop: 7 * mm }}>
           <div>Kind regards</div>
           <svg viewBox="0 0 120 34" style={{ display: "block", height: 9 * mm, margin: `${1 * mm}px 0`, opacity: 0.75 }} aria-hidden>
             <path d="M4 26c8-14 14-22 18-20s-6 22-2 22 10-16 14-16-2 14 3 14 9-12 13-12 0 10 5 10 12-9 22-8 18 3 38 0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -364,7 +448,7 @@ function Letter({ c }: { c: Ctx }) {
         </div>
       )}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", paddingTop: 2.6 * mm, borderTop: `1px solid ${footer.colors.rule?.value ?? `${c.ink}30`}`, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 * mm }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", paddingTop: 2.6 * mm, borderTop: `1px solid ${footer.colors.rule?.value ?? `${c.ink}30`}`, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 * mm }}>
           {[[c.name, "1 Sample Street", "12345 Sample City"], ["Register court Sample City", "HRB 000000", "VAT ID DE000000000"], ["Sample Bank", "IBAN DE00 0000 0000 0000", "BIC SAMPLEXX"], ["Phone +00 000 000000", "hello@example.com", "www.example.com"]].map((col) => (
             <div key={col[1]}>
               {col.map((line) => (
@@ -391,7 +475,7 @@ function OnePager({ c }: { c: Ctx }) {
   return (
     <>
       {hero && (
-        <div style={{ ...c.of(hero), background: heroFill, borderRadius: 2.2 * mm, padding: `${8 * mm}px ${9 * mm}px ${9 * mm}px`, minHeight: 88 * mm, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div {...c.hit(hero)} style={{ ...c.of(hero), background: heroFill, borderRadius: 2.2 * mm, padding: `${8 * mm}px ${9 * mm}px ${9 * mm}px`, minHeight: 88 * mm, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <Mark c={c} on={heroFill} h={10 * mm} />
           <div>
             <div style={{ ...small(hero.colors.text?.value), textTransform: "uppercase", letterSpacing: "0.08em", opacity: 0.8, marginBottom: 1.6 * mm }}>{c.name}</div>
@@ -400,7 +484,7 @@ function OnePager({ c }: { c: Ctx }) {
         </div>
       )}
       {lead && (
-        <div style={{ ...c.of(lead), marginTop: 8 * mm, maxWidth: "88%" }}>
+        <div {...c.hit(lead)} style={{ ...c.of(lead), marginTop: 8 * mm, maxWidth: "88%" }}>
           <Para lines={2} last={58} gap={0} />
         </div>
       )}
@@ -408,14 +492,14 @@ function OnePager({ c }: { c: Ctx }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 * mm, marginTop: 10 * mm }}>
           {[["24 h", "from order to delivery"], ["98 %", "delivered on time"], ["3×", "faster than before"]].map(([n, label]) => (
             <div key={n}>
-              <div style={{ ...c.of(facts), color: c.doc.colors.primary?.value && !isLight(c.doc.colors.primary.value) ? c.doc.colors.primary.value : facts.colors.text?.value, fontSize: px(facts.typography.size) * 1.5 }}>{n}</div>
+              <div {...c.hit(facts)} style={{ ...c.of(facts), color: c.doc.colors.primary?.value && !isLight(c.doc.colors.primary.value) ? c.doc.colors.primary.value : facts.colors.text?.value, fontSize: px(facts.typography.size) * 1.5 }}>{n}</div>
               <div style={small()}>{label}</div>
             </div>
           ))}
         </div>
       )}
       {features && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 * mm, marginTop: 9 * mm }}>
+        <div {...c.hit(features)} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 * mm, marginTop: 9 * mm }}>
           {["First benefit", "Second benefit", "Third benefit", "Fourth benefit", "Fifth benefit", "Sixth benefit"].map((title) => (
             <div key={title} style={{ ...c.of(features), background: c.fill(features), padding: c.fill(features) ? `${3.6 * mm}px ${4 * mm}px ${4.4 * mm}px` : 0, borderRadius: 1.6 * mm }}>
               <div style={{ fontWeight: 700 }}>{title}</div>
@@ -425,13 +509,13 @@ function OnePager({ c }: { c: Ctx }) {
         </div>
       )}
       {proof && (
-        <div style={{ ...c.of(proof), marginTop: 9 * mm, paddingLeft: 5 * mm, borderLeft: `${0.9 * mm}px solid ${c.doc.colors.primary?.value ?? c.ink}` }}>
+        <div {...c.hit(proof)} style={{ ...c.of(proof), marginTop: 9 * mm, paddingLeft: 5 * mm, borderLeft: `${0.9 * mm}px solid ${c.doc.colors.primary?.value ?? c.ink}` }}>
           <div>“What changed for a customer, in the customer&rsquo;s own words.”</div>
           <div style={{ ...small(), opacity: 0.7, marginTop: 1.5 * mm }}>Name, role, company</div>
         </div>
       )}
       {cta && (
-        <div style={{ ...c.of(cta), background: c.fill(cta), marginTop: 9 * mm, padding: `${5 * mm}px ${6 * mm}px`, borderRadius: 2 * mm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 * mm }}>
+        <div {...c.hit(cta)} style={{ ...c.of(cta), background: c.fill(cta), marginTop: 9 * mm, padding: `${5 * mm}px ${6 * mm}px`, borderRadius: 2 * mm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 * mm }}>
           <div>
             <div style={{ fontWeight: 700 }}>One clear next step</div>
             <div style={{ ...small(cta.colors.text?.value), opacity: 0.92 }}>hello@example.com · +00 000 000000</div>
@@ -440,7 +524,7 @@ function OnePager({ c }: { c: Ctx }) {
         </div>
       )}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>{c.name} · legal entity</span>
           <span>www.example.com</span>
         </div>
@@ -456,7 +540,7 @@ function ReportCover({ c }: { c: Ctx }) {
   if (!cover) return null;
   const on = c.fill(cover) ?? c.bg;
   return (
-    <div style={{ ...c.of(cover), flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+    <div {...c.hit(cover)} style={{ ...c.of(cover), flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
       <Mark c={c} on={on} h={13 * c.mm} />
       <div>
         <div>{c.doc.document.label.split("/")[0].trim()}</div>
@@ -477,20 +561,20 @@ function ReportInside({ c }: { c: Ctx }) {
   const bar = (i: number) => palette[i % Math.max(1, palette.length)] ?? c.ink;
   return (
     <>
-      {heading && <div style={c.of(heading)}>1 Section heading</div>}
+      {heading && <div {...c.hit(heading)} style={c.of(heading)}>1 Section heading</div>}
       {lead && (
-        <div style={{ ...c.of(lead), marginTop: 3 * mm }}>
+        <div {...c.hit(lead)} style={{ ...c.of(lead), marginTop: 3 * mm }}>
           <Para lines={2} last={66} gap={0} />
         </div>
       )}
       {body && (
-        <div style={{ ...c.of(body), marginTop: 4 * mm }}>
+        <div {...c.hit(body)} style={{ ...c.of(body), marginTop: 4 * mm }}>
           <Para lines={5} last={40} gap={0} />
         </div>
       )}
-      {sub && <div style={{ ...c.of(sub), marginTop: 7 * mm }}>1.1 Sub-heading</div>}
+      {sub && <div {...c.hit(sub)} style={{ ...c.of(sub), marginTop: 7 * mm }}>1.1 Sub-heading</div>}
       {body && (
-        <div style={c.of(body)}>
+        <div {...c.hit(body)} style={c.of(body)}>
           <Para lines={3} last={72} gap={0.6} />
         </div>
       )}
@@ -502,26 +586,26 @@ function ReportInside({ c }: { c: Ctx }) {
                 <span key={i} style={{ flex: 1, height: `${h}%`, background: bar(i === 4 ? 0 : 1), opacity: i === 4 || palette.length > 1 ? 1 : 0.45, borderRadius: `${0.6 * mm}px ${0.6 * mm}px 0 0` }} />
               ))}
             </div>
-            <div style={{ ...c.of(figure), opacity: 0.7, marginTop: 1.6 * mm }}>Figure 1: what the chart shows</div>
+            <div {...c.hit(figure)} style={{ ...c.of(figure), opacity: 0.7, marginTop: 1.6 * mm }}>Figure 1: what the chart shows</div>
           </div>
           <div>
             <ItemsTable c={c} b={{ ...figure, typography: roles.small ?? roles.body, holds: ["description", "quantity", "total"] }} />
-            <div style={{ ...c.of(figure), opacity: 0.7, marginTop: 1.6 * mm }}>Table 1: what the table shows</div>
+            <div {...c.hit(figure)} style={{ ...c.of(figure), opacity: 0.7, marginTop: 1.6 * mm }}>Table 1: what the table shows</div>
           </div>
         </div>
       )}
       {callout && (
-        <div style={{ ...c.of(callout), background: c.fill(callout), marginTop: 7 * mm, padding: `${5 * mm}px ${6 * mm}px`, borderRadius: 1.6 * mm, borderLeft: callout.colors.rule ? `${1 * mm}px solid ${callout.colors.rule.value}` : undefined }}>One key number or a quote that carries the section.</div>
+        <div {...c.hit(callout)} style={{ ...c.of(callout), background: c.fill(callout), marginTop: 7 * mm, padding: `${5 * mm}px ${6 * mm}px`, borderRadius: 1.6 * mm, borderLeft: callout.colors.rule ? `${1 * mm}px solid ${callout.colors.rule.value}` : undefined }}>One key number or a quote that carries the section.</div>
       )}
-      {sub && <div style={{ ...c.of(sub), marginTop: 7 * mm }}>1.2 Sub-heading</div>}
+      {sub && <div {...c.hit(sub)} style={{ ...c.of(sub), marginTop: 7 * mm }}>1.2 Sub-heading</div>}
       {body && (
-        <div style={c.of(body)}>
+        <div {...c.hit(body)} style={c.of(body)}>
           <Para lines={5} last={58} gap={0.6} />
           <Para lines={3} last={44} />
         </div>
       )}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>{c.doc.document.label.split("/")[0].trim()}</span>
           <span>2</span>
         </div>
@@ -538,7 +622,7 @@ function Agreement({ c }: { c: Ctx }) {
   const [header, title, parties, clauseHeading, clause, definition, signature, footer] = ["header", "title", "parties", "clause-heading", "clause", "definition", "signature", "footer"].map(g);
   const clauses = (n: number, lines: number[]) =>
     clause && (
-      <div style={c.of(clause)}>
+      <div {...c.hit(clause)} style={c.of(clause)}>
         {lines.map((count, i) => (
           <div key={i} style={{ display: "grid", gridTemplateColumns: `${9 * mm}px 1fr`, marginTop: 2.2 * mm }}>
             <span>
@@ -552,19 +636,19 @@ function Agreement({ c }: { c: Ctx }) {
   return (
     <>
       {header && (
-        <div style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div {...c.hit(header)} style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Mark c={c} on={c.bg} h={9 * mm} />
           <span style={{ opacity: 0.7 }}>{c.doc.document.label.split("/")[0].trim()}</span>
         </div>
       )}
       {title && (
-        <div style={{ ...c.of(title), marginTop: 10 * mm }}>
+        <div {...c.hit(title)} style={{ ...c.of(title), marginTop: 10 * mm }}>
           {c.doc.document.label.split("/")[0].trim()}
           <div style={{ ...c.role("small"), opacity: 0.7, marginTop: 1.4 * mm }}>Version 1.0 · 28 November 2026</div>
         </div>
       )}
       {parties && (
-        <div style={{ ...c.of(parties), marginTop: 6 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 * mm }}>
+        <div {...c.hit(parties)} style={{ ...c.of(parties), marginTop: 6 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 * mm }}>
           <div>
             <div style={{ opacity: 0.6 }}>Between</div>
             <div style={{ fontWeight: 700 }}>{c.name}</div>
@@ -577,22 +661,22 @@ function Agreement({ c }: { c: Ctx }) {
           </div>
         </div>
       )}
-      {clauseHeading && <div style={{ ...c.of(clauseHeading), marginTop: 8 * mm }}>1 Subject of the agreement</div>}
+      {clauseHeading && <div {...c.hit(clauseHeading)} style={{ ...c.of(clauseHeading), marginTop: 8 * mm }}>1 Subject of the agreement</div>}
       {clauses(1, [3, 2])}
       {definition && (
-        <div style={{ ...c.of(definition), marginTop: 3 * mm, marginLeft: 9 * mm, display: "grid", gridTemplateColumns: `${30 * mm}px 1fr`, gap: `${1.4 * mm}px ${3 * mm}px` }}>
+        <div {...c.hit(definition)} style={{ ...c.of(definition), marginTop: 3 * mm, marginLeft: 9 * mm, display: "grid", gridTemplateColumns: `${30 * mm}px 1fr`, gap: `${1.4 * mm}px ${3 * mm}px` }}>
           <b>“Services”</b>
           <Para lines={1} gap={0} />
           <b>“Term”</b>
           <Para lines={1} gap={0} />
         </div>
       )}
-      {clauseHeading && <div style={{ ...c.of(clauseHeading), marginTop: 7 * mm }}>2 Term and termination</div>}
+      {clauseHeading && <div {...c.hit(clauseHeading)} style={{ ...c.of(clauseHeading), marginTop: 7 * mm }}>2 Term and termination</div>}
       {clauses(2, [3, 3, 2])}
-      {clauseHeading && <div style={{ ...c.of(clauseHeading), marginTop: 7 * mm }}>3 Fees and payment</div>}
+      {clauseHeading && <div {...c.hit(clauseHeading)} style={{ ...c.of(clauseHeading), marginTop: 7 * mm }}>3 Fees and payment</div>}
       {clauses(3, [2, 3])}
       {signature && (
-        <div style={{ ...c.of(signature), marginTop: 12 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 * mm }}>
+        <div {...c.hit(signature)} style={{ ...c.of(signature), marginTop: 12 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 * mm }}>
           {[c.name, "Sample Customer Ltd"].map((who) => (
             <div key={who}>
               <div style={{ opacity: 0.6 }}>Sample City, 28 November 2026</div>
@@ -603,7 +687,7 @@ function Agreement({ c }: { c: Ctx }) {
         </div>
       )}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>Version 1.0</span>
           <span>Page 1 of 4</span>
           <span>{c.name}</span>
@@ -620,7 +704,7 @@ function Form({ c }: { c: Ctx }) {
   const line = `1px solid ${c.ink}99`;
   const fields = (labels: string[]) =>
     field && (
-      <div style={{ ...c.of(field), display: "grid", gridTemplateColumns: "1fr 1fr", gap: `${4 * mm}px ${8 * mm}px`, marginTop: 3 * mm }}>
+      <div {...c.hit(field)} style={{ ...c.of(field), display: "grid", gridTemplateColumns: "1fr 1fr", gap: `${4 * mm}px ${8 * mm}px`, marginTop: 3 * mm }}>
         {labels.map((label) => (
           <div key={label}>
             <div style={{ opacity: 0.7 }}>{label}</div>
@@ -632,7 +716,7 @@ function Form({ c }: { c: Ctx }) {
   return (
     <>
       {header && (
-        <div style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 3 * mm, borderBottom: `1.5px solid ${c.ink}` }}>
+        <div {...c.hit(header)} style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 3 * mm, borderBottom: `1.5px solid ${c.ink}` }}>
           <Mark c={c} on={c.bg} h={10 * mm} />
           <div style={{ textAlign: "right" }}>
             <div>{c.doc.document.label.split("/")[0].trim()}</div>
@@ -641,7 +725,7 @@ function Form({ c }: { c: Ctx }) {
         </div>
       )}
       {meta && (
-        <div style={{ ...c.of(meta), display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 * mm, marginTop: 5 * mm }}>
+        <div {...c.hit(meta)} style={{ ...c.of(meta), display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 * mm, marginTop: 5 * mm }}>
           {["Date", "Customer", "Site or order"].map((label) => (
             <div key={label}>
               <div style={{ opacity: 0.7 }}>{label}</div>
@@ -650,11 +734,11 @@ function Form({ c }: { c: Ctx }) {
           ))}
         </div>
       )}
-      {section && <div style={{ ...c.of(section), marginTop: 8 * mm }}>1 Details</div>}
+      {section && <div {...c.hit(section)} style={{ ...c.of(section), marginTop: 8 * mm }}>1 Details</div>}
       {fields(["Name", "Phone", "Address", "E-mail"])}
-      {section && <div style={{ ...c.of(section), marginTop: 8 * mm }}>2 Items</div>}
+      {section && <div {...c.hit(section)} style={{ ...c.of(section), marginTop: 8 * mm }}>2 Items</div>}
       {grid && (
-        <div style={{ ...c.of(grid), marginTop: 3 * mm, display: "grid", gridTemplateColumns: "0.6fr 3fr 1fr 1fr" }}>
+        <div {...c.hit(grid)} style={{ ...c.of(grid), marginTop: 3 * mm, display: "grid", gridTemplateColumns: "0.6fr 3fr 1fr 1fr" }}>
           {["Pos.", "Description", "Quantity", "Checked"].map((h) => (
             <span key={h} style={{ background: grid.colors.header_fill?.value, color: grid.colors.header_text?.value, fontWeight: 700, padding: `${1.6 * mm}px ${2 * mm}px`, border: `1px solid ${grid.colors.rule?.value ?? `${c.ink}55`}` }}>
               {h}
@@ -665,9 +749,9 @@ function Form({ c }: { c: Ctx }) {
           ))}
         </div>
       )}
-      {section && <div style={{ ...c.of(section), marginTop: 8 * mm }}>3 Remarks</div>}
+      {section && <div {...c.hit(section)} style={{ ...c.of(section), marginTop: 8 * mm }}>3 Remarks</div>}
       {field && (
-        <div style={{ ...c.of(field), marginTop: 3 * mm }}>
+        <div {...c.hit(field)} style={{ ...c.of(field), marginTop: 3 * mm }}>
           <div style={{ opacity: 0.7 }}>What was done, what is still open</div>
           {[0, 1, 2].map((i) => (
             <div key={i} style={{ borderBottom: line, height: 7.5 * mm }} />
@@ -675,7 +759,7 @@ function Form({ c }: { c: Ctx }) {
         </div>
       )}
       {signatures && (
-        <div style={{ ...c.of(signatures), marginTop: 12 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 * mm }}>
+        <div {...c.hit(signatures)} style={{ ...c.of(signatures), marginTop: 12 * mm, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 * mm }}>
           {["Place, date, signature of the customer", `Place, date, signature for ${c.name}`].map((label) => (
             <div key={label}>
               <div style={{ borderBottom: line, height: 12 * mm }} />
@@ -685,7 +769,7 @@ function Form({ c }: { c: Ctx }) {
         </div>
       )}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>{c.name} · legal entity</span>
           <span>Form version 1.0</span>
         </div>
@@ -701,7 +785,7 @@ function List({ c }: { c: Ctx }) {
   const items = (rows: [string, string][]) =>
     item &&
     rows.map(([name, price]) => (
-      <div key={name} style={{ ...c.of(item), display: "grid", gridTemplateColumns: "1fr auto", gap: 3 * mm, padding: `${1.8 * mm}px 0`, borderBottom: `1px solid ${item.colors.rule?.value ?? `${c.ink}22`}` }}>
+      <div key={name} {...c.hit(item)} style={{ ...c.of(item), display: "grid", gridTemplateColumns: "1fr auto", gap: 3 * mm, padding: `${1.8 * mm}px 0`, borderBottom: `1px solid ${item.colors.rule?.value ?? `${c.ink}22`}` }}>
         <div>
           <div style={{ fontWeight: 600 }}>{name}</div>
           <Para lines={1} last={70} gap={0.3} />
@@ -711,14 +795,14 @@ function List({ c }: { c: Ctx }) {
     ));
   const column = (heading: string, rows: [string, string][]) => (
     <div>
-      {group && <div style={{ ...c.of(group), paddingBottom: 1.4 * mm, borderBottom: `1.5px solid ${group.colors.rule?.value ?? c.ink}`, marginBottom: 1 * mm }}>{heading}</div>}
+      {group && <div {...c.hit(group)} style={{ ...c.of(group), paddingBottom: 1.4 * mm, borderBottom: `1.5px solid ${group.colors.rule?.value ?? c.ink}`, marginBottom: 1 * mm }}>{heading}</div>}
       {items(rows)}
     </div>
   );
   return (
     <>
       {title && (
-        <div style={{ ...c.of(title), display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 * mm }}>
+        <div {...c.hit(title)} style={{ ...c.of(title), display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 * mm }}>
           <div>
             {c.doc.document.label.split("/")[0].trim()}
             <div style={{ ...c.role("small"), opacity: 0.7, marginTop: 1.2 * mm }}>Valid from 1 January 2027</div>
@@ -734,7 +818,7 @@ function List({ c }: { c: Ctx }) {
         <div style={{ display: "grid", gap: 7 * mm, alignContent: "start" }}>
           {column("Third group", [["Item eleven", "14.00"], ["Item twelve", "16.00"], ["Item thirteen", "21.00"], ["Item fourteen", "19.50"]])}
           {highlight && (
-            <div style={{ ...c.of(highlight), background: c.fill(highlight), padding: `${4 * mm}px ${4.5 * mm}px`, borderRadius: 1.6 * mm }}>
+            <div {...c.hit(highlight)} style={{ ...c.of(highlight), background: c.fill(highlight), padding: `${4 * mm}px ${4.5 * mm}px`, borderRadius: 1.6 * mm }}>
               <div style={{ fontWeight: 700 }}>New this season</div>
               <Para lines={2} last={60} gap={0.4} />
             </div>
@@ -742,9 +826,9 @@ function List({ c }: { c: Ctx }) {
           {column("Fourth group", [["Item fifteen", "38.00"], ["Item sixteen", "52.00"], ["Item seventeen", "44.00"], ["Item eighteen", "61.00"]])}
         </div>
       </div>
-      {note && <div style={{ ...c.of(note), marginTop: 7 * mm, opacity: 0.75 }}>All prices in EUR, excluding VAT. Conditions and validity stand here.</div>}
+      {note && <div {...c.hit(note)} style={{ ...c.of(note), marginTop: 7 * mm, opacity: 0.75 }}>All prices in EUR, excluding VAT. Conditions and validity stand here.</div>}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>{c.name} · legal entity</span>
           <span>www.example.com</span>
           <span>1</span>
@@ -777,9 +861,9 @@ function Email({ c }: { c: Ctx }) {
           <Mark c={c} on={c.bg} h={u * 2.2} />
         </div>
       )}
-      {headline && <div style={{ ...c.of(headline), marginTop: u * 0.6 }}>One line that says what this is about</div>}
+      {headline && <div {...c.hit(headline)} style={{ ...c.of(headline), marginTop: u * 0.6 }}>One line that says what this is about</div>}
       {body && (
-        <div style={{ ...c.of(body), marginTop: u }}>
+        <div {...c.hit(body)} style={{ ...c.of(body), marginTop: u }}>
           <div>Hello Jane,</div>
           <Para lines={3} last={52} />
           <Para lines={plain ? 4 : 2} last={74} />
@@ -787,16 +871,16 @@ function Email({ c }: { c: Ctx }) {
       )}
       {button && (
         <div style={{ marginTop: u * 1.4 }}>
-          <span style={{ ...c.of(button), display: "inline-block", background: c.fill(button), fontWeight: 700, padding: `${u * 0.7}px ${u * 1.5}px`, borderRadius: u * 0.4 }}>One clear action</span>
+          <span {...c.hit(button)} style={{ ...c.of(button), display: "inline-block", background: c.fill(button), fontWeight: 700, padding: `${u * 0.7}px ${u * 1.5}px`, borderRadius: u * 0.4 }}>One clear action</span>
         </div>
       )}
       {body && (
-        <div style={{ ...c.of(body), marginTop: u * 1.4 }}>
+        <div {...c.hit(body)} style={{ ...c.of(body), marginTop: u * 1.4 }}>
           <div>Kind regards</div>
         </div>
       )}
       {signature && (
-        <div style={{ ...c.of(signature), marginTop: u * 1.2, paddingTop: u, borderTop: `1px solid ${signature.colors.rule?.value ?? `${c.ink}30`}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: u }}>
+        <div {...c.hit(signature)} style={{ ...c.of(signature), marginTop: u * 1.2, paddingTop: u, borderTop: `1px solid ${signature.colors.rule?.value ?? `${c.ink}30`}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: u }}>
           <div>
             <div style={{ fontWeight: 700, color: c.ink }}>Jane Smith</div>
             <div>Role or team</div>
@@ -806,7 +890,7 @@ function Email({ c }: { c: Ctx }) {
           <Mark c={c} on={c.bg} h={u * 1.9} />
         </div>
       )}
-      {legal && <div style={{ ...c.of(legal), marginTop: u * 1.4, opacity: 0.7 }}>{c.name} · legal entity · register court and number · managing directors</div>}
+      {legal && <div {...c.hit(legal)} style={{ ...c.of(legal), marginTop: u * 1.4, opacity: 0.7 }}>{c.name} · legal entity · register court and number · managing directors</div>}
     </>
   );
 }
@@ -818,30 +902,30 @@ function ScreenDoc({ c }: { c: Ctx }) {
   return (
     <>
       {header && (
-        <div style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div {...c.hit(header)} style={{ ...c.of(header), display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Mark c={c} on={c.bg} h={u * 2} />
           <span style={{ opacity: 0.7 }}>{c.doc.document.label.split("/")[0].trim()}</span>
         </div>
       )}
       {title && (
-        <div style={{ ...c.of(title), marginTop: u * 3 }}>
+        <div {...c.hit(title)} style={{ ...c.of(title), marginTop: u * 3 }}>
           A title in one line
           <div style={{ ...c.role("small"), opacity: 0.7, marginTop: u * 0.4 }}>28 November 2026 · Version 1.0</div>
         </div>
       )}
       {lead && (
-        <div style={{ ...c.of(lead), marginTop: u * 1.4 }}>
+        <div {...c.hit(lead)} style={{ ...c.of(lead), marginTop: u * 1.4 }}>
           <Para lines={2} last={60} gap={0} />
         </div>
       )}
-      {heading && <div style={{ ...c.of(heading), marginTop: u * 2.4 }}>Section heading</div>}
+      {heading && <div {...c.hit(heading)} style={{ ...c.of(heading), marginTop: u * 2.4 }}>Section heading</div>}
       {body && (
-        <div style={c.of(body)}>
+        <div {...c.hit(body)} style={c.of(body)}>
           <Para lines={4} last={46} gap={0.7} />
         </div>
       )}
       {card && (
-        <div style={{ ...c.of(card), background: c.fill(card), marginTop: u * 1.6, padding: u * 1.3, borderRadius: u * 0.5, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: u }}>
+        <div {...c.hit(card)} style={{ ...c.of(card), background: c.fill(card), marginTop: u * 1.6, padding: u * 1.3, borderRadius: u * 0.5, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: u }}>
           {[["128", "a result"], ["94 %", "a metric"], ["12", "open items"]].map(([n, label]) => (
             <div key={n}>
               <div style={{ ...c.role("h1", card.colors.text?.value) }}>{n}</div>
@@ -850,15 +934,15 @@ function ScreenDoc({ c }: { c: Ctx }) {
           ))}
         </div>
       )}
-      {heading && <div style={{ ...c.of(heading), marginTop: u * 2.4 }}>Next section</div>}
+      {heading && <div {...c.hit(heading)} style={{ ...c.of(heading), marginTop: u * 2.4 }}>Next section</div>}
       {body && (
-        <div style={c.of(body)}>
+        <div {...c.hit(body)} style={c.of(body)}>
           <Para lines={3} last={66} gap={0.7} />
         </div>
       )}
-      {link && <div style={{ ...c.of(link), marginTop: u * 1.4, textDecoration: "underline", textUnderlineOffset: "0.2em", fontWeight: 600 }}>One action →</div>}
+      {link && <div {...c.hit(link)} style={{ ...c.of(link), marginTop: u * 1.4, textDecoration: "underline", textUnderlineOffset: "0.2em", fontWeight: 600 }}>One action →</div>}
       {footer && (
-        <div style={{ ...c.of(footer), marginTop: "auto", paddingTop: u, display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), marginTop: "auto", paddingTop: u, display: "flex", justifyContent: "space-between", opacity: 0.75 }}>
           <span>{c.name} · legal entity</span>
           <span>hello@example.com</span>
         </div>
@@ -876,8 +960,8 @@ function Poster({ c, ids }: { c: Ctx; ids: { fill: string; headline: string; sec
   return (
     <div style={{ position: "absolute", inset: 0, background: on, padding: "inherit", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
       <div>
-        {headline && <div style={{ ...c.of(headline), color: headline.colors.text?.value }}>A few large words that carry it</div>}
-        {second && <div style={{ ...c.of(second), marginTop: big * 0.4, opacity: 0.9 }}>One line, a date or a place</div>}
+        {headline && <div {...c.hit(headline)} style={{ ...c.of(headline), color: headline.colors.text?.value }}>A few large words that carry it</div>}
+        {second && <div {...c.hit(second)} style={{ ...c.of(second), marginTop: big * 0.4, opacity: 0.9 }}>One line, a date or a place</div>}
       </div>
       {logoBlock && (
         <div style={{ display: "flex", justifyContent: /right/.test(c.doc.logo?.position ?? "") ? "flex-end" : "flex-start" }}>
@@ -899,7 +983,7 @@ function smallWords(label: string, company: string): { main: string; big: string
 function SmallFront({ c }: { c: Ctx }) {
   const front = c.get("front");
   return (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div {...c.hit(front)} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Mark c={c} on={c.fill(front) ?? c.bg} h={13 * c.mm} />
     </div>
   );
@@ -914,20 +998,20 @@ function SmallBack({ c }: { c: Ctx }) {
   return (
     <>
       {name && (
-        <div style={{ ...c.of(name), display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 3 * mm }}>
+        <div {...c.hit(name)} style={{ ...c.of(name), display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 3 * mm }}>
           <span>{words.main}</span>
           {words.big && <span style={{ color: lead && !isLight(lead) ? lead : undefined, whiteSpace: "nowrap" }}>{words.big}</span>}
         </div>
       )}
       <div style={{ marginTop: "auto" }}>
         {details && (
-          <div style={c.of(details)}>
+          <div {...c.hit(details)} style={c.of(details)}>
             {words.details.map((line) => (
               <div key={line}>{line}</div>
             ))}
           </div>
         )}
-        {fine && <div style={{ ...c.of(fine), marginTop: 1.6 * mm, opacity: 0.7 }}>{words.fine}</div>}
+        {fine && <div {...c.hit(fine)} style={{ ...c.of(fine), marginTop: 1.6 * mm, opacity: 0.7 }}>{words.fine}</div>}
       </div>
     </>
   );
@@ -1004,7 +1088,7 @@ function Slide({ c, b, footer }: { c: Ctx; b: DsBlock; footer: DsBlock | undefin
     <>
       <div style={{ flex: 1, minHeight: 0 }}>{inner}</div>
       {footer && !/title-slide|section|closing/.test(b.id) && (
-        <div style={{ ...c.of(footer), color: filled ? text : footer.colors.text?.value, display: "flex", justifyContent: "space-between", alignItems: "center", opacity: 0.85 }}>
+        <div {...c.hit(footer)} style={{ ...c.of(footer), color: filled ? text : footer.colors.text?.value, display: "flex", justifyContent: "space-between", alignItems: "center", opacity: 0.85 }}>
           <Mark c={c} on={on} h={px(footer.typography.size) * 1.9} />
           <span>3</span>
         </div>
@@ -1019,7 +1103,7 @@ function Generic({ c }: { c: Ctx }) {
   return (
     <>
       {c.doc.blocks.map((b) => (
-        <div key={b.id} style={{ ...c.of(b), background: c.fill(b), padding: c.fill(b) ? `${c.u * 0.7}px ${c.u}px` : 0, borderRadius: c.u * 0.3, marginTop: /footer|legal/.test(b.id) ? "auto" : c.u }}>
+        <div key={b.id} {...c.hit(b)} style={{ ...c.of(b), background: c.fill(b), padding: c.fill(b) ? `${c.u * 0.7}px ${c.u}px` : 0, borderRadius: c.u * 0.3, marginTop: /footer|legal/.test(b.id) ? "auto" : c.u }}>
           {b.holds.some((h) => /logo/.test(h)) && <Mark c={c} on={c.fill(b) ?? c.bg} h={c.u * 2.4} />}
           {/^(title|h1|h2)$/.test(b.type_role) ? <div>{b.label}</div> : <Para lines={/body/.test(b.type_role) ? 3 : 1} gap={0} />}
         </div>
@@ -1030,8 +1114,9 @@ function Generic({ c }: { c: Ctx }) {
 
 // ------------------------------------------------------------------------------- the picture
 
-export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
-  const c = context(doc);
+/** `pick`: makes the parts of the picture click and keyboard targets (card 6). Without it nothing in the picture reacts. */
+export function DocPicture({ doc, width, pick }: { doc: DsDoc; width: number; pick?: Picking }) {
+  const c = context(doc, width, pick);
   const kind = doc.document.archetype.id;
   const p = doc.document.page;
 
@@ -1044,7 +1129,7 @@ export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
           .filter((b) => b !== footer)
           .map((b) => (
             <figure key={b.id}>
-              <Sheet doc={doc} width={cell} background={c.fill(b) ?? c.bg}>
+              <Sheet doc={doc} width={cell} background={c.fill(b) ?? c.bg} c={c} title={`Slide “${b.label}”`} blocks={[b, footer]}>
                 <Slide c={c} b={b} footer={footer} />
               </Sheet>
               <figcaption>
@@ -1062,13 +1147,13 @@ export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
     return (
       <div className="dp-grid" style={{ width }}>
         <figure>
-          <Sheet doc={doc} width={cell} background={c.fill(cover) ?? c.bg}>
+          <Sheet doc={doc} width={cell} background={c.fill(cover) ?? c.bg} c={c} title="Cover" blocks={[cover]}>
             <ReportCover c={c} />
           </Sheet>
           <figcaption>Cover</figcaption>
         </figure>
         <figure>
-          <Sheet doc={doc} width={cell}>
+          <Sheet doc={doc} width={cell} c={c} title="Inside page" blocks={doc.blocks.filter((b) => b !== cover)}>
             <ReportInside c={c} />
           </Sheet>
           <figcaption>Inside page</figcaption>
@@ -1078,7 +1163,7 @@ export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
   }
   if (kind === "social" || kind === "large-format")
     return (
-      <Sheet doc={doc} width={kind === "large-format" ? width * 0.8 : width}>
+      <Sheet doc={doc} width={kind === "large-format" ? width * 0.8 : width} c={c}>
         <Poster c={c} ids={kind === "social" ? { fill: "background", headline: "headline", second: "sub-line", logo: "logo" } : { fill: "visual", headline: "headline", second: "details", logo: "logo" }} />
       </Sheet>
     );
@@ -1087,13 +1172,13 @@ export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
     return (
       <div className="dp-grid one" style={{ width }}>
         <figure>
-          <Sheet doc={doc} width={width} background={c.fill(front) ?? c.bg}>
+          <Sheet doc={doc} width={width} background={c.fill(front) ?? c.bg} c={c} title="Front" blocks={[front]}>
             <SmallFront c={c} />
           </Sheet>
           <figcaption>Front</figcaption>
         </figure>
         <figure>
-          <Sheet doc={doc} width={width}>
+          <Sheet doc={doc} width={width} c={c} title="Back" blocks={doc.blocks.filter((b) => b !== front)}>
             <SmallBack c={c} />
           </Sheet>
           <figcaption>Back</figcaption>
@@ -1104,18 +1189,18 @@ export function DocPicture({ doc, width }: { doc: DsDoc; width: number }) {
   const w = px(p.width ?? 210, p.unit ?? "mm");
   if (kind === "email")
     return (
-      <Sheet doc={doc} width={width} height={w * 1.04}>
+      <Sheet doc={doc} width={width} height={w * 1.04} c={c}>
         <Email c={c} />
       </Sheet>
     );
   if (kind === "screen-doc")
     return (
-      <Sheet doc={doc} width={width} height={w * 0.88} pad={`${w * 0.05}px ${w * 0.14}px`}>
+      <Sheet doc={doc} width={width} height={w * 0.88} pad={`${w * 0.05}px ${w * 0.14}px`} c={c}>
         <ScreenDoc c={c} />
       </Sheet>
     );
   return (
-    <Sheet doc={doc} width={width}>
+    <Sheet doc={doc} width={width} c={c}>
       {kind === "letter" ? <Letter c={c} /> : kind === "one-pager" ? <OnePager c={c} /> : kind === "agreement" ? <Agreement c={c} /> : kind === "form" ? <Form c={c} /> : kind === "list" ? <List c={c} /> : <Generic c={c} />}
     </Sheet>
   );

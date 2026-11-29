@@ -7,6 +7,7 @@ and Qontext memory.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from src.agents.gemini_client import PLANNER_MODEL, generate_structured
@@ -15,6 +16,7 @@ from src.agents.tool_use_engine import (
     GEMINI_DESIGN_TOOL_DECLARATIONS,
     invoke_load_design_skill_tool,
 )
+from src.design_tools.brand_context import is_cnc_machining_brand
 from src.models.brand import BrandMaster
 from src.models.presentation import (
     ALL_SUPPORTED_SLIDE_LAYOUTS,
@@ -22,6 +24,8 @@ from src.models.presentation import (
     SlideOutlineItem,
     ThemeVariant,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _is_editorial_modern_brand(brand: BrandMaster) -> bool:
@@ -59,7 +63,8 @@ def _load_sibling_presentation_design_system(brand_path: str | None) -> str:
         if candidate.exists():
             try:
                 return candidate.read_text(encoding="utf-8")[:3200]
-            except Exception:
+            except OSError as exc:
+                logger.debug("Skipping unreadable presentation design system %s: %s", candidate, exc)
                 continue
     return ""
 
@@ -114,6 +119,14 @@ def _clean_prompt_title(brand_name: str, user_prompt: str) -> str:
     return f"{brand_name} — {cleaned}"
 
 
+def _trim_words(text: str, max_words: int) -> str:
+    """Trim copy cleanly on whole-word boundaries without mid-word ellipsis artifacts."""
+    words = (text or "").strip().split()
+    if len(words) <= max_words:
+        return " ".join(words)
+    return " ".join(words[:max_words]).rstrip(",;:-—–")
+
+
 def _fallback_outline(
     brand: BrandMaster,
     user_prompt: str,
@@ -122,9 +135,9 @@ def _fallback_outline(
     """Domain-grounded narrative outline used when running offline or in deterministic mode."""
     name = brand.identity.name
     audience = brand.identity.target_audience or "Industrial & enterprise buyers"
-    industrial = _is_industrial_or_manufacturing(brand)
+    is_cnc = is_cnc_machining_brand(brand)
 
-    if industrial:
+    if is_cnc:
         templates: list[tuple[str, ThemeVariant, str, str, list[str], bool]] = [
             (
                 "hero_title",
@@ -362,77 +375,150 @@ def _fallback_outline(
             ),
         ]
     else:
-        tagline = brand.identity.tagline or "Precision Brand & Document Operations"
-        keywords = brand.identity.keywords or ["precision", "consistency", "reliability"]
+        tagline = (brand.identity.tagline or "").strip() or "Verified Engineering & Operations"
+        mission = (brand.identity.mission or "").strip()
+        keywords = [k.strip() for k in (brand.identity.keywords or []) if k.strip()] or [
+            "precision",
+            "consistency",
+            "reliability",
+        ]
+        pillars = list(brand.identity.messaging_pillars or [])
+        profile = brand.identity.company_profile
+        offerings = list(profile.flagship_offerings or []) if profile else []
+        comps = list(brand.identity.competitor_positioning or [])
+        certs = list(profile.certifications or []) if profile else []
+
+        hero_headline = _trim_words(f"{name}: {tagline}", 9)
+        hero_sub = _trim_words(mission or f"Delivering {tagline} for {audience}", 16)
+        hero_points: list[str] = []
+        for p in pillars[:3]:
+            metric_suffix = f" ({p.example_metric})" if p.example_metric else ""
+            hero_points.append(_trim_words(f"{p.title}{metric_suffix}: {p.value_claim or (p.proof_points[0] if p.proof_points else tagline)}", 18))
+        if not hero_points and offerings:
+            for off in offerings[:3]:
+                spec = off.key_specs[0] if off.key_specs else (off.qa_standard or tagline)
+                hero_points.append(_trim_words(f"{off.name}: {spec}", 18))
+        if len(hero_points) < 3:
+            hero_points.extend(
+                [
+                    _trim_words(f"Purpose-built for {audience}", 16),
+                    _trim_words(f"Core capabilities: {', '.join(keywords[:3])}", 16),
+                    "Verified quality, governance, and measurable operational outcomes",
+                ]
+            )
+            hero_points = hero_points[:3]
+
+        problem_points = [
+            _trim_words(c.their_weakness, 18) for c in comps[:3] if c.their_weakness.strip()
+        ]
+        if len(problem_points) < 3:
+            problem_points = [
+                f"Fragmented legacy workflows slow execution for {audience.lower()}",
+                "Manual review cycles and missing telemetry increase operational risk",
+                "Inconsistent field and delivery standards erode schedule predictability",
+            ]
+
+        feature_points: list[str] = []
+        for off in offerings[:3]:
+            spec_str = "; ".join(off.key_specs[:2]) if off.key_specs else (off.qa_standard or tagline)
+            feature_points.append(_trim_words(f"{off.name}: {spec_str}", 18))
+        if not feature_points:
+            for p in pillars[:3]:
+                claim = p.value_claim or (p.proof_points[0] if p.proof_points else "")
+                feature_points.append(_trim_words(f"{p.title}: {claim}" if claim else p.title, 18))
+        if len(feature_points) < 3:
+            feature_points = [
+                f"Integrated platform engineered specifically for {audience.lower()}",
+                "Built-in verification gates that catch drift before handoff",
+                "Transparent operational metrics across every deployment and deliverable",
+            ]
+
+        pillar_points: list[str] = []
+        for p in pillars[:3]:
+            metric_bit = f"{p.example_metric} — " if p.example_metric else ""
+            detail = p.value_claim or (p.proof_points[0] if p.proof_points else p.title)
+            pillar_points.append(_trim_words(f"{metric_bit}{p.title}: {detail}", 18))
+        if len(pillar_points) < 3:
+            pillar_points = [
+                "Faster turnaround from initial scoping to operational deployment",
+                f"100% adherence to {name}'s confirmed technical and quality standards",
+                "Predictable schedules with transparent milestone verification",
+            ]
+
+        compare_points = [
+            _trim_words(f"{c.comparison_dimension}: {c.our_advantage} vs. {c.their_weakness}", 20)
+            for c in comps[:3]
+            if c.our_advantage.strip() and c.their_weakness.strip()
+        ]
+        if len(compare_points) < 3:
+            compare_points = [
+                f"Execution speed: Standardized {name} delivery vs. Slow manual coordination",
+                "Quality assurance: Verified before deployment vs. Ad-hoc spot checks",
+                "Operational visibility: Transparent metrics vs. Opaque handoffs",
+            ]
+
+        quote_headline = _trim_words(
+            mission or (pillars[0].value_claim if pillars and pillars[0].value_claim else f"{name} delivers dependable excellence on every engagement."),
+            11,
+        )
+        closing_points = [
+            "Schedule a technical scoping review with our specialist team",
+            "Receive a tailored architecture proposal and deployment roadmap",
+        ]
+        if certs:
+            closing_points.append(_trim_words(f"Certified compliance: {', '.join(certs[:2])}", 16))
+        elif profile and profile.headquarters:
+            closing_points.append(_trim_words(f"Headquarters: {profile.headquarters}", 16))
+
         templates = [
             (
                 "hero_title",
                 "dark",
-                f"Delivering {tagline} for {audience}",
-                f"{name}: {tagline[:52]}",
-                [
-                    f"Purpose-built for {audience}",
-                    f"Core focus: {', '.join(keywords[:3])}",
-                    "Verified quality, governance, and measurable customer outcomes",
-                ],
+                hero_sub,
+                hero_headline,
+                hero_points,
                 True,
             ),
             (
                 "problem_statement",
                 "light",
-                "Three Operational Bottlenecks Eroding Margin and Execution Speed",
-                "Why Legacy Workflows Hold Growing Teams Back",
-                [
-                    "Inconsistent execution creates rework across customer touchpoints",
-                    "Manual review cycles slow down commercial response times",
-                    "Fragmented standards make quality difficult to audit",
-                ],
+                f"Key Operational Bottlenecks Facing {audience}",
+                "Why Legacy Approaches Hold Modern Teams Back",
+                problem_points,
                 False,
             ),
             (
                 "split_feature",
                 "dark",
-                f"How {name} Unifies Execution, Quality Control, and Delivery",
-                f"Inside the {name} Operating System",
-                [
-                    "Standardized workflows tailored to sector-specific requirements",
-                    "Built-in quality gates that catch drift before customer handoff",
-                    "Transparent metrics across every project and deliverable",
-                ],
+                _trim_words(f"How {name} Unifies Execution, Verification, and Delivery", 14),
+                _trim_words(f"Inside the {name} Architecture", 8),
+                feature_points,
                 True,
             ),
             (
                 "three_column_grid",
                 "light",
-                "Measurable Impact Across Speed, Accuracy, and Client Trust",
-                "Three Pillars of Customer Value",
-                [
-                    "Faster turnaround from initial enquiry to final delivery",
-                    "100% adherence to confirmed brand and quality specifications",
-                    "Predictable pricing and transparent milestone tracking",
-                ],
+                "Measurable Impact Across Performance, Reliability, and Governance",
+                f"Three Pillars of {name} Value",
+                pillar_points,
                 False,
             ),
             (
                 "comparison_table",
                 "accent",
-                "How Our Approach Outperforms Conventional Alternatives",
-                f"{name} vs. Conventional Alternatives",
-                [
-                    "Turnaround speed: Days vs. Weeks of manual coordination",
-                    "Quality assurance: Verified before delivery vs. Ad-hoc spot checks",
-                    "Client experience: Transparent milestones vs. Opaque handoffs",
-                ],
+                f"Direct Benchmark: {name} Against Conventional Alternatives",
+                _trim_words(f"{name} vs. Conventional Alternatives", 8),
+                compare_points,
                 False,
             ),
             (
                 "quote_spotlight",
                 "light",
-                f"Trusted by {audience} for High-Stakes Deliverables",
-                brand.identity.mission or f"{name} delivers dependable excellence on every engagement.",
+                f"Trusted by {audience} for High-Stakes Operations",
+                quote_headline,
                 [
-                    f"Tailored specifically for {audience}",
-                    "Consistent results backed by clear service guarantees",
+                    _trim_words(f"Tailored specifically for {audience}", 16),
+                    "Consistent results backed by verifiable performance metrics",
                 ],
                 False,
             ),
@@ -440,11 +526,8 @@ def _fallback_outline(
                 "closing_cta",
                 "dark",
                 "Start Your Next Engagement With a Clear Scope and Timeline",
-                f"Partner With {name} Today",
-                [
-                    "Schedule a scoping review with our specialist team",
-                    "Receive a tailored proposal and implementation roadmap",
-                ],
+                _trim_words(f"Partner With {name} Today", 8),
+                closing_points,
                 False,
             ),
         ]

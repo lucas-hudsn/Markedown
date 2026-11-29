@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/app/styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-workspace">Skip to workspace content</a>
   <div class="app" id="app-root">
     <!-- Persistent Unified Sidebar -->
     <aside class="sidebar" id="sidebar">
@@ -110,7 +111,7 @@
     </aside>
 
     <!-- Main Workspace Area -->
-    <main class="main">
+    <main class="main" id="main-workspace" tabindex="-1">
       <header class="topbar">
         <div class="crumbs">
           <span id="crumb-brand">Markedown</span>
@@ -122,6 +123,11 @@
             <span class="dot" id="topbar-brand-dot"></span>
             <select id="topbar-brand-select" aria-label="Active brand"></select>
           </div>
+          <button type="button" class="btn btn-secondary btn-sm cmd-trigger-btn" id="btn-cmd-palette" title="Open Command Palette (⌘K / Ctrl+K)" aria-haspopup="dialog" aria-controls="cmd-palette-modal" aria-expanded="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="cmd-trigger-label">Search</span>
+            <kbd class="cmd-kbd">⌘K</kbd>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-all" title="Refresh brands, status, and artifacts">
             Refresh
           </button>
@@ -703,6 +709,7 @@
                 </div>
                 <div class="muted small-copy ellipsis" id="workflow-stepper-meta"></div>
                 <div class="stepper-nodes" id="workflow-stepper-nodes"></div>
+                <div class="stepper-recovery-bar hidden" id="workflow-stepper-recovery" aria-live="polite"></div>
               </div>
             </div>
 
@@ -722,7 +729,10 @@
                     <button type="button" class="plain seg-opt" data-viewport="square" aria-checked="false">1:1</button>
                   </div>
                   <span class="tag tag-accent-2 hidden" id="studio-preview-score"></span>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-compare" aria-pressed="false" title="Toggle interactive Before / After visual diff slider">Compare Before / After</button>
                   <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-appeal">Market Appeal Critic</button>
+                  <button type="button" class="btn btn-secondary btn-sm studio-export-btn hidden" id="studio-btn-export" title="Download currently previewed artifact">Export HTML</button>
+                  <button type="button" class="btn btn-secondary btn-sm studio-export-btn hidden" id="studio-btn-copy-design-md" title="Copy active brand's compiled DESIGN.md">Copy DESIGN.md</button>
                   <button type="button" class="btn btn-secondary btn-sm hidden" id="studio-btn-fullscreen">Expand</button>
                   <a class="btn btn-ghost btn-sm hidden" id="studio-btn-newtab" href="#" target="_blank" rel="noreferrer">Open ↗</a>
                 </div>
@@ -740,6 +750,33 @@
                 <iframe class="preview-iframe hidden" id="studio-preview-iframe" title="Generated artifact preview"></iframe>
                 <div class="preview-img-wrap hidden" id="studio-preview-img-wrap">
                   <img id="studio-preview-img" alt="Generated visual" />
+                </div>
+                <div class="diff-compare-wrap hidden" id="studio-diff-wrap" aria-label="Before and After visual comparison">
+                  <div class="diff-item-bar hidden" id="studio-diff-items" role="tablist" aria-label="Select item to compare"></div>
+                  <div class="diff-stage" id="studio-diff-stage" style="--diff-pos: 50%;">
+                    <img class="diff-img diff-img-after" id="studio-diff-after" alt="After (Branded)" draggable="false" />
+                    <img class="diff-img diff-img-before" id="studio-diff-before" alt="Before (Base)" draggable="false" />
+                    <span class="diff-badge diff-badge-before">Before (Base)</span>
+                    <span class="diff-badge diff-badge-after">After (Branded)</span>
+                    <div class="diff-divider" id="studio-diff-divider" aria-hidden="true">
+                      <div class="diff-handle">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      class="diff-range"
+                      id="studio-diff-range"
+                      min="0"
+                      max="100"
+                      value="50"
+                      aria-label="Before and after comparison position"
+                    />
+                  </div>
+                  <div class="diff-caption-row">
+                    <span class="muted small-copy" id="studio-diff-caption">Drag handle or use arrow keys to verify logo placement &amp; brand color fidelity.</span>
+                    <span class="mono small-copy" id="studio-diff-pct">50%</span>
+                  </div>
                 </div>
               </div>
 
@@ -820,24 +857,66 @@
           <!-- Pending Human Reviews Inbox Callout -->
           <section class="pending-inbox-bar hidden" id="gallery-pending-inbox" aria-live="polite"></section>
 
-          <div class="seg" role="radiogroup" aria-label="Filter artifacts by category" id="gallery-filters">
-            <button type="button" class="plain seg-opt" data-cat="All" aria-checked="true">All</button>
-            <button type="button" class="plain seg-opt" data-cat="Pending" aria-checked="false">Pending Approvals</button>
-            <button type="button" class="plain seg-opt" data-cat="Decks" aria-checked="false">Decks</button>
-            <button type="button" class="plain seg-opt" data-cat="Documents" aria-checked="false">Documents</button>
-            <button type="button" class="plain seg-opt" data-cat="Collateral" aria-checked="false">Collateral</button>
-            <button type="button" class="plain seg-opt" data-cat="Landing Pages" aria-checked="false">Landing Pages</button>
-            <button type="button" class="plain seg-opt" data-cat="Merch" aria-checked="false">Merch</button>
-            <button type="button" class="plain seg-opt" data-cat="Visuals" aria-checked="false">Visuals</button>
-            <button type="button" class="plain seg-opt" data-cat="Motion" aria-checked="false">Motion</button>
-            <button type="button" class="plain seg-opt" data-cat="Brand Kits" aria-checked="false">Brand Kits</button>
-          </div>
+          <!-- Gallery Search, Type Filter Chips & Layout Switcher -->
+          <section class="panel gallery-toolbar" id="gallery-toolbar" aria-label="Filter and search artifacts">
+            <div class="gallery-toolbar-top">
+              <div class="gallery-search-wrap">
+                <svg class="gallery-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input
+                  type="search"
+                  class="input gallery-search-input"
+                  id="gallery-search"
+                  placeholder="Search artifacts by title, type, brand, or file name…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Search artifacts by title, type, brand, or file name"
+                />
+                <button type="button" class="plain gallery-search-clear hidden" id="gallery-search-clear" title="Clear search" aria-label="Clear search">×</button>
+              </div>
+              <div class="gallery-toolbar-meta">
+                <span class="muted small-copy gallery-match-count" id="gallery-match-count">Loading…</span>
+                <div class="seg seg-sm" role="radiogroup" aria-label="Gallery layout" id="gallery-layout-toggle">
+                  <button type="button" class="plain seg-opt" data-gallery-layout="cards" aria-checked="true">Cards</button>
+                  <button type="button" class="plain seg-opt" data-gallery-layout="table" aria-checked="false">Table</button>
+                </div>
+              </div>
+            </div>
 
-          <section class="panel panel-flush">
+            <div class="gallery-filter-chips" role="group" aria-label="Filter artifacts by category" id="gallery-filters">
+              <button type="button" class="plain gallery-chip" data-cat="All" aria-pressed="true"><span class="gallery-chip-label">All</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Pending" aria-pressed="false"><span class="gallery-chip-label">Pending Approvals</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Presentations" aria-pressed="false"><span class="gallery-chip-label">Presentations</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Documents" aria-pressed="false"><span class="gallery-chip-label">Documents</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="SVGs" aria-pressed="false"><span class="gallery-chip-label">SVGs</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Collateral" aria-pressed="false"><span class="gallery-chip-label">Collateral</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Landing" aria-pressed="false"><span class="gallery-chip-label">Landing</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Merch" aria-pressed="false"><span class="gallery-chip-label">Merch</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Visuals" aria-pressed="false"><span class="gallery-chip-label">Visuals</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Motion" aria-pressed="false"><span class="gallery-chip-label">Motion</span><span class="gallery-chip-count">0</span></button>
+              <button type="button" class="plain gallery-chip" data-cat="Brand Kits" aria-pressed="false"><span class="gallery-chip-label">Brand Kits</span><span class="gallery-chip-count">0</span></button>
+            </div>
+          </section>
+
+          <!-- Empty-Filter State -->
+          <section class="panel gallery-empty-state hidden" id="gallery-empty-state" aria-live="polite">
+            <div class="eyebrow">No matching artifacts</div>
+            <h3 id="gallery-empty-title">No artifacts match your active filters</h3>
+            <p class="muted small-copy" id="gallery-empty-copy">Try adjusting your search query, switching artifact types, or resetting filters.</p>
+            <div class="gallery-empty-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-gallery-reset-filters">Reset filters</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-nav="studio">Generate in Studio →</button>
+            </div>
+          </section>
+
+          <!-- Editorial Card Grid View -->
+          <section class="gallery-grid" id="gallery-grid" aria-live="polite"></section>
+
+          <!-- Compact Table View -->
+          <section class="panel panel-flush hidden" id="gallery-table-panel">
             <div class="table-wrap">
               <table class="table">
                 <thead>
-                  <tr><th>Name</th><th>Type</th><th>Brand</th><th>Critic Score</th><th>Updated</th><th>Status</th><th /></tr>
+                  <tr><th>Name</th><th>Type</th><th>Brand</th><th>Compliance &amp; Score</th><th>Updated</th><th>Status</th><th /></tr>
                 </thead>
                 <tbody id="gallery-tbody">
                   <tr><td colspan="7" class="muted">Loading artifacts…</td></tr>
@@ -1044,9 +1123,45 @@
     </div>
   </div>
 
+  <!-- Command Palette Modal (⌘K / Ctrl+K) -->
+  <div class="dialog-backdrop cmd-backdrop hidden" id="cmd-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmd-palette-title">
+    <div class="dialog cmd-dialog">
+      <div class="cmd-header">
+        <svg class="cmd-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="sr-only" id="cmd-palette-title">Markedown Command Palette</span>
+        <input
+          type="text"
+          class="cmd-input"
+          id="cmd-palette-input"
+          placeholder="Jump to a view, switch brand, launch any of 8 pipelines, or preview artifacts…"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls="cmd-palette-list"
+          aria-label="Search commands, brands, pipelines, and artifacts"
+        />
+        <kbd class="cmd-kbd cmd-kbd-esc">ESC</kbd>
+      </div>
+      <div class="cmd-list" id="cmd-palette-list" role="listbox" aria-label="Command palette results"></div>
+      <div class="cmd-footer">
+        <span class="cmd-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span class="cmd-hint"><kbd>↵</kbd> Execute</span>
+        <span class="cmd-hint"><kbd>ESC</kbd> Close</span>
+        <span class="cmd-count muted" id="cmd-palette-count"></span>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Stack -->
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
+  <script src="/app/modules/api_utils.js"></script>
+  <script src="/app/modules/command_palette.js"></script>
+  <script src="/app/modules/advisor_ui.js"></script>
+  <script src="/app/modules/gallery_view.js"></script>
+  <script src="/app/modules/studio_workflows.js"></script>
   <script src="/app/app.js"></script>
 </body>
 </html>
