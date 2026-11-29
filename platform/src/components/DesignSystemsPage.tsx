@@ -10,15 +10,13 @@ import {
   FileText,
   Layers,
   LayoutTemplate,
-  Mail,
-  Monitor,
-  Printer,
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fontStack } from "@/lib/brand";
 import type { DesignSystemIndex, DocumentDesignSystem, MasterBrand } from "@/lib/types";
 import { highlightCode } from "./Dialogs";
+import { docIcon } from "./docIcon";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -171,7 +169,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
         </div>
         {doc && (
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowCss((s) => !s)}>
+            <button type="button" className="btn btn-raised" onClick={() => setShowCss((s) => !s)}>
               <Icon icon={Braces} size={14} /> {showCss ? "Hide CSS" : "CSS tokens"}
             </button>
             <button
@@ -192,7 +190,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
       <div className="ds-layout">
         {/* Left selector list */}
         <aside className="panel ds-nav" aria-label="Document design systems">
-          <div className="eyebrow">Documents ({index.documents.length})</div>
+          <div className="eyebrow eyebrow-count">Documents <span className="count">{index.documents.length}</span></div>
           {index.documents.map((item) => {
             const active = item.id === selectedId;
             return (
@@ -207,6 +205,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 }}
               >
                 <div className="ds-item-top">
+                  <Icon icon={docIcon(`${item.id} ${item.label}`)} size={14} className="ds-item-icon" />
                   <span className="ds-item-name ellipsis">{item.label}</span>
                   {item.drift_in_examples > 0 && (
                     <span className="tag tag-accent">{item.drift_in_examples} drift</span>
@@ -237,14 +236,9 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               {/* Format & geometry overview */}
               <section className="panel" style={{ gap: 14 }}>
                 <div className="panel-head">
+                  {/* the same glyph per document type as Brand kit › Document plan and the list on the left */}
                   <div className="ds-doc-icon">
-                    {doc.document.archetype.id === "email" ? (
-                      <Icon icon={Mail} size={14} />
-                    ) : doc.document.medium === "screen" ? (
-                      <Icon icon={Monitor} size={14} />
-                    ) : (
-                      <Icon icon={Printer} size={14} />
-                    )}
+                    <Icon icon={docIcon(`${doc.document.id} ${doc.document.label}`)} size={14} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="modal-title-row">
@@ -453,9 +447,9 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                       <span className="ds-color-swatch" style={{ background: tok.value }} />
                       <div style={{ minWidth: 0 }}>
                         <div className="ds-color-role">{role}</div>
-                        <div className="ellipsis ds-mono-sm" title={`${tok.value} · ${tok.name}`}>
+                        <div className="ellipsis ds-mono-sm" title={tok.name ? `${tok.value} · ${tok.name}` : tok.value}>
                           <span className="mono">{tok.value}</span>
-                          <span className="ds-color-name"> · {tok.name}</span>
+                          {tok.name && <span className="ds-color-name"> · {tok.name}</span>}
                         </div>
                       </div>
                     </div>
@@ -475,11 +469,8 @@ function DetailSkeleton({ label }: { label?: string }) {
   return (
     <>
       <section className="panel" style={{ gap: 14, minHeight: 150 }}>
-        {label ? (
-          <span className="loading-line"><span className="thinking-spinner" aria-hidden="true" />{label}</span>
-        ) : (
-          <span className="skeleton" style={{ height: 14, width: "32%" }} aria-hidden="true" />
-        )}
+        {label && <span className="loading-line"><span className="thinking-spinner" aria-hidden="true" />{label}</span>}
+        <span className="skeleton" style={{ height: 14, width: "32%" }} aria-hidden="true" />
         <span className="skeleton" style={{ height: 10, width: "54%" }} aria-hidden="true" />
         <span className="skeleton" style={{ height: 64, width: "100%", borderRadius: 10 }} aria-hidden="true" />
       </section>

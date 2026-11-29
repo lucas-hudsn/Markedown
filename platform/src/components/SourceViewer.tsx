@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Ruler, ScanText, Shapes, Sparkle, Tag, TriangleAlert, Type, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Info, Ruler, ScanText, Shapes, Sparkle, Tag, TriangleAlert, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
@@ -98,6 +98,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
   const showEmbed = viewMode === "document" && canEmbedLive;
   // the per-row page chip only earns its column when specimens come from more than one place
   const multiLocation = new Set((data?.samples ?? []).map((x) => x.location)).size > 1;
+  // the header keeps its shape in every state: a web source can always be opened, even while loading or failed
+  const openUrl = data?.remoteUrl ?? (isWeb ? source.url || null : null);
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -121,8 +123,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <Icon icon={ExternalLink} size={14} /> Open PDF
             </a>
           )}
-          {data?.remoteUrl && (
-            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
+          {openUrl && (
+            <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
               <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
@@ -162,12 +164,18 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     aria-selected={viewMode === "extracted"}
                     onClick={() => setViewMode("extracted")}
                   >
-                    Extracted evidence ({data?.totalEvidence ?? 0})
+                    Extracted evidence <span className="count">{data?.totalEvidence ?? 0}</span>
                   </button>
                 </div>
-                {viewMode === "document" && isWeb && source.url && (
-                  <span className="muted source-mode-note">
-                    Some websites block framing — switch to Extracted evidence or open externally.
+                {/* framing advice is a tooltip on an info glyph, and only when there is evidence to switch to */}
+                {viewMode === "document" && isWeb && source.url && !loading && !error && (data?.totalEvidence ?? 0) > 0 && (
+                  <span
+                    className="tip source-mode-note"
+                    tabIndex={0}
+                    aria-label="Some websites block framing — switch to Extracted evidence or open externally."
+                    data-tip="Some websites block framing — switch to Extracted evidence or open externally."
+                  >
+                    <Icon icon={Info} size={14} />
                   </span>
                 )}
               </div>
@@ -182,6 +190,13 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                 <div className="stage-error" role="alert">
                   <span className="empty-icon"><Icon icon={TriangleAlert} size={16} /></span>
                   <div className="stage-error-title">{error}</div>
+                  {openUrl && (
+                    <div className="stage-error-actions">
+                      <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
+                        <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
+                      </a>
+                    </div>
+                  )}
                 </div>
               ) : showEmbed ? (
                 <iframe
@@ -235,8 +250,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
                     {data && data.samples.length > 0 ? (
                       <div className="stack-8">
-                        <div className="eyebrow">
-                          Measured specimens ({data.samples.length} of {data.totalEvidence})
+                        <div className="eyebrow eyebrow-count">
+                          Measured specimens <span className="count">{data.samples.length} of {data.totalEvidence}</span>
                         </div>
                         <div className="spec-table">
                           <table className="table">
@@ -289,7 +304,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <div className="artifact-pager">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={index === 0}
                   onClick={() => onIndexChange(index - 1)}
                 >
@@ -300,7 +315,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                 </span>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={index === sources.length - 1}
                   onClick={() => onIndexChange(index + 1)}
                 >
@@ -335,7 +350,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
             {data && data.colors.length > 0 && (
               <div>
-                <div className="eyebrow" style={{ marginBottom: 8 }}>Measured colors ({data.colors.length})</div>
+                <div className="eyebrow eyebrow-count" style={{ marginBottom: 8 }}>Measured colors <span className="count">{data.colors.length}</span></div>
                 <div className="chips">
                   {data.colors.map((c) => {
                     const banned = avoidColors.has(c.value.toLowerCase());
@@ -353,7 +368,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
             {data && data.fonts.length > 0 && (
               <div>
-                <div className="eyebrow" style={{ marginBottom: 8 }}>Measured fonts ({data.fonts.length})</div>
+                <div className="eyebrow eyebrow-count" style={{ marginBottom: 8 }}>Measured fonts <span className="count">{data.fonts.length}</span></div>
                 <div className="chips">
                   {data.fonts.map((f) => {
                     const banned = avoidFonts.has(f.value.toLowerCase());

@@ -1,4 +1,4 @@
-import { Check, Images, TriangleAlert } from "lucide-react";
+import { Check, Images, Link2, PenLine, Sparkle, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
@@ -76,7 +76,9 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             return (
               <div key={k} className="mark-cell">
                 {busy ? (
-                  <div className="mark-slot mark-slot-busy" data-empty={false}>
+                  <div className="mark-slot mark-slot-busy" data-empty={false} data-dark={k === "logo_dark" && !!v && isImageRef(v)}>
+                    {/* the current mark stays in place (dimmed) while a new one is generated */}
+                    {v && isImageRef(v) && <img src={v} alt="" aria-hidden="true" className="mark-slot-ghost" />}
                     <span className="tag tag-purple busy-pill">
                       <span className="loading-line">
                         <span className="thinking-spinner" /> Generating…
@@ -97,14 +99,17 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                 )}
                 <div className="mark-cell-foot">
                   <b className="ellipsis">{label}</b>
+                  {/* one pair, one weight: two 24px ghost actions with leading glyphs */}
                   <button
-                    className="btn btn-raised btn-xs"
+                    className="btn btn-ghost btn-xs"
                     disabled={busy}
                     onClick={() => onGenerate("", k)}
                   >
+                    <Icon icon={Sparkle} size={12} />
                     {busy ? "Generating…" : "Generate"}
                   </button>
                   <button className="btn btn-ghost btn-xs" onClick={() => onEdit(`visuals.assets.${k}`, label)}>
+                    <Icon icon={v ? PenLine : Link2} size={12} />
                     {v ? "Edit" : "URL"}
                   </button>
                 </div>
@@ -117,7 +122,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">Generate with Google Image AI</div>
-          <span className="tag tag-neutral">Nano Banana Pro · Gemini 3 Pro Image</span>
+          <span className="end panel-caption">Nano Banana Pro · Gemini 3 Pro Image</span>
         </div>
 
         <div className="seg" role="group" aria-label="What to generate">

@@ -1,7 +1,8 @@
-import { ArrowUpRight, Ban, BookOpen, Bookmark, Check, ChevronRight, Fingerprint, FolderOpen, Globe, Hash, Plus, RefreshCw, Sparkle, Tag, X } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, Bookmark, Check, ChevronRight, Eye, Fingerprint, FolderOpen, Globe, Hash, PenLine, Plus, RefreshCw, Sparkle, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
+import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, tagFor, type Health, type Pending } from "@/lib/brand";
+import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
 import { Th } from "./ArtifactsTable";
@@ -9,6 +10,7 @@ import { HealthBar } from "./HealthBar";
 import { docIcon } from "./docIcon";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
+import { SyncLine } from "./Overview";
 import { kindLabel, SourceViewer } from "./SourceViewer";
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
   onStageEdit: (path: string, label: string, value: string | string[]) => void;
   onOpenJson: () => void;
   onAsk: (q: string) => void;
+  /** Path the side editor is open for; its tile is marked so panel and source read as one. */
+  editingPath?: string | null;
 }
 
 const IDENTITY = ["identity.tagline", "identity.mission", "onboarding.vision", "identity.target_audience", "identity.tone_of_voice", "identity.keywords"];
@@ -37,7 +41,12 @@ const LAYOUT_PRESETS: Record<string, string[]> = {
 };
 const FONTS = ["visuals.typography.heading_font", "visuals.typography.body_font", "visuals.typography.mono_font"];
 
-export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, onOpenJson, onAsk }: Props) {
+/** Status pills are kept for the legend's states; where a value came from ("measured", "from headline", "flexible")
+ *  is provenance, shown as quiet meta after the value instead of a competing pill. */
+const PILL_STATES = new Set(["Confirmed", "Declared", "Inferred", "Missing", "Open question", "Draft"]);
+const isProvenance = (label: string) => !PILL_STATES.has(label);
+
+export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, onOpenJson, onAsk, editingPath }: Props) {
   const [inlinePath, setInlinePath] = useState<string | null>(null);
   const [inlineVal, setInlineVal] = useState<string | string[]>("");
   const [inlineInput, setInlineInput] = useState("");
@@ -177,13 +186,19 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
       );
     }
 
+    const provenance = isProvenance(label);
     return (
       <div className="field-row" key={p}>
         <span className="label">{fieldLabel}</span>
-        <span className="value" data-missing={miss}>{text}</span>
+        <span className="value" data-missing={miss}>
+          {text}
+          {provenance && !miss && <span className="value-meta">{label.toLowerCase()}</span>}
+        </span>
         <div className="row-actions">
-          <span className={cls} data-status={label}>{label}</span>
-          <button className={miss ? "btn btn-ghost btn-xs btn-fill" : "btn btn-ghost btn-xs row-reveal"} onClick={() => startInline(p)}>{miss ? "Fill in" : "Edit"}</button>
+          {!provenance && <span className={cls} data-status={label}>{label}</span>}
+          <button className={miss ? "btn btn-ghost btn-xs btn-fill row-reveal" : "btn btn-ghost btn-xs row-reveal"} onClick={() => startInline(p)}>
+            <Icon icon={PenLine} size={12} />{miss ? "Fill in" : "Edit"}
+          </button>
         </div>
       </div>
     );
@@ -193,10 +208,10 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
     <div className="page" data-screen-label="Brand kit">
       <section className="page-head">
         <div>
-          <div className="sync-line">{syncedLabel(view)}</div>
+          <SyncLine brand={view} health={health} />
           <h1>Brand kit</h1>
         </div>
-        <button className="btn btn-secondary" onClick={onOpenJson}>View JSON</button>
+        <button className="btn btn-raised" onClick={onOpenJson}>View JSON</button>
         <button className="btn btn-raised" onClick={() => onAsk("Re-sync sources")}>
           <Icon icon={RefreshCw} size={14} /> Re-sync sources
         </button>
@@ -211,7 +226,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           </div>
           {health.missing.length > 0 && (
             <button
-              className="btn btn-raised btn-sm"
+              className="btn btn-raised btn-sm health-fill"
               aria-label={`Fill ${health.missing.length} missing with Copilot`}
               onClick={() =>
                 onAsk(
@@ -267,17 +282,19 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             const p = `visuals.colors.${k}`;
             const hex = view.visuals.colors[k];
             const [cls, tagLabel] = tag(p);
+            const provenance = isProvenance(tagLabel);
             return (
-              <button className="plain role" key={k} onClick={() => onEdit(p)}>
+              <button className="plain role" key={k} data-editing={editingPath === p} onClick={() => onEdit(p)}>
                 <div className="role-swatch" data-empty={!hex} style={{ background: hex ?? "transparent" }}>
                   {hex ? (
-                    <span className={`${cls} tag-sm`} data-status={tagLabel}>{tagLabel}</span>
+                    !provenance && <span className={`${cls} tag-sm`} data-status={tagLabel}>{tagLabel}</span>
                   ) : (
                     <span className="role-add"><Icon icon={Plus} size={12} />Add</span>
                   )}
                 </div>
                 <div className="role-name" title={label}>
                   <b>{label}</b>
+                  {hex && provenance && <span className="role-prov">{tagLabel.toLowerCase()}</span>}
                 </div>
                 <div className="role-meta" title={hex ? `${hex} · ${paletteName(view, hex) ?? "Custom"}` : undefined}>
                   {hex ? (
@@ -285,10 +302,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                       <span className="mono">{hex}</span> · {paletteName(view, hex) ?? "Custom"}
                     </span>
                   ) : (
-                    <>
-                      <span>Not found</span>
-                      <span className={cls} data-status={tagLabel}>{tagLabel}</span>
-                    </>
+                    <span className="role-missing">Not found</span>
                   )}
                 </div>
               </button>
@@ -299,9 +313,12 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <div className="eyebrow">Full palette · {ob.palette.length} declared</div>
           <div className="palette-grid">
             {ob.palette.map((c, i) => (
-              <button className="plain swatch" key={c.token} title={c.token} onClick={() => onEdit(`onboarding.palette.${i}.value`, `${c.name} (${c.token})`)}>
+              <button className="plain swatch" key={c.token} title={c.token} data-editing={editingPath === `onboarding.palette.${i}.value`} onClick={() => onEdit(`onboarding.palette.${i}.value`, `${c.name} (${c.token})`)}>
                 <div className="swatch-chip" data-draft={!!pending[`onboarding.palette.${i}.value`]} style={{ background: c.value }} />
-                <div className="swatch-name">{c.name}</div>
+                {/* an unnamed colour keeps its name line (muted dash), so names and hex codes share baselines */}
+                <div className="swatch-name" data-empty={!c.name || c.name.toLowerCase() === c.value.toLowerCase()}>
+                  {!c.name || c.name.toLowerCase() === c.value.toLowerCase() ? "—" : c.name}
+                </div>
                 <div className="swatch-hex mono">{c.value}</div>
               </button>
             ))}
@@ -318,13 +335,16 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           {FONTS.map((p) => {
             const text = fmt(get(view, p));
             const [cls, label] = tag(p);
+            const miss = text === "Not found";
+            const provenance = isProvenance(label);
             return (
-              <button className="plain tile" key={p} onClick={() => onEdit(p)}>
+              <button className="plain tile" key={p} data-editing={editingPath === p} onClick={() => onEdit(p)}>
                 <div className="tile-head">
                   {LABEL[p]}
-                  <span className={cls} data-status={label}>{label}</span>
+                  {!miss && !provenance && <span className={cls} data-status={label}>{label}</span>}
+                  {!miss && provenance && <span className="tile-prov">{label.toLowerCase()}</span>}
                 </div>
-                <div className="tile-value" style={{ color: text === "Not found" ? "var(--text-4)" : "var(--text)" }}>{text}</div>
+                <div className="tile-value" data-missing={miss}>{text}</div>
               </button>
             );
           })}
@@ -351,7 +371,9 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">Rules</div>
-            <span className="tag tag-neutral">Memory</span>
+            <Link href={PAGE_TO_ROUTE.Memory} className="plain tag tag-neutral tag-link">
+              Memory <Icon icon={ArrowUpRight} size={10} />
+            </Link>
             <button className="btn btn-ghost btn-xs end" onClick={() => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "")}>
               <Icon icon={Plus} size={12} />Add rule
             </button>
@@ -361,12 +383,14 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               <div className="rule-row" key={i}>
                 <span className="rule-kind">Slides</span>
                 <span className="rule-text">{r}</span>
-                <button className="btn btn-ghost btn-xs row-reveal" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>Edit</button>
+                <button className="btn btn-ghost btn-xs row-reveal" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>
+                  <Icon icon={PenLine} size={12} />Edit
+                </button>
               </div>
             ))}
             {(ob.avoid.colors.length > 0 || ob.avoid.fonts.length > 0) && (
               <div className="avoid">
-                <span className="rule-kind">Avoid</span>
+                <span className="rule-kind rule-kind-avoid">Avoid</span>
                 <span className="avoid-items">
                   {[...new Set(ob.avoid.colors)].map((a, i) => (
                     <span key={`${a}-${i}`} className="avoid-swatch">
@@ -389,19 +413,20 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           </div>
         </div>
 
-        <div className="panel">
+        <div className="panel panel-flush">
           <div className="panel-head">
             <div className="panel-title">Document plan</div>
             <span className="end muted">{withExample} of {ob.document_plan.length} have examples</span>
           </div>
-          <div className="list-grid list-grid-wide">
+          {/* bordered grid (spec 4.7): hairline cells, each a whole-row link; the link words show on hover only */}
+          <div className="list-cells">
             {ob.document_plan.map((d) => (
               <Link className="plain list-row" key={d.id} href={`/design-systems?doc=${encodeURIComponent(d.id)}`}>
                 <Icon icon={docIcon(`${d.id} ${d.label}`)} size={14} />
                 <span className="list-row-name">{d.label}</span>
                 {d.has_example && <span className="tag tag-accent-2">Example on file</span>}
                 <span className="meta">
-                  {d.has_example ? "View spec" : "View design system"}
+                  <span className="meta-text">{d.has_example ? "View spec" : "View design system"}</span>
                   <Icon icon={ChevronRight} size={12} />
                 </span>
               </Link>
@@ -416,15 +441,23 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <span className="end muted">Click any source to preview</span>
         </div>
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table-fixed">
+            <colgroup>
+              <col />
+              <col className="col-mid" style={{ width: 104 }} />
+              <col className="col-wide" style={{ width: 220 }} />
+              <col className="col-mid" style={{ width: 96 }} />
+              <col className="col-wide" style={{ width: 136 }} />
+              <col className="col-act" />
+            </colgroup>
             <thead>
               <tr>
                 <Th icon={Globe}>Source</Th>
                 <Th icon={Tag} className="col-mid">Kind</Th>
                 <Th icon={Bookmark} className="col-wide">Labelled as</Th>
-                <Th icon={Hash} className="col-mid">Pages</Th>
+                <Th icon={Hash} className="col-mid th-num">Pages</Th>
                 <Th icon={Fingerprint} className="col-wide">Checksum</Th>
-                <th className="cell-actions"><span className="sr-only">Preview</span></th>
+                <th className="cell-icon"><span className="sr-only">Preview</span></th>
               </tr>
             </thead>
             <tbody>
@@ -441,15 +474,17 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                   </td>
                   <td className="col-mid"><span className="tag tag-neutral">{kindLabel(s.kind)}</span></td>
                   <td className="muted col-wide">{s.labelled_as}</td>
-                  <td className="col-mid" style={{ fontVariantNumeric: "tabular-nums" }}>{s.pages}</td>
+                  <td className="col-mid td-num">{s.pages}</td>
                   <td className="mono faint col-wide" style={{ fontSize: 12 }} title={s.sha256}>{s.sha256.slice(0, 8)}</td>
-                  <td className="cell-actions" onClick={(e) => e.stopPropagation()}>
+                  <td className="cell-icon" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs row-reveal"
+                      className="plain row-icon"
+                      title={`Preview ${s.name}`}
                       onClick={() => setPreviewSourceIdx(idx)}
                     >
-                      Preview <Icon icon={ArrowUpRight} size={12} />
+                      <Icon icon={Eye} size={14} />
+                      <span className="sr-only">Preview</span>
                     </button>
                   </td>
                 </tr>

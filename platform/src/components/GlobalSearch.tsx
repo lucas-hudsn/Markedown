@@ -279,6 +279,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
                 aria-selected={i === safeIdx}
                 className="plain search-item"
                 data-active={i === safeIdx}
+                data-group={item.group}
                 onMouseEnter={() => setActiveIdx(i)}
                 onClick={() => select(item)}
               >

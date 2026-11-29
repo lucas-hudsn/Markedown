@@ -1,4 +1,4 @@
-import { CircleAlert, Sparkle, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, Sparkle, TriangleAlert, X } from "lucide-react";
 import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -25,6 +25,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
   const text = Array.isArray(e.value) ? "" : e.value;
   const hex = isHex(text) ? text : "#888888";
   const avoid = brand.onboarding.avoid;
+  const origMissing = fmt(orig) === "Not found";
 
   const warns: string[] = [];
   if (e.type === "color" && avoid.colors.some((c) => c.toLowerCase() === text.toLowerCase())) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
@@ -64,16 +65,20 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
-            <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>
+            {/* a missing field is said once (the pill); the evidence / current-value lines only describe a value */}
+            {!origMissing && <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>}
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>
-            Current value: <b style={{ color: "var(--text-app)", fontWeight: 500 }}>{fmt(orig)}</b>
-          </div>
+          {!origMissing && (
+            <div className="muted" style={{ fontSize: 12 }}>
+              Current value: <b className={isHex(orig) ? "mono tag-mono" : undefined} style={{ color: "var(--text-app)", fontWeight: 500 }}>{fmt(orig)}</b>
+            </div>
+          )}
         </div>
 
         {e.type === "color" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <label className="color-pick" style={{ background: hex }}>
+            {/* an invalid hex shows the empty swatch (dashed dot-grid well), never a stand-in grey that looks real */}
+            <label className="color-pick" data-invalid={!!hexError} style={hexError ? undefined : { background: hex }}>
               <input type="color" value={hex} aria-label="Pick a color" onChange={(ev) => onChange({ value: ev.target.value.toUpperCase() })} />
             </label>
             <div className="field">
@@ -100,10 +105,19 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
                   const r = contrast(hex, bg);
                   return (
                     <div className="contrast-row" key={label}>
-                      <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
+                      <span className="contrast-chip" style={{ background: bg, color: hexError ? "var(--text-4)" : hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
-                      <b className="contrast-ratio">{r.toFixed(1)}:1</b>
-                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
+                      {hexError ? (
+                        <b className="contrast-ratio contrast-none">—</b>
+                      ) : (
+                        <>
+                          <b className="contrast-ratio">{r.toFixed(1)}:1</b>
+                          <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>
+                            {r >= 4.5 ? <Icon icon={Check} size={10} /> : r < 3 ? <Icon icon={X} size={10} /> : null}
+                            {r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}
+                          </span>
+                        </>
+                      )}
                     </div>
                   );
                 })}
@@ -115,10 +129,11 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
         {e.type === "text" && (
           <div className="field">
             <label htmlFor="val">Value</label>
-            <textarea id="val" className="input" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            {/* an image URL is one line: a 36px single-line field, the preview 16px under it (the panel title names it) */}
+            <textarea id="val" className={isImageRef(text) ? "input input-single" : "input"} value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
             {isImageRef(text) && (
-              <div style={{ marginTop: 8 }}>
-                <ImagePreview src={text} alt={e.label} caption={e.label} darkBg={/logo_dark/i.test(e.path)} />
+              <div style={{ marginTop: 16 }}>
+                <ImagePreview src={text} alt={e.label} darkBg={/logo_dark/i.test(e.path)} />
               </div>
             )}
           </div>
@@ -170,9 +185,15 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
             <div className="field-label">Copilot suggests</div>
             <div className="chips">
               {suggest.map((s) => (
-                <button className="plain chip" key={s} onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}>
+                <button
+                  className="plain chip"
+                  key={s}
+                  data-selected={e.type !== "list" && s.toLowerCase() === text.toLowerCase()}
+                  onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}
+                >
+                  {e.type !== "list" && s.toLowerCase() === text.toLowerCase() && <Icon icon={Check} size={12} />}
                   {isHex(s) && <span className="dot" style={{ width: 10, height: 10, background: s }} />}
-                  {s}
+                  <span className={isHex(s) ? "mono tag-mono" : undefined}>{s}</span>
                 </button>
               ))}
             </div>

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   PanelLeft,
   Palette,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -53,27 +54,38 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
           aria-expanded={full}
           onClick={onToggle}
         >
-          <Icon icon={PanelLeft} size={16} />
+          {/* on a phone the expanded sidebar is a drawer: its toggle reads as "close" (X), like the Copilot sheet */}
+          <Icon icon={PanelLeft} size={16} className="toggle-panel" />
+          <Icon icon={X} size={16} className="toggle-close" />
         </button>
       </div>
 
       {NAV.map((label) => {
         const live = !!brand;
         const NavGlyph = NAV_ICON[label];
+        const count = brand ? counts[label] ?? "" : "";
+        const alert = label === "Brand kit";
+        const hasCount = count !== "" && count !== "0";
+        // Brand kit's number is "fields missing" (attention), every other number is a plain total
+        const countTitle = hasCount ? (alert ? `${count} missing fields` : `${count} ${label.toLowerCase()}`) : undefined;
         const inner = (
           <>
-            <Icon icon={NavGlyph} className="nav-icon" size={14} />
+            <span className="nav-glyph">
+              <Icon icon={NavGlyph} className="nav-icon" size={14} />
+              {!full && hasCount && <span className="nav-dot" data-alert={alert} aria-hidden="true" />}
+            </span>
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
-                <span className="nav-count" data-alert={label === "Brand kit"} data-zero={counts[label] === "0"}>{brand ? counts[label] : ""}</span>
+                <span className="nav-count" data-alert={alert} data-zero={count === "0"} title={countTitle}>{count}</span>
               </>
             )}
           </>
         );
+        const collapsedTitle = full ? undefined : countTitle ? `${label} · ${countTitle}` : label;
         if (!live) {
           return (
-            <span key={label} className="plain nav-item" data-live={false} data-active={false} aria-disabled="true" title={full ? undefined : label}>
+            <span key={label} className="plain nav-item" data-live={false} data-active={false} aria-disabled="true" title={collapsedTitle}>
               {inner}
             </span>
           );
@@ -85,7 +97,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
             className="plain nav-item"
             data-live={true}
             data-active={page === label}
-            title={full ? undefined : label}
+            title={collapsedTitle}
           >
             {inner}
           </Link>

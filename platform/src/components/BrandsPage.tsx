@@ -48,12 +48,16 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                     <div className="brand-card-title">
                       <b className="brand-card-name">{b.identity.name}</b>
                     </div>
+                    {/* one fixed meta phrase per card; the domain gets its own quiet line */}
                     <div className="brand-card-meta-row">
-                      <div className="muted brand-card-meta ellipsis" title={host(b.source_url) ?? undefined}>
-                        {[host(b.source_url), `v${ob.rule_set_version}`, `${ob.sources.length} sources`].filter(Boolean).join(" · ")}
+                      <div className="muted brand-card-meta ellipsis">
+                        v{ob.rule_set_version} · {ob.sources.length} {ob.sources.length === 1 ? "source" : "sources"}
                       </div>
                       <span className="tag tag-neutral brand-card-score">{h.pct}% complete</span>
                     </div>
+                    {host(b.source_url) && (
+                      <div className="brand-card-host ellipsis" title={host(b.source_url) ?? undefined}>{host(b.source_url)}</div>
+                    )}
                   </div>
                 </div>
               </button>

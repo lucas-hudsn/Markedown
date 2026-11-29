@@ -1,5 +1,5 @@
-import { CircleDot, Clock, FileText, Gauge, Shapes, Sparkle, SquareArrowOutUpRight, type LucideIcon } from "lucide-react";
-import type { Artifact, ArtifactStatus } from "@/lib/demo";
+import { CircleDot, Clock, Eye, FileText, Gauge, Image as ImageIcon, Presentation, Shapes, Sparkle, type LucideIcon } from "lucide-react";
+import { artifactCategory, type Artifact, type ArtifactStatus } from "@/lib/demo";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
 
@@ -8,6 +8,13 @@ const STATUS_CLS: Record<ArtifactStatus, string> = {
   "In review": "tag tag-blue",
   Draft: "tag tag-neutral",
   "Needs fixes": "tag tag-red",
+};
+
+/** 16px record tile per artifact kind (icon + hue only). */
+const KIND_TILE: Record<ReturnType<typeof artifactCategory>, [LucideIcon, string]> = {
+  Decks: [Presentation, "blue"],
+  Documents: [FileText, "orange"],
+  Visuals: [ImageIcon, "purple"],
 };
 
 /** Score cell tint, same break points as before: 90+ green, 85–89 attention, below 85 needs work. */
@@ -42,8 +49,7 @@ export function ArtifactsTable({
           <col className="col-wide" style={{ width: 176 }} />
           <col style={{ width: 96 }} />
           <col className="col-wide" style={{ width: 120 }} />
-          <col className="col-mid" style={{ width: 124 }} />
-          <col className="col-mid" style={{ width: 140 }} />
+          <col className="col-mid" style={{ width: 232 }} />
         </colgroup>
         <thead>
           <tr>
@@ -52,15 +58,20 @@ export function ArtifactsTable({
             <Th icon={Gauge}>Critic</Th>
             <Th icon={Clock} className="col-wide">Updated</Th>
             <Th icon={CircleDot} className="col-mid">Status</Th>
-            <th className="col-mid"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {artifacts.map((a) => {
             const needsFix = a.status === "Needs fixes" || a.status === "Draft";
+            const [kindIcon, hue] = KIND_TILE[a.category ?? artifactCategory(a)];
             return (
               <tr key={a.id} className="artifact-row" onClick={() => onOpen(a)}>
-                <td className="artifact-name" title={a.name}>{a.name}</td>
+                <td className="artifact-name" title={a.name}>
+                  <span className="record">
+                    <span className="record-tile" data-hue={hue} aria-hidden="true"><Icon icon={kindIcon} size={10} /></span>
+                    <span className="record-name">{a.name}</span>
+                  </span>
+                </td>
                 <td className="muted col-wide" title={a.type}>{a.type}</td>
                 <td>
                   <div className="score">
@@ -68,37 +79,39 @@ export function ArtifactsTable({
                   </div>
                 </td>
                 <td className="muted col-wide">{a.updated}</td>
-                <td className="col-mid"><span className={STATUS_CLS[a.status]}>{a.status}</span></td>
-                <td className="col-mid cell-actions" onClick={(e) => e.stopPropagation()}>
-                  <div className="row-buttons">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs row-reveal"
-                      onClick={() => onOpen(a)}
-                    >
-                      <Icon icon={SquareArrowOutUpRight} size={12} /> Open
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-ghost btn-xs${needsFix ? "" : " row-reveal"}`}
-                      title={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
-                      onClick={() =>
-                        onAsk(
-                          needsFix
-                            ? `How do I fix “${a.name}” to be more on-brand?`
-                            : `Review “${a.name}” against our brand file and suggest any improvements.`,
-                        )
-                      }
-                    >
-                      <Icon icon={Sparkle} size={12} /> {needsFix ? "Fix" : "Copilot"}
-                    </button>
+                <td className="col-mid">
+                  <div className="status-cell">
+                    <span className={STATUS_CLS[a.status]}>{a.status}</span>
+                    <div className="row-buttons" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs row-reveal"
+                        onClick={() => onOpen(a)}
+                      >
+                        <Icon icon={Eye} size={12} /> Open
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs row-reveal"
+                        title={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
+                        onClick={() =>
+                          onAsk(
+                            needsFix
+                              ? `How do I fix “${a.name}” to be more on-brand?`
+                              : `Review “${a.name}” against our brand file and suggest any improvements.`,
+                          )
+                        }
+                      >
+                        <Icon icon={Sparkle} size={12} /> {needsFix ? "Fix" : "Copilot"}
+                      </button>
+                    </div>
                   </div>
                 </td>
               </tr>
             );
           })}
           {!artifacts.length && (
-            <tr><td colSpan={6} className="muted"><EmptyGlyph icon={FileText} />No artifacts in this view.</td></tr>
+            <tr><td colSpan={5} className="muted"><EmptyGlyph icon={FileText} />No artifacts in this view.</td></tr>
           )}
         </tbody>
       </table>

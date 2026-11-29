@@ -1,4 +1,4 @@
-import { Ban, BookOpen } from "lucide-react";
+import { Ban, BookOpen, PenLine } from "lucide-react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -36,7 +36,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
       <section className="page-head">
         <div>
           <h1>Memory</h1>
-          <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in master_brand.json</div>
+          <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in <code className="inline-code">master_brand.json</code></div>
         </div>
         <button className="btn btn-accent" onClick={addRule}>Add rule</button>
       </section>
@@ -65,7 +65,9 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
                 <button className="plain switch" role="switch" aria-checked={!off} title={off ? "Resume" : "Pause"} onClick={() => onTogglePause(i)}>
                   <span />
                 </button>
-                <button className="btn btn-ghost btn-xs row-reveal" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>Edit</button>
+                <button className="btn btn-ghost btn-xs row-reveal memory-rule-edit" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>
+                  <Icon icon={PenLine} size={12} />Edit
+                </button>
               </div>
             );
           })}

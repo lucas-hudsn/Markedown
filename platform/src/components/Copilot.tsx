@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, FileText, ImagePlus, Mic, MicOff, PanelRightClose, Sparkle, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, Sparkle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
 import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
@@ -112,6 +112,8 @@ function ActivityDropdown({
   if (toolCount > 0) parts.push(`${toolCount} tool${toolCount === 1 ? "" : "s"}`);
   if (refCount > 0) parts.push(`${refCount} source${refCount === 1 ? "" : "s"}`);
   const summary = label ?? (parts.join(" · ") || "Activity");
+  // a failed tool shows on the collapsed summary too, not only inside the open trace
+  const failed = tools?.filter((t) => t.status !== "running" && !t.ok).length ?? 0;
 
   return (
     <div className="trace" data-open={open}>
@@ -122,8 +124,10 @@ function ActivityDropdown({
         onClick={() => setOpen((o) => !o)}
       >
         {live && <span className="thinking-spinner" aria-hidden="true" />}
+        {!live && failed > 0 && <span className="trace-fail-dot" aria-hidden="true" />}
         <span className="trace-label">{summary}</span>
         {live && parts.length > 0 && <span className="trace-meta">({parts.join(" · ")})</span>}
+        {!live && failed > 0 && <span className="trace-failed">· {failed} failed</span>}
         <span className="trace-caret" aria-hidden="true"><Icon icon={open ? ChevronDown : ChevronRight} size={12} /></span>
       </button>
 
@@ -418,7 +422,10 @@ export function Copilot({
       {messages.length < 3 && (
         <div className="side-suggest">
           {(SUGGESTIONS[page] ?? GENERAL).map((q) => (
-            <button className="plain suggest" key={q} onClick={() => onAsk(q)}>{q}</button>
+            <button className="plain suggest" key={q} onClick={() => onAsk(q)}>
+              <Icon icon={CornerDownRight} size={14} />
+              {q}
+            </button>
           ))}
         </div>
       )}
@@ -473,6 +480,12 @@ export function Copilot({
           }}
         />
         <div className="composer composer-stacked">
+          {!hasVoice && (
+            // voice off: the mic keeps its slot as a disabled ghost, so the attach button never jumps
+            <button type="button" className="plain mic-btn" disabled aria-hidden="true" tabIndex={-1} title="Voice is off">
+              <MicIcon off />
+            </button>
+          )}
           {hasVoice && (
             <button
               type="button"

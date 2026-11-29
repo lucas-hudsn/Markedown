@@ -54,6 +54,8 @@ export interface DashboardContextValue {
   generateVisual: (prompt: string, kind?: AssetKind) => void;
   assignAsset: (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => void;
   navigate: (p: Page) => void;
+  /** Field path the side editor is open for (null when closed); pages mark that field's tile. */
+  editingPath: string | null;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -138,6 +140,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       generateVisual: () => {},
       assignAsset: () => {},
       navigate,
+      editingPath: null,
     };
     return (
       <DashboardContext.Provider value={emptyCtx}>
@@ -702,6 +705,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     generateVisual,
     assignAsset,
     navigate,
+    editingPath: editing?.path ?? null,
   };
 
   const narrow = vw < 1100;

@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { useState } from "react";
 import { syncedLabel, type Health } from "@/lib/brand";
 import type { ActivityEntry, Artifact, Tone } from "@/lib/demo";
@@ -10,6 +10,25 @@ import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 export const TONE: Record<Tone, string> = { sage: "var(--live)", accent: "var(--warning)", neutral: "var(--text-4)" };
+
+/**
+ * Page meta line ("6 sources · updated … · v3") with a status dot coloured by state: grey for an empty brand,
+ * yellow while the file is partial, green only when synced and complete enough. Each item is kept on one line
+ * so a wrap never orphans a separator.
+ */
+export function SyncLine({ brand, health }: { brand: MasterBrand; health: Health }) {
+  const state = !brand.onboarding.sources.length || health.pct === 0 ? "empty" : health.pct < 80 ? "partial" : "live";
+  return (
+    <div className="sync-line" data-state={state}>
+      <span className="dot" aria-hidden="true" />
+      <span className="meta-items">
+        {syncedLabel(brand).split(" · ").map((part, i) => (
+          <span key={i}>{part}</span>
+        ))}
+      </span>
+    </div>
+  );
+}
 
 interface Props {
   brand: MasterBrand;
@@ -42,12 +61,9 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
             <h1>{brand.identity.name}</h1>
             <span className="lede">{brand.identity.tagline ?? ob.summary}</span>
           </div>
-          <div className="sync-line">
-            <span className="dot" style={{ width: 6, height: 6, background: "var(--live)" }} />
-            {syncedLabel(brand)}
-          </div>
+          <SyncLine brand={brand} health={health} />
         </div>
-        <button className="btn btn-secondary" onClick={onOpenBrand}>Open brand kit</button>
+        <button className="btn btn-raised" onClick={onOpenBrand}>Open brand kit</button>
         <button className="btn btn-accent" onClick={() => onAsk("What should I generate first?")}>
           New artifact
         </button>
@@ -67,8 +83,8 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">Brand file</div>
-            <span className="tag tag-neutral mono">master_brand.json</span>
-            <button className="btn btn-ghost btn-xs end" onClick={onOpenBrand}><Icon icon={Pencil} size={12} />Edit</button>
+            <code className="inline-code">master_brand.json</code>
+            <button className="btn btn-ghost btn-xs end" onClick={onOpenBrand}><Icon icon={PenLine} size={12} />Edit</button>
           </div>
           <div className="palette-strip">
             {ob.palette.slice(0, 12).map((p) => (
