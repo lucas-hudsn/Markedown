@@ -1276,6 +1276,105 @@ button.logo-mark-dark:hover { box-shadow: var(--shadow-tile), 0 4px 10px -2px rg
   .side[data-overlay="true"] { width: 100vw; }
 }
 
+/* ============================================================ illustration & motion
+   The finishing layer: decorative art (Illustrations.tsx, all aria-hidden, pointer-events none) and
+   motion. Static styles come first and are the reduced-motion look; everything that moves sits in the
+   prefers-reduced-motion: no-preference block below and animates transform / opacity only. */
+
+/* --- Copilot idle stage: dot grid, hairline rings, tinted context tiles, raised centre disc --- */
+.stage {
+  flex: 1 1 0; min-height: 0; position: relative; overflow: hidden;
+  margin: 0 -16px -16px;                    /* bleed to the panel edges; takes only space that is free */
+  pointer-events: none; user-select: none;
+  container: stage / size;
+}
+.stage-grid {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 8.5px 8.5px, #d3d8df .75px, transparent 1px) 0 0 / 16px 16px;
+  -webkit-mask-image: radial-gradient(closest-side, #000 25%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 25%, transparent 100%);
+}
+.stage-art {
+  --size: 320px;
+  position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+}
+.stage-rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stage-ring { fill: none; stroke: #1c2840; stroke-width: 1; }
+.stage-ring-1 { --lo: .11; --hi: .22; opacity: .16; }
+.stage-ring-2 { --lo: .08; --hi: .17; opacity: .12; }
+.stage-ring-3 { --lo: .05; --hi: .13; opacity: .09; }
+.stage-orbit { position: absolute; inset: 0; }
+.stage-orbit-a { --r: calc(var(--size) * .3); }
+.stage-orbit-b { --r: calc(var(--size) * .4375); }
+.stage-pos {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a)));
+}
+.stage-tile {
+  position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: var(--radius-control);
+  display: grid; place-items: center;
+  background: #fff; border: 1px dashed var(--border-default); color: var(--text-4);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .03);
+  transition: background-color var(--dur-slow) var(--ease-emphasized), border-color var(--dur-slow) var(--ease-emphasized),
+    color var(--dur-slow) var(--ease-emphasized);
+}
+.stage-tile[data-on="true"] { border-style: solid; }
+.stage-tile-purple[data-on="true"] { background: var(--tag-purple-bg); border-color: var(--tag-purple-border); color: var(--tag-purple-icon); }
+.stage-tile-blue[data-on="true"] { background: var(--tag-blue-bg); border-color: var(--tag-blue-border); color: var(--tag-blue-icon); }
+.stage-tile-green[data-on="true"] { background: var(--tag-green-bg); border-color: var(--tag-green-border); color: var(--tag-green-icon); }
+.stage-tile-orange[data-on="true"] { background: var(--tag-orange-bg); border-color: var(--tag-orange-border); color: var(--tag-orange-icon); }
+.stage-core {
+  position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px;
+  border-radius: 999px; display: grid; place-items: center; background: #fff; color: var(--text);
+  box-shadow: 0 0 0 1px rgba(20, 39, 59, .06), 0 1px 2px rgba(0, 22, 62, .04), 0 10px 28px -8px rgba(0, 22, 62, .14);
+}
+@container stage (max-height: 340px) { .stage-art { --size: 264px; } .stage-core { transform: scale(.9); } }
+@container stage (max-height: 280px) { .stage-art { --size: 216px; } .stage-orbit { display: none; } }
+@container stage (max-height: 220px) { .stage-art, .stage-grid { display: none; } }
+
+/* --- empty states: a raised white tile with the object's glyph leads the line (spec 4.16 / icon tiles) --- */
+.empty-line { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.empty-glyph {
+  display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-control);
+  background: #fff; box-shadow: var(--shadow-tile); color: var(--icon);
+}
+.table td[colspan] .empty-glyph { vertical-align: middle; margin: -4px 10px 0 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Copilot stage */
+  .stage-art { animation: fade-in 600ms var(--ease-standard) backwards; }
+  .stage-ring { animation: ring-breathe 3.6s cubic-bezier(.45, .05, .55, .95) infinite; }
+  .stage-ring-2 { animation-delay: .45s; }
+  .stage-ring-3 { animation-delay: .9s; }
+  .stage-orbit-a, .stage-orbit-a .stage-tile { animation: orbit 96s linear infinite; }
+  .stage-orbit-b, .stage-orbit-b .stage-tile { animation: orbit 150s linear infinite; }
+  .stage-orbit .stage-tile { animation-direction: reverse; }    /* counter-rotate: glyphs stay upright */
+  .stage-core { animation: bob 3.6s cubic-bezier(.45, .05, .55, .95) infinite; }
+
+  /* Loading labels shimmer like the Copilot "thinking" label (text only; the spinner keeps its colours) */
+  .loading-line, .page.muted {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, 0) 70%) var(--text-3);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shine 1.4s ease-in-out infinite;
+  }
+
+  /* Page entrance: each block of a page rises 6px and fades in once, staggered top to bottom (scroll-reveal
+     curve). Fill mode "backwards" only, so no transform is left on the element once it has arrived. */
+  .page > :not(.dialog-backdrop, .brand-grid), .brand-grid > .brand-card {
+    animation: rise-in 320ms cubic-bezier(0, 0, .58, 1) backwards;
+  }
+  .page > :nth-child(2), .brand-grid > .brand-card:nth-child(1) { animation-delay: 30ms; }
+  .page > :nth-child(3), .brand-grid > .brand-card:nth-child(2) { animation-delay: 60ms; }
+  .page > :nth-child(4), .brand-grid > .brand-card:nth-child(3) { animation-delay: 90ms; }
+  .page > :nth-child(5), .brand-grid > .brand-card:nth-child(4) { animation-delay: 120ms; }
+  .page > :nth-child(n+6), .brand-grid > .brand-card:nth-child(n+5) { animation-delay: 150ms; }
+}
+@keyframes ring-breathe { 0%, 100% { opacity: var(--lo); } 50% { opacity: var(--hi); } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes bob { 50% { translate: 0 -4px; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important; animation-iteration-count: 1 !important;

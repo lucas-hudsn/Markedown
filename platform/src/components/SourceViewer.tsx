@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, Download, FileText, Globe, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Download, FileText, Globe, ScanText, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
 import { Icon } from "./Icon";
+import { EmptyGlyph } from "./Illustrations";
 
 interface SourcePreviewData {
   source: BrandSource;
@@ -246,7 +247,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                         </div>
                       </div>
                     ) : (
-                      <div className="empty-line">No extracted specimens recorded for this source.</div>
+                      <div className="empty-line"><EmptyGlyph icon={ScanText} />No extracted specimens recorded for this source.</div>
                     )}
                   </div>
                 </div>

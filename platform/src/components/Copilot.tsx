@@ -8,6 +8,7 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
 import { Icon } from "./Icon";
 import { ImagePreview } from "./ImagePreview";
+import { CopilotStage } from "./Illustrations";
 
 const MAX_CHAT_IMAGES = 4;
 const MAX_RAW_FILE_BYTES = 15 * 1024 * 1024;
@@ -402,6 +403,7 @@ export function Copilot({
             />
           </div>
         )}
+        {messages.length <= 1 && !thinking && !voice.partial && <CopilotStage scopes={scopes} />}
       </div>
 
       {messages.length < 3 && (

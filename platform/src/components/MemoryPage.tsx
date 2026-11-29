@@ -1,7 +1,9 @@
+import { Ban, BookOpen } from "lucide-react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
+import { EmptyGlyph } from "./Illustrations";
 import { TONE } from "./Overview";
 
 interface Props {
@@ -66,7 +68,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
               </div>
             );
           })}
-          {!rules.length && <div className="empty-line">No rules yet.</div>}
+          {!rules.length && <div className="empty-line"><EmptyGlyph icon={BookOpen} />No rules yet.</div>}
         </div>
       </section>
 
@@ -87,7 +89,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
                 <span className="muted" style={{ marginLeft: "auto" }}>Font{body ? ` · use ${body}` : ""}</span>
               </div>
             ))}
-            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line">Nothing on the avoid list.</div>}
+            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list.</div>}
           </div>
         </div>
 

@@ -1,6 +1,7 @@
-import { Eye, Sparkles } from "lucide-react";
+import { Eye, FileText, Sparkles } from "lucide-react";
 import type { Artifact, ArtifactStatus } from "@/lib/demo";
 import { Icon } from "./Icon";
+import { EmptyGlyph } from "./Illustrations";
 
 const STATUS_CLS: Record<ArtifactStatus, string> = {
   Approved: "tag tag-accent-2",
@@ -72,7 +73,7 @@ export function ArtifactsTable({
             );
           })}
           {!artifacts.length && (
-            <tr><td colSpan={6} className="muted">No artifacts in this view.</td></tr>
+            <tr><td colSpan={6} className="muted"><EmptyGlyph icon={FileText} />No artifacts in this view.</td></tr>
           )}
         </tbody>
       </table>

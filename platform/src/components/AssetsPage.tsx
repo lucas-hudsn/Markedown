@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Images } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
@@ -7,6 +7,7 @@ import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
 import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
+import { EmptyGlyph } from "./Illustrations";
 
 const MARKS: [string, "logo_light" | "logo_dark" | "favicon"][] = [
   ["Logo (light)", "logo_light"],
@@ -239,7 +240,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             })}
           </div>
         ) : (
-          <div className="empty-line">No generated visuals yet.</div>
+          <div className="empty-line"><EmptyGlyph icon={Images} />No generated visuals yet.</div>
         )}
       </section>
     </div>
