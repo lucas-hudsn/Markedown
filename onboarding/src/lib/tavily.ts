@@ -27,7 +27,7 @@ const hostOf = (url: string): string | null => {
  * The company's own site among search results: the first one on a domain named like the company
  * ("telli" → telli.com, not telliind.com) whose title also carries the name.
  */
-function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
+export function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (key.length < 3) return undefined;
   const hosts: string[] = [];
@@ -56,7 +56,7 @@ async function findOwnSite(name: string): Promise<string | undefined> {
 }
 
 /** Tavily's own company card among the results ("Website: www.telekom.com"), for a company whose domain is not its full name. */
-function cardSite(name: string, results: { url?: string; title?: string; content?: string }[]): string | undefined {
+export function cardSite(name: string, results: { url?: string; title?: string; content?: string }[]): string | undefined {
   for (const r of results) {
     if (!/^https:\/\/tavily\.com\/knowledge\/company\//.test(r.url ?? "") || (r.title ?? "").trim().toLowerCase() !== name.trim().toLowerCase()) continue;
     const host = hostOf(/Website:\s*(\S+)/i.exec(r.content ?? "")?.[1] ?? "");
