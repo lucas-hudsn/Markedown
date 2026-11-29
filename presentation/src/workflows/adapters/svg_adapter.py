@@ -343,6 +343,19 @@ class BrandSvgPipelineAdapter(PipelineAdapter):
             }
             for iss in report.issues
         ]
+        from src.design_tools.figma_eval import evaluate_artifact_figma_eval
+
+        svg_markup = str(draft.get("svg_markup") or "")
+        if not svg_markup:
+            svg_markup = Path(svg_path).read_text(encoding="utf-8")
+        figma_report = evaluate_artifact_figma_eval(
+            brand=ctx.brand,
+            artifact_type="brand_svg",
+            artifact_id=str(draft.get("asset_id") or "brand_svg"),
+            svg_content=svg_markup,
+            enable_live_vlm=False,
+        )
+
         det_blocking = sum(1 for d in validation.deterministic_issues if d.get("severity") == "blocking")
         det_warnings = sum(1 for d in validation.deterministic_issues if d.get("severity") == "warning")
         vis_blocking = sum(1 for vi in vision_issues if vi.get("severity") == "blocking")
@@ -354,6 +367,14 @@ class BrandSvgPipelineAdapter(PipelineAdapter):
                 "vision_mode": report.mode,
                 "vision_passed": bool(report.passed),
                 "vision_issues": vision_issues,
+                "figma_eval_score": figma_report.normalized_score_int,
+                "figma_eval_raw_score": figma_report.raw_score,
+                "figma_eval_g0_passed": figma_report.g0.passed,
+                "figma_eval_passed": figma_report.passed,
+                "figma_eval_dimensions": {d.dimension: d.percentage for d in figma_report.dimensions},
+                "figma_eval_criteria": [cr.model_dump(mode="json") for cr in figma_report.criteria],
+                "figma_eval_failure_modes": figma_report.failure_modes.active_modes,
+                "figma_eval_directives": [d.model_dump(mode="json") for d in figma_report.repair_directives],
                 "blocking_count": det_blocking + vis_blocking,
                 "warning_count": det_warnings + vis_warnings,
             }

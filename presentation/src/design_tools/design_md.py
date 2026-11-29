@@ -76,6 +76,7 @@ class DesignMdLintReport(BaseModel):
     sections_found: list[str]
     missing_sections: list[str]
     issues: list[DesignMdLintIssue] = Field(default_factory=list)
+    designspecs_audit: dict[str, Any] | None = None
 
 
 class ArtifactLintReport(BaseModel):
@@ -986,6 +987,10 @@ def lint_design_md(
     warning_count = sum(1 for i in issues if i.severity == "warning")
     score = max(0, 100 - error_count * 15 - warning_count * 5)
 
+    from src.design_tools.designspecs_validator import audit_design_md_designspecs
+
+    ds_audit = audit_design_md_designspecs(design_md_text, brand=brand)
+
     return DesignMdLintReport(
         brand_id=brand_id,
         valid=error_count == 0,
@@ -995,6 +1000,7 @@ def lint_design_md(
         sections_found=sections_found,
         missing_sections=missing_sections,
         issues=issues,
+        designspecs_audit=ds_audit.model_dump(mode="json"),
     )
 
 

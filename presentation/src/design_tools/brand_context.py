@@ -32,6 +32,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from src.context.qontext_client import query_brand_context
+from src.design_tools.adaptive_theme import AdaptiveThemeBundle, build_adaptive_theme
 from src.design_tools.color_math import derive_oklch_companion_tokens
 from src.design_tools.consistency_tools import (
     WCAGAuditReport,
@@ -40,6 +41,10 @@ from src.design_tools.consistency_tools import (
     suggest_accessible_hex,
 )
 from src.design_tools.design_md import compile_design_md
+from src.design_tools.designspecs_validator import (
+    DefaultAndPlausibilityReport,
+    detect_framework_defaults_and_plausibility,
+)
 from src.design_tools.sebastian_tokens import (
     CompiledDesignTokenBundle,
     compile_sebastian_design_tokens,
@@ -1081,6 +1086,8 @@ class BrandDesignContext(BaseModel):
     editorial_font_stack: str = ""
     mono_font_stack: str = ""
     google_fonts_link: str = ""
+    adaptive_theme: AdaptiveThemeBundle | None = None
+    designspecs_plausibility: DefaultAndPlausibilityReport | None = None
 
 
 def build_brand_design_context(
@@ -1090,10 +1097,12 @@ def build_brand_design_context(
     doc_type: str | None = None,
     query: str | None = None,
 ) -> BrandDesignContext:
-    """Compile the full brand-awareness spine (`DESIGN.md` + Sebastian DTCG + WCAG + Qontext + Sibling DS)."""
+    """Compile the full brand-awareness spine (`DESIGN.md` + Sebastian DTCG + DB UX Adaptive Theme + DesignSpecs + WCAG + Qontext)."""
     design_md = compile_design_md(brand)
     token_bundle = compile_sebastian_design_tokens(brand)
     wcag_report = audit_color_accessibility(brand)
+    adaptive_theme = build_adaptive_theme(brand)
+    designspecs_plausibility = detect_framework_defaults_and_plausibility(brand)
     sibling_ds = load_sibling_design_system(brand, brand_path=brand_path, doc_type=doc_type)
 
     qontext_ctx = ""
@@ -1106,8 +1115,9 @@ def build_brand_design_context(
         logger.debug("Qontext lookup unavailable for %s: %s", brand.brand_id, exc)
         qontext_ctx = ""
 
-    # Merge CSS variables from BrandMaster + Sebastian DTCG + Sibling design-system (if present)
+    # Merge CSS variables from DB UX Adaptive Theme + Sebastian DTCG + BrandMaster + Sibling DS
     css_vars: dict[str, str] = {}
+    css_vars.update(adaptive_theme.get_css_variables())
     css_vars.update(token_bundle.css_variables)
     css_vars.update(brand.to_css_variables())
     if sibling_ds and isinstance(sibling_ds.get("css_variables"), dict):
@@ -1202,4 +1212,6 @@ def build_brand_design_context(
         editorial_font_stack=safe_font_stack(brand, "editorial"),
         mono_font_stack=safe_font_stack(brand, "mono"),
         google_fonts_link=build_google_fonts_link(brand),
+        adaptive_theme=adaptive_theme,
+        designspecs_plausibility=designspecs_plausibility,
     )

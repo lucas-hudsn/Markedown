@@ -632,8 +632,10 @@ def critique_slide_visual_multimodal(
             system_prompt = (
                 f"You are the Multimodal Brand Vision Critic powered by {active_model}. "
                 f"Inspect the slide visual, snapshot, and metadata strictly against {brand.identity.name}'s "
-                f"DESIGN.md ({ctx.style_archetype}) to detect low-contrast text, headline overflow, "
-                f"logo polarity errors, AI-slop gradients, or rejected onboarding colors/fonts."
+                f"DESIGN.md ({ctx.style_archetype}) and FigmaEval UI quality criteria (G0 legibility, "
+                f"F1 headline overflow/clipping, D3 overlap & alignment, D4 excessive empty space, "
+                f"F2/F4 neutral tonal hierarchy & contrast, logo polarity errors, AI-slop gradients, "
+                f"and rejected onboarding colors/fonts). Cite concrete observable region evidence."
             )
             user_prompt = (
                 f"DESIGN.md Specification Excerpt:\n{ctx.design_md[:2400]}\n\n"

@@ -1324,7 +1324,30 @@ def build_brand_design_kit(
         artifact_label="component-library.html",
     )
 
+    from src.design_tools.adaptive_theme import build_adaptive_theme
+    from src.design_tools.designspecs_validator import (
+        audit_design_md_designspecs,
+        compile_google_design_md_v04,
+        detect_framework_defaults_and_plausibility,
+    )
+
+    adaptive_theme = ctx.adaptive_theme or build_adaptive_theme(brand)
+    default_plausibility = (
+        ctx.designspecs_plausibility or detect_framework_defaults_and_plausibility(brand)
+    )
+    adaptive_css_text = adaptive_theme.to_css_stylesheet()
+    adaptive_json_payload = {
+        "style_dictionary": adaptive_theme.to_style_dictionary_json(),
+        "dtcg_2025": adaptive_theme.to_w3c_dtcg_2025(),
+        "accessibility_summary": adaptive_theme.accessibility_summary,
+    }
+    design_md_v04_text = compile_google_design_md_v04(brand, adaptive_theme=adaptive_theme)
+    design_md_v04_audit = audit_design_md_designspecs(design_md_v04_text, brand=brand)
+
     css_path = kit_dir / "brand-tokens.css"
+    adaptive_css_path = kit_dir / "adaptive-theme.css"
+    adaptive_json_path = kit_dir / "adaptive-theme.json"
+    design_md_v04_path = kit_dir / "DESIGN.v04.md"
     tailwind_path = kit_dir / "tailwind.brand.config.js"
     tokens_path = kit_dir / "design-tokens.w3c.json"
     sebastian_tokens_path = kit_dir / "sebastian-tokens.json"
@@ -1332,6 +1355,11 @@ def build_brand_design_kit(
     workbench_path = kit_dir / "component-library.html"
 
     css_path.write_text(css_text, encoding="utf-8")
+    adaptive_css_path.write_text(adaptive_css_text, encoding="utf-8")
+    adaptive_json_path.write_text(
+        json.dumps(adaptive_json_payload, indent=2) + "\n", encoding="utf-8"
+    )
+    design_md_v04_path.write_text(design_md_v04_text, encoding="utf-8")
     tailwind_path.write_text(tailwind_js, encoding="utf-8")
     tokens_path.write_text(json.dumps(w3c_tokens, indent=2) + "\n", encoding="utf-8")
     sebastian_tokens_path.write_text(
@@ -1349,9 +1377,21 @@ def build_brand_design_kit(
         "kit_dir": str(kit_dir),
         "design_md_path": str(design_md_path),
         "design_md_url": f"/outputs/brand_kits/{brand.brand_id}/DESIGN.md",
+        "design_md_v04_path": str(design_md_v04_path),
+        "design_md_v04_url": f"/outputs/brand_kits/{brand.brand_id}/DESIGN.v04.md",
+        "design_md_v04_audit": design_md_v04_audit.model_dump(mode="json"),
         "design_md_lint": design_md_lint.model_dump(mode="json"),
         "design_md_diff": design_md_diff.model_dump(mode="json"),
+        "default_plausibility": default_plausibility.model_dump(mode="json"),
         "css_path": str(css_path),
+        "adaptive_theme_css_path": str(adaptive_css_path),
+        "adaptive_theme_css_url": f"/outputs/brand_kits/{brand.brand_id}/adaptive-theme.css",
+        "adaptive_theme_json_path": str(adaptive_json_path),
+        "adaptive_theme_summary": {
+            "active_tonality": adaptive_theme.active_tonality,
+            "default_color_scheme": adaptive_theme.default_color_scheme,
+            "accessibility_summary": adaptive_theme.accessibility_summary,
+        },
         "tailwind_config_path": str(tailwind_path),
         "w3c_tokens_path": str(tokens_path),
         "sebastian_tokens_path": str(sebastian_tokens_path),

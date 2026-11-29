@@ -286,9 +286,37 @@ class BusinessDocumentPipelineAdapter(PipelineAdapter):
         validation: ValidationBundle,
         params: dict[str, Any],
     ) -> ValidationBundle:
-        # Transactional business documents (invoices, offers, letters, delivery notes, quality plans)
-        # are governed by DIN 5008 / DESIGN.md / commercial arithmetic rather than ad-conversion appeal.
-        return validation
+        # Transactional business documents run FigmaEval structural/layout/contrast scoring
+        # while staying governed by DIN 5008, DESIGN.md, and commercial arithmetic.
+        from src.design_tools.figma_eval import evaluate_artifact_figma_eval
+
+        html_path_raw = draft.get("html_path")
+        html_content = (
+            Path(html_path_raw).read_text(encoding="utf-8")
+            if isinstance(html_path_raw, str) and Path(html_path_raw).is_file()
+            else None
+        )
+        if not html_content:
+            return validation
+        figma_report = evaluate_artifact_figma_eval(
+            brand=ctx.brand,
+            artifact_type="business_document",
+            artifact_id=str(draft.get("doc_type") or "business-document"),
+            html_content=html_content,
+            enable_live_vlm=False,
+        )
+        return validation.model_copy(
+            update={
+                "figma_eval_score": figma_report.normalized_score_int,
+                "figma_eval_raw_score": figma_report.raw_score,
+                "figma_eval_g0_passed": figma_report.g0.passed,
+                "figma_eval_passed": figma_report.passed,
+                "figma_eval_dimensions": {d.dimension: d.percentage for d in figma_report.dimensions},
+                "figma_eval_criteria": [cr.model_dump(mode="json") for cr in figma_report.criteria],
+                "figma_eval_failure_modes": figma_report.failure_modes.active_modes,
+                "figma_eval_directives": [d.model_dump(mode="json") for d in figma_report.repair_directives],
+            }
+        )
 
     def targeted_repair(
         self,

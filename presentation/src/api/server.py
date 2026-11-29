@@ -71,6 +71,7 @@ from src.context.qontext_client import (
     record_artifact_memory,
     sync_brand_to_qontext,
 )
+from src.design_tools.adaptive_theme import build_adaptive_theme
 from src.design_tools.consistency_tools import (
     audit_color_accessibility,
     lint_copy_consistency,
@@ -82,6 +83,11 @@ from src.design_tools.design_md import (
     lint_artifact_against_design_md,
     lint_design_md,
 )
+from src.design_tools.designspecs_validator import (
+    audit_design_md_designspecs,
+    detect_framework_defaults_and_plausibility,
+)
+from src.design_tools.figma_eval import evaluate_artifact_figma_eval
 from src.design_tools.kit_builder import DEFAULT_KITS_DIR, build_brand_design_kit
 from src.models.brand import BrandMaster, BrandPatchRequest
 from src.models.presentation import SlideDeck, SlideLayoutType, ThemeVariant
@@ -364,7 +370,7 @@ def sync_brand_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
 def get_brand_design_md_endpoint(
     brand_path: str | None = Query(default=None, description="Optional path to master_brand.json"),
 ) -> dict[str, Any]:
-    """Return the compiled per-brand `DESIGN.md` specification and its `lint_design_md` report (Step 1.5)."""
+    """Return the compiled per-brand `DESIGN.md` specification, `@google/design.md` 0.4.0 audit, and spec lint report."""
     brand = load_brand(brand_path) if brand_path else load_brand()
     kit = build_brand_design_kit(brand)
     design_md_path = Path(kit["design_md_path"])
@@ -375,9 +381,94 @@ def get_brand_design_md_endpoint(
         "design_md_path": str(design_md_path),
         "design_md_url": kit["design_md_url"],
         "design_md": design_md_text,
+        "design_md_v04_url": kit.get("design_md_v04_url"),
+        "design_md_v04_audit": kit.get("design_md_v04_audit"),
+        "default_plausibility": kit.get("default_plausibility"),
         "lint_report": lint_report.model_dump(mode="json"),
         "wcag_score": kit["wcag_score"],
     }
+
+
+@app.get("/api/brand/adaptive-theme")
+def get_brand_adaptive_theme_endpoint(
+    brand_path: str | None = Query(default=None, description="Optional path to master_brand.json"),
+    density: str | None = Query(
+        default=None,
+        description="Optional density tonality override ('functional' | 'regular' | 'expressive' | 'compact' | 'balanced' | 'spacious')",
+    ),
+) -> dict[str, Any]:
+    """Return the compiled DB UX Theme Builder adaptive theme bundle (15-step ramps, 40 speaking tokens, 3 density tonalities, CSS & DTCG 2025.10)."""
+    brand = load_brand(brand_path) if brand_path else load_brand()
+    bundle = build_adaptive_theme(brand, density_override=density)
+    return {
+        "brand_id": bundle.brand_id,
+        "brand_name": bundle.brand_name,
+        "active_tonality": bundle.active_tonality,
+        "default_color_scheme": bundle.default_color_scheme,
+        "luminance_steps": bundle.luminance_steps,
+        "accessibility_summary": bundle.accessibility_summary,
+        "css_variables_light": bundle.css_variables_light,
+        "css_variables_dark": bundle.css_variables_dark,
+        "density_css_variables": bundle.density_css_variables,
+        "css_stylesheet": bundle.to_css_stylesheet(),
+        "style_dictionary": bundle.to_style_dictionary_json(),
+        "dtcg_2025": bundle.to_w3c_dtcg_2025(),
+        "families": {
+            name: {
+                "origin": fam.origin,
+                "origin_states": fam.origin_states.model_dump(mode="json"),
+                "steps": [st.model_dump(mode="json") for st in fam.steps],
+                "speaking_tokens_count": len(fam.speaking_tokens),
+            }
+            for name, fam in bundle.families.items()
+        },
+    }
+
+
+class FigmaEvalRequest(BaseModel):
+    """Request payload for `POST /api/brand/figma-eval`."""
+
+    brand_path: str | None = Field(default=None, description="Optional path to master_brand.json")
+    artifact_type: str = Field(
+        default="presentation",
+        description="Artifact kind ('presentation', 'landing_page', 'business_document', 'sales_collateral', 'brand_svg', 'merch_pack', 'motion_reel')",
+    )
+    artifact_id: str | None = Field(default=None, description="Optional human-readable artifact identifier")
+    deck_id: str | None = Field(default=None, description="Optional deck_id to evaluate from outputs/")
+    html_content: str | None = Field(default=None, description="Optional inline HTML markup to evaluate")
+    svg_content: str | None = Field(default=None, description="Optional inline SVG markup to evaluate")
+
+
+@app.post("/api/brand/figma-eval")
+def evaluate_figma_eval_endpoint(request: FigmaEvalRequest) -> dict[str, Any]:
+    """Run FigmaEval `G0` prerequisite gate + 22-criterion rubric evaluation and return defect-localized repair directives."""
+    brand = load_brand(request.brand_path) if request.brand_path else load_brand()
+    deck_obj: SlideDeck | None = None
+    html_text = request.html_content
+    if request.deck_id:
+        deck_obj, deck_json_path = _load_target_deck(request.deck_id)
+        html_candidate = deck_json_path.parent / "deck.html"
+        if html_text is None and html_candidate.exists():
+            html_text = html_candidate.read_text(encoding="utf-8")
+    elif html_text is None and request.svg_content is None and (DEFAULT_OUTPUT_DIR / "latest_deck.json").exists():
+        try:
+            deck_obj, _ = _load_target_deck(None)
+            html_candidate = DEFAULT_OUTPUT_DIR / "latest_deck.html"
+            if html_candidate.exists():
+                html_text = html_candidate.read_text(encoding="utf-8")
+        except (OSError, ValueError, HTTPException):
+            deck_obj = None
+
+    report = evaluate_artifact_figma_eval(
+        brand=brand,
+        artifact_type=request.artifact_type,
+        artifact_id=request.artifact_id or request.deck_id,
+        deck=deck_obj,
+        html_content=html_text,
+        svg_content=request.svg_content,
+        enable_live_vlm=False,
+    )
+    return report.model_dump(mode="json")
 
 
 class BrandLintRequest(BaseModel):
@@ -450,11 +541,28 @@ def lint_brand_and_artifacts_endpoint(request: BrandLintRequest | None = None) -
     visual_report = (
         validate_visual_prompt(brand, req.visual_prompt) if req.visual_prompt else None
     )
+    designspecs_audit = audit_design_md_designspecs(target_md, brand=brand)
+    default_plausibility = detect_framework_defaults_and_plausibility(brand)
+    figma_eval_report = (
+        evaluate_artifact_figma_eval(
+            brand=brand,
+            artifact_type="presentation",
+            artifact_id=deck_obj.deck_id if deck_obj else f"{brand.brand_id}-html",
+            deck=deck_obj,
+            html_content=html_text,
+            enable_live_vlm=False,
+        ).model_dump(mode="json")
+        if (deck_obj is not None or html_text)
+        else None
+    )
 
     return {
         "brand_id": brand.brand_id,
         "design_md_lint": spec_lint.model_dump(mode="json"),
+        "designspecs_audit": designspecs_audit.model_dump(mode="json"),
+        "default_plausibility": default_plausibility.model_dump(mode="json"),
         "artifact_lint": artifact_lint.model_dump(mode="json"),
+        "figma_eval": figma_eval_report,
         "design_md_diff": diff_report.model_dump(mode="json"),
         "wcag_audit": wcag.model_dump(mode="json"),
         "copy_lint": copy_lint,
@@ -672,6 +780,8 @@ def generate_presentation_endpoint(
                 complete_payload["decision_verdict"] = final_state.get("decision_verdict")
             if final_state.get("vision_reports") is not None:
                 complete_payload["vision_reports"] = final_state.get("vision_reports")
+            if final_state.get("figma_eval") is not None:
+                complete_payload["figma_eval"] = final_state.get("figma_eval")
             yield _sse_event("complete", complete_payload)
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
@@ -715,6 +825,8 @@ def generate_presentation_endpoint(
         response_payload["decision_verdict"] = final_state.get("decision_verdict")
     if final_state.get("vision_reports") is not None:
         response_payload["vision_reports"] = final_state.get("vision_reports")
+    if final_state.get("figma_eval") is not None:
+        response_payload["figma_eval"] = final_state.get("figma_eval")
     return response_payload
 
 

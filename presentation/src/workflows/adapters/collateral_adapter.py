@@ -345,11 +345,34 @@ class SalesCollateralPipelineAdapter(PipelineAdapter):
             brand_path=_resolve_brand_path_param(params),
             record_memory=False,
         )
+        from src.design_tools.figma_eval import evaluate_artifact_figma_eval
+
+        html_path_raw = draft.get("html_path")
+        html_content = (
+            Path(html_path_raw).read_text(encoding="utf-8")
+            if isinstance(html_path_raw, str) and Path(html_path_raw).is_file()
+            else None
+        )
+        figma_report = evaluate_artifact_figma_eval(
+            brand=ctx.brand,
+            artifact_type="sales_collateral",
+            artifact_id=str(draft.get("artifact_id") or "collateral-draft"),
+            html_content=html_content,
+            enable_live_vlm=False,
+        )
         return validation.model_copy(
             update={
                 "market_appeal_score": appeal.overall_appeal_score,
                 "market_appeal_passed": appeal.passed,
                 "market_appeal_rewrites": [r.model_dump(mode="json") for r in appeal.rewrites],
+                "figma_eval_score": figma_report.normalized_score_int,
+                "figma_eval_raw_score": figma_report.raw_score,
+                "figma_eval_g0_passed": figma_report.g0.passed,
+                "figma_eval_passed": figma_report.passed,
+                "figma_eval_dimensions": {d.dimension: d.percentage for d in figma_report.dimensions},
+                "figma_eval_criteria": [cr.model_dump(mode="json") for cr in figma_report.criteria],
+                "figma_eval_failure_modes": figma_report.failure_modes.active_modes,
+                "figma_eval_directives": [d.model_dump(mode="json") for d in figma_report.repair_directives],
             }
         )
 
