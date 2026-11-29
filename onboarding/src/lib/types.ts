@@ -111,6 +111,11 @@ export type SourceFile = {
     confirmed?: boolean; // the owner confirmed it with "looks right"
   };
   favicon?: string; // web: the icon the page names in its head
+  // Where the source applies, as far as its address, name, text and metadata say (scope.ts). Missing axis: no signal.
+  scope?: { unit?: string; audience?: string; channel?: string; locale?: string };
+  scope_why?: Partial<Record<"unit" | "audience" | "channel" | "locale", string>>; // one plain sentence per tag
+  source_date?: string; // "2023" or "2023-05", from the file name, the text or the file's metadata
+  made_with?: string; // the program that made the file (PDF producer or creator)
 };
 
 export type Evidence = {
@@ -135,6 +140,8 @@ export type Evidence = {
   approx: boolean; // true for pixel counts: a picture gives the colour to within compression noise
   visible: boolean;
   authority: number; // from the page label: guideline 0.9, other documents 0.4
+  scope?: { unit?: string; audience?: string; channel?: string; locale?: string }; // reserved: copied from the source in a later step
+  source_date?: string; // reserved: copied from the source in a later step
 };
 
 export type Candidate = {

@@ -29,6 +29,7 @@ import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
+import { pdfMeta, tagSource } from "./scope";
 import { measureUrl } from "./webpage";
 import { handleOf, instagramCandidates, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
 import { recordedHandles } from "./social/apify";
@@ -436,6 +437,19 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
     picture_only: m.kind === "pdf" && !m.measurement.runs.length && !!m.measurement.picture_pages ? true : undefined,
   };
   if (m.social) file.social = m.social;
+  try {
+    // where this source applies: a tag only where the address, name, text or file metadata says so
+    const meta = m.kind === "pdf" && m.data ? pdfMeta(Buffer.from(m.data).toString("latin1")) : undefined;
+    const tagged = tagSource({ address: m.url, name: m.name, text: m.measurement.text, kind: m.kind, pages: m.measurement.pages, meta });
+    if (Object.keys(tagged.scope).length) {
+      file.scope = tagged.scope;
+      file.scope_why = tagged.why;
+    }
+    if (tagged.source_date) file.source_date = tagged.source_date;
+    if (tagged.made_with) file.made_with = tagged.made_with;
+  } catch (err) {
+    console.error("[engine] tagging failed:", err instanceof Error ? err.message : err);
+  }
   if (m.tokens) {
     // a published design system: kept whole next to the measurement, counted on the source
     await saveUpload(session.id, `${fileId}.tokens.json`, JSON.stringify(m.tokens, null, 2));
