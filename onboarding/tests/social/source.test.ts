@@ -93,6 +93,9 @@ test("the words read for the voice: no hashtags, no other accounts' names, no li
   assert.equal(plainWords("Three things technicians told us this month. Swipe. 👉\n\nThanks @vanfleet.specimen for the ride-along.\n\n#fieldservice #customerstories"), "Three things technicians told us this month. Swipe.\nThanks for the ride-along.");
   assert.equal(plainWords("New in 🇩🇪: https://example.com/de 🚐 #neu"), "New in:");
   assert.equal(plainWords("#only #tags"), "");
+  assert.equal(plainWords("Write to hello@acme-tools.de or call +49 (30) 1234 5678. Open since 1998."), "Write to or call. Open since 1998.");
+  assert.equal(plainWords("Bookings: info.team+x@mail.example.com or 0171-1234567 today"), "Bookings: or today");
+  assert.equal(plainWords("Ships in 2 to 5 days. Order 66 now."), "Ships in 2 to 5 days. Order 66 now.");
   const text = voiceText({ bio: "Field service software.\n#fieldservice", posts: [{ caption: "We keep it short. #dispatch" }, { caption: "🚐" }, { caption: "Close the job on site." }] as never });
   assert.equal(text, "Instagram bio:\nField service software.\n\nInstagram caption 1:\nWe keep it short.\n\nInstagram caption 3:\nClose the job on site.");
 });

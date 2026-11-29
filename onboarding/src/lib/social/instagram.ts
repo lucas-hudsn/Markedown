@@ -116,13 +116,19 @@ export function normalizeProfile(raw: RawInstagramProfile, meta: Pick<FetchedPro
 
 const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu;
 
-/** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no emoji. Line breaks stay. */
+const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+/** A run of digits with the usual separators; only runs of seven or more digits count as a phone number. */
+const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().\-/]{5,}\d(?![\p{L}\p{N}])/gu;
+
+/** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no email addresses, no phone numbers, no emoji. Line breaks stay. */
 export function plainWords(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) =>
       line
         .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
+        .replace(EMAIL, " ")
+        .replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 7 ? " " : m))
         .replace(/(^|\s)[#@][\p{L}\p{N}._]+/gu, "$1")
         .replace(EMOJI, " ")
         .replace(/\s+/g, " ")
