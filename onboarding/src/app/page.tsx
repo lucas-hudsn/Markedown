@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight, ChevronDown, RotateCcw } from "@/components/icons";
+import { ArrowDown, ArrowRight, AtSign, ChevronDown, Globe, Mic, RotateCcw, ScanLine } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -384,8 +384,11 @@ export default function Page() {
             {/* the steps still to come, as quiet rows under the card you are on (decoration: the tabs above say the same) */}
             {!session.plan_confirmed && stepIndex >= 0 && (
               <ol className="upcoming" aria-hidden>
-                {STEPS.slice(stepIndex + 1).map((s) => (
-                  <li key={s.id}>{s.label}</li>
+                {STEPS.slice(stepIndex + 1).map((s, i) => (
+                  <li key={s.id}>
+                    <span className="up-num">{stepIndex + i + 2}</span>
+                    {s.label}
+                  </li>
                 ))}
               </ol>
             )}
@@ -503,7 +506,21 @@ function StatusChips({
       )}
       {/* the rest of the setup: one quiet button with a status dot per service, the details in a popover */}
       <button type="button" className="chip setup-more" popoverTarget="setup-popover" aria-label="Setup: model provider, voice, web research and sources">
-        {[voiceState, webState, scanState, socialState].map((st, i) => st && <i key={i} className={st} />)}
+        {/* one small icon per service, its state as a dot on it: the names are in the popover */}
+        {(
+          [
+            [voiceState, Mic],
+            [webState, Globe],
+            [scanState, ScanLine],
+            [socialState, AtSign],
+          ] as const
+        ).map(([st, Icon], i) =>
+          st ? (
+            <span key={i} className={`svc ${st}`}>
+              <Icon size={14} stroke={1.1} />
+            </span>
+          ) : null,
+        )}
         <ChevronDown size={12} />
       </button>
       <div id="setup-popover" popover="auto" className="setup-pop" role="dialog" aria-label="Setup">
@@ -572,8 +589,7 @@ function Welcome(props: {
       <WelcomeArt />
       <p className="eyebrow">Brand onboarding</p>
       <h1>
-        Get your brand in.
-        <br />
+        Get your brand in.{" "}
         <em>
           <span className="nw">By talking,</span> <span className="nw">not by filling in forms.</span>
         </em>
@@ -594,7 +610,7 @@ function Welcome(props: {
       </div>
       {props.error && <div className="alert">{props.error}</div>}
       {h?.clickhouse && !h.clickhouse.reachable && (
-        <p className="note warn" role="status">
+        <p className="note warn store-down" role="status">
           <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
           <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
         </p>

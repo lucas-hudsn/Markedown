@@ -70,7 +70,8 @@ const stack = (family: string | null) => (family ? `"${family.replace(/"/g, "")}
 export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTheme | null }) {
   const primary = theme.primary ?? theme.text;
   const accent = theme.accent ?? primary;
-  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "0.5cqw dashed currentColor", outlineOffset: "0.8cqw" } : {});
+  // the app's own marker, not the brand's: a hairline in the app's accent stroke, as on a part of a document picture
+  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1px, 0.3cqw) solid #709ff5", outlineOffset: "0.8cqw" } : {});
   const heading = stack(theme.headingFont);
   const body = stack(theme.bodyFont);
   return (
@@ -88,7 +89,9 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
           )}
           <span style={{ marginLeft: "auto", fontFamily: body, fontSize: "2.2cqw", opacity: 0.6 }}>Sample slide</span>
         </div>
-        <div style={{ width: "9cqw", height: "0.9cqw", background: accent, marginTop: "5cqw", ...ring("accent") }} />
+        {/* flexShrink 0: in the full column the empty bar was squeezed to 0 px, so the accent it shows (and its marker)
+            vanished. Its top margin gives back its own height, so everything below stays where it was. */}
+        <div style={{ width: "9cqw", height: "0.9cqw", flexShrink: 0, background: accent, marginTop: "4.1cqw", ...ring("accent") }} />
         <div style={{ fontFamily: heading, fontSize: "6.4cqw", lineHeight: 1.1, fontWeight: 600, marginTop: "2.4cqw", maxWidth: "62cqw", ...ring("headingFont", "text") }}>A headline in your heading typeface</div>
         <div style={{ fontFamily: body, fontSize: "2.9cqw", lineHeight: 1.45, marginTop: "2.4cqw", maxWidth: "52cqw", ...ring("bodyFont") }}>
           Body text in your body typeface. Colours, type and logo exactly as they were found in your sources.
@@ -103,7 +106,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
       <div
         style={{ position: "absolute", right: "6cqw", top: "20cqw", width: "22cqw", padding: "3cqw", borderRadius: "1.6cqw", background: theme.surface, border: "0.2cqw solid rgba(128,128,128,.25)", fontFamily: body, ...ring("surface") }}
       >
-        <div style={{ fontFamily: heading, fontSize: "6cqw", fontWeight: 600, lineHeight: 1, color: accent, whiteSpace: "nowrap" }}>42 %</div>
+        <div style={{ fontFamily: heading, fontSize: "6cqw", fontWeight: 600, lineHeight: 1, color: accent, whiteSpace: "nowrap", width: "fit-content", ...ring("accent") }}>42 %</div>
         <div style={{ fontSize: "2.2cqw", opacity: 0.7, marginTop: "1cqw" }}>a number in your accent colour</div>
       </div>
     </div>
@@ -150,7 +153,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
         <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
-          <span className="count">{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
+          <span className={`count ${toConfirm ? "" : "done"}`}>{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
       {/* the slide on a dotted well, centred (the well is chrome; the slide is the customer's) */}

@@ -94,7 +94,8 @@ export function GuidePanel(props: {
         )}
       </div>
 
-      {voice.error && <p className="voice-error">{voice.error}</p>}
+      {/* with the voice bar shown, the error stands inside it (one box instead of two) */}
+      {voice.error && !hasVoice && <p className="voice-error">{voice.error}</p>}
 
       {hasVoice && (
         <div className={`voicebar ${state} ${voice.error ? "blocked" : ""}`}>
@@ -120,6 +121,7 @@ export function GuidePanel(props: {
             <strong>{headline}</strong>
             <span>{hint}</span>
           </div>
+          {voice.error && <p className="voice-error">{voice.error}</p>}
         </div>
       )}
 

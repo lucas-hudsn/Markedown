@@ -302,7 +302,7 @@ export function SourceList(props: {
       <div className="src-foot">
         {(toRead.length > 0 || running) && (
           <div className="row center">
-            <button type="button" className="secondary sm" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
+            <button type="button" className="primary sm" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
               {running && <span className="spinner" aria-hidden />}
               {running ? "Reading…" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
             </button>

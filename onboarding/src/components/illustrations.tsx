@@ -17,14 +17,10 @@ export function WelcomeArt() {
       <span className="art-ring r3" />
       <span className="art-ring r2" />
       <span className="art-ring r1" />
-      {/* one signal travelling the middle ring */}
-      <span className="art-orbit">
-        <i />
-      </span>
 
       <span className="art-core">
         <span>
-          <AudioLines size={20} />
+          <AudioLines size={24} stroke={1.25} />
         </span>
       </span>
 
@@ -70,8 +66,11 @@ export function WelcomeArt() {
       </span>
 
       {/* values the owner confirmed */}
-      <span className="art-tile art-ok a6">
-        <Check size={12} stroke={1.5} />4 values
+      <span className="art-tile a6">
+        <i className="t-green">
+          <Check size={12} stroke={1.5} />
+        </i>
+        4 values
       </span>
     </div>
   );

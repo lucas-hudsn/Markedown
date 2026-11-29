@@ -11,7 +11,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
-import { Bot, Download, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
+import { Bot, ChevronDown, Download, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
 
 type Example = Health["example"] | undefined;
 
@@ -25,7 +25,12 @@ function Card(props: { n: number; title: string; state: "now" | "past" | "idle";
         <h2>{props.title}</h2>
         {(props.aside || spin) && (
           <div className="card-aside">
-            {spin && <span className="spinner" aria-hidden />}
+            {/* a step at work: the spinner in a purple status pill (the voice bar or the guide says what runs) */}
+            {spin && (
+              <span className="run-pill" aria-hidden>
+                <span className="spinner" />
+              </span>
+            )}
             {props.aside}
           </div>
         )}
@@ -265,8 +270,11 @@ export function UploadCard(props: {
           <span className="drop-icon" aria-hidden>
             <FileUp size={16} />
           </span>
+          {/* the title on a line of its own, the description under it (the dash between them is only for a reader without styles) */}
           <p>
-            <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
+            <b>Drop files here</b>
+            <span className="drop-dash"> — </span>
+            <span className="drop-text">PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.</span>
           </p>
           <div className="row center">
             <button onClick={() => input.current?.click()} disabled={props.busy}>
@@ -288,14 +296,6 @@ export function UploadCard(props: {
           exception: it is read by Apify, a service outside this laptop, which is sent the profile&rsquo;s name and nothing else.
         </p>
       </div>
-      {step === "upload" && (
-        <div className="go-on">
-          <p className="hint">{goOn.hint}</p>
-          <button className={goOn.primary ? "primary" : ""} disabled={props.busy} onClick={props.onContinue}>
-            {goOn.label}
-          </button>
-        </div>
-      )}
       {files.map((f) => (
         <div className="file" key={f.id}>
           <div className="thumbs">
@@ -380,6 +380,15 @@ export function UploadCard(props: {
           {f.social && <SocialPreview file={f} sessionId={id} />}
         </div>
       ))}
+      {/* the way on, as the card's footer: after the sources it speaks of */}
+      {step === "upload" && (
+        <div className="go-on">
+          <p className="hint">{goOn.hint}</p>
+          <button className={goOn.primary ? "primary" : ""} disabled={props.busy} onClick={props.onContinue}>
+            {goOn.label}
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -399,7 +408,6 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   const key = q.kind === "color" && props.theme ? themeKey(q.token_path) : null;
   return (
     <button className={`opt ${props.chosen ? "chosen" : ""} ${props.rejected ? "rejected" : ""}`} onClick={props.onPick} disabled={props.disabled}>
-      <span className="key">{o.key}</span>
       {q.kind === "color" ? (
         <>
           {key && <Slide theme={{ ...props.theme!, [key]: o.value }} mark={key} />}
@@ -416,7 +424,9 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
           <small style={{ fontFamily: `"${o.value}", sans-serif` }}>ABCDEFG abcdefg 0123456789 €</small>
         </span>
       )}
+      {/* the key stands before the title, in its own place: never over the sample */}
       <span className="opt-title">
+        <span className="key">{o.key}</span>
         {o.title}
         {o.declared && <em className="badge">declared</em>}
       </span>
@@ -437,7 +447,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
   const current = open[0];
   const theme = themeFromSession(props.session);
   return (
-    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} busy={props.busy} aside={<span className="count">{open.length ? `${open.length} to settle` : "all settled"}</span>}>
+    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} busy={props.busy} aside={<span className={`count ${open.length ? "" : "done"}`}>{open.length ? `${open.length} to settle` : "all settled"}</span>}>
       {questions.map((q) => {
         const isCurrent = q === current;
         const done = q.status !== "open";
@@ -471,7 +481,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
               </div>
             )}
             {done && (
-              <p className="verdict">
+              <p className={`verdict ${choice === "neither" ? "parked" : choice === "both" ? "flexible" : ""}`}>
                 {choice === "both" && "Both are fine: kept flexible, not checked."}
                 {choice === "neither" && "Neither: sent to the review list."}
                 {(choice === "A" || choice === "B") && (
@@ -735,7 +745,10 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
               <Download size={16} />
               Download
             </a>
-            <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
+            <button className="ghost toggle" aria-expanded={open === "master"} onClick={() => show("master")}>
+              {open === "master" ? "Hide the file" : "Show the file (JSON)"}
+              <ChevronDown size={14} />
+            </button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
           {syncState && <p className="hint">{syncState}</p>}
@@ -756,7 +769,10 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
               <Download size={16} />
               Download
             </a>
-            <button onClick={() => show("full")}>{open === "full" ? "Hide the file" : "Show the file (JSON)"}</button>
+            <button className="ghost toggle" aria-expanded={open === "full"} onClick={() => show("full")}>
+              {open === "full" ? "Hide the file" : "Show the file (JSON)"}
+              <ChevronDown size={14} />
+            </button>
           </div>
         </div>
         <div className="export">
@@ -775,7 +791,10 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
               <Download size={16} />
               Download
             </a>
-            <button onClick={() => show("md")}>{open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}</button>
+            <button className="ghost toggle" aria-expanded={open === "md"} onClick={() => show("md")}>
+              {open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}
+              <ChevronDown size={14} />
+            </button>
           </div>
         </div>
       </div>

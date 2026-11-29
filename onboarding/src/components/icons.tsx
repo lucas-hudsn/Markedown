@@ -190,6 +190,32 @@ export const Files = icon(
   </>,
   "Files",
 );
+export const FileStack = icon(
+  <>
+    <path d="M21 7h-3a2 2 0 0 1-2-2V2" />
+    <path d="M21 6v6.5c0 .8-.7 1.5-1.5 1.5h-7c-.8 0-1.5-.7-1.5-1.5v-9c0-.8.7-1.5 1.5-1.5H17Z" />
+    <path d="M7 8v8.8c0 .3.2.6.4.8.2.2.5.4.8.4H15" />
+    <path d="M3 12v8.8c0 .3.2.6.4.8.2.2.5.4.8.4H11" />
+  </>,
+  "FileStack",
+);
+export const AtSign = icon(
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94" />
+  </>,
+  "AtSign",
+);
+export const ScanLine = icon(
+  <>
+    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+    <path d="M7 12h10" />
+  </>,
+  "ScanLine",
+);
 export const FileJson = icon(
   <>
     <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
