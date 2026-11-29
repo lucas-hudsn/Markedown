@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { ownSite, researchCompany } from "../src/lib/tavily";
 
 test("Zeit für Brot: zeitfuerbrot.com is its own site", () => {
-  assert.equal(ownSite("Zeit für Brot", [{ url: "https://zeitfuerbrot.com/en", title: "Zeit für Brot | Bakery" }]), "https://www.zeitfuerbrot.com");
+  assert.equal(ownSite("Zeit für Brot", [{ url: "https://zeitfuerbrot.com/en", title: "Zeit für Brot | Bakery" }]), "https://zeitfuerbrot.com");
 });
 
 test("the accent-stripped spelling of the domain matches too", () => {
