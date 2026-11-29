@@ -41,6 +41,17 @@ export type FieldStatus =
   | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
   | "not_found"; // onboarding has no evidence for it
 
+/** Token path to the field of the brand file it fills. */
+const CONTRACT_FIELD: Record<string, string> = {
+  "color.primary": "visuals.colors.primary",
+  "color.secondary": "visuals.colors.secondary",
+  "color.accent": "visuals.colors.accent",
+  "color.background": "visuals.colors.background",
+  "color.text": "visuals.colors.text_primary",
+  "font.heading": "visuals.typography.heading_font",
+  "font.body": "visuals.typography.body_font",
+};
+
 type Loaded = { file: SourceFile; m: Measurement };
 
 export async function buildMasterBrand(session: Session, opts: { strict?: boolean } = {}) {
@@ -404,6 +415,12 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
                 missing: session.advisor.thin.missing,
                 ...(c?.size ? { company_size: c.size } : {}),
               },
+              // What the owner picked among the directions. A pick is recorded here and nowhere else: no field above changes.
+              ...(session.advisor.answers?.length ? { answers: session.advisor.answers } : {}),
+              // What the company's own material fixed when the directions were shown (a pick never changes these).
+              ...(session.advisor.kept?.length
+                ? { kept_from_sources: session.advisor.kept.map((k) => ({ field: CONTRACT_FIELD[k.field] ?? k.field, value: k.value, status: k.status, from: k.from })) }
+                : {}),
             },
           }
         : {}),

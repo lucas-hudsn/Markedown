@@ -271,6 +271,10 @@ input::placeholder { color: #a3a199; }
 .decide button[aria-pressed="true"] { background: var(--warn-soft); border-color: var(--warn); color: #5f3f00; font-weight: 600; }
 .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 640px) { .opts { grid-template-columns: 1fr; } }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
+.tile { cursor: pointer; }
+.tile[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .opt { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: start; align-content: start; gap: 8px; text-align: left; white-space: normal; padding: 14px; min-height: 0; border-radius: 12px; border-width: 1.5px; position: relative; background: #fff; }
 .opt:hover:not(:disabled) { border-color: var(--ink); box-shadow: 0 10px 24px -18px rgba(0, 0, 0, .5); }
 .opt:disabled { opacity: 1; cursor: default; }

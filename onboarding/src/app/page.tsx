@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
+import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -298,6 +299,9 @@ export default function Page() {
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
     choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "each" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // the brand advisor: start, "Not now", or a pick among the three directions. No model, so no waiting label.
+    advisor: (action: "start" | "decline" | "answer", choice?: "A" | "B" | "C") =>
+      session && run(null, post("/api/advisor", { sessionId: session.id, action, choice })),
     // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
     chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
       if (!session) return false;
@@ -387,6 +391,9 @@ export default function Page() {
                 systems and the proof slide need at least one measured value and stay away until there is one. */}
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
+            {session.advisor && session.step === "done" && (
+              <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
+            )}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">

@@ -18,10 +18,30 @@ export type ThinReport = {
   text_chars: number;
 };
 
+/** One pick among the three directions. Recorded only: in step 1b it changes no field and no document. */
+export type AdvisorAnswer = {
+  pair: "direction";
+  /** the direction ids shown, in the order A, B, C */
+  shown: string[];
+  /** the direction id picked */
+  choice: string;
+  key: "A" | "B" | "C";
+  via: "click" | "voice" | "text";
+  /** what the owner said, when it was said */
+  heard?: string;
+  at: string;
+};
+
 export type AdvisorState = {
-  state: "offered" | "asking" | "proposed" | "accepted" | "declined";
+  /** picked: the owner chose a direction; it is recorded and changes no brand field */
+  state: "offered" | "asking" | "picked" | "proposed" | "accepted" | "declined";
   /** why it was offered, as measured then */
   thin: ThinReport;
+  /** the direction ids shown first, in the order A, B, C */
+  shown?: string[];
+  /** what the company's own material fixed when the directions were shown */
+  kept?: Constraint[];
+  answers?: AdvisorAnswer[];
 };
 
 // Step 1b: what the company's own material fixes, and the three directions shown first.

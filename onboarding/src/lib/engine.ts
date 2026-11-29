@@ -39,7 +39,8 @@ import { apifyMock } from "./social/config";
 import { instagramSource } from "./social/instagram";
 import { SocialImportError, socialFailure, type SocialSummary } from "./social/types";
 import type { BrandDraft } from "./brandImport/types";
-import { companySize, isThin, offerSentence, thinBrand } from "./advisor/thin";
+import { companySize, DECLINED_SENTENCE, isThin, offerSentence, thinBrand } from "./advisor/thin";
+import { constraintsOf, directionsFor } from "./advisor/directions";
 import type { EngineResult, ExampleInfo, PageLabel, PlanItem, Rule, Session, SourceFile, Turn } from "./types";
 
 type Via = NonNullable<Turn["via"]>;
@@ -1470,6 +1471,8 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
   if (!said) return finish(session, []);
   heard(session, said, via);
   try {
+    const forAdvisor = await hearAdvisor(session, said, via);
+    if (forAdvisor) return forAdvisor;
     if (session.step === "company") return await hearCompany(session, said);
     if (session.step === "plan") return await hearPlan(session, said);
     if (session.step === "decide") return await hearDecision(session, said, via);
@@ -1478,6 +1481,72 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
     console.error("[engine] hear failed:", err);
     return reply(session, [modelFailureMessage(err, "answer")]);
   }
+}
+
+// ------------------------------------------------------------------------------------ the brand advisor (step 1b)
+
+/** "A", "the second one", "option C", or the name of one of the shown directions ("the bold one"). Code only, no model. */
+export function directionKey(said: string, shown: { key: "A" | "B" | "C"; name: string }[] = []): "A" | "B" | "C" | null {
+  const s = said.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+  const m = /^(?:(?:option|answer|letter|direction|take|choose|pick|go with|i take|i pick|i choose)\s+)?(?:the\s+)?(a|b|c|eh|be|bee|see|sea)$/.exec(s);
+  if (m) return ({ a: "A", eh: "A", b: "B", be: "B", bee: "B", c: "C", see: "C", sea: "C" } as const)[m[1] as "a"];
+  const nth = /\b(?:the\s+)?(first|second|third|last)(?:\s+one)?\b/.exec(s);
+  if (nth && s.split(" ").length <= 5) return ({ first: "A", second: "B", third: "C", last: "C" } as const)[nth[1] as "first"];
+  if (s.split(" ").length <= 5) {
+    const named = shown.filter((d) => new RegExp(`\\b${d.name.toLowerCase().replace(/[^a-z ]/g, "")}\\b`).test(s));
+    if (named.length === 1) return named[0].key;
+  }
+  return null;
+}
+
+type AdviseInput = { action: "start" | "decline" | "answer"; choice?: string; via?: "click" | "voice" | "text"; heard?: string };
+
+/**
+ * The brand advisor, step 1b: show three directions, record the pick, or record that the owner said no. A pick changes
+ * no brand field and no document; it is written under onboarding.advisor in the brand file and is the starting point
+ * of the next version. Nothing here calls a model.
+ */
+export async function advise(session: Session, input: AdviseInput): Promise<EngineResult> {
+  if (input.action === "decline") {
+    session.advisor = { ...(session.advisor ?? { thin: thinBrand(session) }), state: "declined" };
+    return reply(session, [DECLINED_SENTENCE]);
+  }
+  if (input.action === "start") {
+    const dirs = directionsFor(session);
+    const keep = session.advisor?.state === "picked" ? session.advisor : undefined;
+    session.advisor = { ...(session.advisor ?? { thin: thinBrand(session) }), state: keep ? "picked" : "asking", shown: dirs.map((d) => d.id), kept: constraintsOf(session) };
+    const fixed = session.advisor.kept?.length ? " What I found in your own material stays as it is in all three." : "";
+    return said(session, [`Here are three directions, A, B and C, drawn around what I know of you.${fixed} Which one is more you? Click one, or say A, B or C.`]);
+  }
+  const a = session.advisor;
+  if (!a?.shown?.length || a.state === "declined" || a.state === "offered") return said(session, ["Say “help me with the brand” and I show you three directions first."]);
+  const dirs = directionsFor(session).filter((d) => a.shown!.includes(d.id));
+  const picked = dirs.find((d) => d.key === input.choice);
+  if (!picked) return said(session, ["That is not one of the three. Say A, B or C."]);
+  a.answers = [...(a.answers ?? []), { pair: "direction", shown: a.shown, choice: picked.id, key: picked.key, via: input.via ?? "click", ...(input.heard ? { heard: input.heard } : {}), at: now() }];
+  a.state = "picked";
+  return said(session, [
+    `Noted: ${picked.key}, ${picked.name}. It is recorded in your brand file. In the next version it becomes your starting point; nothing in your brand file's colours or typefaces has changed. You can still pick another one.`,
+  ]);
+}
+
+/** The owner's words, when they are for the advisor. null: not for it, the step's own handler takes over. */
+async function hearAdvisor(session: Session, said: string, via: Via): Promise<EngineResult | null> {
+  if (session.step !== "done") return null;
+  const a = session.advisor;
+  const lower = said.toLowerCase();
+  const asksForHelp = /\bhelp me with (the|my|our) brand\b/.test(lower);
+  const yes = /^(yes|yeah|yep|sure|ok|okay|please|shall we|let'?s (go|do it|start)|go ahead)\b/.test(lower);
+  const no = /^(no|nope|not now|no thanks|no thank you|maybe later|never mind)\b/.test(lower);
+  const v = via === "voice" ? "voice" : "text";
+  if (asksForHelp || (a?.state === "offered" && yes)) return advise(session, { action: "start" });
+  if (a?.state === "offered" && no) return advise(session, { action: "decline" });
+  if (a && (a.state === "asking" || a.state === "picked")) {
+    if (/^(not now|no thanks|no thank you|never mind|stop)\b/.test(lower)) return advise(session, { action: "decline" });
+    const key = directionKey(said, directionsFor(session));
+    if (key) return advise(session, { action: "answer", choice: key, via: v, heard: said });
+  }
+  return null;
 }
 
 async function hearCompany(session: Session, said: string): Promise<EngineResult> {
