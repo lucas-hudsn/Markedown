@@ -346,7 +346,7 @@ test("no key and no recording: the row says exactly what to do, and the way on s
     const s = await onCard2();
     const url = "https://www.instagram.com/some.real.company/";
     const r = (await (await uploadRoute(post({ sessionId: s.id, urls: [url], more: true }))).json()) as EngineResult;
-    assert.deepEqual(r.pages, [{ input: url, state: "failed", reason: "No Apify key on this server. Add APIFY_API_KEY to onboarding/.env.local and restart the server, then try again." }]);
+    assert.deepEqual(r.pages, [{ input: url, state: "failed", reason: SOCIAL_ERROR_MESSAGES.NOT_CONFIGURED }]);
     assert.equal(r.session.files.length, 0);
     // said to the guide instead of typed into the list
     const heard = await hear((await loadSession(s.id))!, "our Instagram is @some.real.company", "text");
@@ -354,7 +354,7 @@ test("no key and no recording: the row says exactly what to do, and the way on s
     assert.equal(heard.session.step, "upload");
     // the closing request of a click in which only the profile was asked for
     const closing = await ingestUrls((await loadSession(s.id))!, [url]);
-    assert.match(said(closing), /^I couldn't read that profile\. instagram\.com\/some\.real\.company: No Apify key on this server\./);
+    assert.match(said(closing), /^I couldn't read that profile\. instagram\.com\/some\.real\.company: Reading Instagram is not switched on/);
     // and "continue" still leads on
     const on = await hear((await loadSession(s.id))!, "continue", "text");
     assert.equal(on.session.step, "plan");

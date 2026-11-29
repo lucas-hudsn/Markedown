@@ -75,7 +75,7 @@ test("no key: NOT_CONFIGURED, and nothing is sent", async () => {
   const f = fakeFetch([ok]);
   assert.equal(await codeOf(fetchInstagramProfile("acme.tools", live(f, { apiKey: "" }))), "NOT_CONFIGURED");
   assert.equal(f.calls.length, 0);
-  assert.match(SOCIAL_ERROR_MESSAGES.NOT_CONFIGURED, /Add APIFY_API_KEY to onboarding\/\.env\.local and restart/);
+  assert.match(SOCIAL_ERROR_MESSAGES.NOT_CONFIGURED, /not switched on/);
 });
 
 test("not a profile name: INVALID_HANDLE, and nothing is sent", async () => {
@@ -187,6 +187,11 @@ test("no error carries the key, and the owner never sees Apify's own words", asy
     assert.equal(socialFailure(err), SOCIAL_ERROR_MESSAGES.KEY_REFUSED);
   }
   assert.equal(socialFailure(new Error("anything else")), SOCIAL_ERROR_MESSAGES.UNKNOWN);
+});
+
+test("owner sentences use plain words, no developer terms", () => {
+  const jargon = /apify|actor|http|token|api|\.env|env\.local|mock|console|server|credit|key\b|[A-Z]{3,}_[A-Z_]+/i;
+  for (const [code, text] of Object.entries(SOCIAL_ERROR_MESSAGES)) assert.equal(jargon.test(text), false, `${code}: ${text}`);
 });
 
 test("every code has a sentence that says what to do", () => {

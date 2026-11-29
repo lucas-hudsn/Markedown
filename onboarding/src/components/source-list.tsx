@@ -62,8 +62,8 @@ export function SourceList(props: {
       if (!social || !key.startsWith("instagram:")) return undefined;
       if ((social.mode === "live" && social.key) || social.recorded.includes(key.slice("instagram:".length))) return undefined;
       return social.key
-        ? "APIFY_MOCK is on and nothing is recorded for this profile. Set APIFY_MOCK=false in onboarding/.env.local, restart the server and reload this page."
-        : "No Apify key on this server. Add APIFY_API_KEY to onboarding/.env.local, restart the server and reload this page.";
+        ? "This setup is in demo mode and has no saved copy of this profile. Ask the person who runs your Markedown setup to switch to live reading."
+        : "Reading Instagram is not switched on for this setup yet. Ask the person who runs your Markedown setup to turn it on, or drop in a file instead.";
     },
     [social],
   );
