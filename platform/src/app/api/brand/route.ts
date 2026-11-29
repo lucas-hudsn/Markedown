@@ -4,6 +4,7 @@ import { dbListActivity, dbListArtifacts } from "@/lib/db";
 import { findBrandRecord, loadDesignSystemFile, saveBrand } from "@/lib/load-brand";
 import { normalizeBrand } from "@/lib/seed";
 import type { BrandV2Patch, MasterBrand } from "@/lib/types";
+import { isAllowedEngineHost } from "@/lib/engine-host";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +104,7 @@ function resolveEngineBaseUrl(): string {
     const parsed = new URL(raw);
     if (
       parsed.protocol === "http:" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      isAllowedEngineHost(parsed.hostname) &&
       parsed.port &&
       !parsed.username &&
       !parsed.password

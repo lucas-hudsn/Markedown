@@ -44,6 +44,8 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
       AGENT_ENGINE_URL: ${AGENT_ENGINE_URL:-http://presentation:8000}
+      # the engine is another container here: allow its service name (platform only calls allowlisted engine hosts)
+      AGENT_ENGINE_ALLOWED_HOSTS: presentation
       SEED_EXAMPLES_DIR: /app/seed-examples
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
@@ -88,7 +90,6 @@ services:
       EXAMPLE_SET: ${EXAMPLE_SET:-telli}
 
   presentation:
-    profiles: ["full"]
     build:
       context: ./presentation
       dockerfile: Dockerfile
@@ -97,6 +98,10 @@ services:
     depends_on:
       clickhouse:
         condition: service_healthy
+      onboarding:
+        condition: service_started
+      platform:
+        condition: service_started
     ports:
       - "${PRESENTATION_PORT:-8000}:8000"
     environment:
@@ -104,8 +109,13 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-markedown}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
+      # how this container reaches the two apps (health checks, fetching a session) ...
       ONBOARDING_URL: http://onboarding:3100
       PLATFORM_URL: http://platform:3200
+      PLATFORM_ALLOWED_ORIGINS: http://platform:3200
+      # ... and how your browser opens them (links and embedded frames)
+      ONBOARDING_PUBLIC_URL: http://localhost:${ONBOARDING_PORT:-4310}
+      PLATFORM_PUBLIC_URL: http://localhost:${PLATFORM_PORT:-4320}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       QONTEXT_API_KEY: ${QONTEXT_API_KEY:-}
     volumes:

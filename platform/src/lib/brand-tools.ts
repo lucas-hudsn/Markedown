@@ -47,6 +47,7 @@ import type {
   VisualGrammar,
   VoiceProfile,
 } from "./types";
+import { isAllowedEngineHost } from "@/lib/engine-host";
 
 export interface ToolContext {
   /** Active brand (updated in-place whenever a write tool runs). */
@@ -983,13 +984,13 @@ function recomputeReadiness(brand: MasterBrand): BrandCompleteness {
   });
 }
 
-function resolveEngineBaseUrl(): string {
+export function resolveEngineBaseUrl(): string {
   const raw = process.env.AGENT_ENGINE_URL?.trim() || DEFAULT_ENGINE_URL;
   try {
     const parsed = new URL(raw);
     if (
       parsed.protocol === "http:" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      isAllowedEngineHost(parsed.hostname) &&
       parsed.port &&
       !parsed.username &&
       !parsed.password
@@ -1019,7 +1020,7 @@ function triggerEngineBrandSync(brand: MasterBrand): void {
     .finally(() => clearTimeout(timer));
 }
 
-async function fetchJsonWithTimeout(
+export async function fetchJsonWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
@@ -1243,7 +1244,7 @@ async function commitField(ctx: ToolContext, path: string, value: unknown, custo
   return { status: "saved", path, label, from, to: value, rule_set_version: saved.brand.onboarding.rule_set_version };
 }
 
-async function commitBrandMutation(
+export async function commitBrandMutation(
   ctx: ToolContext,
   mutate: (draft: MasterBrand) => void,
   opts: {

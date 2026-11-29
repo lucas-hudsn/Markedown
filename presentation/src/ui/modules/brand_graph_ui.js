@@ -29,18 +29,44 @@
     ["text_secondary", "Text Secondary"],
   ];
 
-  const COL_W = 236;
-  const COL_GAP = 52;
-  const NODE_W = 212;
-  const NODE_H = 64;
+  const COL_W = 252;
+  const COL_GAP = 92;
+  const NODE_W = 228;
+  const NODE_H = 66;
   const NODE_GAP_Y = 12;
-  const HEADER_H = 42;
-  const PAD_X = 20;
-  const PAD_Y = 16;
+  const HEADER_H = 54;
+  const PAD_X = 24;
+  const PAD_Y = 20;
+  const ZOOM_MIN = 0.55;
+  const ZOOM_MAX = 1.4;
+
+  // Authored 16px stroke icons, one per layer (no glyph stand-ins).
+  const LAYER_ICON = {
+    source:
+      '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.6 3.7 2.6 6S9.8 12.3 8 14M8 2C6.2 3.7 5.4 5.7 5.4 8S6.2 12.3 8 14"/>',
+    unit_variant: '<path d="m8 2 6 3-6 3-6-3 6-3Z"/><path d="m2 8 6 3 6-3M2 11l6 3 6-3"/>',
+    token: '<path d="M8 2.2c2.6 2.9 4 5 4 6.8a4 4 0 0 1-8 0c0-1.8 1.4-3.9 4-6.8Z"/>',
+    rule: '<path d="M8 2 13 4v4c0 3-2.2 5.1-5 6-2.8-.9-5-3-5-6V4l5-2Z"/><path d="m5.8 8 1.6 1.6 3-3.2"/>',
+    design_system: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
+    artifact: '<path d="M4 2h5l3 3v9H4V2Z"/><path d="M9 2v3h3M6 9h4M6 11.5h3"/>',
+  };
+  const ICON_ARROW_DOWN = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2.8 6.8 6 10l3.2-3.2"/></svg>';
+
+  function layerIcon(key) {
+    return `<svg viewBox="0 0 16 16" aria-hidden="true">${LAYER_ICON[key] || LAYER_ICON.token}</svg>`;
+  }
 
   function isValidHex(val) {
     return typeof val === "string" && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val.trim());
   }
+
+  /** Font family names only — keeps the inline specimen style attribute injection-safe. */
+  function safeFontFamily(val) {
+    return String(val || "").replace(/[^A-Za-z0-9 \-]/g, "").trim().slice(0, 60);
+  }
+
+  const prefersReducedMotion = () =>
+    typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function createBrandGraphController({ getActiveBrand, utils }) {
     const { esc, safeHex, apiJson, toast } = utils;
@@ -61,6 +87,11 @@
       memResult: null,
       loading: false,
       bound: false,
+      // UI-only state
+      introPending: false,
+      layoutKey: "",
+      visible: null,
+      fullscreen: false,
     };
 
     function filterByLens(snap, lens) {
@@ -137,7 +168,12 @@
         return set;
       }
       if (!st.selectedId) return null;
-      const set = new Set([st.selectedId]);
+      return lineageOf(st.selectedId, visible);
+    }
+
+    /** Full upstream + downstream lineage of one node within the visible graph. */
+    function lineageOf(rootId, visible) {
+      const set = new Set([rootId]);
       const inc = new Map();
       const out = new Map();
       for (const e of visible.edges || []) {
@@ -147,7 +183,7 @@
         inc.get(e.target).push(e.source);
       }
       const walk = (map) => {
-        const q = [...(map.get(st.selectedId) || [])];
+        const q = [...(map.get(rootId) || [])];
         while (q.length > 0) {
           const cur = q.shift();
           if (set.has(cur)) continue;
@@ -191,31 +227,57 @@
           : "Local Graph Memory · SQLite";
       }
 
+      const conflictsN = (d.conflicts || []).length;
+      const fragileN = (d.fragile_hubs || []).length;
+      const layerCounts = d.layer_counts || {};
+      const layerTotal = LAYER_META.reduce((acc, l) => acc + Number(layerCounts[l.key] || 0), 0) || 1;
+      const layerBar = LAYER_META.map((l) => {
+        const n = Number(layerCounts[l.key] || 0);
+        if (!n) return "";
+        return `<i class="gd-layer-seg layer-${esc(l.key)}" style="flex:${n}" title="${esc(l.short)}: ${esc(n)}"></i>`;
+      }).join("");
+      const layerKey = LAYER_META.filter((l) => Number(layerCounts[l.key] || 0) > 0)
+        .map(
+          (l) =>
+            `<span class="gd-layer-key"><i class="layer-${esc(l.key)}"></i>${esc(l.short)} <b class="tnum">${esc(layerCounts[l.key])}</b></span>`,
+        )
+        .join("");
+
       kpiWrap.innerHTML = `
-        <div class="kpi">
-          <div class="eyebrow">Cohesion score</div>
-          <div class="kpi-value ${cohCls}">${esc(coh)}/100</div>
-          <div class="kpi-delta">${esc(d.total_nodes || 0)} nodes · ${esc(d.total_edges || 0)} edges</div>
+        <div class="gd-cohesion">
+          <div class="gd-score">
+            <span class="gd-num tnum ${cohCls}">${esc(coh)}</span>
+            <span class="gd-of">/100 cohesion</span>
+          </div>
+          <div class="gd-meter" role="img" aria-label="Cohesion ${esc(coh)} of 100">
+            <i class="${cohCls}" style="--w:${Math.max(0, Math.min(100, coh))}%"></i>
+            <span class="gd-tick" style="left:60%"></span>
+            <span class="gd-tick" style="left:80%"></span>
+          </div>
+          <div class="gd-layers" title="${esc(layerTotal)} nodes by layer">${layerBar}</div>
+          <div class="gd-layer-keys">${layerKey}</div>
         </div>
-        <div class="kpi">
-          <div class="eyebrow">Active conflicts</div>
-          <div class="kpi-value ${(d.conflicts || []).length ? "tone-bad" : "tone-ok"}">${esc((d.conflicts || []).length)}</div>
-          <div class="kpi-delta">${esc(critCount)} critical</div>
-        </div>
-        <div class="kpi">
-          <div class="eyebrow">Fragile hubs</div>
-          <div class="kpi-value ${(d.fragile_hubs || []).length ? "tone-warn" : "tone-ok"}">${esc((d.fragile_hubs || []).length)}</div>
-          <div class="kpi-delta">Unconfirmed high fan-out</div>
-        </div>
-        <div class="kpi">
-          <div class="eyebrow">Rogues / Orphans</div>
-          <div class="kpi-value">${esc((d.rogues || []).length)} / ${esc((d.orphans || []).length)}</div>
-          <div class="kpi-delta">Unmapped / unused tokens</div>
-        </div>
-        <div class="kpi">
-          <div class="eyebrow">Memory episodes</div>
-          <div class="kpi-value">${esc(epCount)}</div>
-          <div class="kpi-delta">Zero-API-key local store</div>
+        <div class="gd-stats">
+          <button type="button" class="gd-stat" data-graph-goto="conflicts">
+            <span class="gd-stat-num tnum ${conflictsN ? "tone-bad" : "tone-ok"}">${esc(conflictsN)}</span>
+            <span class="gd-stat-label">Active conflicts</span>
+            <span class="gd-stat-sub">${critCount ? `${esc(critCount)} critical` : "None critical"}</span>
+          </button>
+          <button type="button" class="gd-stat" data-graph-goto="conflicts">
+            <span class="gd-stat-num tnum ${fragileN ? "tone-warn" : "tone-ok"}">${esc(fragileN)}</span>
+            <span class="gd-stat-label">Fragile hubs</span>
+            <span class="gd-stat-sub">Unconfirmed, high fan-out</span>
+          </button>
+          <button type="button" class="gd-stat" data-graph-goto="conflicts">
+            <span class="gd-stat-num tnum">${esc((d.rogues || []).length)}<span class="gd-stat-slash">/</span>${esc((d.orphans || []).length)}</span>
+            <span class="gd-stat-label">Rogues / orphans</span>
+            <span class="gd-stat-sub">Unmapped / unused tokens</span>
+          </button>
+          <button type="button" class="gd-stat" data-graph-goto="memory">
+            <span class="gd-stat-num tnum">${esc(epCount)}</span>
+            <span class="gd-stat-label">Memory episodes</span>
+            <span class="gd-stat-sub">Local store, no API key</span>
+          </button>
         </div>
       `;
     }
@@ -302,36 +364,82 @@
         .join("");
     }
 
+    function edgePath(from, to) {
+      const sameCol = Math.abs(from.x - to.x) < 10;
+      const x1 = from.x + NODE_W;
+      const y1 = from.y + NODE_H / 2;
+      const x2 = sameCol ? to.x + NODE_W : to.x;
+      const y2 = to.y + NODE_H / 2;
+      return sameCol
+        ? `M ${x1} ${y1} C ${x1 + 44} ${y1}, ${x2 + 44} ${y2}, ${x2} ${y2}`
+        : `M ${x1} ${y1} C ${x1 + (x2 - x1) * 0.5} ${y1}, ${x2 - (x2 - x1) * 0.5} ${y2}, ${x2} ${y2}`;
+    }
+
+    function nodeLead(n) {
+      if (isValidHex(n.value)) {
+        return `<span class="gn-lead gn-lead-swatch" style="--sw:${safeHex(n.value)}"></span>`;
+      }
+      const fam = /font/.test(String(n.kind || "")) ? safeFontFamily(n.value) : "";
+      if (fam) {
+        return `<span class="gn-lead gn-lead-type" style="font-family:'${fam}', var(--font-sans)">Aa</span>`;
+      }
+      return `<span class="gn-lead gn-lead-icon layer-${esc(n.layer)}">${layerIcon(n.layer)}</span>`;
+    }
+
     function renderCanvas() {
       const host = $("#graph-canvas-viewport");
       const meta = $("#graph-canvas-meta");
       if (!host) return;
       if (!st.snapshot) {
-        host.innerHTML = `<div class="graph-empty">Loading Brand Knowledge Graph…</div>`;
+        st.layoutKey = "";
+        host.innerHTML = `<div class="graph-empty"><span class="graph-empty-pulse" aria-hidden="true"></span><strong>Compiling Brand Knowledge Graph…</strong></div>`;
         return;
       }
 
       const visible = getVisibleGraph();
+      st.visible = visible;
       const nodes = visible.nodes || [];
       const edges = visible.edges || [];
 
       if (meta) {
         const selectedNode = (st.snapshot.nodes || []).find((n) => n.id === st.selectedId);
-        meta.innerHTML = `Showing <b>${esc(nodes.length)}</b> nodes · <b>${esc(edges.length)}</b> edges${
-          selectedNode ? ` · Focused: <b>${esc(selectedNode.label)}</b>` : " · Click any node to trace lineage"
+        meta.innerHTML = `<b class="tnum">${esc(nodes.length)}</b> nodes <span class="gc-sep"></span> <b class="tnum">${esc(edges.length)}</b> edges${
+          selectedNode
+            ? ` <span class="gc-sep"></span> Tracing <b class="gc-focus">${esc(selectedNode.label)}</b>`
+            : ` <span class="gc-sep"></span> <span class="gc-hint">Click a node to trace its lineage</span>`
         }`;
       }
       $("#btn-graph-clear-focus")?.classList.toggle("hidden", !st.selectedId);
 
       if (nodes.length === 0) {
+        st.layoutKey = "";
         host.innerHTML = `
           <div class="graph-empty">
-            <strong>${st.lens === "conflicts" ? "Zero active conflicts detected" : "No nodes match this filter"}</strong>
-            <div class="muted small-copy">Switch lenses or clear your search filter to inspect the full Brand Graph.</div>
+            <strong>${st.lens === "conflicts" ? "No active conflicts" : "No nodes match this filter"}</strong>
+            <div class="muted small-copy">${
+              st.lens === "conflicts"
+                ? "Every token, rule and surface in this graph agrees. Switch to Lineage to explore the full graph."
+                : "Switch lenses or clear the search filter to see the full Brand Graph."
+            }</div>
           </div>
         `;
         return;
       }
+
+      // Selection/hover changes keep the same layout: update classes in place so transitions can play.
+      const layoutKey = [
+        st.snapshot.graph_hash || st.snapshot.generated_at || "",
+        st.lens,
+        st.search,
+        st.zoom,
+        nodes.length,
+        edges.length,
+      ].join("|");
+      if (layoutKey === st.layoutKey && host.querySelector(".graph-stage-inner")) {
+        applyHighlight();
+        return;
+      }
+      st.layoutKey = layoutKey;
 
       const activeCols = LAYER_META.filter((l) => nodes.some((n) => n.layer === l.key));
       const cols = activeCols.length > 0 ? activeCols : LAYER_META.slice(0, 4);
@@ -353,22 +461,22 @@
         if (list.length > maxRows) maxRows = list.length;
         const x = PAD_X + cIdx * (COL_W + COL_GAP) + (COL_W - NODE_W) / 2;
         list.forEach((n, rIdx) => {
-          pos.set(n.id, { x, y: PAD_Y + HEADER_H + rIdx * (NODE_H + NODE_GAP_Y) });
+          pos.set(n.id, { x, y: PAD_Y + HEADER_H + rIdx * (NODE_H + NODE_GAP_Y), c: cIdx, r: rIdx });
         });
       });
 
       const width = PAD_X * 2 + cols.length * COL_W + Math.max(0, cols.length - 1) * COL_GAP;
-      const height = Math.max(440, PAD_Y * 2 + HEADER_H + maxRows * (NODE_H + NODE_GAP_Y) + 20);
-      const highlighted = computeHighlightSet(visible);
+      const height = Math.max(460, PAD_Y * 2 + HEADER_H + maxRows * (NODE_H + NODE_GAP_Y) + 20);
 
       const lanesHtml = cols
         .map((col, cIdx) => {
           const colX = PAD_X + cIdx * (COL_W + COL_GAP);
           return `
-            <div class="graph-lane" style="left:${colX}px;top:${PAD_Y}px;width:${COL_W}px;height:${height - PAD_Y * 2}px;">
+            <div class="graph-lane layer-${esc(col.key)}" style="left:${colX}px;top:${PAD_Y}px;width:${COL_W}px;height:${height - PAD_Y * 2}px;--c:${cIdx}">
               <div class="graph-lane-head">
-                <span>${esc(col.short)}</span>
-                <span class="mono">${esc(countsByCol.get(col.key) || 0)}</span>
+                <span class="graph-lane-icon">${layerIcon(col.key)}</span>
+                <span class="graph-lane-name">${esc(col.label)}</span>
+                <span class="graph-lane-count tnum">${esc(countsByCol.get(col.key) || 0)}</span>
               </div>
             </div>
           `;
@@ -380,22 +488,13 @@
           const from = pos.get(e.source);
           const to = pos.get(e.target);
           if (!from || !to) return "";
-          const sameCol = Math.abs(from.x - to.x) < 10;
-          const x1 = from.x + NODE_W;
-          const y1 = from.y + NODE_H / 2;
-          const x2 = sameCol ? to.x + NODE_W : to.x;
-          const y2 = to.y + NODE_H / 2;
-          const d = sameCol
-            ? `M ${x1} ${y1} C ${x1 + 38} ${y1}, ${x2 + 38} ${y2}, ${x2} ${y2}`
-            : `M ${x1} ${y1} C ${x1 + (x2 - x1) * 0.45} ${y1}, ${x2 - (x2 - x1) * 0.45} ${y2}, ${x2} ${y2}`;
+          const d = edgePath(from, to);
           const style = edgeStyle(e);
-          const isHigh = !highlighted || (highlighted.has(e.source) && highlighted.has(e.target));
-          const isDirect = st.selectedId === e.source || st.selectedId === e.target;
-          const w = isDirect ? 2.4 : e.severity === "critical" ? 2 : 1.3;
-          const op = isHigh ? (isDirect ? 0.95 : 0.62) : 0.1;
-          return `<path d="${d}" fill="none" stroke="${style.color}" stroke-width="${w}" ${
-            style.dashed ? 'stroke-dasharray="5 4"' : ""
-          } opacity="${op}" />`;
+          const sev = e.severity === "critical" ? "critical" : e.severity === "warning" ? "warning" : "normal";
+          return `<g class="ge${style.dashed ? " is-dashed" : ""}" data-s="${esc(e.source)}" data-t="${esc(e.target)}" data-sev="${sev}" style="--ec:${style.color};--c:${from.c}">
+              <path class="ge-line" d="${d}"${style.dashed ? "" : ' pathLength="1"'} />
+              <path class="ge-flow" d="${d}" />
+            </g>`;
         })
         .join("");
 
@@ -403,40 +502,88 @@
         .map((n) => {
           const p = pos.get(n.id);
           if (!p) return "";
-          const isSel = st.selectedId === n.id;
-          const isDim = Boolean(highlighted && !highlighted.has(n.id));
           const isHexVal = isValidHex(n.value);
           const sevCls = `sev-${n.severity || "healthy"}`;
-          const pillText = n.blast_radius > 0 ? `${n.blast_radius}↓` : n.status || "";
+          const badge =
+            n.blast_radius > 0
+              ? `<span class="gn-badge ${sevCls}" title="${esc(n.blast_radius)} downstream dependents">${ICON_ARROW_DOWN}<span class="tnum">${esc(n.blast_radius)}</span></span>`
+              : n.status
+                ? `<span class="gn-status">${esc(String(n.status).replace(/_/g, " "))}</span>`
+                : "";
           return `
             <button
               type="button"
-              class="graph-node ${sevCls}${isSel ? " is-selected" : ""}${isDim ? " is-dimmed" : ""}"
+              class="graph-node gn layer-${esc(n.layer)} ${sevCls}"
               data-graph-node="${esc(n.id)}"
-              style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px;height:${NODE_H}px;"
+              aria-pressed="false"
+              aria-label="${esc(n.label)}${n.value ? `, ${esc(n.value)}` : ""}"
+              style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px;height:${NODE_H}px;--c:${p.c};--r:${Math.min(p.r, 14)}"
             >
-              <div class="graph-node-top">
-                ${isHexVal ? `<span class="graph-node-swatch" style="background:${safeHex(n.value)}"></span>` : ""}
-                <span class="graph-node-label ellipsis">${esc(n.label)}</span>
-              </div>
-              <div class="graph-node-bot">
-                <span class="graph-node-val ellipsis${isHexVal ? " mono" : ""}">${esc(n.value || n.kind)}</span>
-                <span class="graph-sev-pill ${sevCls}">${esc(pillText)}</span>
-              </div>
+              <span class="gn-port gn-port-in" aria-hidden="true"></span>
+              <span class="gn-port gn-port-out" aria-hidden="true"></span>
+              ${nodeLead(n)}
+              <span class="gn-body">
+                <span class="gn-label ellipsis">${esc(n.label)}</span>
+                <span class="gn-val ellipsis${isHexVal ? " mono" : ""}">${esc(n.value || String(n.kind || "").replace(/_/g, " "))}</span>
+              </span>
+              ${badge}
             </button>
           `;
         })
         .join("");
 
+      const intro = st.introPending && !prefersReducedMotion();
+      st.introPending = false;
+
       host.innerHTML = `
         <div class="graph-stage-outer" style="width:${Math.round(width * st.zoom)}px;height:${Math.round(height * st.zoom)}px;">
-          <div class="graph-stage-inner" style="width:${width}px;height:${height}px;transform:scale(${st.zoom});">
+          <div class="graph-stage-inner${intro ? " is-intro" : ""}" style="width:${width}px;height:${height}px;transform:scale(${st.zoom});">
             ${lanesHtml}
-            <svg class="graph-svg" width="${width}" height="${height}">${pathsHtml}</svg>
+            <svg class="graph-svg" width="${width}" height="${height}" aria-hidden="true">${pathsHtml}</svg>
             ${nodesHtml}
           </div>
         </div>
       `;
+      if (intro) {
+        const stage = host.querySelector(".graph-stage-inner");
+        window.setTimeout(() => stage?.classList.remove("is-intro"), 1800);
+      }
+      applyHighlight();
+    }
+
+    /** Toggle focus/lineage classes on the existing stage. `previewId` shows a hover lineage without selecting. */
+    function applyHighlight(previewId = null) {
+      const host = $("#graph-canvas-viewport");
+      const stage = host?.querySelector(".graph-stage-inner");
+      if (!stage || !st.visible) return;
+
+      const selected = computeHighlightSet(st.visible);
+      const preview = !selected && previewId ? lineageOf(previewId, st.visible) : null;
+      const highlighted = selected || preview;
+      const anchorId = st.selectedId || previewId;
+
+      stage.classList.toggle("has-focus", Boolean(selected));
+      stage.classList.toggle("has-preview", Boolean(preview));
+
+      stage.querySelectorAll("[data-graph-node]").forEach((el) => {
+        const id = el.dataset.graphNode;
+        const inSet = Boolean(highlighted && highlighted.has(id));
+        el.classList.toggle("is-selected", st.selectedId === id);
+        el.classList.toggle("is-anchor", anchorId === id);
+        el.classList.toggle("is-lineage", inSet);
+        el.classList.toggle("is-dimmed", Boolean(highlighted && !inSet));
+        el.setAttribute("aria-pressed", String(st.selectedId === id));
+      });
+
+      stage.querySelectorAll("g.ge").forEach((g) => {
+        const s = g.dataset.s;
+        const t = g.dataset.t;
+        const isHigh = !highlighted || (highlighted.has(s) && highlighted.has(t));
+        const isDirect = Boolean(anchorId) && (anchorId === s || anchorId === t);
+        g.classList.toggle("is-dim", !isHigh);
+        g.classList.toggle("is-lineage", Boolean(highlighted) && isHigh);
+        g.classList.toggle("is-direct", isDirect && isHigh);
+      });
     }
 
     function renderInspector() {
@@ -508,26 +655,33 @@
         const isHexVal = isValidHex(sel.value);
         const isColorTok = sel.kind === "color_token" && sel.metadata?.semantic_slot;
 
+        const layerMeta = LAYER_META.find((l) => l.key === sel.layer);
+        const fam = /font/.test(String(sel.kind || "")) ? safeFontFamily(sel.value) : "";
         body.innerHTML = `
+          ${
+            isHexVal
+              ? `<div class="gi-swatch" style="--sw:${safeHex(sel.value)}"><span class="mono">${esc(sel.value)}</span></div>`
+              : fam
+                ? `<div class="gi-specimen" style="font-family:'${fam}', var(--font-sans)">Aa Bb 123<span>${esc(sel.value)}</span></div>`
+                : ""
+          }
           <div class="graph-insp-head">
-            <div>
-              <div class="eyebrow">${esc(sel.layer)} · ${esc(String(sel.kind || "").replace(/_/g, " "))}</div>
+            <span class="gn-lead gn-lead-icon layer-${esc(sel.layer)}">${layerIcon(sel.layer)}</span>
+            <div class="gi-titles">
               <div class="graph-insp-title">${esc(sel.label)}</div>
+              <div class="gi-meta">${esc(layerMeta?.short || sel.layer)} · ${esc(String(sel.kind || "").replace(/_/g, " "))}</div>
             </div>
-            <span class="graph-sev-pill sev-${esc(sel.severity || "healthy")}">${esc(sel.status)}</span>
+            <span class="graph-sev-pill sev-${esc(sel.severity || "healthy")}">${esc(String(sel.status || "").replace(/_/g, " "))}</span>
           </div>
           ${
-            sel.value
-              ? `<div class="graph-insp-val${isHexVal ? " mono" : ""}">
-                  ${isHexVal ? `<span class="graph-node-swatch" style="background:${safeHex(sel.value)}"></span>` : ""}
-                  <span>${esc(sel.value)}</span>
-                 </div>`
+            sel.value && !isHexVal && !fam
+              ? `<div class="graph-insp-val">${esc(sel.value)}</div>`
               : ""
           }
           <div class="graph-mini-stats">
-            <div><b>${esc(sel.in_degree || 0)}</b><span>Inbound</span></div>
-            <div><b>${esc(sel.out_degree || 0)}</b><span>Outbound</span></div>
-            <div><b>${esc(sel.blast_radius || 0)}</b><span>Blast</span></div>
+            <div><b class="tnum">${esc(sel.in_degree || 0)}</b><span>Inbound</span></div>
+            <div><b class="tnum">${esc(sel.out_degree || 0)}</b><span>Outbound</span></div>
+            <div><b class="tnum ${sel.blast_radius > 0 ? `tone-sev-${esc(sel.severity || "healthy")}` : ""}">${esc(sel.blast_radius || 0)}</b><span>Blast radius</span></div>
           </div>
           ${
             isColorTok
@@ -554,7 +708,7 @@
                 ? outbound
                     .map(
                       (e) =>
-                        `<button type="button" class="graph-edge-jump" data-graph-jump="${esc(e.target)}"><b>→ ${esc(nodeMap.get(e.target)?.label || e.target)}</b><span class="muted">${esc(e.kind.replace(/_/g, " "))}${e.label ? ` · ${esc(e.label)}` : ""}</span></button>`,
+                        `<button type="button" class="graph-edge-jump" data-graph-jump="${esc(e.target)}"><b>${esc(nodeMap.get(e.target)?.label || e.target)}</b><span class="muted">${esc(e.kind.replace(/_/g, " "))}${e.label ? ` · ${esc(e.label)}` : ""}</span></button>`,
                     )
                     .join("")
                 : `<div class="muted small-copy">Leaf node</div>`
@@ -664,6 +818,8 @@
         if (urlInp && !urlInp.value && active?.source_url && active.source_url !== "https://example.com") {
           urlInp.value = active.source_url;
         }
+        st.introPending = true;
+        st.layoutKey = "";
         renderAll();
       } catch (err) {
         toast(`Could not load Brand Graph: ${err.message}`, "err");
@@ -746,9 +902,173 @@
       }
     }
 
+    function graphViewVisible() {
+      const view = $("#view-graph");
+      return Boolean(view && !view.classList.contains("hidden") && document.visibilityState === "visible");
+    }
+
+    /**
+     * Quietly re-fetch the graph (no memory episode) and swap it in only when its hash changed —
+     * this is how edits made from the Copilot chat tools show up here. Changed nodes pulse once.
+     */
+    async function refreshIfChanged() {
+      if (!st.snapshot || st.loading || !graphViewVisible()) return;
+      const active = getActiveBrand();
+      const params = new URLSearchParams({ lens: "all", include_clickhouse: "true", persist: "false" });
+      if (active?.brand_path) params.set("brand_path", active.brand_path);
+      else if (active?.brand_id) params.set("brand_id", active.brand_id);
+      let snap;
+      try {
+        snap = await apiJson(`/api/brand/graph?${params.toString()}`);
+      } catch {
+        return;
+      }
+      if (!snap || !snap.graph_hash || snap.graph_hash === st.snapshot.graph_hash) return;
+
+      const before = new Map((st.snapshot.nodes || []).map((n) => [n.id, `${n.value}|${n.status}|${n.severity}`]));
+      const changed = (snap.nodes || [])
+        .filter((n) => before.get(n.id) !== `${n.value}|${n.status}|${n.severity}`)
+        .map((n) => n.id);
+      st.snapshot = snap;
+      if (st.selectedId && !(snap.nodes || []).some((n) => n.id === st.selectedId)) st.selectedId = null;
+      st.layoutKey = "";
+      renderAll();
+      if (changed.length && !prefersReducedMotion()) {
+        const changedSet = new Set(changed);
+        document.querySelectorAll("#graph-canvas-viewport [data-graph-node]").forEach((el) => {
+          if (changedSet.has(el.dataset.graphNode)) el.classList.add("is-updated");
+        });
+      }
+      toast(`Brand Graph updated · ${changed.length} node${changed.length === 1 ? "" : "s"} changed`);
+    }
+
+    function setZoom(next, anchor) {
+      const host = $("#graph-canvas-viewport");
+      const prev = st.zoom;
+      st.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(next.toFixed(2))));
+      if (st.zoom === prev) return;
+      // Keep the point under the cursor (or the viewport centre) fixed while zooming.
+      const ax = anchor ? anchor.x : host ? host.clientWidth / 2 : 0;
+      const ay = anchor ? anchor.y : host ? host.clientHeight / 2 : 0;
+      const sx = host ? (host.scrollLeft + ax) / prev : 0;
+      const sy = host ? (host.scrollTop + ay) / prev : 0;
+      renderLensControls();
+      renderCanvas();
+      if (host) {
+        host.scrollLeft = sx * st.zoom - ax;
+        host.scrollTop = sy * st.zoom - ay;
+      }
+    }
+
+    function setFullscreen(on) {
+      st.fullscreen = on;
+      const card = document.querySelector(".graph-canvas-card");
+      card?.classList.toggle("is-full", on);
+      document.body.classList.toggle("graph-fullscreen-open", on);
+      const btn = $("#btn-graph-fullscreen");
+      if (btn) {
+        btn.setAttribute("aria-pressed", String(on));
+        btn.title = on ? "Exit full screen (Esc)" : "Full screen";
+      }
+    }
+
+    function bindCanvasInteractions() {
+      const host = $("#graph-canvas-viewport");
+      if (!host) return;
+
+      // Hover previews a node's lineage without committing a selection.
+      let hoverId = null;
+      host.addEventListener("pointerover", (ev) => {
+        const el = ev.target.closest("[data-graph-node]");
+        const id = el ? el.dataset.graphNode : null;
+        if (id === hoverId) return;
+        hoverId = id;
+        if (!st.selectedId && !(st.lens === "blast_radius" && st.simResult)) applyHighlight(id);
+      });
+      host.addEventListener("pointerleave", () => {
+        hoverId = null;
+        applyHighlight();
+      });
+
+      // Drag empty canvas to pan.
+      let drag = null;
+      host.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0 || ev.target.closest("[data-graph-node]")) return;
+        drag = { x: ev.clientX, y: ev.clientY, l: host.scrollLeft, t: host.scrollTop, moved: false, id: ev.pointerId };
+      });
+      host.addEventListener("pointermove", (ev) => {
+        if (!drag) return;
+        const dx = ev.clientX - drag.x;
+        const dy = ev.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) > 4) {
+          drag.moved = true;
+          host.classList.add("is-panning");
+          host.setPointerCapture?.(drag.id);
+        }
+        if (drag.moved) {
+          host.scrollLeft = drag.l - dx;
+          host.scrollTop = drag.t - dy;
+        }
+      });
+      const endDrag = () => {
+        if (!drag) return;
+        host.classList.remove("is-panning");
+        drag = null;
+      };
+      host.addEventListener("pointerup", endDrag);
+      host.addEventListener("pointercancel", endDrag);
+
+      // Pinch / ctrl+wheel zooms around the cursor.
+      host.addEventListener(
+        "wheel",
+        (ev) => {
+          if (!ev.ctrlKey && !ev.metaKey) return;
+          ev.preventDefault();
+          const rect = host.getBoundingClientRect();
+          setZoom(st.zoom * Math.exp(-ev.deltaY * 0.0025), { x: ev.clientX - rect.left, y: ev.clientY - rect.top });
+        },
+        { passive: false },
+      );
+
+      host.addEventListener("animationend", (ev) => {
+        if (ev.animationName === "gn-updated") ev.target.classList.remove("is-updated");
+      });
+    }
+
     function bindOnce() {
       if (st.bound) return;
       st.bound = true;
+
+      bindCanvasInteractions();
+
+      $("#graph-kpis")?.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-graph-goto]");
+        if (!btn) return;
+        if (btn.dataset.graphGoto === "memory") {
+          st.inspectorTab = "memory";
+          renderInspector();
+          return;
+        }
+        st.lens = btn.dataset.graphGoto;
+        st.selectedId = null;
+        st.inspectorTab = "details";
+        renderAll();
+      });
+
+      $("#btn-graph-fullscreen")?.addEventListener("click", () => setFullscreen(!st.fullscreen));
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Escape" || !graphViewVisible()) return;
+        if (st.fullscreen) setFullscreen(false);
+        else if (st.selectedId) {
+          st.selectedId = null;
+          renderCanvas();
+          renderInspector();
+        }
+      });
+
+      window.addEventListener("focus", () => void refreshIfChanged());
+      document.addEventListener("visibilitychange", () => void refreshIfChanged());
+      window.setInterval(() => void refreshIfChanged(), 20000);
 
       const roleSel = $("#graph-sim-role");
       if (roleSel && roleSel.options.length === 0) {
@@ -773,21 +1093,9 @@
         renderCanvas();
       });
 
-      $("#btn-graph-zoom-out")?.addEventListener("click", () => {
-        st.zoom = Math.max(0.55, Number((st.zoom - 0.1).toFixed(2)));
-        renderLensControls();
-        renderCanvas();
-      });
-      $("#btn-graph-zoom-reset")?.addEventListener("click", () => {
-        st.zoom = 0.92;
-        renderLensControls();
-        renderCanvas();
-      });
-      $("#btn-graph-zoom-in")?.addEventListener("click", () => {
-        st.zoom = Math.min(1.4, Number((st.zoom + 0.1).toFixed(2)));
-        renderLensControls();
-        renderCanvas();
-      });
+      $("#btn-graph-zoom-out")?.addEventListener("click", () => setZoom(st.zoom - 0.1));
+      $("#btn-graph-zoom-reset")?.addEventListener("click", () => setZoom(0.92));
+      $("#btn-graph-zoom-in")?.addEventListener("click", () => setZoom(st.zoom + 0.1));
 
       $("#graph-sim-picker")?.addEventListener("input", (ev) => {
         const val = ev.target.value.toUpperCase();
@@ -905,8 +1213,59 @@
       });
     }
 
+    /**
+     * Select one node as if it were clicked: by id, else by the best text match ("accent orange", "#ff480b").
+     * Used when Copilot is asked to show something. Waits for a graph load in flight; switches to `lens` when it
+     * is given and still shows the node, else to Lineage; clears the search filter; scrolls it into view and pulses it.
+     */
+    async function focusNode({ nodeId = "", query = "", lens = "" } = {}) {
+      for (let i = 0; i < 100 && st.loading; i++) await new Promise((r) => setTimeout(r, 100));
+      if (!st.snapshot) await loadGraph();
+      const nodes = st.snapshot?.nodes || [];
+      let node = nodeId ? nodes.find((n) => n.id === nodeId) : null;
+      if (!node && query) {
+        const q = String(query).trim().toLowerCase();
+        const words = q.split(/[^a-z0-9#]+/).filter((w) => w.length > 1);
+        const score = (n) => {
+          const id = String(n.id).toLowerCase();
+          const label = String(n.label || "").toLowerCase();
+          const value = String(n.value || "").toLowerCase();
+          if (id === q) return 1000;
+          if (value && value === q) return 900;
+          if (label === q) return 800;
+          let s = label.includes(q) ? 300 - Math.min(label.length, 200) : 0;
+          if (value.includes(q)) s += 200;
+          for (const w of words) s += (label.includes(w) ? 40 : 0) + (value.includes(w) ? 25 : 0) + (id.includes(w) ? 20 : 0);
+          return s;
+        };
+        node = nodes.map((n) => [n, score(n)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+      }
+      if (!node) {
+        toast(`Couldn't find "${query || nodeId}" in the Brand Graph.`, "err");
+        return null;
+      }
+      st.search = "";
+      const searchInput = document.querySelector("#graph-search-input");
+      if (searchInput) searchInput.value = "";
+      if (lens && LENS_TABS.some((t) => t.key === lens)) st.lens = lens;
+      if (!(getVisibleGraph().nodes || []).some((n) => n.id === node.id)) st.lens = "lineage";
+      st.selectedId = node.id;
+      st.inspectorTab = "details";
+      renderAll();
+      const el = document.querySelector(`#graph-canvas-viewport [data-graph-node="${CSS.escape(node.id)}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        el.classList.remove("gn-pulse");
+        void el.offsetWidth; // restart the animation
+        el.classList.add("gn-pulse");
+        setTimeout(() => el.classList.remove("gn-pulse"), 2600);
+      }
+      return node;
+    }
+
     return {
       loadGraph,
+      focusNode,
       resetSelection() {
         st.selectedId = null;
         renderCanvas();

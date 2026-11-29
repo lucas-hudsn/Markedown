@@ -216,6 +216,8 @@
 
   /* ---------- Navigation ---------- */
 
+  state.copilotOpen = true; // open on every page load; the top-bar toggle hides it until the next load
+
   function navigate(viewName, extra = {}) {
     if (!PAGE_TITLES[viewName]) viewName = "hub";
     state.view = viewName;
@@ -259,6 +261,41 @@
     } else if (viewName === "graph") {
       void brandGraph.loadGraph();
     }
+    renderCopilot();
+  }
+
+  /* ---------- Copilot: the platform's chat beside every page ---------- */
+
+  const COPILOT_ROUTES = {
+    Overview: "/overview",
+    "Brand kit": "/brand-kit",
+    "Design systems": "/design-systems",
+    Artifacts: "/artifacts",
+    Assets: "/assets",
+    Memory: "/memory",
+    Integrations: "/integrations",
+    Brands: "/brands",
+  };
+
+  function copilotUrl() {
+    const base = String(state.status?.services?.platform?.url || "http://localhost:3200").replace(/\/+$/, "");
+    const brandId = state.activeBrand?.brand_id || "";
+    return `${base}/copilot?embed=1${brandId ? `&brand=${encodeURIComponent(brandId)}` : ""}`;
+  }
+
+  function renderCopilot() {
+    const panel = $("#hub-copilot");
+    const toggle = $("#btn-copilot-toggle");
+    const frame = $("#frame-copilot");
+    if (!panel || !toggle || !frame) return;
+    // On the Brand Platform page the embedded platform has its own Copilot and toggle.
+    const onPlatform = state.view === "platform";
+    const online = Boolean(state.status?.services?.platform?.online);
+    toggle.classList.toggle("hidden", onPlatform);
+    toggle.setAttribute("aria-pressed", String(state.copilotOpen));
+    const show = state.copilotOpen && !onPlatform && online;
+    panel.classList.toggle("hidden", !show);
+    if (show && !frame.getAttribute("src")) frame.src = copilotUrl();
   }
 
   /* ---------- Cross-Track Embeds & PostMessage Bridge ---------- */
@@ -323,6 +360,14 @@
 
   function notifyPlatformBrandChange(brandId) {
     if (!brandId) return;
+    const copilotFrame = $("#frame-copilot");
+    if (copilotFrame?.getAttribute("src") && copilotFrame.contentWindow) {
+      try {
+        copilotFrame.contentWindow.postMessage({ type: "markedown:select-brand", brandId }, getPlatformOrigin());
+      } catch {
+        // the chat frame is still loading
+      }
+    }
     const baseUrl = state.status?.services?.platform?.url || "http://localhost:3200";
     const openLink = $("#link-open-platform");
     if (openLink) {
@@ -451,6 +496,7 @@
         const prevPending = state.status?.counts?.pending_approvals;
         state.status = await apiJson("/api/workspace/status");
         renderStatus();
+        renderCopilot();
         const nextPending = state.status?.counts?.pending_approvals;
         const pendingChanged = typeof nextPending === "number" && nextPending !== prevPending;
         if (
@@ -1279,12 +1325,36 @@
       void refreshAllTracks();
     });
 
+    $("#btn-copilot-toggle")?.addEventListener("click", () => {
+      state.copilotOpen = !state.copilotOpen;
+      renderCopilot();
+    });
+
     // Cross-track iframe postMessage bridge (:3100 Onboarding & :3200 Platform)
     window.addEventListener("message", (ev) => {
       if (!getAllowedEmbedOrigins().has(ev.origin)) return;
       const data = ev.data;
       if (!data || typeof data !== "object") return;
       const msgType = String(data.type || "");
+      if (msgType === "markedown:graph-focus") {
+        // Copilot was asked to show something: open the Brand Graph and select it there.
+        navigate("graph");
+        void brandGraph.focusNode({
+          nodeId: typeof data.nodeId === "string" ? data.nodeId : "",
+          query: typeof data.query === "string" ? data.query : "",
+          lens: typeof data.lens === "string" ? data.lens : "",
+        });
+        return;
+      }
+      if (msgType === "markedown:copilot-close") {
+        state.copilotOpen = false;
+        renderCopilot();
+        return;
+      }
+      if (msgType === "markedown:open-platform") {
+        navigate("platform", { platformRoute: COPILOT_ROUTES[String(data.page || "")] || "/overview" });
+        return;
+      }
       if (msgType === "markedown:onboarding-updated" || msgType === "markedown:brand-updated") {
         void handleEmbedBrandEvent(msgType, data);
       } else if (msgType === "markedown:navigate") {

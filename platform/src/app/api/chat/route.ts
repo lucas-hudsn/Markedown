@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { BRAND_TOOL_DECLARATIONS, executeBrandTool, type ToolContext } from "@/lib/brand-tools";
+import { buildGraphDigest, executeGraphTool, GRAPH_TOOL_DECLARATIONS, isGraphTool } from "@/lib/graph-tools";
 import {
   buildCopilotSystemPrompt,
   type ChatImageAttachment,
@@ -30,6 +31,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_TOOL_STEPS = 10;
 const MAX_INLINE_HISTORY_IMAGES = 6;
+const CHAT_TOOLS = [...BRAND_TOOL_DECLARATIONS, ...GRAPH_TOOL_DECLARATIONS];
 
 const TOOL_STATUS_LABEL: Record<string, string> = {
   get_brand_details: "Inspecting brand file…",
@@ -53,6 +55,13 @@ const TOOL_STATUS_LABEL: Record<string, string> = {
   open_field_editor: "Opening field editor…",
   navigate_page: "Switching view…",
   generate_brand_image: "Generating brand image with Gemini…",
+  show_in_graph: "Selecting it in the Brand Graph…",
+  get_brand_graph: "Reading Brand Graph…",
+  update_graph_node: "Updating Brand Graph node…",
+  confirm_graph_nodes: "Confirming Brand Graph nodes…",
+  simulate_graph_change: "Simulating graph blast radius…",
+  add_graph_memory: "Writing to graph memory…",
+  query_graph_memory: "Searching graph memory…",
 };
 
 interface ChatRequestBody {
@@ -91,6 +100,7 @@ function buildSystemInstruction(
   page: string,
   scopes: Record<string, boolean>,
   isVoice: boolean,
+  graphDigest: string | null,
 ): string {
   return buildCopilotSystemPrompt({
     brand: ctx.brand,
@@ -98,6 +108,7 @@ function buildSystemInstruction(
     page,
     scopes,
     isVoice,
+    graphDigest,
   });
 }
 
@@ -245,7 +256,10 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "No user message found" }), { status: 400 });
   }
 
-  const artifacts = await dbListArtifacts(brandId).catch(() => []);
+  const [artifacts, graphDigest] = await Promise.all([
+    dbListArtifacts(brandId).catch(() => []),
+    buildGraphDigest(record.brand).catch(() => null),
+  ]);
   const latestUserMsg = latestUserIdx >= 0 ? normalizedMessages[latestUserIdx] : undefined;
   const via = body.via === "voice" ? "voice" : "text";
 
@@ -316,9 +330,9 @@ export async function POST(req: Request) {
           if (step > 0) emit({ type: "status", text: "Synthesizing answer…" });
 
           const result = await generateWithTools({
-            systemInstruction: buildSystemInstruction(ctx, artifacts, body.page ?? "Overview", body.scopes ?? {}, isVoice),
+            systemInstruction: buildSystemInstruction(ctx, artifacts, body.page ?? "Overview", body.scopes ?? {}, isVoice, graphDigest),
             contents,
-            tools: BRAND_TOOL_DECLARATIONS,
+            tools: CHAT_TOOLS,
             fast: isVoice,
           });
 
@@ -344,7 +358,7 @@ export async function POST(req: Request) {
             emit({ type: "status", text: TOOL_STATUS_LABEL[name] ?? `Running ${name}…` });
             emit({ type: "tool_start", name });
 
-            const output = await executeBrandTool(name, args, ctx);
+            const output = isGraphTool(name) ? await executeGraphTool(name, args, ctx) : await executeBrandTool(name, args, ctx);
             const ok = !("error" in output);
             toolCalls.push({ name, ok, status: "done" });
             emit({ type: "tool_end", name, ok, refs: [...ctx.refs] });

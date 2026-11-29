@@ -19,6 +19,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
@@ -100,6 +101,20 @@ def _get_service_urls() -> tuple[str, str]:
         platform_url = "http://localhost:3200"
 
     return onboarding_url, platform_url
+
+
+def _public_url(env_key: str, fallback: str) -> str:
+    """The address a browser opens for a service (links and iframes), as an origin.
+
+    In Docker the probe addresses above are service names (`http://onboarding:3100`) that only resolve inside
+    the Docker network; `ONBOARDING_PUBLIC_URL` / `PLATFORM_PUBLIC_URL` give the host ports instead. Unset: the
+    probe address, which is right when everything runs on the same machine (`./start.sh`).
+    """
+    raw = os.getenv(env_key, "").strip().rstrip("/")
+    parsed = urlparse(raw)
+    if parsed.scheme in ("http", "https") and parsed.netloc and not parsed.username and not parsed.password:
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return fallback
 
 
 def _probe_local_service(base_url: str, path: str, timeout: float = 0.75) -> dict[str, Any]:
@@ -763,6 +778,9 @@ def workspace_status_endpoint() -> dict[str, Any]:
     onboarding_url, platform_url = _get_service_urls()
     onboarding_probe = _probe_local_service(onboarding_url, "/api/health")
     platform_probe = _probe_local_service(platform_url, "/api/brand")
+    # the browser embeds and links these, so it gets addresses it can reach
+    onboarding_probe["url"] = _public_url("ONBOARDING_PUBLIC_URL", onboarding_url)
+    platform_probe["url"] = _public_url("PLATFORM_PUBLIC_URL", platform_url)
 
     qontext = get_qontext_client()
     active_path = _resolve_active_brand_path()

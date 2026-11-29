@@ -1,5 +1,6 @@
 import { fileHealth } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
+import { normalizeEngineUrl } from "./ArtifactViewer";
 import { isImageRef } from "./ImagePreview";
 
 const host = (url: string | null) => (url ? url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : null);
@@ -38,7 +39,7 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                   <div className="brand-avatar" style={{ width: 32, height: 32, ["--avatar-fill" as string]: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff" }}>
                     {(isImageRef(b.visuals.assets.favicon) || isImageRef(b.visuals.assets.logo_light) || isImageRef(b.visuals.assets.logo_dark)) ? (
                       <img
-                        src={(b.visuals.assets.favicon || b.visuals.assets.logo_light || b.visuals.assets.logo_dark)!}
+                        src={((ref) => normalizeEngineUrl(ref) ?? ref)((b.visuals.assets.favicon || b.visuals.assets.logo_light || b.visuals.assets.logo_dark)!)}
                         alt={b.identity.name}
                         data-initial={b.identity.name.charAt(0)}
                       />

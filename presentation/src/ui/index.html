@@ -109,6 +109,10 @@
             <span class="cmd-trigger-label">Search</span>
             <kbd class="cmd-kbd">⌘K</kbd>
           </button>
+          <button type="button" class="btn btn-secondary btn-sm copilot-toggle" id="btn-copilot-toggle" aria-pressed="true" aria-controls="hub-copilot" title="Show or hide Copilot">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+            Copilot
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-all" title="Refresh brands, status, and artifacts">
             Refresh
           </button>
@@ -1052,16 +1056,16 @@
             <button type="button" class="btn btn-secondary" id="btn-graph-refresh">Refresh Graph</button>
           </section>
 
-          <section class="kpis graph-kpis" id="graph-kpis"></section>
+          <section class="panel graph-diag" id="graph-kpis" aria-label="Graph diagnostics"></section>
 
           <section class="panel graph-toolbar">
             <div class="graph-lens-bar" id="graph-lens-bar" role="group" aria-label="Brand Graph diagnostic lenses"></div>
             <div class="graph-toolbar-right">
               <input class="input input-compact" id="graph-search-input" placeholder="Filter nodes, hex, fonts…" style="width:190px;" />
               <div class="graph-zoom-group">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-graph-zoom-out" title="Zoom out">−</button>
-                <button type="button" class="btn btn-secondary btn-sm mono" id="btn-graph-zoom-reset" title="Reset zoom"><span id="graph-zoom-label">92%</span></button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-graph-zoom-in" title="Zoom in">+</button>
+                <button type="button" class="btn btn-secondary btn-sm graph-icon-btn" id="btn-graph-zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
+                <button type="button" class="btn btn-secondary btn-sm mono tnum" id="btn-graph-zoom-reset" title="Reset zoom (Ctrl/⌘ + scroll to zoom)"><span id="graph-zoom-label">92%</span></button>
+                <button type="button" class="btn btn-secondary btn-sm graph-icon-btn" id="btn-graph-zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
               </div>
             </div>
           </section>
@@ -1101,8 +1105,17 @@
           <section class="graph-split">
             <div class="panel graph-canvas-card">
               <div class="graph-canvas-bar">
-                <span class="muted small-copy" id="graph-canvas-meta">Loading Brand Knowledge Graph…</span>
-                <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-graph-clear-focus">Clear focus</button>
+                <span class="graph-canvas-meta" id="graph-canvas-meta">Loading Brand Knowledge Graph…</span>
+                <div class="graph-legend" aria-label="Edge legend">
+                  <span><i class="lg-governs"></i>Governs</span>
+                  <span><i class="lg-contrast"></i>Contrast pair</span>
+                  <span><i class="lg-warn"></i>Drift</span>
+                  <span><i class="lg-crit"></i>Critical</span>
+                </div>
+                <div class="graph-canvas-actions">
+                  <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-graph-clear-focus">Clear focus</button>
+                  <button type="button" class="btn btn-secondary btn-sm graph-icon-btn" id="btn-graph-fullscreen" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+                </div>
               </div>
               <div class="graph-viewport" id="graph-canvas-viewport"></div>
             </div>
@@ -1118,6 +1131,11 @@
         </div>
       </section>
     </main>
+
+    <!-- Copilot, on every page (the platform's chat; on the Brand Platform page the platform shows its own) -->
+    <aside class="hub-copilot hidden" id="hub-copilot" aria-label="Copilot">
+      <iframe id="frame-copilot" title="Markedown Copilot" allow="microphone; clipboard-read; clipboard-write"></iframe>
+    </aside>
   </div>
 
   <!-- Full-Screen Artifact Preview Modal -->

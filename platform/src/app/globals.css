@@ -10,7 +10,7 @@
   --bg-muted: #f3f4f6;
   --bg-strong: #edeff3;
   --surface: #ffffff;
-  --surface-sidebar: #fbfbfb;
+  --surface-sidebar: #f4f5f7;   /* sidebar and Copilot panel */
   --surface-hover: rgba(0, 0, 0, .03);
   --surface-selected: #eeeff1;
   --surface-inverse: #202124;
@@ -283,8 +283,8 @@ p > code.mono { white-space: nowrap; }
 .side-context::after, .side-body + .side-suggest::before, .side-body + .side-foot-composer::before {
   content: ""; position: absolute; left: 0; right: 0; height: 14px; z-index: 2; pointer-events: none;
 }
-.side-context::after { bottom: -15px; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); }
-.side-body + .side-suggest::before, .side-body + .side-foot-composer::before { top: -14px; background: linear-gradient(rgba(255, 255, 255, 0), #fff); }
+.side-context::after { bottom: -15px; background: linear-gradient(var(--surface-sidebar), transparent); }
+.side-body + .side-suggest::before, .side-body + .side-foot-composer::before { top: -14px; background: linear-gradient(transparent, var(--surface-sidebar)); }
 
 /* ============================================================ buttons */
 /* App buttons are 28px controls (spec 4.1 .btn-sm). */
@@ -1136,7 +1136,7 @@ tr:hover .row-quiet, .row-quiet:focus-visible { color: var(--text-app); }
 .side {
   position: relative;
   width: 380px; max-width: 100vw; flex: none; display: flex; flex-direction: column;
-  background: #fff; border-left: 1px solid var(--border-app);
+  background: var(--surface-sidebar); border-left: 1px solid var(--border-app);
   animation: slide-in-right var(--dur-base) var(--ease-emphasized);
 }
 .side[data-overlay="true"] {
@@ -1185,8 +1185,10 @@ tr:hover .row-quiet, .row-quiet:focus-visible { color: var(--text-app); }
 .side-context-top > .side-meta { flex: 0 1 auto; font-size: 12px; line-height: 14px; color: var(--text-4); }
 .side-context .chips { flex-wrap: nowrap; gap: 4px; }
 .side-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
-.side-foot { padding: 12px 16px; border-top: 1px solid var(--border-app); display: flex; gap: 8px; align-items: center; background: #fff; }
+.side-foot { padding: 12px 16px; border-top: 1px solid var(--border-app); display: flex; gap: 8px; align-items: center; background: var(--surface-sidebar); }
 .side-foot-composer { border-top: 0; padding: 4px 12px 12px; flex-direction: column; align-items: stretch; gap: 6px; }
+/* navbar Copilot toggle, while the chat is open */
+.copilot-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-text); box-shadow: inset 0 0 0 1px var(--accent-soft-border); }
 .side-suggest { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 4px; }
 
 .color-pick { position: relative; display: block; height: 96px; border-radius: var(--radius-button); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); cursor: pointer; }
@@ -4228,3 +4230,6 @@ select:focus-visible,
     justify-content: flex-end;
   }
 }
+
+/* /copilot: the chat alone, filling the Unified Studio's chat frame */
+.app-chat-only .side { width: 100%; max-width: none; border-left: 0; animation: none; }

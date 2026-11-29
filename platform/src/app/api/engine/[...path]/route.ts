@@ -2,6 +2,7 @@
 // Supports GET, POST, PATCH, DELETE and zero-buffering SSE (`text/event-stream`) streaming.
 
 import { NextResponse } from "next/server";
+import { isAllowedEngineHost } from "@/lib/engine-host";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -58,8 +59,8 @@ function resolveValidatedEngineOrigin(): { origin: string } | { error: string } 
   if (parsed.protocol !== "http:") {
     return { error: "AGENT_ENGINE_URL must use http:// on localhost or 127.0.0.1." };
   }
-  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
-    return { error: "AGENT_ENGINE_URL hostname must be 127.0.0.1 or localhost." };
+  if (!isAllowedEngineHost(parsed.hostname)) {
+    return { error: "AGENT_ENGINE_URL hostname must be 127.0.0.1, localhost, or listed in AGENT_ENGINE_ALLOWED_HOSTS." };
   }
   if (parsed.username || parsed.password) {
     return { error: "AGENT_ENGINE_URL must not contain credentials." };

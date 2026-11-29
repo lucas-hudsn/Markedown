@@ -18,6 +18,8 @@ export type ClientAction =
   | { type: "brand_published"; brand: MasterBrand; count: number; summary?: string }
   | { type: "open_editor"; path: string; label?: string; preset?: string | string[] }
   | { type: "navigate"; page: PageName }
+  /** Select a node in the Unified Studio's Brand Graph (by id, or by text when the graph could not be read). */
+  | { type: "graph_focus"; nodeId?: string; query: string; lens?: string }
   | { type: "image_generated"; image: ChatImageAttachment; prompt: string }
   | { type: "artifact_saved"; artifact: Artifact };
 
@@ -519,6 +521,55 @@ const TOOL_BADGE_SPECS: Record<string, ToolBadgeSpec> = {
     category: "inspect",
     featured: false,
   },
+  show_in_graph: {
+    doneLabel: "Brand Graph · Selected",
+    runningLabel: "Brand Graph · Finding node…",
+    tone: "neutral",
+    category: "inspect",
+    featured: false,
+  },
+  get_brand_graph: {
+    doneLabel: "Brand Graph · Traced",
+    runningLabel: "Brand Graph · Reading…",
+    tone: "neutral",
+    category: "inspect",
+    featured: false,
+  },
+  update_graph_node: {
+    doneLabel: "Brand Graph · Node Updated",
+    runningLabel: "Brand Graph · Updating Node…",
+    tone: "sage",
+    category: "builder",
+    featured: true,
+  },
+  confirm_graph_nodes: {
+    doneLabel: "Brand Graph · Nodes Confirmed",
+    runningLabel: "Brand Graph · Confirming…",
+    tone: "sage",
+    category: "builder",
+    featured: true,
+  },
+  simulate_graph_change: {
+    doneLabel: "Brand Graph · Blast Radius Simulated",
+    runningLabel: "Brand Graph · Simulating…",
+    tone: "sage",
+    category: "advisor",
+    featured: true,
+  },
+  add_graph_memory: {
+    doneLabel: "Graph Memory · Rule Recorded",
+    runningLabel: "Graph Memory · Recording…",
+    tone: "sage",
+    category: "guardrail",
+    featured: true,
+  },
+  query_graph_memory: {
+    doneLabel: "Graph Memory · Searched",
+    runningLabel: "Graph Memory · Searching…",
+    tone: "neutral",
+    category: "inspect",
+    featured: false,
+  },
   navigate_page: {
     doneLabel: "Workspace · View Switched",
     runningLabel: "Workspace · Navigating…",
@@ -626,8 +677,10 @@ export function buildCopilotSystemPrompt(options: {
   page: string;
   scopes: Record<string, boolean>;
   isVoice: boolean;
+  /** Compact Brand Knowledge Graph digest from the Agentic Engine; null when it is unreachable. */
+  graphDigest?: string | null;
 }): string {
-  const { brand, artifacts, page, scopes, isVoice } = options;
+  const { brand, artifacts, page, scopes, isVoice, graphDigest } = options;
   const health = fileHealth(brand, {});
   const readiness = freshReadiness(brand);
   const enabledScopes = Object.entries(scopes)
@@ -655,7 +708,9 @@ export function buildCopilotSystemPrompt(options: {
     "- For direct logo/favicon/hero/marketing image generation (or adapting dropped reference images), call `generate_brand_image` directly without asking first.",
     "- Whenever asked about a specific artifact or which artifact is least on-brand, ALWAYS call `get_artifact_details` first. Whenever creating custom inline HTML deliverables yourself, persist them via `save_artifact` and embed real non-null asset URLs from `visuals.assets` (never invent placeholder filenames).",
     "- Before answering questions about document design systems or raw onboarding evidence, call `get_design_system` or `get_brand_evidence`. When checking color accessibility, always call `check_color_contrast` instead of guessing ratios.",
+    "- **Brand Knowledge Graph**: The graph links sources → brand DNA tokens → rules → design systems → artifacts. For questions about lineage, conflicts, drift, blast radius or what depends on a token, use the digest below and `get_brand_graph` (with `focus_node_id` to trace one node). To change the graph, call `update_graph_node` (edit a node's value) or `confirm_graph_nodes` (resolve fragile unconfirmed hubs, only after the user confirms); preview color changes with `simulate_graph_change`; whenever the user asks to show, find, highlight or locate something, call `show_in_graph` so the node is selected in the graph on screen, then explain it in one or two sentences; store durable graph rules with `add_graph_memory` and look them up with `query_graph_memory`. After a graph write, report the cohesion and conflict change from `graph_before`/`graph_after`.",
     "",
+    graphDigest ? `${graphDigest}\n` : "Brand Knowledge Graph: unavailable this turn (Agentic Engine offline); graph tools will report the error.\n",
     `6-Pillar Readiness: ${readiness.overall_score}/100 (market_ready=${readiness.market_ready}). Pillars: ${pillarLine}.`,
     readiness.blocking_gaps.length > 0
       ? `Blocking gaps: ${readiness.blocking_gaps.join(" ; ")}.`

@@ -92,7 +92,6 @@ export function useDashboard(): DashboardContextValue {
 }
 
 const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
-const COPILOT_OPEN_KEY = "markedown:copilot-open";
 const EMBED_SESSION_KEY = "markedown:embed";
 
 const EMBED_TABS: Page[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations", "Brands"];
@@ -448,6 +447,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       vw={vw}
       sidebarOpen={sidebarOpen}
       isEmbedded={isEmbedded}
+      chatOnly={pathname === "/copilot"}
       onToggleSidebar={() => setSidebarOpen((o) => !o)}
     >
       {children}
@@ -456,6 +456,8 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
 }
 
 interface WorkspaceProps {
+  /** /copilot: only the Copilot panel, for the Unified Studio (:8000) to show next to its own pages. */
+  chatOnly?: boolean;
   brands: MasterBrand[];
   activeId: string | null;
   loadErrors: string[];
@@ -483,12 +485,13 @@ function Workspace({
   vw,
   sidebarOpen,
   isEmbedded,
+  chatOnly,
   onToggleSidebar,
   children,
 }: WorkspaceProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatStateLoaded, setChatStateLoaded] = useState(false);
+  // Copilot is open on every page load; collapsing it lasts until the next load.
+  const [chatOpen, setChatOpen] = useState(true);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState<LiveThinking | null>(null);
   const [modelLabel, setModelLabel] = useState("gemini-4-neon");
@@ -535,27 +538,6 @@ function Workspace({
       return [art, ...list];
     });
   }, []);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(COPILOT_OPEN_KEY);
-      if (saved === "true") setChatOpen(true);
-      else if (saved === "false") setChatOpen(false);
-    } catch {
-      // Ignore storage errors
-    } finally {
-      setChatStateLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!chatStateLoaded) return;
-    try {
-      window.localStorage.setItem(COPILOT_OPEN_KEY, String(chatOpen));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [chatOpen, chatStateLoaded]);
 
   useEffect(() => {
     const engine = new VoiceEngine();
@@ -832,6 +814,11 @@ function Workspace({
           openEditor(a.path, a.label, a.preset);
         } else if (a.type === "navigate") {
           navigate(a.page);
+        } else if (a.type === "graph_focus") {
+          // The Brand Graph lives in the Unified Studio (:8000), around this frame.
+          if (window.parent !== window) {
+            window.parent.postMessage({ type: "markedown:graph-focus", nodeId: a.nodeId, query: a.query, lens: a.lens }, "*");
+          }
         } else if (a.type === "image_generated") {
           setGenerated((g) => [
             {
@@ -1109,6 +1096,24 @@ function Workspace({
 
   const narrow = vw < 1100;
   const panel = editing ? "editor" : chatOpen ? "chat" : "rail";
+  // The navbar's Copilot button: always there; opens the chat (in place of the field editor, if that is open) or closes it.
+  const toggleCopilot = () => {
+    if (panel === "chat") return setChatOpen(false);
+    setEditing(null);
+    setChatOpen(true);
+  };
+  const copilotButton = (
+    <button
+      type="button"
+      className="btn btn-raised btn-sm copilot-toggle"
+      aria-pressed={panel === "chat"}
+      title={panel === "chat" ? "Close Copilot" : "Open Copilot"}
+      onClick={toggleCopilot}
+    >
+      <Icon icon={Sparkle} size={14} />
+      <span className="btn-label">Copilot</span>
+    </button>
+  );
 
   const totalMemoryRules =
     view.learned_preferences.presentation_rules.length +
@@ -1124,6 +1129,42 @@ function Workspace({
     Memory: String(totalMemoryRules),
     Brands: brands.length ? String(brands.length) : "",
   };
+
+  // In the Unified Studio's chat frame, closing and page links go to the studio, not to this frame.
+  const toStudio = (msg: Record<string, unknown>) => window.parent?.postMessage(msg, "*");
+  const copilotEl = (
+        <Copilot
+          brand={brand}
+          pending={emptyPending}
+          page={page}
+          messages={messages}
+          thinking={thinking}
+          modelLabel={modelLabel}
+          scopes={scopes}
+          onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
+          draft={draft}
+          onDraft={setDraft}
+          onAsk={(q, images) => void ask(q, images)}
+          onClear={clearChat}
+          voice={voice}
+          voiceOn={voiceOn}
+          onToggleVoice={() => setVoiceOn((v) => !v)}
+          onMic={() => void toggleMic()}
+          onCollapse={chatOnly ? () => toStudio({ type: "markedown:copilot-close" }) : () => setChatOpen(false)}
+          onNavigate={chatOnly ? (p: Page) => toStudio({ type: "markedown:open-platform", page: p }) : navigate}
+          onRefreshArtifacts={refreshArtifacts}
+          onUpdateWorkflowRun={updateWorkflowRun}
+          overlay={chatOnly ? false : narrow}
+        />
+  );
+
+  if (chatOnly) {
+    return (
+      <DashboardContext.Provider value={ctxValue}>
+        <div className="app app-chat-only">{copilotEl}</div>
+      </DashboardContext.Provider>
+    );
+  }
 
   return (
     <DashboardContext.Provider value={ctxValue}>
@@ -1154,16 +1195,7 @@ function Workspace({
                     onOpenSource={setSearchSourceIdx}
                     onAsk={(q) => void ask(q)}
                   />
-                  {panel === "rail" && (
-                    <button
-                      type="button"
-                      className="btn btn-raised btn-sm"
-                      onClick={() => setChatOpen(true)}
-                    >
-                      <Icon icon={Sparkle} size={14} />
-                      <span className="btn-label">Copilot</span>
-                    </button>
-                  )}
+                  {copilotButton}
                 </div>
               </>
             ) : (
@@ -1180,12 +1212,7 @@ function Workspace({
                   onOpenSource={setSearchSourceIdx}
                   onAsk={(q) => void ask(q)}
                 />
-                {panel === "rail" && (
-                  <button type="button" className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
-                    <Icon icon={Sparkle} size={14} />
-                    <span className="btn-label">Copilot</span>
-                  </button>
-                )}
+                {copilotButton}
               </>
             )}
           </header>
@@ -1207,31 +1234,7 @@ function Workspace({
           />
         )}
 
-        {panel === "chat" && (
-          <Copilot
-            brand={brand}
-            pending={emptyPending}
-            page={page}
-            messages={messages}
-            thinking={thinking}
-            modelLabel={modelLabel}
-            scopes={scopes}
-            onToggleScope={(k) => setScopes((s) => ({ ...s, [k]: !s[k] }))}
-            draft={draft}
-            onDraft={setDraft}
-            onAsk={(q, images) => void ask(q, images)}
-            onClear={clearChat}
-            voice={voice}
-            voiceOn={voiceOn}
-            onToggleVoice={() => setVoiceOn((v) => !v)}
-            onMic={() => void toggleMic()}
-            onCollapse={() => setChatOpen(false)}
-            onNavigate={navigate}
-            onRefreshArtifacts={refreshArtifacts}
-            onUpdateWorkflowRun={updateWorkflowRun}
-            overlay={narrow}
-          />
-        )}
+        {panel === "chat" && copilotEl}
 
         {panel === "rail" && !narrow && (
           <aside className="rail">
