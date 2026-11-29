@@ -20,6 +20,7 @@ import { sourceTags } from "./scope";
 import { variantsExport } from "./variants";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
+import { chooseLook } from "./look";
 import { slug } from "./taxonomy";
 import { scanLogo } from "./logo-choice";
 import type { Session, SourceFile, Token, Rule } from "./types";
@@ -278,7 +279,11 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const commonBox = [...boxes.entries()].sort((a, b) => b[1] - a[1])[0];
   const borderRadius = radiusVar ? radiusVar.value : boxTotal >= 5 && commonBox ? `${commonBox[0]}px` : null;
   status["visuals.layout_preferences.border_radius"] = radiusVar ? "css_variable" : borderRadius ? "measured" : "not_found";
-  missing("visuals.layout_preferences.style_archetype", "visuals.layout_preferences.density");
+  // Style and density: only where a model's pick and the measured density agree (look.ts). Else they stay open.
+  const looks = session.files.filter((f) => f.look && f.read_by !== "firecrawl").map((f) => ({ ...f.look!, source: f.name }));
+  const look = chooseLook(looks);
+  if (look) status["visuals.layout_preferences.style_archetype"] = status["visuals.layout_preferences.density"] = "picked_by_model";
+  else missing("visuals.layout_preferences.style_archetype", "visuals.layout_preferences.density");
   // the button that carries a brand colour, else the one seen most
   const filled = css.flatMap((c) => c.buttons).filter((b) => b.fill).sort((a, b) => b.count - a.count);
   const mainButton = filled.find((b) => !isNeutral(b.fill!)) ?? filled[0] ?? null;
@@ -372,8 +377,8 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       },
       layout_preferences: {
         border_radius: borderRadius,
-        style_archetype: null as string | null,
-        density: null as string | null,
+        style_archetype: (look?.style ?? null) as string | null,
+        density: (look?.density ?? null) as string | null,
       },
     },
     learned_preferences: {
@@ -430,6 +435,8 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       values,
       purpose,
       // website headlines that were not taken as the tagline, with what a local model read each one as
+      // what a model said of each front page and cover, next to the density code measured there
+      look_readings: looks.map((l) => ({ source: l.source, style: l.style, density_seen: l.model_density, density_measured: l.measured_density, text_share: l.text_share, agreed: l.agreed, note: l.note })),
       tagline_candidates: headlines.filter((h) => h.text !== tagline).map((h) => ({ text: h.text, source: h.source, front_page: h.home, read_as: h.kind })),
       // tone words and the audience a model pointed at in the brand's own text; they wait for the owner's yes
       voice_candidates: voiceCandidates,

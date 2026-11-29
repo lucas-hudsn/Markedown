@@ -56,6 +56,7 @@ const RULES: Record<string, string> = {
   "role.container.repeat-surface.v1": "No tinted panel colour for this theme: repeats the surface.",
   "role.status.hue-match.v1": "Success: a palette colour not bound to another role whose OKLCH hue lies between 130 and 160 degrees (chroma above 0.08). The value is the brand's, the role is a guess.",
   "chart.categorical.v1": "Chart series: primary, accent, then palette colours (OKLCH chroma at least 0.05) that reach 3:1 on the chart surface, farthest-first by OKLab distance; remaining slots take colours moved along their own hue (lightness steps of 0.01) until they reach 3:1. Stops at 6 or when the next colour is closer than 0.08 to one already chosen. A brand with one colour gets one series.",
+  "style.model-pick.v1": "Style and density: a local vision model looked at the front page and the cover pages and picked from fixed lists; they count only where its density matches the density code measured (text area over page area). Not confirmed by a person.",
   "unit.to-px.v1": "Sizes given in pt or rem are written in px at 96 dpi (1 pt = 4/3 px, 1 rem = 16 px); the source value is kept in `original`.",
   "type.ratio-fit.v1": "Small text: fit the geometric step of the known sizes, snap it to the nearest classic ratio (1.125 1.2 1.25 1.333 1.414 1.5 1.618), divide the body size by it and round to 0.5 px. With fewer than two sizes: 1.2, the factor CSS 2.1 suggests between adjacent sizes.",
   "type.level.geometric.v1": "A level the sources do not give continues the geometric step of the levels they do give: h2 = √(h1 × body), h1 = h2² ÷ body, body = h2² ÷ h1; rounded to 0.5 px.",
@@ -1081,6 +1082,8 @@ function buildStyle(v1: V1, ob: Onboarding | null, changes: Change[]): { archety
   const one = (key: "style_archetype" | "density", allowed: string[], fallback: string): Node => {
     const field = `visuals.layout_preferences.${key}`;
     const value = v1.visuals.layout_preferences[key];
+    if (value && allowed.includes(value) && fs[field] === "picked_by_model")
+      return { value, status: "derived", rule: "style.model-pick.v1", needs_confirmation: true, note: "Picked by a model from a fixed list, and checked against the density measured on the page. Not confirmed by a person." };
     if (value && allowed.includes(value)) return { value, status: mapStatus(fs[field]).status ?? "measured" };
     changes.push({ field, v1_value: value ?? null, v1_status: fs[field] ?? null, value: fallback, status: "defaulted", rule: "generator.default.v1" });
     return { value: fallback, status: "defaulted", rule: "generator.default.v1", needs_confirmation: true };

@@ -20,6 +20,7 @@ import { isSetOfCompany } from "./example-match";
 import { BEHIND_LOGIN, looksLikeSignIn, pageFailure, sourceKey, splitSourceInput, type PageOutcome } from "./source-input";
 import { buildMasterBrand, notifyAgentEngine } from "./master-brand";
 import { buildProfile } from "./profile";
+import { askLook, readLook } from "./look";
 import { CUES_FOR_UNLABELLED, guideReadingReason, isHomePage, type GuideReading } from "./guide-reading";
 import { proposeGuideRules, ruleCues, segment, toCandidateRule, type GuideSentence, type QuotedVoice } from "./guide-rules";
 import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
@@ -478,6 +479,7 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
   if (m.kind === "web") noteSocialLinks(session, file, m.measurement);
   await findLogo(session, file, m);
   if (m.kind === "web" && !m.draft) await readHeadline(session, file, m);
+  await readPageLook(session, file, m);
   await readGuideText(session, file, m.measurement);
   // A page labelled a guideline makes the other pages of its site worth reading too, also those that came first.
   if (file.guide_text === "guide")
@@ -517,6 +519,21 @@ async function readHeadline(session: Session, file: SourceFile, m: Measured) {
   } catch (err) {
     console.error("[engine] the headline was not classified:", err instanceof Error ? err.message : err);
   }
+}
+
+/**
+ * The overall look of a front page, or of the cover of a company's own guideline or brochure: one vision call that
+ * picks a style and a density from fixed lists. Code measures the density too; if the two differ, nothing is used.
+ */
+async function readPageLook(session: Session, file: SourceFile, m: Measured) {
+  const png = m.pngs[0];
+  if (!png || m.draft || file.read_by === "firecrawl") return;
+  const web = m.kind === "web" && isHomePage(m.url);
+  const cover = m.kind === "pdf" && ["brand-guideline", "brochure"].includes(file.labels[0]?.doc_type ?? "");
+  if (!web && !cover) return;
+  const facts = web ? webFacts({ pages: 1, url: m.url, title: m.measurement.headline, text: m.measurement.text[0] }) : "This is the cover page of a company's own PDF document. ";
+  const ask = askLook({ company: session.company?.name, log: session.model_calls, purpose: `say the style and density of ${web ? "the home page" : "the cover"}: ${file.name}` });
+  file.look = await readLook(png, m.measurement, 1, facts, ask);
 }
 
 /** Tick the planned documents a file was labelled as. A brochure is not on every plan: showing one puts it there. */

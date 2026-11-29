@@ -98,6 +98,9 @@ export type SourceFile = {
   // web: the largest headline of the page and what kind of line a local model takes it for. Only a home page's
   // headline that reads as a tagline is used as one; a news headline never is.
   headline?: { text: string; home: boolean; kind: "tagline" | "news" | "offer" | "other" | "unknown" };
+  // A front page or a cover page: its style and density as picked by a local vision model and the density code
+  // measured. Used for the brand file only where the two densities agree. Not confirmed by a person.
+  look?: import("./look").Look;
   // The mark code cropped from this source and a local vision model (or, failing that, code's own ranking)
   // took for the company's logo. Not confirmed by a person.
   logo?: {
