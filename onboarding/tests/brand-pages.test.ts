@@ -87,3 +87,15 @@ test("brand pages of a second own domain are kept next to the first, filters unc
   assert.deepEqual(urls(mergeBrandPages(main, second)), ["https://www.bahn.de/brand", "https://marketingportal.extranet.deutschebahn.com/marketingportal/brand-guidelines"]);
   assert.deepEqual(urls(mergeBrandPages(main, [])), ["https://www.bahn.de/brand", "https://www.bahn.de/press-kit"]);
 });
+
+test("otherOwnDomain: the recorded Deutsche Bahn search has deutschebahn.com only on Tavily's company card", () => {
+  const recorded = [
+    { url: "https://www.globaldata.com/company-profile/deutsche-bahn-ag", title: "Deutsche Bahn AG Company Profile - Overview - GlobalData", content: "x" },
+    { url: "https://en.wikipedia.org/wiki/Deutsche_Bahn", title: "Deutsche Bahn - Wikipedia", content: "x" },
+    { url: "https://tavily.com/knowledge/company/qg85d1NoGz1W", title: "Deutsche Bahn", content: "# Deutsche Bahn\nID: qg85d1NoGz1W\nWebsite: www.deutschebahn.com\nHeadquarters: Berlin, Germany" },
+    { url: "https://www.cbinsights.com/company/deutsche-bahn", title: "Deutsche Bahn - Products, Competitors, Financials, Employees", content: "x" },
+  ];
+  assert.equal(otherOwnDomain("Deutsche Bahn", "bahn.de", recorded), "deutschebahn.com");
+  // the card names the website the user already gave: nothing extra
+  assert.equal(otherOwnDomain("Deutsche Bahn", "https://www.deutschebahn.com", recorded), undefined);
+});

@@ -48,12 +48,17 @@ function ownHosts(name: string, results: { url?: string; title?: string }[]): st
 
 /**
  * Another domain of the company besides its website's, seen in the search results (bahn.de next to deutschebahn.com).
- * Same test as for the own site. At most one, the first.
+ * Same test as for the own site, or the website on Tavily's company card. At most one, the first.
  */
 export function otherOwnDomain(name: string, site: string, results: { url?: string; title?: string }[]): string | undefined {
   const host = hostOf(site);
   const main = host ? siteDomain(host) : "";
-  return ownHosts(name, results).map(siteDomain).find((d) => d !== main);
+  const found = ownHosts(name, results).map(siteDomain).find((d) => d !== main);
+  if (found) return found;
+  // Often the other domain is not among the hits at all, only on Tavily's company card ("Website: www.deutschebahn.com").
+  const card = hostOf(cardSite(name, results) ?? "");
+  const cardDomain = card ? siteDomain(card) : "";
+  return cardDomain && cardDomain !== main ? cardDomain : undefined;
 }
 
 /**
