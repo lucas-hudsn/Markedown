@@ -1,7 +1,7 @@
 import { answer, unpark } from "@/lib/engine";
-import { bad, json, sessionFrom } from "@/lib/http";
+import { bad, json, sessionFrom, withStore } from "@/lib/http";
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   const body = await req.json().catch(() => ({}));
   const session = await sessionFrom(body.sessionId);
   if (!session) return bad("session not found", 404);
@@ -9,3 +9,5 @@ export async function POST(req: Request) {
   if (!["A", "B", "both", "neither"].includes(body.choice)) return bad("choice must be A, B, both, neither or ask");
   return json(await answer(session, String(body.questionId), body.choice, "click"));
 }
+
+export const POST = withStore(post);

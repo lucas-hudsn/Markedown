@@ -47,9 +47,22 @@ export default function Page() {
     } catch {}
     if (id)
       fetch(`/api/session?id=${encodeURIComponent(id)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: EngineResult | null) => d && setSession(d.session))
-        .catch(() => {});
+        .then(async (r) => {
+          if (r.ok) {
+            const d = (await r.json()) as EngineResult;
+            setSession(d.session);
+          } else if (r.status === 404) {
+            // The session is really gone: forget the stale id.
+            try {
+              localStorage.removeItem(STORE_KEY);
+            } catch {}
+          } else {
+            // Store down (503) or another failure: keep the id so a retry can pick the work up.
+            const d = (await r.json().catch(() => null)) as { error?: string } | null;
+            setError(d?.error ?? `The onboarding server failed (HTTP ${r.status}).`);
+          }
+        })
+        .catch(() => setError("The onboarding server did not answer."));
   }, []);
 
   useEffect(() => {

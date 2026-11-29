@@ -1,4 +1,4 @@
-import { bad, sessionFrom } from "@/lib/http";
+import { bad, sessionFrom, withStore } from "@/lib/http";
 import { buildMasterBrand } from "@/lib/master-brand";
 import { buildMasterBrandV2 } from "@/lib/master-brand-v2";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  *                Schema: research/spark/schema/master_brand.v2.schema.json. &compact=1 leaves out evidence
  *                lists and colour ramps.
  */
-export async function GET(req: Request) {
+async function get(req: Request) {
   const url = new URL(req.url);
   const session = await sessionFrom(url.searchParams.get("sessionId"));
   if (!session) return bad("session not found", 404);
@@ -25,3 +25,5 @@ export async function GET(req: Request) {
   if (url.searchParams.get("download")) headers["Content-Disposition"] = `attachment; filename="${url.searchParams.get("v") === "2" ? "master_brand.v2.json" : "master_brand.json"}"`;
   return new Response(JSON.stringify(body, null, 2) + "\n", { headers });
 }
+
+export const GET = withStore(get);

@@ -1,5 +1,5 @@
 import { discoverSources } from "@/lib/discover";
-import { bad, json, sessionFrom } from "@/lib/http";
+import { bad, json, sessionFrom, withStore } from "@/lib/http";
 
 export const maxDuration = 120;
 
@@ -7,7 +7,7 @@ export const maxDuration = 120;
  * Where does this company's brand live? One website address in, a ranked list of pages out
  * (brand guide, design system, press, the homepage). Nothing is measured yet: the owner ticks first.
  */
-export async function POST(req: Request) {
+async function post(req: Request) {
   const body = await req.json().catch(() => ({}));
   const session = await sessionFrom(body.sessionId);
   if (!session) return bad("session not found", 404);
@@ -19,3 +19,5 @@ export async function POST(req: Request) {
     return bad(err instanceof Error ? err.message : "The site could not be read.", 422);
   }
 }
+
+export const POST = withStore(post);

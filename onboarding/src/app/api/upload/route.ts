@@ -1,11 +1,11 @@
 import { ingest, ingestExample, ingestUrl, ingestUrls } from "@/lib/engine";
-import { bad, json, sessionFrom } from "@/lib/http";
+import { bad, json, sessionFrom, withStore } from "@/lib/http";
 import { instagramUrl, normalizeHandle } from "@/lib/social/handle";
 
 export const maxDuration = 300;
 const MAX_BYTES = 40 * 1024 * 1024;
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   const type = req.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
     const body = await req.json().catch(() => ({}));
@@ -52,3 +52,5 @@ export async function POST(req: Request) {
   const data = new Uint8Array(await file.arrayBuffer());
   return json(await ingest(session, { name: file.name, data }));
 }
+
+export const POST = withStore(post);

@@ -1,5 +1,5 @@
 import { decideRules } from "@/lib/engine";
-import { bad, json, sessionFrom } from "@/lib/http";
+import { bad, json, sessionFrom, withStore } from "@/lib/http";
 import { RULE_ACTIONS, type RuleAction } from "@/lib/rule-decisions";
 
 /**
@@ -7,7 +7,7 @@ import { RULE_ACTIONS, type RuleAction } from "@/lib/rule-decisions";
  * `action`: confirm, unsure (kept for review, not used as a rule), drop, or reopen (undecided again).
  * `ids`: rule ids, or "all" for every rule nobody has decided yet.
  */
-export async function POST(req: Request) {
+async function post(req: Request) {
   const body = await req.json().catch(() => ({}));
   const session = await sessionFrom(body.sessionId);
   if (!session) return bad("session not found", 404);
@@ -19,3 +19,5 @@ export async function POST(req: Request) {
   if (ids === "all" && action === "reopen") return bad("reopen needs a list of rule ids");
   return json(await decideRules(session, ids, action));
 }
+
+export const POST = withStore(post);

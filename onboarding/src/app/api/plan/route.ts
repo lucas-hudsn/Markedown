@@ -1,7 +1,7 @@
 import { updatePlan } from "@/lib/engine";
-import { bad, json, sessionFrom } from "@/lib/http";
+import { bad, json, sessionFrom, withStore } from "@/lib/http";
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   const body = await req.json().catch(() => ({}));
   const session = await sessionFrom(body.sessionId);
   if (!session) return bad("session not found", 404);
@@ -13,3 +13,5 @@ export async function POST(req: Request) {
     }),
   );
 }
+
+export const POST = withStore(post);
