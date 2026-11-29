@@ -39,6 +39,7 @@ import { apifyMock } from "./social/config";
 import { instagramSource } from "./social/instagram";
 import { SocialImportError, socialFailure, type SocialSummary } from "./social/types";
 import type { BrandDraft } from "./brandImport/types";
+import { companySize, isThin, offerSentence, thinBrand } from "./advisor/thin";
 import type { EngineResult, ExampleInfo, PageLabel, PlanItem, Rule, Session, SourceFile, Turn } from "./types";
 
 type Via = NonNullable<Turn["via"]>;
@@ -1400,8 +1401,32 @@ export async function answer(
   return reply(session, say);
 }
 
+/**
+ * Is the brand thin? Stores the report on the session while the offer stands, and returns the offer sentence ("" when
+ * there is none: a brand with real material, or an owner who said no). Nothing here changes the brand file's fields.
+ */
+function adviseThin(session: Session): string {
+  const thin = thinBrand(session);
+  if (!isThin(thin)) {
+    if (session.advisor?.state === "offered") delete session.advisor; // new sources made the brand thick enough
+    return "";
+  }
+  if (session.company && !session.company.size) {
+    const size = companySize(session.company);
+    if (size) session.company.size = size;
+  }
+  if (!session.advisor || session.advisor.state === "offered") session.advisor = { state: "offered", thin };
+  return session.advisor.state === "offered" ? offerSentence(thin, session.company?.size) : "";
+}
+
 function wrapUp(session: Session): string {
   session.step = "done";
+  const offer = adviseThin(session);
+  const say = wrapUpText(session);
+  return offer ? `${say} ${offer}` : say;
+}
+
+function wrapUpText(session: Session): string {
   const confirmed = session.rules.filter((r) => r.status === "confirmed").length;
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length).map((p) => article(p.label));
   // the review list: questions answered "neither", and guide rules the owner marked unsure. Neither holds up the end.

@@ -14,6 +14,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
+import { warningSentence } from "@/lib/advisor/thin";
 
 type Example = Health["example"] | undefined;
 
@@ -687,6 +688,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <b>{session.files.length ? "No colour and no typeface could be taken from what I read." : "No file or web page was measured."}</b> This brand file holds your company, your
           sector and your document plan. Colours, typefaces{session.files.length ? "" : ", logo"} and design systems are missing, and the file says so instead of guessing. Add a file
           or a web page on card 2 and they fill in.
+          {session.advisor && <> {warningSentence(session.advisor.thin)}</>}
         </p>
       )}
       <BrandSheet session={session} />

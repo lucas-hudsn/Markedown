@@ -392,6 +392,21 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         : session.files.length
           ? `${session.files.length} ${session.files.length === 1 ? "source was" : "sources were"} read, but no colour and no typeface could be taken from ${session.files.length === 1 ? "it" : "them"}. Add a file or a web page in onboarding to fill the visual fields.`
           : "No file and no web page was measured. This file holds the company, its sector and the document plan. Add a file or a web page in onboarding to fill the visual fields.",
+      // Why the onboarding advisor was offered (a brand with little material), as counted then. Not there for a brand with
+      // real material and not there after a session that never reached the end. It holds no brand value.
+      ...(session.advisor
+        ? {
+            advisor: {
+              why_offered: {
+                level: session.advisor.thin.level,
+                signs: session.advisor.thin.signs.filter((x) => x.thin).map((x) => x.says),
+                found: session.advisor.thin.found,
+                missing: session.advisor.thin.missing,
+                ...(c?.size ? { company_size: c.size } : {}),
+              },
+            },
+          }
+        : {}),
       summary: c?.summary ?? null,
       vision,
       // what the sources state under "Values" and "Purpose", word for word; null when no source has such a heading

@@ -36,6 +36,9 @@ export type Company = {
   category: string;
   confidence: number;
   reason: string;
+  // How big the company is, only where a page or the search answer says so (a head count in a sentence, found by text search).
+  // Missing: unknown. `quote` is the sentence, `source` the address (or "the web search") it stands in.
+  size?: { band: "micro" | "small" | "medium" | "large"; employees?: number; founded?: number; quote: string; source: string };
   research: {
     provider: "tavily";
     mode: "key" | "keyless" | "unavailable";
@@ -314,6 +317,8 @@ export type Session = {
   voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };
   /** Card 6: values picked by hand. Key: a plan item id, or "*" for every document. A document's own pick wins over "*". Tokens and answers stay as measured. */
   design_overrides?: Record<string, Partial<Record<DesignSlot, DesignChoice>>>;
+  /** The brand advisor for a company with little brand material (docs/plans/brand-advisor.md). Set by wrapUp when the brand is thin. */
+  advisor?: import("./advisor/types").AdvisorState;
   transcript: Turn[];
   model_calls: ModelCall[];
 };
