@@ -1,6 +1,8 @@
 "use client";
 
+import { Maximize2, X } from "lucide-react";
 import { useState } from "react";
+import { Icon } from "./Icon";
 
 export const isImageRef = (v: unknown): v is string =>
   typeof v === "string" &&
@@ -35,11 +37,12 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
       >
         <div className="img-preview-stage">
           <img src={src} alt={label} />
-          {badge && <span className="tag tag-neutral img-preview-badge">{badge}</span>}
+          <span className="img-preview-zoom" aria-hidden="true"><Icon icon={Maximize2} size={12} /></span>
         </div>
-        {caption && (
+        {(caption || badge) && (
           <div className="img-preview-cap">
             <span className="ellipsis">{caption}</span>
+            {badge && <span className="tag tag-neutral tag-sm">{badge}</span>}
           </div>
         )}
       </button>
@@ -47,15 +50,17 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
       {open && (
         <div className="dialog-backdrop" onClick={() => setOpen(false)}>
           <div className="dialog img-lightbox" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }} className="ellipsis">{label}</div>
-                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>
+            <div className="dialog-head">
+              <div className="dialog-head-text">
+                <div className="dialog-title ellipsis">{label}</div>
+                <div className="mono dialog-sub ellipsis">
                   {src.startsWith("data:") ? "Attached reference image" : src}
                 </div>
               </div>
               {badge && <span className="tag tag-neutral">{badge}</span>}
-              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setOpen(false)}>×</button>
+              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setOpen(false)}>
+                <Icon icon={X} size={16} />
+              </button>
             </div>
             <div className={`img-lightbox-stage ${darkBg ? "img-preview-dark" : ""}`}>
               <img src={src} alt={label} />

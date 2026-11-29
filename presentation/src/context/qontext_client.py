@@ -29,6 +29,13 @@ from src.security import resolve_contained_path, validate_safe_slug
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    load_dotenv(PROJECT_ROOT.parent / ".env", override=False)
+except Exception:
+    pass
 DEFAULT_QONTEXT_LOCAL_DIR = PROJECT_ROOT / os.getenv("QONTEXT_LOCAL_DIR", "data/qontext_memory")
 
 

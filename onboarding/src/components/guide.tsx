@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceState } from "@/lib/client/voice";
 import type { Health, ModelCall, Session } from "@/lib/types";
+import { ArrowUp, AudioLines, Keyboard, Mic, MicOff, RotateCcw } from "./icons";
 
 export function GuidePanel(props: {
   session: Session;
@@ -32,18 +33,6 @@ export function GuidePanel(props: {
 
   const hasVoice = voice.mode !== "text";
   const state = busy ? "thinking" : voice.speaking ? "speaking" : voice.listening ? "listening" : "idle";
-  const stateBadge =
-    state === "thinking"
-      ? "Thinking"
-      : state === "speaking"
-        ? "Speaking"
-        : state === "listening"
-          ? "Listening"
-          : hasVoice
-            ? voice.micOn
-              ? "Ready"
-              : "Muted"
-            : "Text mode";
 
   // One button does everything: talk, interrupt, mute.
   const headline = busy
@@ -68,17 +57,12 @@ export function GuidePanel(props: {
   return (
     <section className={`guide state-${state}`}>
       <div className="guide-head">
-        <div className="guide-title-block">
-          <div className="guide-title-row">
-            <h2>Your guide</h2>
-            <span className={`guide-state-pill ${state}`} aria-live="polite">
-              <i aria-hidden />
-              {stateBadge}
-            </span>
-          </div>
-          <p className={`status-line ${state}`}>
-            {hasVoice ? (voice.mode === "gradium" ? "Voice · Gradium realtime" : "Voice · browser fallback") : "Voice off · type your answers"}
-          </p>
+        <span className="guide-mark" aria-hidden>
+          <AudioLines size={14} />
+        </span>
+        <div>
+          <h2>Your guide</h2>
+          <p className="status-line">{hasVoice ? (voice.mode === "gradium" ? "Voice · Gradium realtime" : "Voice · browser") : "Voice is off · type your answers"}</p>
         </div>
         <label className="switch small" title="Turn the guide's voice and the microphone on or off">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
@@ -102,18 +86,19 @@ export function GuidePanel(props: {
         )}
         {voice.partial && <p className="turn from-user partial">{voice.partial} …</p>}
         {busy && (
-          <div className="turn from-guide thinking" aria-label="Guide is thinking">
-            <i />
-            <i />
-            <i />
-          </div>
+          <p className="turn from-guide thinking">
+            {/* the guide at work: the purple running tile (the class stays: it is also the walk's busy signal) */}
+            <span className="run-pill" aria-hidden>
+              <span className="spinner" />
+            </span>
+          </p>
         )}
       </div>
 
       {voice.error && <p className="voice-error">{voice.error}</p>}
 
       {hasVoice && (
-        <div className={`voicebar ${state}`}>
+        <div className={`voicebar ${state} ${voice.error ? "blocked" : ""}`}>
           <button
             type="button"
             className={`mic-big ${state} ${voice.micOn ? "on" : ""}`}
@@ -122,24 +107,11 @@ export function GuidePanel(props: {
             aria-pressed={voice.micOn}
             aria-label={voice.speaking ? "Interrupt the guide" : voice.micOn ? "Mute the microphone" : "Turn the microphone on"}
           >
-            <span className="mic-halo" aria-hidden />
-            <span className="mic-core" aria-hidden>
-              {state === "thinking" ? (
-                <span className="dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              ) : state === "speaking" ? (
-                <span className="wave-bars">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              ) : (
-                <MicIcon off={!voice.micOn} />
-              )}
-            </span>
+            {state === "thinking" ? (
+              <span className="spinner" aria-hidden />
+            ) : (
+              <MicIcon off={!voice.micOn && !voice.speaking} />
+            )}
           </button>
           <div className="voicebar-text">
             <strong>{headline}</strong>
@@ -159,17 +131,20 @@ export function GuidePanel(props: {
           }}
         >
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholderFor(session)} aria-label="Answer the guide" autoFocus={typing} />
-          <button className="primary" disabled={!text.trim() || !!busy}>
+          <button className="primary send" disabled={!text.trim() || !!busy}>
+            <ArrowUp size={14} />
             Send
           </button>
         </form>
       ) : (
         <div className="guide-links">
           <button type="button" className="link" onClick={() => setTyping(true)}>
+            <Keyboard size={14} />
             Type instead
           </button>
           {!voice.speaking && latest.length > 0 && !busy && (
             <button type="button" className="link" onClick={() => props.onReplay(latest)}>
+              <RotateCcw size={14} />
               Say that again
             </button>
           )}
@@ -187,55 +162,37 @@ function placeholderFor(s: Session): string {
   return "Ask or tell the guide something";
 }
 
+/** The mic, struck through while it is off. */
 function MicIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
+  return off ? <MicOff size={16} stroke={1.25} /> : <Mic size={16} stroke={1.25} />;
 }
 
 // ----------------------------------------------------------------------------------- inspector
 
 export function Inspector({ session, health }: { session: Session; health: Health | null }) {
   const calls = [...session.model_calls].reverse();
-  const totalMs = Math.round(calls.reduce((s, c) => s + c.ms, 0));
+  const total = calls.reduce((s, c) => s + c.ms, 0);
   const totalTokens = calls.reduce((s, c) => s + (c.eval_tokens ?? 0), 0);
-  const provider = health?.provider === "spark" ? "spark" : "gemini";
-  const providerLabel = provider === "gemini" ? "Gemini" : "Spark";
-  const providerTitle =
-    provider === "gemini"
-      ? "Active model provider: Google Gemini API"
-      : `Active model provider: Local Spark${health ? ` (${health.spark.url})` : ""}`;
+  const hostSummary =
+    health?.provider === "spark"
+      ? `on the Spark${health ? ` (${health.spark.url})` : ""}`
+      : "via Gemini";
 
   return (
-    <details className="inspector">
-      <summary className="inspector-summary">
-        <span className="inspector-title">
-          <svg className="inspector-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M6 3.5L10.5 8 6 12.5" />
-          </svg>
-          <span className="inspector-heading">Model calls</span>
-          <span className={`provider-pill ${provider}`} title={providerTitle}>
-            {providerLabel}
-          </span>
+    <section className="inspector">
+      {/* the count as a badge, then where the models run and how long they took, as quiet meta */}
+      <header>
+        <h2>Model calls</h2>
+        <span className="count">{calls.length}</span>
+        <span className="insp-meta">
+          {hostSummary} · {(total / 1000).toFixed(1)} s{totalTokens > 0 ? ` · ${totalTokens.toLocaleString()} tok` : ""}
         </span>
-        <span className="inspector-badges">
-          <span className="ins-badge">{calls.length}</span>
-          <span className="ins-badge ms">{totalMs.toLocaleString()} ms</span>
-          {totalTokens > 0 && <span className="ins-badge tok">{totalTokens.toLocaleString()} tok</span>}
-        </span>
-      </summary>
-      <div className="inspector-body">
-        {calls.length === 0 ? (
-          <p className="hint inspector-empty">Every model call shows up here: model name, latency in ms, output tokens, prompt and raw answer.</p>
-        ) : (
-          calls.map((c) => <Call key={c.id} c={c} />)
-        )}
-      </div>
-    </details>
+      </header>
+      {calls.length === 0 && <p className="hint">Every model call shows up here: which model, how long, the prompt and the raw answer.</p>}
+      {calls.map((c) => (
+        <Call key={c.id} c={c} />
+      ))}
+    </section>
   );
 }
 
@@ -245,12 +202,7 @@ function Call({ c }: { c: ModelCall }) {
       <summary>
         <code>{c.model}</code>
         <span className="purpose">{c.purpose}</span>
-        <span className="call-metrics">
-          <span className="call-badge ms">{Math.round(c.ms).toLocaleString()} ms</span>
-          {typeof c.eval_tokens === "number" && c.eval_tokens > 0 && (
-            <span className="call-badge tok">{c.eval_tokens.toLocaleString()} tok</span>
-          )}
-        </span>
+        <span className="ms">{(c.ms / 1000).toFixed(1)} s</span>
       </summary>
       <dl>
         <dt>Ran on</dt>

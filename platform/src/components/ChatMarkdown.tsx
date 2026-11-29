@@ -1,7 +1,9 @@
 "use client";
 
+import { Check, Copy, Download, Maximize2, X } from "lucide-react";
 import React, { useState } from "react";
 import type { MasterBrand } from "@/lib/types";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 /** Lightweight zero-dependency Markdown + live HTML preview renderer for Copilot chat bubbles. */
@@ -68,6 +70,26 @@ function wrapHtmlDoc(html: string, brand?: MasterBrand): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:16px;font-family:system-ui,-apple-system,sans-serif;}</style></head><body>${resolved}</body></html>`;
 }
 
+/**
+ * Read-only tint for the HTML tab (spec 4.17 code colours): tag names blue, attribute names grey, quoted values
+ * purple. The text is unchanged; it is only split into spans.
+ */
+function highlightHtml(code: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const re = /(<\/?[a-zA-Z][\w:-]*|\/?>)|(\s[a-zA-Z_:][\w:.-]*)(?==)|("[^"]*"|'[^']*')/g;
+  let last = 0;
+  let k = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(code)) !== null) {
+    if (m.index > last) out.push(code.slice(last, m.index));
+    const cls = m[1] ? "tok-tag" : m[2] ? "tok-attr" : "tok-str";
+    out.push(<span key={k++} className={cls}>{m[0]}</span>);
+    last = m.index + m[0].length;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return out;
+}
+
 function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; brand?: MasterBrand }) {
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const [expanded, setExpanded] = useState(false);
@@ -121,15 +143,17 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
             HTML
           </button>
         </div>
-        <span className="ellipsis muted" style={{ fontSize: 11, flex: 1, textAlign: "center" }}>{title}</span>
-        <div style={{ display: "flex", gap: 4, flex: "none" }}>
+        <div className="html-card-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
+            <Icon icon={copied ? Check : Copy} size={12} />
             {copied ? "Copied" : "Copy"}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={downloadHtml}>
+            <Icon icon={Download} size={12} />
             Download
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpanded(true)}>
+            <Icon icon={Maximize2} size={12} />
             Full
           </button>
         </div>
@@ -145,26 +169,31 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
           />
         </div>
       ) : (
-        <pre className="md-pre" style={{ borderRadius: 0 }}>
-          <code>{resolvedCode}</code>
+        <pre className="md-pre">
+          <code>{highlightHtml(resolvedCode)}</code>
         </pre>
       )}
+      <span className="ellipsis html-card-title" title={title}>{title}</span>
 
       {expanded && (
         <div className="dialog-backdrop" onClick={() => setExpanded(false)}>
           <div className="dialog html-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }} className="ellipsis">{title}</div>
-                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>{filename}</div>
+            <div className="dialog-head">
+              <div className="dialog-head-text">
+                <div className="dialog-title ellipsis">{title}</div>
+                <div className="mono dialog-sub ellipsis">{filename}</div>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={copyCode}>
+                <Icon icon={copied ? Check : Copy} size={14} />
                 {copied ? "Copied" : "Copy HTML"}
               </button>
-              <button type="button" className="btn btn-dark btn-sm" onClick={downloadHtml}>
+              <button type="button" className="btn btn-accent btn-sm" onClick={downloadHtml}>
+                <Icon icon={Download} size={14} />
                 Download
               </button>
-              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>×</button>
+              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>
+                <Icon icon={X} size={16} />
+              </button>
             </div>
             <iframe
               className="html-modal-frame"

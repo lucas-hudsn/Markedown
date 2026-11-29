@@ -1,13 +1,16 @@
 "use client";
 
 import {
-  Brain,
+  BookMarked,
+  ChevronRight,
   FileText,
   Images,
   Layers,
   LayoutDashboard,
   LayoutGrid,
   Palette,
+  Plug,
+  Sparkle,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -34,6 +37,7 @@ import { Copilot } from "./Copilot";
 import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
 import { GlobalSearch } from "./GlobalSearch";
+import { Icon } from "./Icon";
 import { Sidebar } from "./Sidebar";
 import { SourceViewer } from "./SourceViewer";
 
@@ -75,6 +79,8 @@ export interface DashboardContextValue {
   generateVisual: (prompt: string, kind?: AssetKind) => void;
   assignAsset: (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => void;
   navigate: (p: Page) => void;
+  /** Field path the side editor is open for (null when closed); pages mark that field's tile. */
+  editingPath: string | null;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -89,7 +95,7 @@ const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
 const COPILOT_OPEN_KEY = "markedown:copilot-open";
 const EMBED_SESSION_KEY = "markedown:embed";
 
-const EMBED_TABS: Page[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Brands"];
+const EMBED_TABS: Page[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations", "Brands"];
 
 const EMBED_TAB_ICON: Record<Page, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -97,7 +103,8 @@ const EMBED_TAB_ICON: Record<Page, LucideIcon> = {
   "Design systems": Layers,
   Artifacts: FileText,
   Assets: Images,
-  Memory: Brain,
+  Memory: BookMarked,
+  Integrations: Plug,
   Brands: LayoutGrid,
 };
 
@@ -392,6 +399,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       generateVisual: () => {},
       assignAsset: () => {},
       navigate,
+      editingPath: null,
     };
     return (
       <DashboardContext.Provider value={emptyCtx}>
@@ -415,7 +423,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
                 />
               ) : (
                 <div className="crumbs">
-                  Markedown <span className="faint">/</span> <b>Brands</b>
+                  Markedown <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>Brands</b>
                 </div>
               )}
             </header>
@@ -1096,6 +1104,7 @@ function Workspace({
     generateVisual,
     assignAsset,
     navigate,
+    editingPath: editing?.path ?? null,
   };
 
   const narrow = vw < 1100;
@@ -1148,11 +1157,11 @@ function Workspace({
                   {panel === "rail" && (
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ background: "var(--color-neutral-100)", height: 34, paddingInline: 14 }}
+                      className="btn btn-raised btn-sm"
                       onClick={() => setChatOpen(true)}
                     >
-                      Copilot
+                      <Icon icon={Sparkle} size={14} />
+                      <span className="btn-label">Copilot</span>
                     </button>
                   )}
                 </div>
@@ -1160,7 +1169,7 @@ function Workspace({
             ) : (
               <>
                 <div className="crumbs">
-                  {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
+                  {page === "Brands" ? "Markedown" : view.identity.name} <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>{page}</b>
                 </div>
                 <GlobalSearch
                   brand={view}
@@ -1172,13 +1181,9 @@ function Workspace({
                   onAsk={(q) => void ask(q)}
                 />
                 {panel === "rail" && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ background: "var(--color-neutral-100)" }}
-                    onClick={() => setChatOpen(true)}
-                  >
-                    Copilot
+                  <button type="button" className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
+                    <Icon icon={Sparkle} size={14} />
+                    <span className="btn-label">Copilot</span>
                   </button>
                 )}
               </>
@@ -1230,8 +1235,8 @@ function Workspace({
 
         {panel === "rail" && !narrow && (
           <aside className="rail">
-            <button type="button" className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>
-              M<i>↓</i>
+            <button type="button" className="plain rail-btn" title="Open Copilot" onClick={() => setChatOpen(true)}>
+              <Icon icon={Sparkle} size={14} />
             </button>
             <div className="rail-label">Copilot</div>
           </aside>

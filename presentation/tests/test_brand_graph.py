@@ -7,7 +7,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-
 from src.api.server import app
 from src.context import qontext_client as qontext_mod
 from src.context.brand_store import (

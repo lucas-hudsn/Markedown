@@ -1,15 +1,26 @@
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUp,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
   Compass,
+  CornerDownRight,
   ExternalLink,
+  FileText,
   FolderOpen,
   ImagePlus,
   Layers,
+  Mic,
+  MicOff,
+  PanelRightClose,
   RotateCcw,
   Send,
   ShieldCheck,
+  Sparkle,
   Sparkles,
   Wand2,
   X,
@@ -42,7 +53,9 @@ import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
+import { Icon } from "./Icon";
 import { ImagePreview } from "./ImagePreview";
+import { CopilotStage } from "./Illustrations";
 
 const MAX_CHAT_IMAGES = 4;
 const MAX_RAW_FILE_BYTES = 15 * 1024 * 1024;
@@ -117,13 +130,7 @@ function hasFileTransfer(dt: DataTransfer | null): boolean {
 }
 
 function MicIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
+  return <Icon icon={off ? MicOff : Mic} size={16} />;
 }
 
 function ToolOutcomeIcon({ meta }: { meta: ToolOutcomeMeta }) {
@@ -198,13 +205,13 @@ function ActivityDropdown({
         {live && <span className="thinking-spinner" aria-hidden="true" />}
         <span className="trace-label">{summary}</span>
         {live && parts.length > 0 && <span className="trace-meta">({parts.join(" · ")})</span>}
-        <span className="trace-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
+        <span className="trace-caret" aria-hidden="true"><Icon icon={open ? ChevronDown : ChevronRight} size={12} /></span>
       </button>
 
       {open && (
         <div className="trace-body">
           {toolCount > 0 && (
-            <div className="chips" style={{ gap: 5 }}>
+            <div className="chips chips-tight">
               {tools!.map((t, idx) => {
                 const meta = formatToolOutcome(t);
                 return (
@@ -222,14 +229,14 @@ function ActivityDropdown({
             </div>
           )}
           {refCount > 0 && (
-            <div className="chips" style={{ gap: 4 }}>
+            <div className="chips chips-tight">
               {refs!.map((r) => (
-                <span className="tag tag-neutral" key={r}>{r}</span>
+                <span className="tag tag-neutral" key={r}><Icon icon={FileText} size={12} />{r}</span>
               ))}
             </div>
           )}
           {live && toolCount === 0 && refCount === 0 && (
-            <div className="muted" style={{ fontSize: 11 }}>Waiting for tool calls…</div>
+            <div className="muted trace-empty">Waiting for tool calls…</div>
           )}
         </div>
       )}
@@ -802,69 +809,74 @@ export function Copilot({
       {dragging && (
         <div className="side-drop-overlay" aria-hidden="true">
           <div className="side-drop-card">
-            <ImagePlus size={24} strokeWidth={1.75} />
+            <span className="empty-icon"><Icon icon={ImagePlus} size={20} /></span>
             <div className="side-drop-title">Drop image as reference</div>
             <div className="side-drop-hint">PNG, JPG, WebP, GIF, or SVG · up to {MAX_CHAT_IMAGES} images</div>
           </div>
         </div>
       )}
-      <div className="cp-head">
-        <div className="cp-head-top">
-          <div className="logo-mark logo-mark-dark" aria-hidden>M<i>↓</i></div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
-            <div className="muted ellipsis" style={{ fontSize: 11 }}>
-              {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
-            </div>
+      <div className="side-head">
+        <span className="copilot-tile" aria-hidden="true"><Icon icon={Sparkle} size={14} /></span>
+        <div className="side-head-text">
+          <div className="side-title">Copilot</div>
+          <div className="side-meta">
+            {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
           </div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm head-btn voice-toggle"
+          data-on={voiceOn}
+          title={voiceOn ? "Turn voice off" : "Turn voice on"}
+          onClick={onToggleVoice}
+        >
+          <span className="switch" data-on={voiceOn} aria-hidden="true"><span /></span>
+          {voiceOn ? "Voice on" : "Voice off"}
+        </button>
+        {messages.length > 1 && (
+          <button type="button" className="btn btn-ghost btn-sm head-btn" title="Clear chat history" disabled={busy} onClick={onClear}>
+            <Icon icon={RotateCcw} size={14} />
+            Clear
+          </button>
+        )}
+        <button type="button" className="btn btn-ghost btn-icon head-icon" title="Collapse" onClick={onCollapse}>
+          <Icon icon={overlay ? X : PanelRightClose} size={14} />
+        </button>
+      </div>
+
+      <div className="cp-head-bar">
+        {interviewQueue.length > 0 || interviewActive ? (
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            title={voiceOn ? "Turn voice off" : "Turn voice on"}
-            onClick={onToggleVoice}
+            className="plain cp-interview-btn"
+            data-active={interviewActive}
+            aria-pressed={interviewActive}
+            title={
+              interviewActive
+                ? "Exit Guided Brand Deepening Interview"
+                : `Start Guided Brand Deepening Interview (${interviewQueue.length} pillar gap${interviewQueue.length === 1 ? "" : "s"} below ${GUIDED_INTERVIEW_THRESHOLD}%)`
+            }
+            onClick={() => {
+              if (interviewActive) setInterviewActive(false);
+              else startInterview(undefined, true);
+            }}
           >
-            {voiceOn ? "Voice on" : "Voice off"}
-          </button>
-          {messages.length > 1 && (
-            <button type="button" className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
-          )}
-          <button type="button" className="btn btn-secondary btn-icon" title="Collapse" onClick={onCollapse}>›</button>
-        </div>
-
-        <div className="cp-head-bar">
-          {interviewQueue.length > 0 || interviewActive ? (
-            <button
-              type="button"
-              className="plain cp-interview-btn"
-              data-active={interviewActive}
-              aria-pressed={interviewActive}
-              title={
-                interviewActive
-                  ? "Exit Guided Brand Deepening Interview"
-                  : `Start Guided Brand Deepening Interview (${interviewQueue.length} pillar gap${interviewQueue.length === 1 ? "" : "s"} below ${GUIDED_INTERVIEW_THRESHOLD}%)`
-              }
-              onClick={() => {
-                if (interviewActive) setInterviewActive(false);
-                else startInterview(undefined, true);
-              }}
-            >
-              <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
-              <span>{interviewActive ? "Guided Interview" : "Interview"}</span>
-              <span className="cp-interview-count">
-                · {interviewQueue.length > 0 ? `${interviewQueue.length} gap${interviewQueue.length === 1 ? "" : "s"}` : "All ready"}
-              </span>
-            </button>
-          ) : (
-            <span
-              className="cp-ready-badge"
-              title={`All 6 readiness pillars are at ${GUIDED_INTERVIEW_THRESHOLD}% or above`}
-            >
-              <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
-              100% Ready
+            <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
+            <span>{interviewActive ? "Guided Interview" : "Interview"}</span>
+            <span className="cp-interview-count">
+              · {interviewQueue.length > 0 ? `${interviewQueue.length} gap${interviewQueue.length === 1 ? "" : "s"}` : "All ready"}
             </span>
-          )}
-          <span className="cp-readiness-mini">6-Pillar · {liveReadiness.overall_score}%</span>
-        </div>
+          </button>
+        ) : (
+          <span
+            className="cp-ready-badge"
+            title={`All 6 readiness pillars are at ${GUIDED_INTERVIEW_THRESHOLD}% or above`}
+          >
+            <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
+            100% Ready
+          </span>
+        )}
+        <span className="cp-readiness-mini">6-Pillar · {liveReadiness.overall_score}%</span>
       </div>
 
       {interviewActive && activeStep && (
@@ -938,7 +950,7 @@ export function Copilot({
             {clampedStepIdx < sessionSteps.length - 1 ? (
               <button
                 type="button"
-                className={activeStep.score >= GUIDED_INTERVIEW_THRESHOLD ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+                className={activeStep.score >= GUIDED_INTERVIEW_THRESHOLD ? "btn btn-accent btn-sm" : "btn btn-raised btn-sm"}
                 disabled={busy}
                 onClick={advanceNextPillar}
               >
@@ -947,7 +959,7 @@ export function Copilot({
             ) : !allSessionDone ? (
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-raised btn-sm"
                 disabled={busy}
                 onClick={advanceNextPillar}
               >
@@ -966,11 +978,16 @@ export function Copilot({
         </section>
       )}
 
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--color-divider)", display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="eyebrow">Context · {on} of {keys.length} sources</div>
+      <div className="side-context">
+        <div className="side-context-top">
+          <div className="eyebrow">Context · {on} of {keys.length} sources</div>
+        </div>
         <div className="chips">
           {keys.map((k) => (
-            <button className="plain scope" key={k} aria-pressed={scopes[k]} onClick={() => onToggleScope(k)}>{k}</button>
+            <button className="plain scope" key={k} aria-pressed={scopes[k]} onClick={() => onToggleScope(k)}>
+              {scopes[k] && <Icon icon={Check} size={12} />}
+              {k}
+            </button>
           ))}
         </div>
       </div>
@@ -978,10 +995,12 @@ export function Copilot({
       <div ref={scroll} className="side-body" style={{ gap: 14 }}>
         {messages.map((m, i) => {
           const attachedUrls = m.images?.length ? new Set(m.images.map((img) => img.url)) : undefined;
+          const isError = m.from === "agent" && m.text.startsWith("Error:");
           return (
             <div className="msg" data-from={m.from} key={i}>
               {m.text.trim().length > 0 && (
-                <div className="bubble">
+                <div className={isError ? "bubble bubble-error" : "bubble"}>
+                  {isError && <Icon icon={CircleAlert} size={14} />}
                   {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
                 </div>
               )}
@@ -1033,50 +1052,35 @@ export function Copilot({
             />
           </div>
         )}
+        {messages.length <= 1 && !thinking && !voice.partial && <CopilotStage scopes={scopes} />}
       </div>
 
       {messages.length < 3 && !interviewActive && (
-        <div style={{ padding: "0 16px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="side-suggest">
           {quickPromptsForPage(page).map((q) => (
-            <button type="button" className="plain suggest" key={q} disabled={busy} onClick={() => onAsk(q)}>{q}</button>
+            <button type="button" className="plain suggest" key={q} disabled={busy} onClick={() => onAsk(q)}>
+              <Icon icon={CornerDownRight} size={14} />
+              {q}
+            </button>
           ))}
         </div>
       )}
 
       <form
-        className="side-foot"
-        style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}
+        className="side-foot side-foot-composer"
         onSubmit={(ev) => {
           ev.preventDefault();
           submitMessage();
         }}
       >
-        {attachError && <div className="voice-msg voice-msg-err" role="alert">{attachError}</div>}
-        {voice.error && <div className="voice-msg voice-msg-err">{voice.error}</div>}
-        {voiceStatus && !voice.error && <div className="voice-msg">{voiceStatus}</div>}
-        {attachments.length > 0 && (
-          <div className="attach-strip" aria-label="Attached reference images">
-            {attachments.map((img, idx) => (
-              <div className="attach-card" key={`${img.label}-${idx}`}>
-                <ImagePreview
-                  src={img.url}
-                  alt={img.label}
-                  caption={img.label}
-                  compact
-                />
-                <button
-                  type="button"
-                  className="plain attach-remove"
-                  aria-label={`Remove ${img.label}`}
-                  title="Remove image"
-                  onClick={() => removeAttachment(idx)}
-                >
-                  <X size={13} strokeWidth={2.25} />
-                </button>
-              </div>
-            ))}
+        {attachError && (
+          <div className="voice-msg voice-msg-err" role="alert">
+            <Icon icon={CircleAlert} size={12} />
+            <span>{attachError}</span>
           </div>
         )}
+        {voice.error && <div className="voice-msg voice-msg-err">{voice.error}</div>}
+        {voiceStatus && !voice.error && <div className="voice-msg">{voiceStatus}</div>}
         <input
           ref={fileInputRef}
           type="file"
@@ -1088,7 +1092,33 @@ export function Copilot({
             ev.target.value = "";
           }}
         />
-        <div className="composer">
+        <div className="composer composer-stacked">
+          {/* the draft's images sit inside the composer, above the message line: small thumbnails with their
+              caption, a small × chip on the corner */}
+          {attachments.length > 0 && (
+            <div className="attach-strip" aria-label="Attached reference images">
+              {attachments.map((img, idx) => (
+                <div className="attach-card" key={`${img.label}-${idx}`} title={img.label}>
+                  <ImagePreview src={img.url} alt={img.label} caption={img.label} compact />
+                  <button
+                    type="button"
+                    className="plain attach-remove"
+                    aria-label={`Remove ${img.label}`}
+                    title="Remove image"
+                    onClick={() => removeAttachment(idx)}
+                  >
+                    <Icon icon={X} size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {!hasVoice && (
+            // voice off: a decorative ghost keeps the mic's slot, so the attach button never jumps
+            <span className="mic-btn mic-btn-ghost" aria-hidden="true">
+              <MicIcon off />
+            </span>
+          )}
           {hasVoice && (
             <button
               type="button"
@@ -1113,7 +1143,7 @@ export function Copilot({
             title="Attach reference image (or drag & drop)"
             onClick={() => fileInputRef.current?.click()}
           >
-            <ImagePlus size={16} strokeWidth={2} />
+            <Icon icon={ImagePlus} size={16} />
           </button>
           <input
             className="input"
@@ -1136,7 +1166,10 @@ export function Copilot({
             }
             aria-label="Message Copilot"
           />
-          <button type="submit" className="btn btn-dark" disabled={!canSend}>Send</button>
+          <button type="submit" className="btn btn-accent" disabled={!canSend}>
+            <Icon icon={ArrowUp} size={14} />
+            Send
+          </button>
         </div>
       </form>
     </aside>

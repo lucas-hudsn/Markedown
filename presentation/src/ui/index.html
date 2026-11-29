@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Markedown · Unified Brand &amp; Creation Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="/app/styles.css" />
 </head>
 <body>
@@ -13,7 +16,13 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-logo">
         <button type="button" class="plain sidebar-brand-link" data-nav="hub" title="Markedown Unified Hub">
-          <div class="logo-mark" aria-hidden="true">M<i>↓</i></div>
+          <svg class="logo-mark" viewBox="3.5 5 17 14" width="22" height="18" aria-hidden="true" focusable="false">
+            <g fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round">
+              <path d="M4 5.5h2.4v13H4z" />
+              <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
+              <path d="M17.6 5.5H20v13h-2.4z" />
+            </g>
+          </svg>
           <div class="logo-meta">
             <div class="logo-word">Markedown</div>
             <div class="logo-sub">Unified Studio</div>
@@ -196,6 +205,7 @@
               <div class="card-footer-row">
                 <button type="button" class="btn btn-secondary btn-sm" data-nav="platform">Open Platform</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-nav="platform" data-platform-route="/brand-kit">Edit Brand Kit →</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="platform" data-platform-route="/integrations">Integrations →</button>
               </div>
             </article>
 

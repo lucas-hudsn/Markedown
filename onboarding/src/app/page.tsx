@@ -7,6 +7,8 @@ import { IdentityDepthCard } from "@/components/identity-depth-card";
 import { ProofCard } from "@/components/proof";
 import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
+import { ArrowRight, Check, RotateCcw } from "@/components/icons";
+import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import { hasUnsafeUrlScheme, normalizeQuickStartInput, QUICKSTART_PRESETS, type QuickStartPreset } from "@/lib/quickstart";
@@ -488,18 +490,28 @@ export default function Page() {
         <header className={isEmbedded ? "top top-embedded" : "top"}>
           {!isEmbedded && (
             <div className="brand">
-              <span className="logo" aria-hidden>
-                M<i>↓</i>
-              </span>
+              {/* the Markedown mark: the same paths as platform/src/components/Logo.tsx */}
+              <svg className="logo-mark" viewBox="3.5 5 17 14" width={(18 * 17) / 14} height={18} aria-hidden focusable={false}>
+                <g fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round">
+                  <path d="M4 5.5h2.4v13H4z" />
+                  <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
+                  <path d="M17.6 5.5H20v13h-2.4z" />
+                </g>
+              </svg>
               <span className="wordmark">Markedown</span>
               <span className="tag">Onboarding</span>
             </div>
           )}
           <div className="chips">
+            {!isEmbedded && <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />}
             {session && (
-              <button type="button" className="link restart-btn" onClick={restart}>
-                Start over
-              </button>
+              <>
+                {!isEmbedded && <span className="vsep" aria-hidden />}
+                <button type="button" className="link restart-btn" onClick={restart}>
+                  <RotateCcw size={14} />
+                  Start over
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -529,7 +541,13 @@ export default function Page() {
             <ol className="steps" aria-label="Progress">
               {STEPS.map((s, i) => (
                 <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
-                  <span>{i < stepIndex ? "✓" : i + 1}</span>
+                  {/* the tab bar is the one progress indicator: a done step carries a green check, the number stays for screen readers */}
+                  {i < stepIndex && (
+                    <i className="step-done" aria-hidden>
+                      <Check size={10} stroke={1.25} />
+                    </i>
+                  )}
+                  <span className="sr-only">{i + 1}</span>
                   {s.label}
                 </li>
               ))}
@@ -655,6 +673,96 @@ function ProviderToggle({
   );
 }
 
+function StatusChips({
+  health,
+  voice,
+  switching,
+  onProvider,
+}: {
+  health: Health | null;
+  voice: VoiceState;
+  switching: boolean;
+  onProvider: (p: "spark" | "gemini") => void;
+}) {
+  if (!health)
+    return (
+      <span className="chip checking">
+        <span className="spinner" aria-hidden />
+        Checking setup …
+      </span>
+    );
+  const isGemini = health.provider === "gemini";
+  const missing = Object.values(health.spark.models).filter((m) => !m.present);
+  const sparkOk = health.spark.reachable && !missing.length;
+  const geminiOk = health.gemini.configured && health.gemini.reachable;
+  const modelOk = isGemini ? geminiOk : sparkOk;
+  const modelTitle = isGemini
+    ? health.gemini.reachable
+      ? Object.entries(health.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join("\n")
+      : health.gemini.error
+    : health.spark.reachable
+      ? Object.entries(health.spark.models).map(([role, m]) => `${role}: ${m.name}${m.present ? "" : " (missing)"}`).join("\n")
+      : health.spark.error;
+  const modelLabel = isGemini
+    ? geminiOk
+      ? `Models · Gemini`
+      : health.gemini.configured
+        ? "Gemini unreachable"
+        : "Gemini · no API key"
+    : health.spark.reachable
+      ? missing.length
+        ? `Spark · ${missing.length} model missing`
+        : "Models · on the Spark"
+      : "Spark unreachable";
+
+  return (
+    <>
+      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
+      <span className={`chip ${modelOk ? "ok" : "bad"}`} title={modelTitle}>
+        <i />
+        {modelLabel}
+      </span>
+      <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
+        <i />
+        {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
+      </span>
+      <span className={`chip ${health.tavily.mode === "key" ? "ok" : "warn"}`} title={health.tavily.mode === "key" ? "Tavily API key set" : "No TAVILY_API_KEY: keyless mode with a small daily cap"}>
+        <i />
+        {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
+      </span>
+      {health.brand_import?.enabled && (
+        <span
+          className={`chip ${health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn"}`}
+          title={
+            health.brand_import.mode === "mock"
+              ? "FIRECRAWL_MOCK is on: only answers recorded in fixtures/branding are used, no credits"
+              : health.brand_import.key
+                ? "Your company's website is also read by Firecrawl's brand scan (about 1 credit, kept for 7 days)"
+                : "No FIRECRAWL_API_KEY in .env.local: the brand scan is skipped"
+          }
+        >
+          <i />
+          {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
+        </span>
+      )}
+      {health.social && (
+        <span
+          className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
+          title={
+            health.social.mode === "live" && health.social.key
+              ? "Apify key set: an Instagram profile you add in card 2 is read through Apify (about $0.003 per profile, kept for 7 days)"
+              : health.social.key
+                ? "APIFY_MOCK is on: only profiles recorded in fixtures/instagram are read, at no cost"
+                : "No APIFY_API_KEY in .env.local: Instagram profiles cannot be read, except the recorded specimen"
+          }
+        >
+          <i />
+          {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
+        </span>
+      )}
+    </>
+  );
+}
 function Welcome(props: {
   health: Health | null;
   voiceOn: boolean;
@@ -705,11 +813,14 @@ function Welcome(props: {
 
   return (
     <section className="welcome">
+      <HeroWash />
+      <WelcomeArt />
       <p className="eyebrow">Brand onboarding</p>
       <h1>
-        Get your brand in.
-        <br />
-        <em>By link, file, or voice — zero forms.</em>
+        Get your <span className="nw">brand in.</span>{" "}
+        <em>
+          <span className="nw">By link, file, or voice</span> — <span className="nw">zero forms.</span>
+        </em>
       </h1>
       <p className="lede">
         Start with your company name and website URL, or talk live with the voice guide. Markedown researches your sector, measures your files and
@@ -771,8 +882,10 @@ function Welcome(props: {
                 {inlineError}
               </p>
             )}
-            <button type="submit" className="primary big welcome-submit" disabled={props.busy || !h || !hasInput}>
-              {props.busy ? (props.busyLabel || "Starting …") : "Start with Text & URL →"}
+            <button type="submit" className={`primary big welcome-submit ${props.busy ? "busy" : ""}`} disabled={props.busy || !h || !hasInput}>
+              {props.busy && <span className="spinner" aria-hidden />}
+              {props.busy ? (props.busyLabel || "Starting …") : "Start with Text & URL"}
+              {!props.busy && <ArrowRight size={16} />}
             </button>
           </form>
           <div className="welcome-presets" role="group" aria-label="Example companies">
@@ -813,11 +926,13 @@ function Welcome(props: {
           <div className="welcome-voice-actions">
             <button
               type="button"
-              className="big welcome-voice-btn"
+              className={`big welcome-voice-btn ${props.busy ? "busy" : ""}`}
               onClick={() => props.onStartVoice(!explicitMute)}
               disabled={props.busy || !h}
             >
+              {props.busy && <span className="spinner" aria-hidden />}
               {props.busy ? "Starting …" : "Start with Voice Guide"}
+              {!props.busy && <ArrowRight size={16} />}
             </button>
             <label className="switch">
               <input
@@ -859,16 +974,16 @@ function Welcome(props: {
                     </span>
                   ) : (
                     <span>
-                      {h.gemini.error || "Google Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or root .env) and restart, or switch to Local (Spark).
+                      {h.gemini.error || "Gemini API is not configured."} Add <code>GEMINI_API_KEY</code> to <code>onboarding/.env.local</code> (or <code>.env</code>) and restart, or switch to Local (Spark).
                     </span>
                   )
                 ) : h.spark.reachable ? (
                   <span>
-                    Local Spark — Ollama {h.spark.version} ({h.spark.url}):{" "}
+                    Ollama {h.spark.version} on the Spark ({h.spark.url}):{" "}
                     {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
                   </span>
                 ) : (
-                  <span>Local Spark does not answer at {h.spark.url}. Switch to Gemini API or check SPARK_OLLAMA_URL.</span>
+                  <span>The Spark does not answer at {h.spark.url}. Check Tailscale and <code>SPARK_OLLAMA_URL</code> in <code>.env.local</code>, or switch to Gemini.</span>
                 )}
               </div>
             </li>
@@ -877,7 +992,7 @@ function Welcome(props: {
               {h.gradium.configured ? (
                 <span>Gradium realtime speech-to-text and text-to-speech.</span>
               ) : (
-                <span>Browser voice fallback (add GRADIUM_API_KEY to enable realtime voice).</span>
+                <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add <code>GRADIUM_API_KEY</code> to <code>onboarding/.env.local</code> and restart.</span>
               )}
             </li>
             <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
@@ -885,18 +1000,24 @@ function Welcome(props: {
               {h.tavily.mode === "key" ? (
                 <span>Tavily search with your API key.</span>
               ) : (
-                <span>Keyless Tavily search (add TAVILY_API_KEY for higher daily limits).</span>
+                <span>No Tavily key: keyless mode, which has a small daily cap per network. Add <code>TAVILY_API_KEY</code> to <code>onboarding/.env.local</code>.</span>
               )}
             </li>
             {h.social && (
               <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
                 <b>Social media</b>
                 {h.social.mode === "live" && h.social.key ? (
-                  <span>Instagram profiles are read live and cached for 7 days.</span>
+                  <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
                 ) : h.social.key ? (
-                  <span>Mock mode enabled — recorded Instagram examples only.</span>
+                  <span>
+                    <code>APIFY_MOCK</code> is on: only Instagram profiles recorded in <code>fixtures/instagram</code> are read. Set <code>APIFY_MOCK=false</code> in <code>onboarding/.env.local</code> to read
+                    real ones.
+                  </span>
                 ) : (
-                  <span>Add APIFY_API_KEY to read live Instagram profiles.</span>
+                  <span>
+                    No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add <code>APIFY_API_KEY</code> to{" "}
+                    <code>onboarding/.env.local</code> and restart.
+                  </span>
                 )}
               </li>
             )}

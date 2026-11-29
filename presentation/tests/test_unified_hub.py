@@ -88,7 +88,7 @@ def test_gallery_and_studio_modules_served_with_expected_exports_and_slim_app_js
 
 
 def test_editorial_gallery_and_compliance_css_rules_present() -> None:
-    """Verify `styles.css` defines Sebastian's editorial palette, Gallery toolbar, compliance pills, and <=980px rules."""
+    """Verify `styles.css` defines Sebastian's Attio palette, Gallery toolbar, compliance pills, Graph UI, and <=980px rules."""
     css_resp = client.get("/app/styles.css")
     assert css_resp.status_code == 200
     css = css_resp.text
@@ -103,11 +103,13 @@ def test_editorial_gallery_and_compliance_css_rules_present() -> None:
         ".compliance-pill.warn",
         ".compliance-pill.err",
         ".scorecard-findings",
-        "#f3f0e8",
-        "#fffefb",
-        "#16171a",
-        "#ff4a1c",
-        "#1e7b4f",
+        ".graph-viewport",
+        "#ffffff",
+        "#fafafb",
+        "#fbfbfb",
+        "#101112",
+        "#266df0",
+        "#0fc27b",
         "@media (max-width: 980px)",
     ):
         assert token in css, f"Missing expected CSS rule/token {token} in styles.css"

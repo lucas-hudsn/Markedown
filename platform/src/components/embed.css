@@ -25,9 +25,9 @@ html[data-embedded="true"] .app .main,
   flex-wrap: nowrap;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
-  border: 1px solid var(--line, var(--color-divider));
-  background: var(--card, var(--color-neutral-100));
+  border-radius: var(--radius-button, 10px);
+  border: 1px solid var(--border, #e4e7ec);
+  background: var(--bg-subtle, #fafafb);
   overflow-x: auto;
   scrollbar-width: none;
   min-width: 0;
@@ -43,16 +43,16 @@ html[data-embedded="true"] .app .main,
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
-  border-radius: 7px;
+  padding: 5px 10px;
+  border-radius: var(--radius-chip, 6px);
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.2;
-  color: var(--ink-2, var(--color-neutral-700));
+  line-height: 18px;
+  color: var(--text-2, #505967);
   text-decoration: none;
   white-space: nowrap;
   flex: none;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .embed-nav-pill[data-live="true"] {
@@ -60,8 +60,8 @@ html[data-embedded="true"] .app .main,
 }
 
 .embed-nav-pill[data-live="true"]:hover {
-  background: #f6f3ea;
-  color: var(--ink, var(--color-text));
+  background: var(--surface-hover, rgba(0, 0, 0, .03));
+  color: var(--text-strong, #101112);
 }
 
 .embed-nav-pill[data-live="false"] {
@@ -70,28 +70,29 @@ html[data-embedded="true"] .app .main,
 }
 
 .embed-nav-pill[data-active="true"] {
-  background: var(--ink, var(--color-neutral-900));
-  color: #fff;
-  font-weight: 600;
+  background: var(--bg, #ffffff);
+  color: var(--text-strong, #101112);
+  font-weight: 500;
+  box-shadow: var(--shadow-control-sm, 0 0 1px rgba(28, 40, 64, .18), 0 .5px 1.5px rgba(0, 0, 0, .04));
 }
 
 .embed-nav-pill[data-active="true"]:hover {
-  background: var(--ink, var(--color-neutral-900));
-  color: #fff;
+  background: var(--bg, #ffffff);
+  color: var(--text-strong, #101112);
 }
 
 .embed-nav-ico {
   flex: none;
-  color: var(--muted, var(--color-neutral-600));
+  color: var(--icon, #5c5e63);
   transition: color 0.14s ease;
 }
 
 .embed-nav-pill[data-live="true"]:hover .embed-nav-ico {
-  color: var(--ink, var(--color-text));
+  color: var(--text-strong, #101112);
 }
 
 .embed-nav-pill[data-active="true"] .embed-nav-ico {
-  color: var(--accent, var(--color-accent));
+  color: var(--accent, #266df0);
 }
 
 .embed-nav-count {

@@ -71,6 +71,14 @@ echo "================================================================"
 echo "  Starting Markedown Unified Platform"
 echo "================================================================"
 
+# Load shared repo-root environment variables (keys/config) without echoing secrets
+if [[ -f "$ROOT_DIR/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT_DIR/.env"
+  set +a
+fi
+
 export CLICKHOUSE_URL="${CLICKHOUSE_URL:-http://localhost:8123}"
 export CLICKHOUSE_USER="${CLICKHOUSE_USER:-markedown}"
 export CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-markedown}"
@@ -78,9 +86,14 @@ export CLICKHOUSE_DATABASE="${CLICKHOUSE_DATABASE:-markedown}"
 export MODEL_PROVIDER="${MODEL_PROVIDER:-gemini}"
 export AGENT_ENGINE_URL="${AGENT_ENGINE_URL:-http://127.0.0.1:8000}"
 
-# Optional ClickHouse auto-detection / startup
+# Optional ClickHouse auto-detection / startup (handles IPv4 port conflict when Docker binds IPv6 [::1]:8123)
 ONBOARDING_MEMORY_FALLBACK="${ONBOARDING_MEMORY_FALLBACK:-0}"
-if curl -sf "${CLICKHOUSE_URL}/ping" >/dev/null 2>&1; then
+if [[ "$CLICKHOUSE_URL" == "http://localhost:8123" ]] && \
+   ! curl -sf --max-time 1 "http://127.0.0.1:8123/ping" 2>/dev/null | grep -q "Ok" && \
+   curl -sf --max-time 1 "http://[::1]:8123/ping" 2>/dev/null | grep -q "Ok"; then
+  export CLICKHOUSE_URL="http://[::1]:8123"
+fi
+if curl -sf --max-time 2 "${CLICKHOUSE_URL}/ping" 2>/dev/null | grep -q "Ok"; then
   echo "[db       :8123] ClickHouse online at ${CLICKHOUSE_URL} (shared live mode)"
 elif [[ "$START_DB" -eq 1 ]] && command -v docker >/dev/null 2>&1; then
   echo "[db       :8123] Starting ClickHouse via docker compose..."

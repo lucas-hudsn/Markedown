@@ -1,7 +1,9 @@
+import { Check, CircleAlert, Sparkle, TriangleAlert, X } from "lucide-react";
 import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { Editing } from "./Dashboard";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 interface Props {
@@ -26,7 +28,8 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
 
   const warns: string[] = [];
   if (e.type === "color" && avoid.colors.some((c) => c.toLowerCase() === text.toLowerCase())) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
-  if (e.type === "color" && !isHex(text)) warns.push("Enter a 6-digit hex like #004FE1.");
+  // shown as a field error under the hex input, not in the attention callout
+  const hexError = e.type === "color" && !isHex(text) ? "Enter a 6-digit hex like #004FE1." : null;
   if (e.type === "font" && avoid.fonts.some((f) => text.toLowerCase().includes(f.toLowerCase()))) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
 
   const suggest = suggestionsFor(brand, e.path).filter((x) => e.type !== "list" || !list.includes(x));
@@ -45,22 +48,29 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
   return (
     <aside className="side" data-overlay={overlay} data-screen-label="Field editor">
       <div className="side-head">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="eyebrow">Edit field</div>
-          <div style={{ fontWeight: 700, fontSize: 18, marginTop: 2 }}>{e.label}</div>
-          <div className="mono faint" style={{ fontSize: 11, marginTop: 2, wordBreak: "break-all" }}>{e.path}</div>
+        <div className="side-head-text">
+          <div className="side-title-lg">{e.label}</div>
         </div>
-        <button className="btn btn-secondary btn-icon" title="Close" onClick={onClose}>×</button>
+        <button className="btn btn-secondary btn-icon" title="Close" onClick={onClose}>
+          <Icon icon={X} size={14} />
+        </button>
       </div>
 
       <div className="side-body">
+        <div className="side-intro">
+          <div className="eyebrow">Edit field</div>
+          <div className="mono side-path" title={e.path}>{e.path}</div>
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className={tagCls}>{tagLabel}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{evidence(brand, e.path)}</span>
+            <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
+            <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>
-            Current value: <b style={{ color: "var(--color-text)" }}>{fmt(orig)}</b>
+          <div className="muted current-value" style={{ fontSize: 12 }}>
+            Current value:{" "}
+            <b className={isHex(orig) || isImageRef(orig) ? "mono tag-mono" : undefined} title={fmt(orig)} style={{ color: "var(--text-app)", fontWeight: 500 }}>
+              {fmt(orig)}
+            </b>
           </div>
         </div>
 
@@ -71,19 +81,34 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
             </label>
             <div className="field">
               <label htmlFor="hex">Hex</label>
-              <input id="hex" className="input mono" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+              <input
+                id="hex"
+                className="input mono"
+                value={text}
+                data-invalid={hexError ? true : undefined}
+                onChange={(ev) => onChange({ value: ev.target.value })}
+              />
+              {hexError && (
+                <div className="field-error">
+                  <Icon icon={CircleAlert} size={12} />
+                  {hexError}
+                </div>
+              )}
             </div>
             {contrastRows.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div className="eyebrow">Contrast</div>
+              <div className="contrast-list" data-invalid={!!hexError}>
+                <div className="field-label">Contrast</div>
                 {contrastRows.map(([label, bg]) => {
                   const r = contrast(hex, bg);
                   return (
                     <div className="contrast-row" key={label}>
                       <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
-                      <b style={{ fontVariantNumeric: "tabular-nums" }}>{r.toFixed(1)}:1</b>
-                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-accent"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
+                      <b className="contrast-ratio">{r.toFixed(1)}:1</b>
+                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>
+                        {r >= 4.5 ? <Icon icon={Check} size={10} /> : r < 3 ? <Icon icon={X} size={10} /> : null}
+                        {r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}
+                      </span>
                     </div>
                   );
                 })}
@@ -95,9 +120,15 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
         {e.type === "text" && (
           <div className="field">
             <label htmlFor="val">Value</label>
-            <textarea id="val" className="input" value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            {/* an image URL is one line: a 36px single-line field, the preview 16px under it (the panel title names it) */}
+            <textarea
+              id="val"
+              className={isImageRef(text) ? "input input-single" : "input"}
+              value={text}
+              onChange={(ev) => onChange({ value: ev.target.value })}
+            />
             {isImageRef(text) && (
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 16 }}>
                 <ImagePreview src={text} alt={e.label} caption={e.label} darkBg={/logo_dark/i.test(e.path)} />
               </div>
             )}
@@ -121,7 +152,9 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
               {list.map((x, i) => (
                 <span className="pill" key={`${x}-${i}`}>
                   {x}
-                  <button className="plain" aria-label={`Remove ${x}`} onClick={() => onChange({ value: list.filter((_, j) => j !== i) })}>×</button>
+                  <button className="plain" aria-label={`Remove ${x}`} onClick={() => onChange({ value: list.filter((_, j) => j !== i) })}>
+                    <Icon icon={X} size={12} />
+                  </button>
                 </span>
               ))}
               <input
@@ -136,16 +169,27 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
           </div>
         )}
 
-        {warns.length > 0 && <div className="warn">{warns.join(" ")}</div>}
+        {warns.length > 0 && (
+          <div className="warn warn-row">
+            <Icon icon={TriangleAlert} size={14} />
+            <span>{warns.join(" ")}</span>
+          </div>
+        )}
 
         {suggest.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="eyebrow">Copilot suggests</div>
+            <div className="field-label">Copilot suggests</div>
             <div className="chips">
               {suggest.map((s) => (
-                <button className="plain chip" key={s} onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}>
+                <button
+                  className="plain chip"
+                  key={s}
+                  data-selected={e.type !== "list" && s.toLowerCase() === text.toLowerCase()}
+                  onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}
+                >
+                  {e.type !== "list" && s.toLowerCase() === text.toLowerCase() && <Icon icon={Check} size={12} />}
                   {isHex(s) && <span className="dot" style={{ width: 10, height: 10, background: s }} />}
-                  {s}
+                  <span className={isHex(s) ? "mono tag-mono" : undefined}>{s}</span>
                 </button>
               ))}
             </div>
@@ -154,9 +198,12 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       </div>
 
       <div className="side-foot">
-        <button className="btn btn-ghost" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>Ask Copilot</button>
-        <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-        <button className="btn btn-dark" disabled={unchanged} onClick={onSave}>Save</button>
+        <button className="btn btn-raised btn-sm" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>
+          <Icon icon={Sparkle} size={14} />
+          Ask Copilot
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
+        <button className="btn btn-accent btn-sm" disabled={unchanged} onClick={onSave}>Save</button>
       </div>
     </aside>
   );

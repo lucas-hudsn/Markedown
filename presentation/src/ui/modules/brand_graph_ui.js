@@ -164,14 +164,14 @@
 
     function edgeStyle(edge) {
       if (edge.severity === "critical" || edge.kind === "forbids") {
-        return { color: "#b3261e", dashed: edge.kind === "drifts_from" || edge.kind === "contradicts" };
+        return { color: "#ce2e4b", dashed: edge.kind === "drifts_from" || edge.kind === "contradicts" };
       }
       if (edge.severity === "warning" || edge.kind === "drifts_from" || edge.kind === "contradicts") {
-        return { color: "#c27803", dashed: true };
+        return { color: "#ad7c00", dashed: true };
       }
-      if (edge.kind === "contrast_pair") return { color: "#1e7b4f", dashed: false };
-      if (edge.kind === "governs") return { color: "#ff4a1c", dashed: false };
-      return { color: "#9c9484", dashed: false };
+      if (edge.kind === "contrast_pair") return { color: "#007d53", dashed: false };
+      if (edge.kind === "governs") return { color: "#266df0", dashed: false };
+      return { color: "#8f99a8", dashed: false };
     }
 
     function renderKpis() {

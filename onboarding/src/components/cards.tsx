@@ -15,17 +15,31 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
+import { JsonText } from "./code";
+import { ChevronDown, Download, FileCode, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
 import { warningSentence } from "@/lib/advisor/thin";
 
 type Example = Health["example"] | undefined;
 
-function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; aside?: React.ReactNode; children: React.ReactNode }) {
+/** `busy`: a step of the page is running; the card you are on shows a spinner in its header while it does. */
+function Card(props: { n: number; title: string; state: "now" | "past" | "idle"; busy?: boolean; aside?: React.ReactNode; children: React.ReactNode }) {
+  const spin = props.busy && props.state === "now";
   return (
     <section className={`card ${props.state}`}>
       <header>
         <span className="num">{props.n}</span>
         <h2>{props.title}</h2>
-        {props.aside && <div className="card-aside">{props.aside}</div>}
+        {(props.aside || spin) && (
+          <div className="card-aside">
+            {/* a step at work: a spinner in the card's header (the voice bar or the guide says what runs) */}
+            {spin && (
+              <span className="run-pill" aria-hidden>
+                <span className="spinner" />
+              </span>
+            )}
+            {props.aside}
+          </div>
+        )}
       </header>
       {props.children}
     </section>
@@ -44,9 +58,9 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
 
   if (!c || editing) {
     return (
-      <Card n={1} title="Your company" state="now">
+      <Card n={1} title="Your company" state="now" busy={props.busy}>
         <form
-          className="row"
+          className={`row ${props.busy ? "busy" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
@@ -69,7 +83,7 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
               {known.map((s, i) => (
                 <Fragment key={s.id}>
                   {i > 0 && (i === known.length - 1 ? " or " : ", ")}
-                  <button type="button" className="link" disabled={props.busy} onClick={() => (props.onSubmit(s.company!.name, s.company!.website), setEditing(false))}>
+                  <button type="button" className="link inline" disabled={props.busy} onClick={() => (props.onSubmit(s.company!.name, s.company!.website), setEditing(false))}>
                     {s.company!.name}
                   </button>
                 </Fragment>
@@ -88,8 +102,10 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
       n={1}
       title="Your company"
       state={props.session.step === "company" ? "now" : "past"}
+      busy={props.busy}
       aside={
         <button className="link" onClick={() => (setName(c.name), setWebsite(c.website ?? ""), setEditing(true))}>
+          <Pencil size={14} />
           Change
         </button>
       }
@@ -100,8 +116,10 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
         <div className="crumbs" title={c.reason}>
           <span>{c.sector}</span>
           <span>{c.family}</span>
-          <span className="leaf">{c.category}</span>
-          <em>{Math.round(c.confidence * 100)} % sure</em>
+          <span className="crumb-end">
+            <span className="leaf">{c.category}</span>
+            <em>{Math.round(c.confidence * 100)} % sure</em>
+          </span>
         </div>
         {r.mode === "unavailable" ? (
           <p className="note warn">
@@ -172,16 +190,26 @@ export function PlanCard(props: {
     >
       <span className="box" aria-hidden />
       <span className="lbl">{p.label}</span>
-      {p.origin === "suggested" && <span className="mark">✦</span>}
+      {p.origin === "suggested" && (
+        <span className="mark">
+          <Glyph char="✦" size={12} />
+        </span>
+      )}
       {p.covered_by.length > 0 && <span className="seen">example in</span>}
     </button>
   );
   return (
-    <Card n={3} title="Documents you need" state={step === "plan" ? "now" : "past"} aside={<span className="count">{selected.length} on the plan</span>}>
+    <Card n={3} title="Documents you need" state={step === "plan" ? "now" : "past"} busy={props.busy} aside={<span className="count">{selected.length} on the plan</span>}>
       <div className="docs">{selected.map(chip)}</div>
       {maybe.length > 0 && (
         <>
-          <p className="sub">Maybe also? The guide asks about these. ✦ = suggested for your company by the model.</p>
+          <p className="sub">
+            Maybe also? The guide asks about these.
+            <span className="legend">
+              {" "}
+              <Glyph char="✦" size={12} /> = suggested for your company by the model.
+            </span>
+          </p>
           <div className="docs">{maybe.map(chip)}</div>
         </>
       )}
@@ -243,25 +271,35 @@ export function UploadCard(props: {
   // the built-in specimen is offered when no real set is configured as the example
   const specimen = (!props.example || props.example.name === "specimen") && !files.some((f) => f.name === "example-document.pdf");
   return (
-    <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
+    <Card n={2} title="Your files and pages" state={step === "upload" ? "now" : "past"} busy={props.busy} aside={files.length ? <span className="count">{files.length} measured</span> : null}>
       <div
         className={`drop ${over ? "over" : ""}`}
         onDragOver={(e) => (e.preventDefault(), setOver(true))}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), take(e.dataTransfer.files))}
       >
-        <p>
-          <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
-        </p>
-        <div className="row center">
-          <button onClick={() => input.current?.click()} disabled={props.busy}>
-            Choose files
-          </button>
-          {specimen && (
-            <button onClick={props.onExample} disabled={props.busy}>
-              Use the example document
+        {/* the drop affordance itself; the whole region around it takes a drop as before */}
+        <div className="drop-well">
+          <span className="drop-icon" aria-hidden>
+            <FileUp size={16} />
+          </span>
+          {/* the title on a line of its own, the description under it (the dash between them is only for a reader without styles) */}
+          <p>
+            <b>Drop files here</b>
+            <span className="drop-dash"> — </span>
+            <span className="drop-text">PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.</span>
+          </p>
+          <div className="row center">
+            <button onClick={() => input.current?.click()} disabled={props.busy}>
+              <Upload size={16} />
+              Choose files
             </button>
-          )}
+            {specimen && (
+              <button onClick={props.onExample} disabled={props.busy}>
+                Use the example document
+              </button>
+            )}
+          </div>
         </div>
         <ExampleSets sets={props.sets} session={props.session} busy={props.busy} onSet={props.onSet} onPages={props.onSetPages} />
         <input ref={input} type="file" accept="application/pdf,.pdf,.pptx,.potx,.docx,.dotx" multiple hidden onChange={(e) => (take(e.target.files), (e.target.value = ""))} />
@@ -271,14 +309,6 @@ export function UploadCard(props: {
           exception: it is read by Apify, an outside service that is not on this laptop. It is sent the profile&rsquo;s name and nothing else.
         </p>
       </div>
-      {step === "upload" && (
-        <div className="go-on">
-          <p className="hint">{goOn.hint}</p>
-          <button className={goOn.primary ? "primary" : ""} disabled={props.busy} onClick={props.onContinue}>
-            {goOn.label}
-          </button>
-        </div>
-      )}
       {files.map((f) => (
         <div className="file" key={f.id}>
           <div className="thumbs">
@@ -335,10 +365,10 @@ export function UploadCard(props: {
                       {f.design_system.guidelines ? `; guidance read from ${f.design_system.guidelines} of its pages` : ""}
                     </li>
                   )}
-              <li>
+              <li className={f.stats.colors ? undefined : "zero"}>
                 <b>{f.stats.colors}</b> {f.picture_only ? "colours counted in the pixels" : "colours measured"}
               </li>
-              <li>
+              <li className={f.picture_only || f.stats.fonts ? undefined : "zero"}>
                 {f.picture_only ? (
                   "typefaces can't be read from a picture"
                 ) : (
@@ -347,7 +377,7 @@ export function UploadCard(props: {
                   </>
                 )}
               </li>
-              <li>
+              <li className={f.stats.declared ? undefined : "zero"}>
                 <b>{f.stats.declared}</b> values stated in writing
               </li>
                 </>
@@ -368,6 +398,15 @@ export function UploadCard(props: {
           {f.social && <SocialPreview file={f} sessionId={id} />}
         </div>
       ))}
+      {/* the way on, as the card's footer: after the sources it speaks of */}
+      {step === "upload" && (
+        <div className="go-on">
+          <p className="hint">{goOn.hint}</p>
+          <button className={goOn.primary ? "primary" : ""} disabled={props.busy} onClick={props.onContinue}>
+            {goOn.label}
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -387,7 +426,6 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   const key = q.kind === "color" && props.theme ? themeKey(q.token_path) : null;
   return (
     <button className={`opt ${props.chosen ? "chosen" : ""} ${props.rejected ? "rejected" : ""}`} onClick={props.onPick} disabled={props.disabled}>
-      <span className="key">{o.key}</span>
       {q.kind === "color" ? (
         <>
           {key && <Slide theme={{ ...props.theme!, [key]: o.value }} mark={key} />}
@@ -404,7 +442,9 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
           <small style={{ fontFamily: `"${o.value}", sans-serif` }}>ABCDEFG abcdefg 0123456789 €</small>
         </span>
       )}
+      {/* the key stands before the title, in its own place: never over the sample */}
       <span className="opt-title">
+        <span className="key">{o.key}</span>
         {o.title}
         {o.declared && <em className="badge">declared</em>}
       </span>
@@ -425,7 +465,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
   const current = open[0];
   const theme = themeFromSession(props.session);
   return (
-    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} aside={<span className="count">{open.length ? `${open.length} to settle` : "all settled"}</span>}>
+    <Card n={4} title="Which one is right?" state={step === "decide" ? "now" : "past"} busy={props.busy} aside={<span className={`count ${open.length ? "" : "done"}`}>{open.length ? `${open.length} to settle` : "all settled"}</span>}>
       {questions.map((q) => {
         const isCurrent = q === current;
         const done = q.status !== "open";
@@ -467,7 +507,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
               </div>
             )}
             {done && (
-              <p className="verdict">
+              <p className={`verdict ${choice === "neither" ? "parked" : choice === "both" || choice === "each" ? "flexible" : ""}`}>
                 {choice === "both" && "Either is fine: kept flexible, not checked."}
                 {choice === "each" && `Both are right, each in its place: ${eachPromise(q) ?? "kept for each context"}. Nothing is flagged.`}
                 {choice === "neither" && "Neither: sent to the review list."}
@@ -639,7 +679,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
     { title: "Confirmed", note: "", rules: confirmed },
   ].filter((g) => g.rules.length);
   return (
-    <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} aside={<span className="count">{count}</span>}>
+    <Card n={5} title="Rules your guide states" state={undecided.length ? "now" : "past"} busy={props.busy} aside={<span className="count">{count}</span>}>
       <p className="reason">
         Copied word for word from your sources; each sentence names where it stands. The model only marked which sentences are rules, and which words describe your voice; you decide which ones count. If you
         cannot say yet, choose Unsure: the sentence is kept for review and does not count.
@@ -655,7 +695,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
           ))}
           {g.rules === undecided && undecided.length > 1 && (
             <div className="row end">
-              <button disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
+              <button className="primary" disabled={props.busy} onClick={() => props.onDecide("all", "confirm")}>
                 Confirm all {undecided.length}
               </button>
             </div>
@@ -895,21 +935,29 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       <div className="exports">
         <div className="export">
           <h3>
+            <span className="export-icon ei-json" aria-hidden>
+              <FileJson size={15} stroke={1.2} />
+            </span>
             master_brand.json <em>team contract</em>
           </h3>
           <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
           <div className="row">
             <a className="button primary" href={`/api/master-brand?sessionId=${encodeURIComponent(session.id)}&download=1`}>
+              <Download size={16} />
               Download
             </a>
-            <button type="button" onClick={() => void showJsonExport("master")}>
+            <button type="button" className="ghost toggle" aria-expanded={open === "master"} onClick={() => void showJsonExport("master")}>
               {open === "master" ? "Hide the file" : "Show the file (JSON)"}
+              <ChevronDown size={14} />
             </button>
           </div>
           {masterBrandPath && <p className="hint">Also kept up to date at {masterBrandPath}.</p>}
         </div>
         <div className="export">
           <h3>
+            <span className="export-icon ei-full" aria-hidden>
+              <FileText size={15} stroke={1.2} />
+            </span>
             Full brand file <em>evidence and rules</em>
           </h3>
           <p>
@@ -918,15 +966,20 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </p>
           <div className="row">
             <a className="button" href={`/api/profile?sessionId=${encodeURIComponent(session.id)}&download=1`}>
+              <Download size={16} />
               Download
             </a>
-            <button type="button" onClick={() => void showJsonExport("full")}>
+            <button type="button" className="ghost toggle" aria-expanded={open === "full"} onClick={() => void showJsonExport("full")}>
               {open === "full" ? "Hide the file" : "Show the file (JSON)"}
+              <ChevronDown size={14} />
             </button>
           </div>
         </div>
         <div className="export">
           <h3>
+            <span className="export-icon ei-md" aria-hidden>
+              <FileCode size={15} stroke={1.2} />
+            </span>
             DESIGN.md <em>for AI agents</em>
           </h3>
           <p>
@@ -935,22 +988,25 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </p>
           <div className="row">
             <a className="button" href={designMdDownloadHref} download={designMdFilename}>
+              <Download size={16} />
               Download .md
             </a>
             <button
               type="button"
+              className="ghost toggle"
               aria-expanded={designMdOpen}
               aria-controls={designMdPanelId}
               onClick={toggleDesignMd}
             >
               {designMdOpen ? "Hide preview" : "Preview / Copy"}
+              <ChevronDown size={14} />
             </button>
           </div>
         </div>
       </div>
       {open && json && (
         <pre className="json" aria-label={EXPORTS[open].label}>
-          {json}
+          <JsonText text={json} />
         </pre>
       )}
       <details className="devs">
@@ -984,7 +1040,10 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
             <h3>Rules</h3>
             {session.rules.map((r) => (
               <p key={r.id}>
-                <code>{r.id}</code> {r.statement} <em>{RULE_STATE[r.status](r)}</em>
+                <code>{r.id}</code>{" "}
+                <span>
+                  {r.statement} <em>{RULE_STATE[r.status](r)}</em>
+                </span>
               </p>
             ))}
           </div>

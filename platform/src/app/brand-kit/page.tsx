@@ -19,6 +19,7 @@ export default function BrandKitRoute() {
     activeId,
     loadErrors,
     selectBrand,
+    editingPath,
   } = useDashboard();
   if (!brand || !view || !health) {
     return <BrandsPage brands={brands} activeId={activeId} loadErrors={loadErrors} onSelect={selectBrand} />;
@@ -34,6 +35,7 @@ export default function BrandKitRoute() {
       onSaveV2Patch={saveV2Patch}
       onOpenJson={openJson}
       onAsk={ask}
+      editingPath={editingPath}
     />
   );
 }

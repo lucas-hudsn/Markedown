@@ -15,6 +15,8 @@ import type { DesignSlot, Session } from "@/lib/types";
 import { fetchFileText } from "@/lib/fetch-file-text";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
+import { JsonText } from "./code";
+import { ChevronDown, Download, Pencil, Undo2 } from "./icons";
 
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean; chosen?: number }[] };
 /** What card 6 sends to change a design: one pick, one pick taken back (value null), or all picks of a document taken back. */
@@ -55,6 +57,10 @@ const plain = (status: string | undefined) =>
 
 // ------------------------------------------------------------------------------- the facts
 
+/** The colour of a status dot: the same mapping as the pills elsewhere (green confirmed, yellow open, blue flexible). */
+const tone = (status: string | undefined) =>
+  status === "confirmed" ? "ok" : status === "open_question" || status === "question" || status === "conflict" ? "attn" : status === "flexible" ? "flex" : "";
+
 const HEADING_ROLES = ["title", "h1", "h2"];
 
 /** `info` and `open`: what can be picked for this document, and how to open the picker on a line. Without them the facts are text only. */
@@ -64,6 +70,7 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
     if (!info || !open || !targetHasChoice(info, target)) return null;
     return (
       <button type="button" className="link dsg-change" aria-label={targetName(info, target)} aria-haspopup="dialog" onClick={(e) => open(target, e.currentTarget)}>
+        <Pencil size={12} />
         change
       </button>
     );
@@ -74,7 +81,6 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
   const colours = Object.entries(doc.colors).filter(([role]) => COLOUR[role]);
   const pairs = doc.blocks.flatMap((b) => b.contrast.map((c) => ({ ...c, block: b.label })));
   const failing = pairs.filter((c) => !c.passes);
-  const drift = doc.examples.flatMap((e) => e.drift.map((x) => ({ ...x, source: e.source })));
   return (
     <dl className="facts dsg-list">
       <dt>Format</dt>
@@ -114,10 +120,12 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
           <span className="dsg-colorline" key={role}>
             <i style={{ background: c.value }} />
             <b>{COLOUR[role]}</b>
-            {c.name ? `${c.name} · ` : ""}
-            <code>{c.value}</code>
+            <span className="dsg-colorval">
+              {c.name ? `${c.name} · ` : ""}
+              <code>{c.value}</code>
+            </span>
             {change({ kind: "slot", slot: `color.${role}` as DesignSlot })}
-            <em>
+            <em className={c.chosen ? "st chosen" : `st ${tone(c.status)}`}>
               {c.chosen
                 ? `chosen by you for ${c.chosen.scope === "all" ? "all documents" : "this document"}, in place of ${c.chosen.replaces.value || "nothing"} (${plain(c.chosen.replaces.status)})`
                 : plain(c.status)}
@@ -131,17 +139,39 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
           ? failing.map((c) => `${sentence(c.pair)} in “${c.block}” is ${c.ratio}:1 and needs ${c.needs}:1`).join(" · ")
           : `All ${pairs.length} text and background pairs are readable.`}
       </dd>
-      <dt>Parts</dt>
-      <dd>
-        {doc.blocks.map((b) => (
-          <span className={`sheet-chip ${b.required ? "" : "soft"}`} key={b.id} title={`Holds: ${b.holds.join(", ")}`}>
-            {b.label}
-            {!b.required && " (optional)"}
-          </span>
-        ))}
-      </dd>
+    </dl>
+  );
+}
+
+/** A value in running text: a colour shows as its swatch and code, like the colour lines of the facts; anything else stays words. */
+function Value({ text }: { text: string }) {
+  if (!/^#[0-9a-f]{3,8}$/i.test(text.trim())) return <>{text}</>;
+  return (
+    <span className="dsg-hex">
+      <i style={{ background: text.trim() }} aria-hidden />
+      <code>{text}</code>
+    </span>
+  );
+}
+
+/** The longer lists of a document (its parts, rules, good practice, what its example does differently): a band under the picture and the facts. */
+function FactsMore({ doc }: { doc: DsDoc }) {
+  const drift = doc.examples.flatMap((e) => e.drift.map((x) => ({ ...x, source: e.source })));
+  return (
+    <dl className="facts dsg-list dsg-more">
+      <div className="dsg-group">
+        <dt>Parts</dt>
+        <dd>
+          {doc.blocks.map((b) => (
+            <span className={`sheet-chip ${b.required ? "" : "soft"}`} key={b.id} title={`Holds: ${b.holds.join(", ")}`}>
+              {b.label}
+              {!b.required && <span className="opt-note"> (optional)</span>}
+            </span>
+          ))}
+        </dd>
+      </div>
       {doc.rules.brand.length > 0 && (
-        <>
+        <div className="dsg-group">
           <dt>Your rules</dt>
           <dd>
             <ul>
@@ -150,10 +180,10 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
               ))}
             </ul>
           </dd>
-        </>
+        </div>
       )}
       {doc.rules.format_guidance.length > 0 && (
-        <>
+        <div className="dsg-group">
           <dt>Good practice</dt>
           <dd>
             <ul>
@@ -162,16 +192,25 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
               ))}
             </ul>
           </dd>
-        </>
+        </div>
       )}
+      {/* each difference on a row of its own (the words as they were, a colour also as its swatch) */}
       {drift.length > 0 && (
-        <>
+        <div className="dsg-group dsg-drift">
           <dt>Your example differs</dt>
-          <dd className="bad">{drift.map((x) => `${sentence(x.what)}: ${x.found} instead of ${x.expected} (${x.source})`).join(" · ")}</dd>
-        </>
+          <dd>
+            <ul>
+              {drift.map((x, i) => (
+                <li key={i}>
+                  {sentence(x.what)}: <Value text={x.found} /> instead of <Value text={x.expected} /> ({x.source})
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
       )}
       {doc.status.notes.length > 0 && (
-        <>
+        <div className="dsg-group">
           <dt>Worth knowing</dt>
           <dd>
             <ul>
@@ -180,7 +219,7 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
               ))}
             </ul>
           </dd>
-        </>
+        </div>
       )}
     </dl>
   );
@@ -326,9 +365,10 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
         </p>
       )}
       {canPick && forAll > 0 && (
-        <p className="hint">
+        <p className="hint dsg-all">
           {forAll} {forAll === 1 ? "pick of yours applies" : "picks of yours apply"} to all documents.{" "}
-          <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(ALL_DOCUMENTS, { doc: ALL_DOCUMENTS, reset: true })}>
+          <button type="button" className="link xs" aria-disabled={saving || busy || undefined} onClick={() => send(ALL_DOCUMENTS, { doc: ALL_DOCUMENTS, reset: true })}>
+            <Undo2 size={14} stroke={1.1} />
             Back to the measured {forAll === 1 ? "value" : "values"}
           </button>
           {failed === ALL_DOCUMENTS && notSaved}
@@ -354,62 +394,74 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
           const own = doc.examples.flatMap((e) => (e.page_images ?? []).slice(0, 1).map((src) => ({ src, source: e.source }))).slice(0, 3);
           return (
             <article className="dsg-item" key={d.id}>
-              <div className="dsg-picture">
-                <DocPicture doc={doc} width={336} pick={pick} />
-                <p className="dsg-caption">
-                  Drawn from this design. The words are sample words.
-                  {info && Object.values(info.slots).some(slotHasChoice) && (busy ? " Another step is running. You can pick again when it has finished." : " Click a part to change it.")}
-                  {preview[d.id] && " Saving your pick …"}
-                  {failed === d.id && notSaved}
-                </p>
-                {own.length > 0 && (
-                  <div className="dsg-own">
-                    <p>Your own {own.length === 1 ? "example" : "examples"}, to compare</p>
-                    <div>
-                      {own.map((o) => (
-                        <figure key={o.src} title={o.source}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={o.src} alt={`Your own document: ${o.source}`} />
-                          <figcaption>{o.source}</figcaption>
-                        </figure>
-                      ))}
+              {/* picture and facts side by side; the picture stays in view beside the facts, never over the band below */}
+              <div className="dsg-main">
+                <div className="dsg-picture">
+                  <DocPicture doc={doc} width={336} pick={pick} />
+                  <p className="dsg-caption">
+                    Drawn from this design. The words are sample words.
+                    {info && Object.values(info.slots).some(slotHasChoice) && (busy ? " Another step is running. You can pick again when it has finished." : " Click a part to change it.")}
+                    {preview[d.id] && " Saving your pick …"}
+                    {failed === d.id && notSaved}
+                  </p>
+                  {own.length > 0 && (
+                    <div className="dsg-own">
+                      <p>Your own {own.length === 1 ? "example" : "examples"}, to compare</p>
+                      <div>
+                        {own.map((o) => (
+                          <figure key={o.src} title={o.source}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={o.src} alt={`Your own document: ${o.source}`} />
+                            <figcaption>{o.source}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-              <div className="dsg-facts">
-                <header>
-                  <h3>{d.label}</h3>
-                  <span className={`status ${d.ready ? "confirmed" : "question"}`}>{d.ready ? "ready to use" : "needs a look"}</span>
-                  {d.has_example && <span className="seen">you showed an example</span>}
-                  {d.drift_in_examples > 0 && <span className="drift">{d.drift_in_examples} {d.drift_in_examples === 1 ? "difference" : "differences"} in your example</span>}
-                  {chosen > 0 && <span className="chosen">{chosen} chosen by you</span>}
-                  {canPick && ownPicks > 0 && (
-                    <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(d.id, { doc: d.id, reset: true })}>
-                      Back to measured for this document
-                    </button>
                   )}
-                </header>
-                {doc.document.why && <p className="dsg-why">{doc.document.why}</p>}
-                <Facts doc={doc} info={info} open={pick?.open} />
-                <div className="row">
-                  <a className="button" href={`${base}&doc=${d.id}&download=1`}>
-                    Download {d.file}
-                  </a>
-                  <button type="button" onClick={() => setJson(json === d.id ? null : d.id)}>
-                    {json === d.id ? "Hide the file" : "Show the file (JSON)"}
-                  </button>
                 </div>
-                <div className="row">
-                  <a className="button" href={`${mdBase}&doc=${encodeURIComponent(d.id)}&download=1`}>
-                    Download DESIGN.md
-                  </a>
-                  <button type="button" onClick={() => showMd(d.id)}>
-                    {md?.id === d.id ? "Hide DESIGN.md" : "Show DESIGN.md"}
-                  </button>
+                <div className="dsg-facts">
+                  <header>
+                    <h3>{d.label}</h3>
+                    <span className={`status ${d.ready ? "confirmed" : "question"}`}>{d.ready ? "ready to use" : "needs a look"}</span>
+                    {d.has_example && <span className="seen">you showed an example</span>}
+                    {d.drift_in_examples > 0 && <span className="drift">{d.drift_in_examples} {d.drift_in_examples === 1 ? "difference" : "differences"} in your example</span>}
+                    {chosen > 0 && <span className="chosen">{chosen} chosen by you</span>}
+                    {canPick && ownPicks > 0 && (
+                      <button type="button" className="link" aria-disabled={saving || busy || undefined} onClick={() => send(d.id, { doc: d.id, reset: true })}>
+                        <Undo2 size={14} stroke={1.1} />
+                        Back to measured for this document
+                      </button>
+                    )}
+                  </header>
+                  {doc.document.why && <p className="dsg-why">{doc.document.why}</p>}
+                  <Facts doc={doc} info={info} open={pick?.open} />
+                  {/* the files: downloads raised, the show toggles as ghosts, in one row that wraps */}
+                  <div className="row files">
+                    <a className="button" href={`${base}&doc=${d.id}&download=1`}>
+                      <Download size={16} />
+                      Download {d.file}
+                    </a>
+                    <a className="button" href={`${mdBase}&doc=${encodeURIComponent(d.id)}&download=1`}>
+                      <Download size={16} />
+                      Download DESIGN.md
+                    </a>
+                    <button type="button" className="ghost toggle" aria-expanded={json === d.id} onClick={() => setJson(json === d.id ? null : d.id)}>
+                      {json === d.id ? "Hide the file" : "Show the file (JSON)"}
+                      <ChevronDown size={14} />
+                    </button>
+                    <button type="button" className="ghost toggle" aria-expanded={md?.id === d.id} onClick={() => showMd(d.id)}>
+                      {md?.id === d.id ? "Hide DESIGN.md" : "Show DESIGN.md"}
+                      <ChevronDown size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
-              {json === d.id && <pre className="json dsg-json">{JSON.stringify(stored, null, 2)}</pre>}
+              <FactsMore doc={doc} />
+              {json === d.id && (
+                <pre className="json dsg-json">
+                  <JsonText text={JSON.stringify(stored, null, 2)} />
+                </pre>
+              )}
               {md?.id === d.id && <pre className="json dsg-json">{md.text}</pre>}
               {here && info && (
                 <ElementPicker
@@ -432,6 +484,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
       </div>
       <div className="row">
         <a className="button primary" href={`${base}&all=1&download=1`}>
+          <Download size={16} />
           Download all {index.count} in one file
         </a>
         <a className="button" href={`${base}&download=1`}>

@@ -67,7 +67,7 @@ export interface ToolContext {
   resolveImage?: (url: string) => Promise<ReferenceImage | null>;
 }
 
-const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
+const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
 
 const DEFAULT_ENGINE_URL = "http://127.0.0.1:8000";
 const ENGINE_SYNC_TIMEOUT_MS = 3_500;

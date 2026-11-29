@@ -29,6 +29,15 @@
       keywords: "track 2 platform ivan brand kit copilot dashboard",
     },
     {
+      id: "nav-integrations",
+      label: "Platform · Integrations (Preview)",
+      subtitle: "Connect Figma, Canva, Pitch, Google Slides, Notion & AI agents",
+      icon: "⇄",
+      view: "platform",
+      platformRoute: "/integrations",
+      keywords: "integrations figma canva pitch slides notion claude mcp connectors",
+    },
+    {
       id: "nav-studio",
       label: "Track 3 · Creation Studio",
       subtitle: "8 unified LangGraph generation pipelines & HITL gates (:8000)",
@@ -198,16 +207,17 @@
 
       // 1. Navigation Views
       for (const nav of CMD_NAV_DEFS) {
+        const isCurrentNav = currentView === nav.view && !nav.platformRoute;
         items.push({
           id: nav.id,
           group: "Navigation Views",
           label: nav.label,
           subtitle: nav.subtitle,
           icon: nav.icon,
-          badge: currentView === nav.view ? "Current" : "",
-          badgeCls: currentView === nav.view ? "tag-accent-2" : "tag-neutral",
+          badge: isCurrentNav ? "Current" : "",
+          badgeCls: isCurrentNav ? "tag-accent-2" : "tag-neutral",
           keywords: nav.keywords,
-          run: () => deps.navigate?.(nav.view),
+          run: () => deps.navigate?.(nav.view, nav.platformRoute ? { platformRoute: nav.platformRoute } : undefined),
         });
       }
 

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { addRows, addSummary, labelOf, parseSource, parseSourceInput, readKeys, sourceKey, splitSourceInput, type Incoming, type PageOutcome, type SourceKind, type SourceRow } from "@/lib/source-input";
 import { instagramCandidates, notAProfile } from "@/lib/social/handle";
 import type { Health, Session } from "@/lib/types";
+import { Glyph, RefreshCw, Search, X } from "./icons";
 
 /** What the reading reports back per address: that it has started, or how it ended. */
 export type ReadReport = (event: { input: string; state: "reading" } | PageOutcome) => void;
@@ -43,6 +44,13 @@ const host = (url: string) => {
     return "";
   }
 };
+
+/** A reason in words, with the names of settings and files in it set as code (the words stay exactly as they are). */
+function Setting({ text }: { text: string }) {
+  const parts = text.split(/(\b[A-Z][A-Z0-9]*_[A-Z0-9_]+(?:=[\w-]+)?|onboarding\/\.env\.local)/);
+  if (parts.length === 1) return <>{text}</>;
+  return <>{parts.map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p))}</>;
+}
 
 export function SourceList(props: {
   session: Session;
@@ -202,6 +210,8 @@ export function SourceList(props: {
 
   const toRead = rows.filter((r) => r.state === "new");
   const running = rows.some((r) => r.state === "waiting" || r.state === "reading");
+  // what is left in the field was not taken, and the line under it says why: drawn as an error until it is edited
+  const invalid = !!text.trim() && text.split(/\s+/).some((piece) => piece && status.includes(`“${piece.slice(0, 40)}”`));
 
   return (
     <div className="src-box">
@@ -222,6 +232,7 @@ export function SourceList(props: {
         placeholder="yourcompany.com/brand or @yourcompany"
         value={text}
         aria-describedby={hintId}
+        className={invalid ? "invalid" : undefined}
         onChange={(e) => {
           const v = e.target.value;
           // a space or a comma after a complete address adds it, so a row of addresses can be typed in one go
@@ -250,7 +261,7 @@ export function SourceList(props: {
         }}
       />
       {/* what just happened, in words: shown, and read out by a screen reader */}
-      <p className="hint src-status" role="status" aria-live="polite">
+      <p className={`hint src-status ${invalid ? "field-error" : looking || running ? "thinking" : ""}`} role="status" aria-live="polite">
         {status}
       </p>
       {rows.length > 0 && (
@@ -261,19 +272,34 @@ export function SourceList(props: {
                 <a href={r.url} target="_blank" rel="noreferrer">
                   {r.label}
                 </a>
-                {r.note && <span className="count"> · {r.note}</span>}
+                {r.note && (
+                  <span className="count" title={r.note}>
+                    <span className="src-sep"> · </span>
+                    {r.note}
+                  </span>
+                )}
               </span>
+              {/* the state as a status pill: its glyph leads (check, spinner, clock, cross), the words follow */}
               <span className="src-state">
-                {STATE_TEXT[r.state]}
-                {r.reason ? `: ${r.reason}` : ""}
+                {STATE_TEXT[r.state].endsWith(" ✓") && <Glyph char="✓" size={10} />}
+                <span className="src-state-t">{STATE_TEXT[r.state].replace(/ ✓$/, "")}</span>
               </span>
+              {/* the reason under the row; in the markup it comes before the buttons, so it is read out first */}
+              {r.reason && (
+                <span className="src-reason">
+                  <span className="sr-only">: </span>
+                  <Setting text={r.reason} />
+                </span>
+              )}
               {r.state === "failed" && (
                 <button type="button" className="link" disabled={busy} onClick={() => void start([r.id])} aria-label={`Try ${r.label} again`}>
+                  <RefreshCw size={12} />
                   Try again
                 </button>
               )}
               {r.state !== "waiting" && r.state !== "reading" && (
-                <button type="button" className="link" onClick={() => remove(r.id)} aria-label={`Remove ${r.label} from the list`}>
+                <button type="button" className="link src-remove" onClick={() => remove(r.id)} aria-label={`Remove ${r.label} from the list`}>
+                  <X size={14} stroke={1.1} />
                   Remove
                 </button>
               )}
@@ -281,20 +307,25 @@ export function SourceList(props: {
           ))}
         </ul>
       )}
-      {(toRead.length > 0 || running) && (
-        <div className="row center">
-          <button type="button" className="primary" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
-            {running ? "Reading …" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
-          </button>
-        </div>
-      )}
-      {domain && (
-        <p className="hint">
-          <button type="button" className="link" disabled={busy || looking} onClick={() => void look()}>
-            {looking ? `Looking on ${domain} …` : `Look for more brand pages on ${domain}`}
-          </button>
-        </p>
-      )}
+      {/* the list's footer: look for more on the left, read on the right */}
+      <div className="src-foot">
+        {(toRead.length > 0 || running) && (
+          <div className="row center">
+            <button type="button" className="primary" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
+              {running && <span className="spinner" aria-hidden />}
+              {running ? "Reading …" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
+            </button>
+          </div>
+        )}
+        {domain && (
+          <p className="hint">
+            <button type="button" className="link raised" disabled={busy || looking} onClick={() => void look()}>
+              {looking ? <span className="spinner" aria-hidden /> : <Search size={14} />}
+              {looking ? `Looking on ${domain} …` : `Look for more brand pages on ${domain}`}
+            </button>
+          </p>
+        )}
+      </div>
       {notes.map((n) => (
         <p className="hint" key={n}>
           {n}

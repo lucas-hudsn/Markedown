@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpDown, Plus, RefreshCw, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   ARTIFACT_CATEGORY_FILTERS,
@@ -16,6 +16,8 @@ import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer, type EngineArtifact } from "./ArtifactViewer";
 import { useDashboard } from "./Dashboard";
+import { docIcon } from "./docIcon";
+import { Icon } from "./Icon";
 
 const STATUS_FILTERS: Array<{ id: ArtifactStatusFilter; label: string }> = [
   { id: "all", label: "All statuses" },
@@ -114,9 +116,7 @@ export function ArtifactsPage({
           </div>
           <h1>Artifacts</h1>
         </div>
-        <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={() => onAsk("Start a new artifact")}>
-          New artifact
-        </button>
+        <button className="btn btn-accent" onClick={() => onAsk("Start a new artifact")}>New artifact</button>
       </section>
 
       <div className="artifacts-controls">
@@ -233,18 +233,17 @@ export function ArtifactsPage({
       </section>
 
       {brand.onboarding.document_plan.length > 0 && (
-        <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "var(--space-2)" }}>
-          <div className="panel-title">Start from your document plan</div>
-          <div className="chips">
+        <section className="panel panel-flush">
+          <div className="panel-head">
+            <div className="panel-title">Start from your document plan</div>
+          </div>
+          {/* the same bordered cells as Brand kit › Document plan; a trailing + says "start one" */}
+          <div className="list-cells list-cells-start">
             {brand.onboarding.document_plan.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ background: "var(--color-neutral-100)" }}
-                onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}
-              >
-                {d.label}
+              <button key={d.id} type="button" className="plain list-row" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+                <Icon icon={docIcon(`${d.id} ${d.label}`)} size={14} />
+                <span className="list-row-name">{d.label}</span>
+                <span className="meta"><Icon icon={Plus} size={14} /></span>
               </button>
             ))}
           </div>

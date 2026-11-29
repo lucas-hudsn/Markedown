@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Ban, Check, PenLine, Plus, RotateCcw, Search, Sparkle, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
@@ -11,8 +11,10 @@ import {
   type RuleScopeKey,
 } from "@/lib/memory-rules";
 import type { BrandV2Patch, MasterBrand } from "@/lib/types";
+import { ActivityFeed } from "./ActivityFeed";
 import type { OpenEditor } from "./Dashboard";
-import { TONE } from "./Overview";
+import { Icon } from "./Icon";
+import { EmptyGlyph } from "./Illustrations";
 
 type SaveV2Patch = (v2Patch: BrandV2Patch, summary?: string, actor?: string) => Promise<MasterBrand | null>;
 
@@ -191,26 +193,26 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onSave
     <div className="page" data-screen-label="Memory">
       <section className="page-head">
         <div>
-          <div className="sync-line">What every agent remembers about {brand.identity.name} · synced with master_brand.json &amp; Qontext</div>
           <h1>Memory</h1>
+          <div className="page-sub">What every agent remembers about {brand.identity.name} · synced with master_brand.json &amp; Qontext</div>
         </div>
         <button
-          className="btn btn-secondary"
+          className="btn btn-raised"
           onClick={() =>
             onAsk(
               `Audit all 4 rule scopes (presentation, visual_edit, document, copywriting) for ${brand.identity.name} and recommend any missing governance rules based on our brand identity.`,
             )
           }
         >
-          <Sparkles size={13} /> Audit rules with Copilot
+          <Icon icon={Sparkle} size={14} /> Audit rules with Copilot
         </button>
       </section>
 
-      <section className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+      <section className="kpis">
         {kpis.map(([label, value]) => (
-          <div className="kpi" key={label} style={{ padding: "16px 20px" }}>
+          <div className="kpi" key={label}>
             <div className="eyebrow">{label}</div>
-            <div className="kpi-value" style={{ fontSize: 26 }}>{value}</div>
+            <div className="kpi-value">{value}</div>
           </div>
         ))}
       </section>
@@ -475,7 +477,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onSave
                               disabled={saving}
                               onClick={() => startEdit(scope.key, index, ruleText)}
                             >
-                              <Pencil size={13} aria-hidden="true" />
+                              <Icon icon={PenLine} size={12} />
                             </button>
                             <button
                               type="button"
@@ -504,36 +506,31 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onSave
         )}
       </section>
 
-      <section className="grid-2">
-        <div className="panel" style={{ gap: 10 }}>
-          <div className="panel-title">Avoid</div>
-          <div className="divided">
+      <section className="stack">
+        <div className="panel panel-list">
+          <div className="panel-head"><div className="panel-title">Avoid</div></div>
+          <div className="memory-list">
             {[...new Set(ob.avoid.colors)].map((c, i) => (
               <div className="avoid-row" key={`${c}-${i}`}>
-                <span className="dot" style={{ width: 18, height: 18, background: c }} />
-                <b>{c}</b>
-                <span className="muted" style={{ marginLeft: "auto" }}>Color{text ? ` · use ${paletteName(brand, text) ?? "text color"} ${text}` : ""}</span>
+                <span className="dot" style={{ width: 16, height: 16, background: c }} />
+                <span className="avoid-name mono">{c}</span>
+                <span className="muted avoid-meta">Color{text ? ` · use ${paletteName(brand, text) ?? "text color"} ${text}` : ""}</span>
               </div>
             ))}
             {[...new Set(ob.avoid.fonts)].map((f, i) => (
               <div className="avoid-row" key={`${f}-${i}`}>
-                <b>{f}</b>
-                <span className="muted" style={{ marginLeft: "auto" }}>Font{body ? ` · use ${body}` : ""}</span>
+                <Icon icon={Ban} size={12} className="avoid-icon" />
+                <span className="avoid-name">{f}</span>
+                <span className="muted avoid-meta">Font{body ? ` · use ${body}` : ""}</span>
               </div>
             ))}
-            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="muted" style={{ fontSize: 13, borderTop: 0 }}>Nothing on the avoid list.</div>}
+            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list.</div>}
           </div>
         </div>
 
-        <div className="panel" style={{ gap: 4 }}>
-          <div className="panel-title" style={{ marginBottom: 6 }}>Recent learning &amp; Qontext sync</div>
-          {activity.map((e, i) => (
-            <div className="activity-row" key={i}>
-              <span className="time">{e.time}</span>
-              <span className="dot" style={{ background: TONE[e.tone] }} />
-              <div><b>{e.agent}</b> <span style={{ color: "var(--color-neutral-800)" }}>{e.text}</span></div>
-            </div>
-          ))}
+        <div className="panel panel-list panel-feed">
+          <div className="panel-head"><div className="panel-title">Recent learning &amp; Qontext sync</div></div>
+          <ActivityFeed entries={activity} />
         </div>
       </section>
     </div>

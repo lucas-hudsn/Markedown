@@ -1,23 +1,28 @@
 "use client";
 
 import {
-  AlertTriangle,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   Download,
   ExternalLink,
   FileText,
+  Image as ImageIcon,
   Maximize2,
   Monitor,
+  Presentation,
   Smartphone,
-  Sparkles,
+  Sparkle,
+  TriangleAlert,
+  Type,
   X,
 } from "lucide-react";
 import { useState } from "react";
 import { isHex } from "@/lib/brand";
-import type { Artifact } from "@/lib/demo";
+import { artifactCategory, type Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
+import { scoreTag } from "./ArtifactsTable";
+import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 
 /** Engine artifacts persisted into ClickHouse may include additional workflow fields. */
@@ -111,8 +116,8 @@ function wrapInlineSvgHtml(svgMarkup: string): string {
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background-color: #f9f4ed;
-      background-image: repeating-conic-gradient(rgba(192, 182, 165, 0.28) 0% 25%, #f9f4ed 0% 50%);
+      background-color: #fafafb;
+      background-image: repeating-conic-gradient(rgba(148, 163, 184, 0.14) 0% 25%, #fafafb 0% 50%);
       background-size: 20px 20px;
     }
     svg {
@@ -409,6 +414,18 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
       : preview.kind === "inline-svg" || preview.kind === "inline-html" || preview.kind === "synthetic-html"
         ? preview.html
         : "";
+  const kind = slides
+    ? "deck"
+    : preview.kind === "inline-html" || preview.kind === "inline-svg" || preview.kind === "proxied-iframe"
+      ? "html"
+      : artifact.id === "email-signature"
+        ? "signature"
+        : preview.kind === "proxied-image"
+          ? "image"
+          : /generated|image/i.test(artifact.type)
+            ? "grid"
+            : "document";
+  const TitleGlyph = { Decks: Presentation, Documents: FileText, Visuals: ImageIcon }[artifact.category ?? artifactCategory(artifact)];
 
   const isSvg = preview.kind === "inline-svg" || (preview.kind === "proxied-image" && preview.isSvg);
   const openUrl =
@@ -491,17 +508,21 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog artifact-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog artifact-modal" role="dialog" aria-modal="true" data-kind={kind} onClick={(e) => e.stopPropagation()}>
         <div className="artifact-modal-head">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <b style={{ fontSize: 17 }}>{artifact.name}</b>
-              <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-accent" : "tag tag-neutral"}>
+            <div className="modal-title-row">
+              <span className="modal-title-icon" aria-hidden="true"><Icon icon={TitleGlyph} size={14} /></span>
+              <b className="modal-title">{artifact.name}</b>
+              <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-red" : "tag tag-neutral"}>
                 {artifact.status}
               </span>
-              <span className="tag tag-neutral">Critic {artifact.score}/100</span>
+              {/* colour stays on the status pill; the critic score is plain tabular text */}
+              <span className="modal-score" data-band={scoreTag(artifact.score)}>
+                Critic <b>{artifact.score}</b><span className="modal-score-of">/100</span>
+              </span>
             </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <div className="modal-sub">
               {artifact.type} · Updated {artifact.updated || "Just now"}
             </div>
           </div>
@@ -511,29 +532,29 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               href={openUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-ghost btn-sm"
             >
-              <ExternalLink size={14} /> Open in New Tab ↗
+              <Icon icon={ExternalLink} size={14} /> Open ↗
             </a>
           )}
 
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleDownload()}>
-            <Download size={14} /> {downloadLabel}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleDownload()}>
+            <Icon icon={Download} size={14} /> {downloadLabel}
           </button>
 
           <button
             type="button"
-            className="btn btn-dark btn-sm"
+            className={artifact.status === "Needs fixes" ? "btn btn-accent btn-sm" : "btn btn-raised btn-sm"}
             onClick={() => {
               onClose();
               onFixWithCopilot(fixPrompt);
             }}
           >
-            <Sparkles size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
+            <Icon icon={Sparkle} size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
           </button>
 
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close" onClick={onClose}>
-            <X size={16} />
+            <Icon icon={X} size={16} />
           </button>
         </div>
 
@@ -593,22 +614,22 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               <div className="artifact-pager">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={slideIdx === 0}
                   onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
                 >
-                  <ChevronLeft size={14} /> Prev
+                  <Icon icon={ChevronLeft} size={14} /> Prev
                 </button>
-                <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
+                <span className="pager-label">
                   Slide {slideIdx + 1} of {slides.length}
                 </span>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={slideIdx === slides.length - 1}
                   onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
                 >
-                  Next <ChevronRight size={14} />
+                  Next <Icon icon={ChevronRight} size={14} />
                 </button>
               </div>
             )}
@@ -617,7 +638,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           <aside className="artifact-meta-col">
             <div>
               <div className="eyebrow">Summary</div>
-              <p style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.5, color: "var(--color-neutral-800)" }}>
+              <p className="meta-text">
                 {artifact.summary || "Rendered brand artifact persisted from the Agentic Engine."}
               </p>
             </div>
@@ -655,15 +676,15 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
             )}
 
             {artifact.usedTokens && (
-              <div>
-                <div className="eyebrow" style={{ marginBottom: 8 }}>Detected tokens</div>
-                <div className="chips" style={{ gap: 6 }}>
+              <div className="meta-section">
+                <div className="eyebrow">Detected tokens</div>
+                <div className="chips token-row">
                   {artifact.usedTokens.colors?.map((hex) => {
                     const banned = avoidColors.has(hex.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={hex}>
-                        {isHex(hex) && <span className="dot" style={{ width: 9, height: 9, background: hex }} />}
-                        {hex}
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={hex}>
+                        {isHex(hex) && <span className="dot" style={{ background: hex }} />}
+                        <span className="mono tag-mono">{hex}</span>
                         {banned ? " (avoid)" : ""}
                       </span>
                     );
@@ -671,7 +692,8 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   {artifact.usedTokens.fonts?.map((f) => {
                     const banned = avoidFonts.has(f.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={f}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f}>
+                        <Icon icon={Type} size={12} className="token-glyph" />
                         {f}
                         {banned ? " (avoid)" : ""}
                       </span>
@@ -681,25 +703,25 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               </div>
             )}
 
-            <div>
-              <div className="eyebrow" style={{ marginBottom: 8 }}>
+            <div className="meta-section">
+              <div className="eyebrow">
                 Brand Critic ({findings.length} finding{findings.length === 1 ? "" : "s"})
               </div>
-              {findings.length > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {findings.map((f, i) => (
+              <div className="finding-list">
+                {findings.length > 0 ? (
+                  findings.map((f, i) => (
                     <div key={i} className="finding-card">
-                      <AlertTriangle size={14} style={{ color: "var(--color-accent)", flex: "none", marginTop: 2 }} />
+                      <Icon icon={TriangleAlert} size={14} className="finding-warn" />
                       <span>{f}</span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="finding-card">
-                  <CheckCircle2 size={14} style={{ color: "var(--color-accent-2)", flex: "none", marginTop: 2 }} />
-                  <span>Passes all brand rules.</span>
-                </div>
-              )}
+                  ))
+                ) : (
+                  <div className="finding-card">
+                    <Icon icon={CircleCheck} size={14} className="finding-ok" />
+                    <span>Passes all brand rules.</span>
+                  </div>
+                )}
+              </div>
             </div>
           </aside>
         </div>

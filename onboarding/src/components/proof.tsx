@@ -72,7 +72,8 @@ export type SlideCopy = { headline?: string; body?: string; button?: string; sta
 export function Slide({ theme, mark, copy }: { theme: BrandTheme; mark?: keyof BrandTheme | null; copy?: SlideCopy }) {
   const primary = theme.primary ?? theme.text;
   const accent = theme.accent ?? primary;
-  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "0.5cqw dashed currentColor", outlineOffset: "0.8cqw" } : {});
+  // the app's own marker, not the brand's: a hairline in the app's accent stroke, as on a part of a document picture
+  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1.5px, 0.3cqw) solid #266df0", outlineOffset: "1.4cqw" } : {});
   const heading = stack(theme.headingFont);
   const body = stack(theme.bodyFont);
   return (
@@ -152,11 +153,14 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
         <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
-          <span className="count">{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
+          <span className={`count ${toConfirm ? "" : "done"}`}>{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
-      <div style={{ maxWidth: 560 }}>
-        <Slide theme={theme} />
+      {/* the slide on a dotted well, centred (the well is chrome; the slide is the customer's) */}
+      <div className="proof-well">
+        <div style={{ maxWidth: 560 }}>
+          <Slide theme={theme} />
+        </div>
       </div>
       {missing.length > 0 && <p className="hint">Stand-in typeface: {missing.join(" and ")} {missing.length === 1 ? "is" : "are"} not installed on this computer, so the slide shows a substitute.</p>}
       {text < 4.5 && <p className="hint">The text colour on the background reaches {text.toFixed(2)}:1; 4.5:1 is the usual minimum for body text.</p>}
@@ -167,7 +171,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
             {[open ? `${open} ${open === 1 ? "question is" : "questions are"} still open` : "", parked ? `${parked} smaller ${parked === 1 ? "point is" : "points are"} parked` : ""].filter(Boolean).join(" · ")}; those values stay as they are.
           </span>
         )}
-        <button disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
+        <button className={confirmed > toConfirm && toConfirm ? "secondary sm" : "primary"} disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
           {toConfirm ? `Looks right — confirm ${toConfirm === 1 ? "it" : `all ${toConfirm}`}` : "All confirmed"}
         </button>
       </div>

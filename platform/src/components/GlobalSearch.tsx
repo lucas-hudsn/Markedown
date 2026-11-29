@@ -1,26 +1,36 @@
 "use client";
 
 import {
-  BookOpen,
+  BookMarked,
   Building2,
   FileText,
+  FolderOpen,
   Layers,
   Megaphone,
   Palette,
   Scale,
   Search,
-  Sliders,
-  Sparkles,
+  SlidersHorizontal,
+  Sparkle,
   Users,
   Volume2,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { fmt, get, isHex, LABEL } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor, Page } from "./Dashboard";
+import { Icon } from "./Icon";
+
+/** The matched part of a title in 600 / primary ink (presentation only: the text is unchanged). */
+function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
+  if (!tokens.length) return <>{text}</>;
+  const esc = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${esc.join("|")})`, "gi"));
+  return <>{parts.map((p, i) => (i % 2 ? <span className="search-hit" key={i}>{p}</span> : p))}</>;
+}
 
 type SearchGroup =
   | "Field"
@@ -42,6 +52,8 @@ interface SearchHit {
   group: SearchGroup;
   title: string;
   subtitle: string;
+  /** a key path shown in mono after the subtitle */
+  path?: string;
   swatch?: string;
   haystack: string;
   run: () => void;
@@ -58,18 +70,18 @@ interface Props {
 }
 
 function GroupIcon({ group }: { group: SearchGroup }) {
-  if (group === "Palette" || group === "Swatch") return <Palette size={14} />;
-  if (group === "Persona") return <Users size={14} />;
-  if (group === "Messaging") return <Megaphone size={14} />;
-  if (group === "Competitor") return <Scale size={14} />;
-  if (group === "Voice") return <Volume2 size={14} />;
-  if (group === "Company") return <Building2 size={14} />;
-  if (group === "Design system") return <Layers size={14} />;
-  if (group === "Artifact") return <FileText size={14} />;
-  if (group === "Rule") return <BookOpen size={14} />;
-  if (group === "Source") return <FileText size={14} />;
-  if (group === "Copilot") return <Sparkles size={14} />;
-  return <Sliders size={14} />;
+  if (group === "Palette" || group === "Swatch") return <Icon icon={Palette} size={14} />;
+  if (group === "Persona") return <Icon icon={Users} size={14} />;
+  if (group === "Messaging") return <Icon icon={Megaphone} size={14} />;
+  if (group === "Competitor") return <Icon icon={Scale} size={14} />;
+  if (group === "Voice") return <Icon icon={Volume2} size={14} />;
+  if (group === "Company") return <Icon icon={Building2} size={14} />;
+  if (group === "Design system") return <Icon icon={Layers} size={14} />;
+  if (group === "Artifact") return <Icon icon={FileText} size={14} />;
+  if (group === "Rule") return <Icon icon={BookMarked} size={14} />;
+  if (group === "Source") return <Icon icon={FolderOpen} size={14} />;
+  if (group === "Copilot") return <Icon icon={Sparkle} size={14} />;
+  return <Icon icon={SlidersHorizontal} size={14} />;
 }
 
 export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpenArtifact, onOpenSource, onAsk }: Props) {
@@ -111,7 +123,8 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
       id: `field:${path}`,
       group: "Field",
       title: label,
-      subtitle: `${display} · ${path}`,
+      subtitle: display,
+      path,
       swatch: isHex(rawVal) ? rawVal : undefined,
       haystack: `${label} ${path} ${display}`.toLowerCase(),
       run: () => {
@@ -532,7 +545,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
 
   return (
     <div className="search-box" ref={wrapRef}>
-      <Search size={14} className="search-icon" aria-hidden="true" />
+      <Icon icon={Search} size={14} className="search-icon" />
       <input
         ref={inputRef}
         type="search"
@@ -577,7 +590,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
             inputRef.current?.focus();
           }}
         >
-          <X size={13} />
+          <Icon icon={X} size={12} />
         </button>
       ) : (
         <kbd className="search-kbd" aria-hidden="true">⌘K</kbd>
@@ -587,33 +600,39 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
         <div id="global-search-results" className="search-menu" role="listbox">
           <div className="search-menu-head">
             <span>{trimmed ? `${Math.max(0, hits.length - 1)} match${hits.length - 1 === 1 ? "" : "es"}` : "Quick jump"}</span>
-            <span className="faint">↑↓ navigate · ↵ open</span>
+            <span className="search-hint"><kbd>↑↓</kbd> navigate · <kbd>↵</kbd> open</span>
           </div>
           <div className="search-menu-list">
             {hits.map((item, i) => (
-              <button
-                key={item.id}
-                type="button"
-                role="option"
-                aria-selected={i === safeIdx}
-                className="plain search-item"
-                data-active={i === safeIdx}
-                onMouseEnter={() => setActiveIdx(i)}
-                onClick={() => select(item)}
-              >
-                <span className="search-item-ico" aria-hidden="true">
-                  {item.swatch ? (
-                    <span className="dot" style={{ width: 12, height: 12, background: item.swatch, border: "1px solid var(--color-divider)" }} />
-                  ) : (
-                    <GroupIcon group={item.group} />
-                  )}
-                </span>
-                <span className="search-item-text">
-                  <b className="ellipsis">{item.title}</b>
-                  <span className="muted ellipsis">{item.subtitle}</span>
-                </span>
-                <span className="tag tag-neutral tag-sm">{item.group}</span>
-              </button>
+              <Fragment key={item.id}>
+                {item.group === "Copilot" && i > 0 && <div className="menu-sep" aria-hidden="true" />}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={i === safeIdx}
+                  className="plain search-item"
+                  data-active={i === safeIdx}
+                  data-group={item.group}
+                  onMouseEnter={() => setActiveIdx(i)}
+                  onClick={() => select(item)}
+                >
+                  <span className="search-item-ico" aria-hidden="true">
+                    {item.swatch ? (
+                      <span className="dot" style={{ width: 12, height: 12, borderRadius: 4, background: item.swatch }} />
+                    ) : (
+                      <GroupIcon group={item.group} />
+                    )}
+                  </span>
+                  <span className="search-item-text">
+                    <b className="ellipsis">{item.group === "Copilot" ? item.title : <Highlight text={item.title} tokens={tokens} />}</b>
+                    <span className="muted ellipsis">
+                      {item.subtitle}
+                      {item.path && <> · <span className="mono search-path">{item.path}</span></>}
+                    </span>
+                  </span>
+                  <span className="tag tag-neutral tag-sm">{item.group}</span>
+                </button>
+              </Fragment>
             ))}
           </div>
         </div>

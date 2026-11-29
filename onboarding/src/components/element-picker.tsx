@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { SLOT_LABEL, sameValue, slotHasChoice, slotKind, targetSlots, targetTitle, type Alternative, type ColourUse, type PickerDoc, type PickerSlot, type PickTarget } from "@/lib/design-overrides";
 import type { DesignSlot } from "@/lib/types";
 import { fontOf } from "./doc-picture";
+import { Undo2, X } from "./icons";
 
 const GROUPS: { origin: Alternative["origin"][]; title: Record<"color" | "font" | "logo", string> }[] = [
   { origin: ["in-use"], title: { color: "In use now, not from your sources", font: "In use now, not from your sources", logo: "" } },
@@ -184,7 +185,7 @@ export function ElementPicker(props: {
           <span>{info.label}</span>
         </div>
         <button type="button" className="pick-x" aria-label="Close" onClick={() => box.current?.hidePopover()}>
-          ×
+          <X size={16} />
         </button>
       </header>
       {slots.length > 1 && (
@@ -199,70 +200,74 @@ export function ElementPicker(props: {
       {!slot ? (
         <p className="pick-note">Nothing in this part can be changed here.</p>
       ) : (
-        <div role={slots.length > 1 ? "tabpanel" : undefined} aria-label={slot.label}>
-          <p className="pick-now">
-            {slot.label} in this document: <b>{slot.current_label || "none found"}</b>
-            <em>
-              {slot.chosen
-                ? `chosen by you for ${slot.chosen.scope === "all" ? "all documents" : "this document"}${slot.chosen.replaces.value && slotKind(slot.slot) !== "logo" ? `, in place of ${slot.chosen.replaces.value}` : ""}`
-                : props.words(slot.status)}
-            </em>
-          </p>
-          {slot.used_by.length === 0 && <p className="pick-note">This document does not draw it. A pick shows in its file, not in the picture.</p>}
-          {slot.note && <p className="pick-note">{slot.note}</p>}
-          {!slot.note &&
-            groups.map((g) => (
-              <div className="pick-group" key={g.title}>
-                <h4>{g.title}</h4>
-                {g.items.map((a) => {
-                  const current = isCurrent(a);
-                  return (
-                    <button
-                      type="button"
-                      key={a.value}
-                      className={`pick-opt ${current ? "current" : ""} ${a.ruled_out ? "out" : ""}`}
-                      aria-pressed={current}
-                      aria-disabled={props.saving || undefined}
-                      disabled={!!a.ruled_out}
-                      onClick={() => !current && !props.saving && props.onChoose(slot.slot, a, "document")}
-                    >
-                      <Preview slot={slot.slot} alt={a} use={target.kind === "block" ? info.blocks[target.block]?.uses[slot.slot] : undefined} />
-                      <span className="pick-text">
-                        <span className="pick-title">
-                          {slotKind(slot.slot) === "color" && <i className="dot" style={{ background: a.value }} />}
-                          {a.label}
-                          {current && <em className="badge in-use">in use</em>}
-                          {a.measured_pick && !current && <em className="badge soft">the value without your pick</em>}
-                          {a.declared && <em className="badge">stated in your sources</em>}
-                        </span>
-                        <span className="pick-where">
-                          {a.where}
-                          {a.detail ? ` · ${a.detail}` : ""}
-                        </span>
-                        {a.share !== null && (
-                          <span className="share" title="Share of the weighted evidence for this part">
-                            <i style={{ width: `${Math.round(a.share * 100)}%` }} />
-                            <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)} % of the evidence</b>
+        <div className="pick-panel" role={slots.length > 1 ? "tabpanel" : undefined} aria-label={slot.label}>
+          {/* only the values scroll: the header and the tabs above stay, the footer below stays, the list fades at its edges */}
+          <div className="pick-scroll">
+            <p className="pick-now">
+              {slot.label} in this document: <b>{slot.current_label || "none found"}</b>
+              <em>
+                {slot.chosen
+                  ? `chosen by you for ${slot.chosen.scope === "all" ? "all documents" : "this document"}${slot.chosen.replaces.value && slotKind(slot.slot) !== "logo" ? `, in place of ${slot.chosen.replaces.value}` : ""}`
+                  : props.words(slot.status)}
+              </em>
+            </p>
+            {slot.used_by.length === 0 && <p className="pick-note">This document does not draw it. A pick shows in its file, not in the picture.</p>}
+            {slot.note && <p className="pick-note">{slot.note}</p>}
+            {!slot.note &&
+              groups.map((g) => (
+                <div className="pick-group" key={g.title}>
+                  <h4>{g.title}</h4>
+                  {g.items.map((a) => {
+                    const current = isCurrent(a);
+                    return (
+                      <button
+                        type="button"
+                        key={a.value}
+                        className={`pick-opt ${current ? "current" : ""} ${a.ruled_out ? "out" : ""}`}
+                        aria-pressed={current}
+                        aria-disabled={props.saving || undefined}
+                        disabled={!!a.ruled_out}
+                        onClick={() => !current && !props.saving && props.onChoose(slot.slot, a, "document")}
+                      >
+                        <Preview slot={slot.slot} alt={a} use={target.kind === "block" ? info.blocks[target.block]?.uses[slot.slot] : undefined} />
+                        <span className="pick-text">
+                          <span className="pick-title">
+                            {slotKind(slot.slot) === "color" && <i className="dot" style={{ background: a.value }} />}
+                            {a.label}
+                            {current && <em className="badge in-use">in use</em>}
+                            {a.measured_pick && !current && <em className="badge soft">the value without your pick</em>}
+                            {a.declared && <em className="badge">stated in your sources</em>}
                           </span>
-                        )}
-                        {a.ruled_out && <span className="pick-fit">You decided against it in card 4, so it cannot be picked here.</span>}
-                        {!a.fit.ok && a.fit.note && <span className="pick-fit">{a.fit.note}</span>}
-                        {missing.has(a.value) && <span className="pick-fit soft">Not installed on this computer: the sample and the picture show a stand-in.</span>}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+                          <span className="pick-where">
+                            {a.where}
+                            {a.detail ? ` · ${a.detail}` : ""}
+                          </span>
+                          {a.share !== null && (
+                            <span className="share" title="Share of the weighted evidence for this part">
+                              <i style={{ width: `${Math.round(a.share * 100)}%` }} />
+                              <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)} % of the evidence</b>
+                            </span>
+                          )}
+                          {a.ruled_out && <span className="pick-fit">You decided against it in card 4, so it cannot be picked here.</span>}
+                          {!a.fit.ok && a.fit.note && <span className="pick-fit">{a.fit.note}</span>}
+                          {missing.has(a.value) && <span className="pick-fit soft">Not installed on this computer: the sample and the picture show a stand-in.</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+          </div>
           <footer>
             {slot.chosen ? (
               <>
                 {slot.chosen.scope === "document" && slot.can_apply_to_all && inUse && (
-                  <button type="button" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onChoose(slot.slot, inUse, "all")}>
+                  <button type="button" className="primary" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onChoose(slot.slot, inUse, "all")}>
                     Use it in all {total} documents
                   </button>
                 )}
-                <button type="button" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onReset(slot.slot, slot.chosen!.scope)}>
+                <button type="button" className="ghost back" aria-disabled={props.saving || undefined} onClick={() => !props.saving && props.onReset(slot.slot, slot.chosen!.scope)}>
+                  <Undo2 size={14} stroke={1.1} />
                   {/* a document's own pick on top of a pick for all documents: taking it back leads to that pick */}
                   {slot.chosen.scope === "all"
                     ? `Back to the value without your pick in all ${total} documents`
