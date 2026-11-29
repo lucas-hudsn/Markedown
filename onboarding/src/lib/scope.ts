@@ -36,6 +36,14 @@ function matchWord(groups: Record<string, string[]>, tokens: string[]): { key: s
   return null;
 }
 
+// The opening text is only trusted for multi-word cues ("press release"): single everyday words
+// ("media", "system", "digital") say nothing about who a document is for.
+function matchPhrase(groups: Record<string, string[]>, tokens: string[]): { key: string; word: string } | null {
+  const joined = ` ${tokens.join(" ")} `;
+  for (const [key, list] of Object.entries(groups)) for (const w of list) if (joined.includes(` ${words(w).join(" ")} `)) return { key, word: w };
+  return null;
+}
+
 export function tagSource(input: TagInput): Tagged {
   const scope: Scope = {};
   const why: Partial<Record<ScopeAxis, ScopeReason>> = {};
@@ -43,7 +51,7 @@ export function tagSource(input: TagInput): Tagged {
   const text = (input.text ?? []).join(" ").slice(0, 4000);
 
   // audience and channel: the address first (strongest), then the file name, then the opening of the text
-  const sites: { tokens: string[]; reason: (w: string) => string }[] = [];
+  const sites: { tokens: string[]; reason: (w: string) => string; phrases?: boolean }[] = [];
   if (a) {
     // the registrable part of the host is the company's name, not a hint: look at subdomains only
     const sub = a.labels.slice(0, Math.max(0, a.labels.length - 2)).flatMap((l) => words(l));
@@ -51,17 +59,17 @@ export function tagSource(input: TagInput): Tagged {
     sites.push({ tokens: a.path.flatMap(words), reason: (w) => `the address path has "${w}"` });
   }
   sites.push({ tokens: words(input.name), reason: (w) => `the file name has "${w}"` });
-  sites.push({ tokens: words(text.slice(0, 400)), reason: (w) => `the first lines say "${w}"` });
+  sites.push({ tokens: words(text.slice(0, 400)), reason: (w) => `the first lines say "${w}"`, phrases: true });
   for (const s of sites) {
     if (!scope.audience) {
-      const m = matchWord(hints.audience, s.tokens);
+      const m = s.phrases ? matchPhrase(hints.text_cues.audience, s.tokens) : matchWord(hints.audience, s.tokens);
       if (m) {
         scope.audience = m.key;
         why.audience = s.reason(m.word);
       }
     }
     if (!scope.channel) {
-      const m = matchWord(hints.channel, s.tokens);
+      const m = s.phrases ? matchPhrase(hints.text_cues.channel, s.tokens) : matchWord(hints.channel, s.tokens);
       if (m) {
         scope.channel = m.key;
         why.channel = s.reason(m.word);

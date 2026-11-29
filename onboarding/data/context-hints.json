@@ -1,18 +1,120 @@
 {
   "audience": {
-    "press": ["press", "presse", "newsroom", "media"],
-    "investors": ["investor", "investors", "investor-relations", "ir"],
-    "careers": ["careers", "career", "karriere", "jobs", "stellen"],
-    "candidates": ["candidate", "candidates", "bewerber", "applicants"]
+    "press": [
+      "press",
+      "presse",
+      "newsroom",
+      "media"
+    ],
+    "investors": [
+      "investor",
+      "investors",
+      "investor-relations",
+      "ir"
+    ],
+    "careers": [
+      "careers",
+      "career",
+      "karriere",
+      "jobs",
+      "stellen"
+    ],
+    "candidates": [
+      "candidate",
+      "candidates",
+      "bewerber",
+      "applicants"
+    ]
   },
   "channel": {
-    "office": ["office", "letterhead", "briefpapier", "powerpoint", "word"],
-    "system": ["system", "app", "ui", "dashboard", "design-system"],
-    "print": ["print", "druck", "brochure", "broschuere", "broschüre", "flyer"],
-    "web": ["web", "website", "online", "digital"]
+    "office": [
+      "office",
+      "letterhead",
+      "briefpapier",
+      "powerpoint",
+      "word"
+    ],
+    "system": [
+      "system",
+      "app",
+      "ui",
+      "dashboard",
+      "design-system"
+    ],
+    "print": [
+      "print",
+      "druck",
+      "brochure",
+      "broschuere",
+      "broschüre",
+      "flyer"
+    ],
+    "web": [
+      "web",
+      "website",
+      "online",
+      "digital"
+    ]
   },
   "locale": {
-    "codes": ["de", "en", "fr", "es", "it", "nl", "pt", "sv", "da", "pl", "ja", "zh"],
-    "words": { "deutsch": "de", "german": "de", "english": "en", "englisch": "en", "francais": "fr", "français": "fr" }
+    "codes": [
+      "de",
+      "en",
+      "fr",
+      "es",
+      "it",
+      "nl",
+      "pt",
+      "sv",
+      "da",
+      "pl",
+      "ja",
+      "zh"
+    ],
+    "words": {
+      "deutsch": "de",
+      "german": "de",
+      "english": "en",
+      "englisch": "en",
+      "francais": "fr",
+      "français": "fr"
+    }
+  },
+  "text_cues": {
+    "audience": {
+      "press": [
+        "press release",
+        "press kit",
+        "media kit",
+        "press office"
+      ],
+      "investors": [
+        "investor relations",
+        "annual report",
+        "shareholder letter"
+      ],
+      "careers": [
+        "employer branding",
+        "careers site"
+      ],
+      "candidates": [
+        "job applicants"
+      ]
+    },
+    "channel": {
+      "office": [
+        "powerpoint template",
+        "word template",
+        "letterhead"
+      ],
+      "print": [
+        "print guidelines",
+        "print brochure"
+      ],
+      "web": [
+        "web guidelines",
+        "website guidelines"
+      ]
+    }
   }
 }
