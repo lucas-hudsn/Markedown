@@ -203,6 +203,8 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
   const [pending, setPending] = useState<{ doc: string; slot: DesignSlot; value: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(0);
+  // the designs could not be loaded: said in the card, with a way to try again
+  const [loadFailed, setLoadFailed] = useState(false);
   // where the last pick was not saved (a document's id, or "*" for the line above the pictures): said right there,
   // because the page's own error line stands far above this card
   const [failed, setFailed] = useState<string | null>(null);
@@ -224,11 +226,16 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
 
   useEffect(() => {
     let alive = true;
+    setLoadFailed(false);
     fetch(`/api/design-systems?sessionId=${encodeURIComponent(session.id)}&all=1&picker=1`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error("load");
+        return r.json();
+      })
       .then((d) => {
         if (!alive) return;
         if (d) {
+          setLoadFailed(false);
           setData(d);
           // the server's rebuilt designs replace the preview
           setPreview({});
@@ -236,14 +243,34 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
         }
         setSaving(false);
       })
-      .catch(() => alive && setSaving(false));
+      .catch(() => {
+        if (alive) {
+          setLoadFailed(true);
+          setSaving(false);
+        }
+      });
     return () => {
       alive = false;
     };
     // `saved`: fetch again after every save, also if the session's timestamp did not move
   }, [session.id, session.updated_at, saved]);
 
-  if (!data) return <p className="hint">Drawing your documents …</p>;
+  const loadNote = loadFailed && (
+    <p className="hint" role="status">
+      The designs could not be loaded. Reload the page or try again.{" "}
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          setLoadFailed(false);
+          setSaved((n) => n + 1);
+        }}
+      >
+        Try again
+      </button>
+    </p>
+  );
+  if (!data) return loadFailed ? loadNote : <p className="hint">Drawing your documents …</p>;
   const { index, documents, picker } = data;
   const canPick = !!onChoose && !!picker;
 
@@ -287,6 +314,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
 
   return (
     <>
+      {loadNote}
       <p className="sub first">
         One design per document on your plan. Each picture is drawn to scale from that design: your typefaces, your colours, your logo where your own documents carry it. Where you
         showed an example of the document, its first page stands under the picture to compare. Typefaces that are not installed on this computer show in a stand-in.
