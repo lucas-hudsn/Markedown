@@ -120,6 +120,7 @@ export const STATUS_TAG: Record<DisplayStatus, [string, string]> = {
   guide_text: ["tag tag-neutral", "From guide"],
   brand_scan: ["tag tag-neutral", "Brand scan"],
   css_variable: ["tag tag-neutral", "CSS token"],
+  social_profile: ["tag tag-neutral", "Social profile"],
   palette_order: ["tag tag-neutral", "Inferred"],
   flexible: ["tag tag-neutral", "Flexible"],
   website_headline: ["tag tag-neutral", "From headline"],

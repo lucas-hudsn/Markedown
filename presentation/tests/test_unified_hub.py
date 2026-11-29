@@ -88,7 +88,7 @@ def test_gallery_and_studio_modules_served_with_expected_exports_and_slim_app_js
 
 
 def test_editorial_gallery_and_compliance_css_rules_present() -> None:
-    """Verify `styles.css` defines Gallery toolbar, compliance pills, focus-visible, and <=980px rules."""
+    """Verify `styles.css` defines Sebastian's editorial palette, Gallery toolbar, compliance pills, and <=980px rules."""
     css_resp = client.get("/app/styles.css")
     assert css_resp.status_code == 200
     css = css_resp.text
@@ -103,8 +103,111 @@ def test_editorial_gallery_and_compliance_css_rules_present() -> None:
         ".compliance-pill.warn",
         ".compliance-pill.err",
         ".scorecard-findings",
-        "#7a8a5e",
-        "#c67139",
+        "#f3f0e8",
+        "#fffefb",
+        "#16171a",
+        "#ff4a1c",
+        "#1e7b4f",
         "@media (max-width: 980px)",
     ):
         assert token in css, f"Missing expected CSS rule/token {token} in styles.css"
+
+
+def test_sebastian_onboarding_v4_variants_advisor_and_design_md_integration() -> None:
+    """Verify BrandMaster resolves Sebastian's contextual variants and compiles advisor & variants into DESIGN.md."""
+    from src.design_tools.design_md import compile_design_md, lint_design_md
+    from src.models.brand import BrandMaster
+
+    payload = {
+        "brand_id": "sebastian-variant-co",
+        "source_url": "https://sebastian-variant.example.com",
+        "identity": {
+            "name": "Variant Precision",
+            "tagline": "Editorial clarity across every channel",
+            "mission": "Deliver measurable precision across print and digital documents.",
+            "target_audience": "Technical leaders",
+            "tone_of_voice": ["Precise", "Direct"],
+            "keywords": ["Precision", "Editorial"],
+        },
+        "visuals": {
+            "colors": {
+                "primary": "#16171A",
+                "secondary": "#3C3F45",
+                "accent": "#FF4A1C",
+                "background": "#F3F0E8",
+                "surface": "#FFFEFB",
+                "text_primary": "#16171A",
+                "text_secondary": "#575A61",
+            },
+            "typography": {
+                "heading_font": "Georgia",
+                "body_font": "Inter",
+                "mono_font": "JetBrains Mono",
+                "scale": {"h1": "32px", "h2": "22px", "body": "15px"},
+            },
+            "layout_preferences": {
+                "border_radius": "10px",
+                "style_archetype": "clean",
+                "density": "airy",
+            },
+        },
+        "variants": {
+            "schema": "markedown.variants/v0.1",
+            "channels": ["system", "document"],
+            "falls_back": {"channel": {"office": "document", "system": "document"}},
+            "precedence": {"look": ["unit", "channel", "locale", "audience"], "voice": ["audience", "locale", "unit", "channel"]},
+            "overlays": [
+                {
+                    "scope": {"channel": "system"},
+                    "set": {"visuals.colors.primary": "#004FE1"},
+                    "replaces": {"visuals.colors.primary": "#16171A"},
+                    "status": "confirmed",
+                    "sources": ["ui-guide.pdf"],
+                },
+                {
+                    "scope": {"channel": "document"},
+                    "set": {"visuals.colors.primary": "#999999"},
+                    "status": "observed",
+                },
+            ],
+            "rules": [
+                {"statement": "Use #004FE1 for primary in system.", "scope": {"channel": ["system"]}, "token": "color.primary"},
+            ],
+        },
+        "onboarding": {
+            "summary": "Editorial clarity across every channel.",
+            "rule_set_version": 2,
+            "advisor": {
+                "why_offered": {"level": "thin", "signs": ["Only one source was read."], "found": ["front page"], "missing": ["brand guide"]},
+                "answers": [{"pair": "direction", "shown": ["editorial", "bold", "quiet"], "choice": "editorial", "key": "A", "via": "click", "at": "2026-11-29T07:00:00Z"}],
+            },
+            "look_readings": [
+                {"source": "home.html", "style": "clean", "density_seen": "airy", "density_measured": "airy", "text_share": 0.2, "agreed": True},
+            ],
+            "sources": [
+                {"name": "ui-guide.pdf", "kind": "pdf", "pages": 4, "sha256": "abc123", "channel": "system", "locale": "de"},
+            ],
+        },
+    }
+
+    brand = BrandMaster.model_validate(payload)
+    assert brand.visuals.colors.primary == "#16171A"
+    assert brand.onboarding is not None
+    assert brand.onboarding.sources[0].channel == "system"
+    assert brand.onboarding.advisor is not None
+
+    # Confirmed overlay applies for channel="system"; master remains immutable; observed overlay never applies
+    resolved_sys = brand.resolve_context(channel="system")
+    assert resolved_sys.visuals.colors.primary == "#004FE1"
+    assert brand.visuals.colors.primary == "#16171A"
+
+    resolved_doc = brand.resolve_context(channel="document")
+    assert resolved_doc.visuals.colors.primary == "#16171A"
+
+    md = compile_design_md(brand)
+    assert "Onboarding Direction Preference:" in md
+    assert "`editorial`" in md
+    assert "Contextual Brand Variants" in md
+    assert "#004FE1" in md
+    lint = lint_design_md(md, brand)
+    assert lint.valid, f"DESIGN.md lint failed: {lint.issues}"

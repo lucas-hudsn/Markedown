@@ -30,7 +30,7 @@
     return "";
   }
 
-  function safeHex(val, fallback = "#c67139") {
+  function safeHex(val, fallback = "#ff4a1c") {
     const s = String(val ?? "").trim();
     return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s) ? s : fallback;
   }

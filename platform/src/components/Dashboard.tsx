@@ -1240,7 +1240,7 @@ function Workspace({
         {panel === "rail" && !narrow && (
           <aside className="rail">
             <button type="button" className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>
-              m
+              M<i>↓</i>
             </button>
             <div className="rail-label">Copilot</div>
           </aside>

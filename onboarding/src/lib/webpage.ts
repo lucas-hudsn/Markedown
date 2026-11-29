@@ -32,9 +32,9 @@ function findChromeBinary(): string | undefined {
     path.join(os.homedir(), ".cache", "ms-playwright"),
   ];
   for (const dir of cacheDirs) {
-    if (!existsSync(dir)) continue;
+    if (!existsSync(/*turbopackIgnore: true*/ dir)) continue;
     try {
-      const entries = readdirSync(dir).filter((e) => /^chromium/i.test(e)).sort().reverse();
+      const entries = readdirSync(/*turbopackIgnore: true*/ dir).filter((e) => /^chromium/i.test(e)).sort().reverse();
       for (const entry of entries) {
         const sub = path.join(dir, entry);
         const candidates = [

@@ -56,6 +56,7 @@ const KNOWN_FIELD_STATUSES = new Set<string>([
   "guide_text",
   "brand_scan",
   "css_variable",
+  "social_profile",
 ]);
 
 function coerceFieldStatus(status: unknown, fallback: FieldStatus = "declared"): FieldStatus {
@@ -145,6 +146,7 @@ export function normalizeBrand(raw: RawMasterBrand): MasterBrand {
     source_url: raw.source_url ?? null,
     updated_at: raw.updated_at || new Date().toISOString(),
     ...(raw.meta ? { meta: { ...raw.meta } } : {}),
+    ...(raw.variants ? { variants: raw.variants } : {}),
     identity: {
       ...rawIdentity,
       name: rawIdentity.name || raw.brand_id,

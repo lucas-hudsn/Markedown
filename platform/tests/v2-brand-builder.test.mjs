@@ -1001,3 +1001,62 @@ test("updateRuleAtIndex validates edits and rejects blanks, duplicates, and out-
   assert.equal(emptyListRes.ok, false);
   if (!emptyListRes.ok) assert.match(emptyListRes.error, /out of range/i);
 });
+
+test("normalizeBrand preserves Sebastian onboarding-v4 variants, advisor direction pick, look_readings, social provenance, and source scope tags", () => {
+  const withSebastianV4 = {
+    ...structuredClone(MINIMAL_V1_RAW),
+    variants: {
+      schema: "markedown.variants/v0.1",
+      audiences: ["b2b"],
+      channels: ["system", "document"],
+      locales: ["de"],
+      falls_back: { channel: { office: "document", system: "document" } },
+      precedence: { look: ["unit", "channel", "locale", "audience"], voice: ["audience", "locale", "unit", "channel"] },
+      overlays: [
+        {
+          scope: { channel: "system" },
+          set: { "visuals.colors.primary": "#0F172A" },
+          replaces: { "visuals.colors.primary": "#1D4ED8" },
+          status: "confirmed",
+          sources: ["ui-kit.pdf"],
+        },
+      ],
+      observed: [],
+      rules: [
+        { statement: "Use #0F172A for primary in system.", scope: { channel: ["system"] }, token: "color.primary" },
+      ],
+    },
+    onboarding: {
+      ...structuredClone(MINIMAL_V1_RAW.onboarding),
+      field_status: {
+        ...MINIMAL_V1_RAW.onboarding.field_status,
+        "visuals.colors.accent": "social_profile",
+        "visuals.layout_preferences.style_archetype": "picked_by_model",
+      },
+      advisor: {
+        why_offered: { level: "thin", signs: ["Only one source was read."], found: ["front page"], missing: ["brand guide"] },
+        answers: [{ pair: "direction", shown: ["editorial", "technical", "bold"], choice: "editorial", key: "A", via: "click", at: "2026-11-29T07:00:00.000Z" }],
+      },
+      look_readings: [
+        { source: "home.html", style: "clean", density_seen: "airy", density_measured: "airy", text_share: 0.18, agreed: true },
+      ],
+      sources: [
+        { name: "ui-kit.pdf", kind: "pdf", url: null, pages: 4, labelled_as: "brand-guideline", sha256: "abc", channel: "system", locale: "de" },
+      ],
+      social: [
+        { network: "instagram", handle: "acme", url: "https://instagram.com/acme", bio: "Precision tools.", posts_read: 6, pictures_kept: 4 },
+      ],
+    },
+  };
+
+  const normalized = normalizeBrand(withSebastianV4);
+  assert.equal(normalized.variants?.schema, "markedown.variants/v0.1");
+  assert.equal(normalized.variants?.overlays.length, 1);
+  assert.equal(normalized.variants?.overlays[0].set["visuals.colors.primary"], "#0F172A");
+  assert.equal(normalized.onboarding.advisor?.answers?.[0]?.choice, "editorial");
+  assert.equal(normalized.onboarding.look_readings?.[0]?.style, "clean");
+  assert.equal(normalized.onboarding.sources[0]?.channel, "system");
+  assert.equal(normalized.onboarding.sources[0]?.locale, "de");
+  assert.equal(normalized.onboarding.social?.[0]?.handle, "acme");
+  assert.equal(normalized.onboarding.field_status["visuals.colors.accent"], "social_profile");
+});

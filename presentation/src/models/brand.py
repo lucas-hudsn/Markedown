@@ -1649,13 +1649,22 @@ class OnboardingAvoidTokens(BaseModel):
 
 
 class OnboardingSourceFile(BaseModel):
-    """Uploaded PDF/specimen measured during onboarding."""
+    """Uploaded PDF/specimen/webpage/social source measured during onboarding (with Sebastian's scope tags)."""
 
     model_config = ConfigDict(extra="allow")
 
     name: str
+    kind: str = "pdf"
+    url: str | None = None
     pages: int = 1
+    labelled_as: str | None = None
     sha256: str = ""
+    unit: str | None = None
+    audience: str | None = None
+    channel: str | None = None
+    locale: str | None = None
+    dated: str | None = None
+    tool: str | None = None
 
 
 class OnboardingPaletteSwatch(BaseModel):
@@ -1698,12 +1707,25 @@ class OnboardingExtension(BaseModel):
     open_questions: int = 0
     sources: list[OnboardingSourceFile] = Field(default_factory=list)
     rule_set_version: int = 1
+    nothing_measured: str | None = None
+    advisor: dict[str, Any] | None = Field(
+        default=None,
+        description="Sebastian's thin-brand advisor diagnosis, direction picks, and kept source constraints",
+    )
+    look_readings: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Model-checked visual style & density readings across pages/covers",
+    )
+    social: list[dict[str, Any]] | None = Field(
+        default=None,
+        description="Social profile provenance and voice material extracted during onboarding",
+    )
     completeness: BrandCompletenessReport | None = Field(
         default=None,
         description="6-pillar holistic brand readiness diagnostic report",
     )
 
-    @field_validator("document_plan", "sources", "palette", "type_scale", mode="before")
+    @field_validator("document_plan", "sources", "palette", "type_scale", "look_readings", mode="before")
     @classmethod
     def coerce_null_list(cls, v: Any) -> list[Any]:
         return v if v is not None else []
@@ -1737,6 +1759,10 @@ class BrandMaster(BaseModel):
     identity: BrandIdentity
     visuals: BrandVisuals = Field(default_factory=BrandVisuals)
     learned_preferences: LearnedPreferences = Field(default_factory=LearnedPreferences)
+    variants: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional Sebastian contextual brand variants (`markedown.variants/v0.1`: overlays, precedence, scoped rules)",
+    )
     onboarding: OnboardingExtension | None = Field(
         default=None,
         description="Optional onboarding provenance, sector taxonomy, document plan, and rejected tokens from Sebastian's onboarding app",
@@ -2111,6 +2137,98 @@ class BrandMaster(BaseModel):
                 v = self.visuals.colors.text_primary
             css_vars[k] = v
         return css_vars
+
+    def resolve_context(
+        self,
+        *,
+        unit: str | None = None,
+        audience: str | None = None,
+        channel: str | None = None,
+        locale: str | None = None,
+    ) -> BrandMaster:
+        """Resolve Sebastian's `markedown.variants/v0.1` contextual overlays without mutating the master brand.
+
+        Applies only `confirmed` or `declared` overlays matching the requested axes (`unit`, `channel`,
+        `locale`, `audience`), honoring channel fallbacks (`office`/`system` -> `document`) and look precedence.
+        """
+        variants = self.variants if isinstance(self.variants, dict) else None
+        if not variants:
+            return self.model_copy(deep=True)
+        overlays = variants.get("overlays")
+        if not isinstance(overlays, list) or not overlays:
+            return self.model_copy(deep=True)
+
+        wanted: dict[str, str] = {}
+        for axis, val in (("unit", unit), ("audience", audience), ("channel", channel), ("locale", locale)):
+            if isinstance(val, str) and val.strip():
+                wanted[axis] = val.strip().lower()
+        if not wanted:
+            return self.model_copy(deep=True)
+
+        falls_back = (variants.get("falls_back") or {}).get("channel") or {"office": "document", "system": "document"}
+        chains: dict[str, list[str]] = {}
+        for axis, val in wanted.items():
+            if axis == "channel":
+                chain: list[str] = []
+                cur: str | None = val
+                while cur and cur not in chain and len(chain) < 5:
+                    chain.append(cur)
+                    nxt = falls_back.get(cur)
+                    cur = nxt.lower() if isinstance(nxt, str) and nxt.strip() else None
+                chains[axis] = chain
+            else:
+                chains[axis] = [val]
+
+        precedence: list[str] = list(
+            (variants.get("precedence") or {}).get("look") or ["unit", "channel", "locale", "audience"]
+        )
+        data = self.model_dump(mode="python")
+
+        matched: list[tuple[tuple[int, int, int], dict[str, Any]]] = []
+        for ov in overlays:
+            if not isinstance(ov, dict):
+                continue
+            if ov.get("status") not in ("confirmed", "declared"):
+                continue
+            scope = ov.get("scope")
+            if not isinstance(scope, dict) or not scope:
+                continue
+            ok = True
+            ranks: list[int] = []
+            depth_sum = 0
+            for ax, sval in scope.items():
+                if not isinstance(sval, str) or not sval.strip():
+                    continue
+                target = sval.strip().lower()
+                if ax not in chains or target not in chains[ax]:
+                    ok = False
+                    break
+                depth_sum += chains[ax].index(target)
+                ranks.append(precedence.index(ax) if ax in precedence else 99)
+            if ok and ranks:
+                # Lower key wins: highest-priority axis (lowest index), shallower fallback, more specific scope
+                matched.append(((min(ranks), depth_sum, -len(ranks)), ov))
+
+        # Apply weakest first so strongest overlay wins per field
+        matched.sort(key=lambda item: item[0], reverse=True)
+        for _rank, ov in matched:
+            set_map = ov.get("set")
+            if not isinstance(set_map, dict):
+                continue
+            for dot_path, value in set_map.items():
+                if not isinstance(dot_path, str) or "." not in dot_path:
+                    continue
+                keys = dot_path.split(".")
+                node: Any = data
+                for key in keys[:-1]:
+                    if not isinstance(node, dict):
+                        node = None
+                        break
+                    node = node.setdefault(key, {})
+                if isinstance(node, dict):
+                    node[keys[-1]] = value
+
+        return BrandMaster.model_validate(data)
 
 
 class BrandPatchRequest(BaseModel):

@@ -810,7 +810,7 @@ export function Copilot({
       )}
       <div className="cp-head">
         <div className="cp-head-top">
-          <div className="logo-mark logo-mark-dark">m</div>
+          <div className="logo-mark logo-mark-dark" aria-hidden>M<i>↓</i></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
             <div className="muted ellipsis" style={{ fontSize: 11 }}>

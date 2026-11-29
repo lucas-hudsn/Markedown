@@ -24,9 +24,9 @@ html[data-embedded="true"] .app .main,
   align-items: center;
   gap: 3px;
   padding: 3px;
-  border-radius: 999px;
-  border: 1px solid var(--color-divider);
-  background: var(--color-neutral-100);
+  border-radius: 10px;
+  border: 1px solid var(--line-2, var(--color-divider));
+  background: var(--card, var(--color-neutral-100));
   overflow-x: auto;
   scrollbar-width: none;
   min-width: 0;
@@ -42,11 +42,11 @@ html[data-embedded="true"] .app .main,
   align-items: center;
   gap: 6px;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
-  color: var(--color-neutral-700);
+  color: var(--ink-2, var(--color-neutral-700));
   white-space: nowrap;
   flex: none;
   transition: background 0.15s ease, color 0.15s ease;

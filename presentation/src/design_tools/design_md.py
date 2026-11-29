@@ -466,6 +466,14 @@ def compile_design_md(
                 company_extra_lines.append(
                     f"| **{off.name}** | `{off.drawing_or_sku}` | {mats} | {specs} | {ref_pl} |"
                 )
+    if ob and ob.advisor and isinstance(ob.advisor, dict):
+        answers = ob.advisor.get("answers") or []
+        if isinstance(answers, list) and answers:
+            latest_pick = answers[-1] if isinstance(answers[-1], dict) else None
+            if latest_pick and latest_pick.get("choice"):
+                company_extra_lines.append(
+                    f"- **Onboarding Direction Preference:** `{latest_pick.get('choice')}` (picked via `{latest_pick.get('via', 'click')}`; recorded preference alongside measured tokens)"
+                )
     company_extra_block = ("\n" + "\n".join(company_extra_lines) + "\n") if company_extra_lines else ""
 
     # 2. Cross-medium print color codes (CMYK / Pantone / RAL / OKLCH), tonal scales, dark mode & rationing
@@ -766,6 +774,24 @@ def compile_design_md(
             "```"
         )
         extra_sections.append("\n".join(s11))
+
+    if brand.variants and isinstance(brand.variants, dict):
+        overlays = [
+            ov for ov in (brand.variants.get("overlays") or [])
+            if isinstance(ov, dict) and ov.get("status") in ("confirmed", "declared")
+        ]
+        scoped_rules = brand.variants.get("rules") or []
+        if overlays or scoped_rules:
+            s_var: list[str] = ["\n### Contextual Brand Variants (`markedown.variants/v0.1`)"]
+            for ov in overlays:
+                scope_str = ", ".join(f"{k}={v}" for k, v in (ov.get("scope") or {}).items() if v)
+                changes = ", ".join(f"`{k}` → `{v}`" for k, v in (ov.get("set") or {}).items())
+                if scope_str and changes:
+                    s_var.append(f"- **Context ({scope_str}):** {changes}")
+            for sr in scoped_rules:
+                if isinstance(sr, dict) and sr.get("statement"):
+                    s_var.append(f"- **Scoped Rule:** {sr['statement']}")
+            extra_sections.append("\n".join(s_var))
 
     extra_sections_block = ("\n" + "\n".join(extra_sections)) if extra_sections else ""
 

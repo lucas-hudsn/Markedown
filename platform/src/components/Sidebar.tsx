@@ -43,7 +43,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
     <aside className="sidebar" data-collapsed={!full} style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
         <Link href={PAGE_TO_ROUTE.Brands} className="plain sidebar-brand-link" title="All brands">
-          <div className="logo-mark">m</div>
+          <div className="logo-mark" aria-hidden>M<i>↓</i></div>
           {full && <div className="logo-word">Markedown</div>}
         </Link>
         <button
@@ -120,12 +120,12 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         {full && (
           <>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-neutral-100)" }}>{brand ? brand.identity.name : "No brand yet"}</div>
-              <div style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>{brand ? brand.identity.name : "No brand yet"}</div>
+              <div style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>
                 {brand ? `Brand file v${brand.onboarding.rule_set_version}` : "Run onboarding first"}
               </div>
             </div>
-            <ChevronsUpDown size={14} strokeWidth={1.8} style={{ color: "var(--color-neutral-500)", flex: "none" }} aria-hidden />
+            <ChevronsUpDown size={14} strokeWidth={1.8} style={{ color: "var(--color-neutral-600)", flex: "none" }} aria-hidden />
           </>
         )}
       </Link>

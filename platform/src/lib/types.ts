@@ -15,7 +15,8 @@ export type FieldStatus =
   | "picked_by_model"
   | "guide_text"
   | "brand_scan"
-  | "css_variable";
+  | "css_variable"
+  | "social_profile";
 
 export type ColorRole =
   | "primary"
@@ -54,6 +55,84 @@ export interface BrandSource {
   pages: number;
   labelled_as: string;
   sha256: string;
+  /** Sebastian's scope tags (audience, channel, unit, locale, date, tool). */
+  unit?: string;
+  audience?: string;
+  channel?: string;
+  locale?: string;
+  dated?: string;
+  tool?: string;
+}
+
+export interface BrandVariantOverlay {
+  scope: { unit?: string; audience?: string; channel?: string; locale?: string };
+  set: Record<string, string>;
+  replaces?: Record<string, string>;
+  status: "confirmed" | "declared" | "observed" | string;
+  confirmed_by?: string;
+  confirmed_at?: string;
+  sources?: string[];
+}
+
+export interface BrandVariants {
+  schema: string;
+  units?: Array<{ id: string; name: string; parent: string | null; inherits: "all" | "none" | string }>;
+  audiences?: string[];
+  channels?: string[];
+  locales?: string[];
+  falls_back?: { channel?: Record<string, string> };
+  precedence?: { look?: string[]; voice?: string[] };
+  overlays: BrandVariantOverlay[];
+  observed?: Array<{ scope: Record<string, string>; field: string; value: string; sources?: string[]; note?: string }>;
+  rules?: Array<{ statement: string; scope: Record<string, string[]>; token?: string; replaces?: string }>;
+}
+
+export interface OnboardingAdvisorExport {
+  why_offered?: {
+    level: string;
+    signs: string[];
+    found: string[];
+    missing: string[];
+    company_size?: Record<string, unknown>;
+  };
+  answers?: Array<{
+    pair: string;
+    shown: string[];
+    choice: string;
+    key: string;
+    via: string;
+    heard?: string;
+    at: string;
+  }>;
+  kept_from_sources?: Array<{ field: string; value: string; status: string; from: string }>;
+}
+
+export interface OnboardingLookReading {
+  source: string;
+  style: string | null;
+  density_seen: string | null;
+  density_measured: string | null;
+  text_share: number | null;
+  agreed: boolean;
+  note?: string;
+}
+
+export interface OnboardingSocialSource {
+  network: string;
+  handle: string;
+  url: string | null;
+  bio: string | null;
+  link_in_bio?: string | null;
+  link_leads_to_website?: boolean | null;
+  posts_read: number;
+  pictures_kept: number;
+  hashtags?: string[];
+  specimen?: boolean;
+  read_via?: string;
+  fetched_at?: string;
+  from_cache?: boolean;
+  voice_material?: string[];
+  weight_note?: string;
 }
 
 export interface Sector {
@@ -387,6 +466,10 @@ export interface OnboardingExtension {
   completeness?: BrandCompleteness | null;
   derived?: Record<string, string>;
   open_questions?: number;
+  nothing_measured?: string | null;
+  advisor?: OnboardingAdvisorExport | null;
+  look_readings?: OnboardingLookReading[];
+  social?: OnboardingSocialSource[] | null;
 }
 
 export interface MasterBrand {
@@ -394,6 +477,7 @@ export interface MasterBrand {
   source_url: string | null;
   updated_at: string;
   meta?: BrandMeta;
+  variants?: BrandVariants | null;
   identity: {
     name: string;
     tagline: string | null;

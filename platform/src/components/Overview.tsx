@@ -314,6 +314,20 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
             <div className="muted" style={{ fontSize: 12 }}>
               {missing ? `${missing} fields missing — ${health.missing.slice(0, 3).map((m) => m.label.toLowerCase()).join(", ")}${missing > 3 ? " and more" : ""}` : "All fields filled"}
             </div>
+            {((brand.variants?.overlays?.length ?? 0) > 0 || (ob.advisor?.answers?.length ?? 0) > 0) && (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", paddingTop: 4 }}>
+                {(brand.variants?.overlays?.length ?? 0) > 0 && (
+                  <span className="tag tag-neutral">
+                    {brand.variants!.overlays.length} contextual {brand.variants!.overlays.length === 1 ? "variant" : "variants"}
+                  </span>
+                )}
+                {(ob.advisor?.answers?.length ?? 0) > 0 && (
+                  <span className="tag tag-accent">
+                    Direction: {ob.advisor!.answers![ob.advisor!.answers!.length - 1].choice}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
