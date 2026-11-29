@@ -51,6 +51,10 @@ try:
     from src.api.workspace_router import router as workspace_router
 except ImportError:
     workspace_router = None
+try:
+    from src.api.graph_router import router as graph_router
+except ImportError:
+    graph_router = None
 from src.context.brand_store import (
     DEFAULT_BRAND_PATH,
     LIVE_MASTER_BRAND_PATH,
@@ -163,6 +167,8 @@ if holistic_router is not None:
     app.include_router(holistic_router)
 if workspace_router is not None:
     app.include_router(workspace_router)
+if graph_router is not None:
+    app.include_router(graph_router)
 
 
 @app.get("/", include_in_schema=False)

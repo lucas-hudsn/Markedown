@@ -13,6 +13,7 @@ and tests remain 100% resilient when offline or if an external API hits rate lim
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,10 +21,13 @@ from typing import Any
 
 import httpx
 
+from src.context.local_graph_memory import LocalGraphMemory
+from src.design_tools.brand_graph import build_brand_graph, format_brand_graph_markdown
 from src.design_tools.design_md import compile_design_md
 from src.models.brand import BrandMaster
 from src.security import resolve_contained_path, validate_safe_slug
 
+logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QONTEXT_LOCAL_DIR = PROJECT_ROOT / os.getenv("QONTEXT_LOCAL_DIR", "data/qontext_memory")
 
@@ -47,6 +51,7 @@ class QontextClient:
         )
         base_dir = Path(local_dir) if local_dir else DEFAULT_QONTEXT_LOCAL_DIR
         self.local_dir = base_dir if base_dir.is_absolute() else PROJECT_ROOT / base_dir
+        self.graph_memory = LocalGraphMemory(base_dir=self.local_dir)
 
     @property
     def is_remote_configured(self) -> bool:
@@ -218,15 +223,18 @@ class QontextClient:
         )
 
         design_md = compile_design_md(brand)
+        graph_snapshot = build_brand_graph(brand, include_clickhouse=False)
+        brand_graph_md = format_brand_graph_markdown(graph_snapshot)
         return {
             "DESIGN.md": design_md,
+            "brand-graph.md": brand_graph_md,
             "brand-identity.md": identity_md,
             "visual-tokens.md": visual_tokens_md,
             "voice-guidelines.md": voice_guidelines_md,
         }
 
     def sync_brand_to_qontext(self, brand: BrandMaster) -> dict[str, Any]:
-        """Write structured Markdown blocks to local fallback and push to Qontext API if configured."""
+        """Write structured Markdown blocks + SQLite local Knowledge Graph and optionally push to Qontext Cloud."""
         brand_dir = self._brand_dir(brand.brand_id)
         docs = self.build_markdown_documents(brand)
 
@@ -240,10 +248,24 @@ class QontextClient:
         if not history_path.exists():
             history_path.write_text(
                 f"# Artifact & Feedback History: {brand.identity.name}\n\n"
-                f"- **{brand.updated_at}:** Initialized Qontext brand memory workspace.\n",
+                f"- **{brand.updated_at}:** Initialized Local Brand Graph Memory workspace.\n",
                 encoding="utf-8",
             )
             written_files.append(str(history_path))
+
+        # Ingest into the zero-API-key Local Qontext-Like Knowledge Graph Memory backend
+        graph_receipt: dict[str, Any] = {}
+        try:
+            graph_snapshot = build_brand_graph(brand, include_clickhouse=False)
+            graph_receipt = self.graph_memory.ingest_brand_graph(
+                brand,
+                snapshot=graph_snapshot,
+                documents=docs,
+                record_sync_episode=True,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("Local graph memory sync skipped: %s", exc)
+            graph_receipt = {}
 
         # Save snapshot metadata
         meta_path = brand_dir / "metadata.json"
@@ -252,6 +274,8 @@ class QontextClient:
             "workspace_id": self.workspace_id,
             "synced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "documents": list(docs.keys()) + ["artifact-history.md"],
+            "local_backend": "local_graph_memory",
+            "graph_stats": graph_receipt,
         }
 
         remote_synced = False
@@ -281,12 +305,15 @@ class QontextClient:
             "brand_id": brand.brand_id,
             "workspace_id": self.workspace_id,
             "mode": "qontext_cloud" if remote_synced else "local_fallback",
+            "local_backend": "local_graph_memory",
+            "local_graph_ready": bool(graph_receipt),
+            "graph_stats": graph_receipt,
             "files": written_files,
             "remote_synced": remote_synced,
         }
 
     def query_brand_context(self, brand_id: str, query: str) -> str:
-        """Query Qontext (or local Markdown memory) for relevant brand rules and context."""
+        """Query Qontext Cloud (if configured) or Local SQLite FTS5 + Graph-RAG Brand Memory."""
         if self.is_remote_configured:
             try:
                 with httpx.Client(timeout=5.0) as client:
@@ -302,9 +329,19 @@ class QontextClient:
             except Exception:
                 pass
 
+        # Primary zero-API-key Local Qontext-Like Knowledge Graph retrieval (FTS5 BM25 + 1-hop Graph-RAG)
+        try:
+            if self.graph_memory.has_brand_data(brand_id):
+                retrieved = self.graph_memory.retrieve(brand_id=brand_id, query=query, top_k=6, hops=1)
+                if retrieved.context_markdown:
+                    return retrieved.context_markdown
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("Falling back to markdown scan after local graph retrieval error: %s", exc)
+
         brand_dir = self._brand_dir(brand_id)
         doc_order = [
             "DESIGN.md",
+            "brand-graph.md",
             "voice-guidelines.md",
             "brand-identity.md",
             "visual-tokens.md",
@@ -342,7 +379,7 @@ class QontextClient:
         summary: str,
         new_rules: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Append deck generation summary or learned visual/copy rules into `artifact-history.md`."""
+        """Append deck generation summary or learned visual/copy rules into Markdown + Local Graph Episodes."""
         brand_dir = self._brand_dir(brand_id)
         history_path = brand_dir / "artifact-history.md"
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -363,11 +400,26 @@ class QontextClient:
         with history_path.open("a", encoding="utf-8") as fh:
             fh.write("\n".join(entry_lines) + "\n")
 
+        episode_id: str | None = None
+        try:
+            ep = self.graph_memory.record_episode(
+                brand_id=brand_id,
+                episode_type=artifact_type,
+                summary=summary,
+                new_rules=new_rules,
+            )
+            episode_id = ep.episode_id
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.debug("Local graph episode write skipped: %s", exc)
+            episode_id = None
+
         return {
             "brand_id": brand_id,
             "artifact_type": artifact_type,
             "recorded_at": timestamp,
             "history_file": str(history_path),
+            "episode_id": episode_id,
+            "local_backend": "local_graph_memory",
         }
 
 

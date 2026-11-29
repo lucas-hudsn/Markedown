@@ -52,6 +52,14 @@
       view: "governance",
       keywords: "governance memory audit advisor firewall design.md qontext",
     },
+    {
+      id: "nav-graph",
+      label: "6 · Brand Graph",
+      subtitle: "Knowledge graph explorer, What-If blast radius, surface crawler & local SQLite FTS5 memory",
+      icon: "6",
+      view: "graph",
+      keywords: "graph knowledge provenance drift surface crawl what-if blast radius memory sqlite fts5 qontext",
+    },
   ];
 
   const CMD_PIPELINE_DEFS = [

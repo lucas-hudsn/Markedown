@@ -853,6 +853,84 @@ def list_artifacts_from_db(brand_id: str) -> list[dict[str, Any]]:
     return artifacts
 
 
+def list_sources_from_db(brand_id: str) -> list[dict[str, Any]]:
+    """Read active crawled/uploaded source records for `brand_id` from `{db}.sources`."""
+    clean_brand_id = (brand_id or "").strip()
+    if not clean_brand_id:
+        return []
+
+    cfg = _get_config()
+    rows = _select_json_rows(
+        f"SELECT source_key, name, kind, url, labelled_as, pages, payload "
+        f"FROM {cfg.database}.sources FINAL "
+        "WHERE brand_id = {brand_id:String} AND is_deleted = 0 "
+        "ORDER BY updated_ms DESC FORMAT JSONEachRow",
+        {"brand_id": clean_brand_id},
+    )
+    if not rows:
+        return []
+
+    sources: list[dict[str, Any]] = []
+    for row in rows:
+        entry: dict[str, Any] = {
+            "source_key": row.get("source_key"),
+            "name": row.get("name"),
+            "kind": row.get("kind") or "pdf",
+            "url": row.get("url") or None,
+            "labelled_as": row.get("labelled_as") or None,
+            "pages": int(row.get("pages") or 1),
+        }
+        raw_payload = row.get("payload")
+        if isinstance(raw_payload, str) and raw_payload.strip():
+            try:
+                parsed = json.loads(raw_payload)
+                if isinstance(parsed, dict):
+                    entry = {**parsed, **{k: v for k, v in entry.items() if v is not None}}
+            except json.JSONDecodeError:
+                pass
+        if entry.get("name") or entry.get("url"):
+            sources.append(entry)
+    return sources
+
+
+def list_design_systems_from_db(brand_id: str) -> list[dict[str, Any]]:
+    """Read active per-document design system specs for `brand_id` from `{db}.design_systems`."""
+    clean_brand_id = (brand_id or "").strip()
+    if not clean_brand_id:
+        return []
+
+    cfg = _get_config()
+    rows = _select_json_rows(
+        f"SELECT doc_id, label, archetype, payload "
+        f"FROM {cfg.database}.design_systems FINAL "
+        "WHERE brand_id = {brand_id:String} AND is_deleted = 0 AND doc_id != '_index' "
+        "ORDER BY updated_ms DESC FORMAT JSONEachRow",
+        {"brand_id": clean_brand_id},
+    )
+    if not rows:
+        return []
+
+    systems: list[dict[str, Any]] = []
+    for row in rows:
+        raw_payload = row.get("payload")
+        parsed: dict[str, Any] = {}
+        if isinstance(raw_payload, str) and raw_payload.strip():
+            try:
+                loaded = json.loads(raw_payload)
+                if isinstance(loaded, dict):
+                    parsed = loaded
+            except json.JSONDecodeError:
+                pass
+        if not parsed:
+            parsed = {
+                "doc_id": row.get("doc_id"),
+                "label": row.get("label") or row.get("doc_id"),
+                "archetype": row.get("archetype") or "Document",
+            }
+        systems.append(parsed)
+    return systems
+
+
 def upsert_workflow_run_to_db(run: dict[str, Any]) -> bool:
     """Persist a LangGraph 8-pipeline workflow run snapshot into `{db}.workflow_runs`."""
     if hasattr(run, "model_dump"):

@@ -61,6 +61,11 @@
           <span class="nav-step">5</span>
           <span class="nav-text">Governance &amp; Memory</span>
         </button>
+
+        <button type="button" class="plain nav-item" data-nav="graph">
+          <span class="nav-step">6</span>
+          <span class="nav-text">Brand Graph</span>
+        </button>
       </nav>
 
       <!-- Active Brand Chip -->
@@ -1022,6 +1027,86 @@
           </section>
         </div>
       </section>
+
+      <!-- VIEW: BRAND GRAPH & LOCAL GRAPH MEMORY -->
+      <section class="view hidden" id="view-graph">
+        <div class="page">
+          <section class="page-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h1>Brand Knowledge Graph</h1>
+                <span class="tag tag-accent-2" id="graph-memory-badge">Local Graph Memory · SQLite FTS5</span>
+              </div>
+              <div class="lede">Assess token provenance, cross-surface drift, WCAG contrast edges, and What-If blast radius with zero external API keys.</div>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btn-graph-refresh">Refresh Graph</button>
+          </section>
+
+          <section class="kpis graph-kpis" id="graph-kpis"></section>
+
+          <section class="panel graph-toolbar">
+            <div class="graph-lens-bar" id="graph-lens-bar" role="group" aria-label="Brand Graph diagnostic lenses"></div>
+            <div class="graph-toolbar-right">
+              <input class="input input-compact" id="graph-search-input" placeholder="Filter nodes, hex, fonts…" style="width:190px;" />
+              <div class="graph-zoom-group">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-graph-zoom-out" title="Zoom out">−</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" id="btn-graph-zoom-reset" title="Reset zoom"><span id="graph-zoom-label">92%</span></button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-graph-zoom-in" title="Zoom in">+</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Contextual Bar: What-If Blast Radius Simulator -->
+          <section class="panel graph-context-bar hidden" id="graph-whatif-bar">
+            <div class="graph-context-row">
+              <strong>What-If Token Simulator</strong>
+              <select class="input input-compact" id="graph-sim-role" aria-label="Color token role"></select>
+              <input type="color" id="graph-sim-picker" value="#0050D8" class="graph-color-picker" aria-label="Pick candidate color" />
+              <input class="input input-compact mono" id="graph-sim-hex" value="#0050D8" style="width:105px;" aria-label="Candidate hex color" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-graph-simulate">Simulate Impact</button>
+            </div>
+            <div class="graph-sim-banner hidden" id="graph-whatif-result"></div>
+          </section>
+
+          <!-- Contextual Bar: External Platform Surface Drift Crawler -->
+          <section class="panel graph-context-bar hidden" id="graph-surface-bar">
+            <div class="graph-context-row">
+              <strong>External Platform Surface Crawler</strong>
+              <input class="input input-compact grow" id="graph-surface-url" placeholder="https://company.com (crawls homepage + pricing/docs/careers)" />
+              <label class="graph-check"><input type="checkbox" id="graph-surface-discover" checked /> Discover sub-pages</label>
+              <label class="graph-check"><input type="checkbox" id="graph-surface-baseline" checked /> Compare vs active brand</label>
+              <select class="input input-compact" id="graph-surface-max" aria-label="Max pages">
+                <option value="2">2 pages</option>
+                <option value="4">4 pages</option>
+                <option value="5" selected>5 pages</option>
+                <option value="6">6 pages</option>
+                <option value="8">8 pages</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-graph-crawl">Assess Platform</button>
+            </div>
+            <div class="graph-surface-grid hidden" id="graph-surface-results"></div>
+          </section>
+
+          <!-- Main Split: Layered Swimlane Canvas + Inspector/Memory Drawer -->
+          <section class="graph-split">
+            <div class="panel graph-canvas-card">
+              <div class="graph-canvas-bar">
+                <span class="muted small-copy" id="graph-canvas-meta">Loading Brand Knowledge Graph…</span>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-graph-clear-focus">Clear focus</button>
+              </div>
+              <div class="graph-viewport" id="graph-canvas-viewport"></div>
+            </div>
+
+            <aside class="panel graph-inspector">
+              <div class="graph-itab-bar">
+                <button type="button" class="graph-itab" data-graph-itab="details" aria-pressed="true">Inspect &amp; Findings</button>
+                <button type="button" class="graph-itab" data-graph-itab="memory" aria-pressed="false">Graph Memory</button>
+              </div>
+              <div class="graph-inspector-body" id="graph-inspector-body"></div>
+            </aside>
+          </section>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -1092,6 +1177,7 @@
   <script src="/app/modules/advisor_ui.js"></script>
   <script src="/app/modules/gallery_view.js"></script>
   <script src="/app/modules/studio_workflows.js"></script>
+  <script src="/app/modules/brand_graph_ui.js"></script>
   <script src="/app/app.js"></script>
 </body>
 </html>

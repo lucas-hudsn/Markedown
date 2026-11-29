@@ -10,6 +10,7 @@
     studio: "3 · Creation Studio",
     artifacts: "4 · Artifacts Gallery",
     governance: "5 · Governance & Memory",
+    graph: "6 · Brand Graph",
   };
 
   const MERCH_ITEM_TYPES = [
@@ -155,6 +156,7 @@
     loadGovernanceData,
     utils,
   });
+  const brandGraph = modules.createBrandGraphController({ getActiveBrand: () => state.activeBrand, utils });
 
   const studio = modules.createWorkflowStudioController({
     runsEndpoint: "/api/workflows/runs",
@@ -254,6 +256,8 @@
           $("#gov-advisor-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
         });
       }
+    } else if (viewName === "graph") {
+      void brandGraph.loadGraph();
     }
   }
 
@@ -556,7 +560,7 @@
         `${s.services?.engine?.models?.planner || "gemini"} · ${qRem ? "Qontext Cloud" : "Local Memory"}`;
     }
     const qMode = $("#qontext-mode-tag");
-    if (qMode) qMode.textContent = qRem ? "Qontext Cloud" : "Local Qontext Store";
+    if (qMode) qMode.textContent = qRem ? "Qontext Cloud" : "Local Graph Memory";
 
     if (typeof s.counts?.pending_approvals === "number") {
       studio.setPendingCountFallback(s.counts.pending_approvals);
@@ -599,6 +603,7 @@
       await loadBaseTemplates();
       void advisor.loadAdvisorReport(false);
       if (state.view === "governance") await loadGovernanceData({ skipAdvisor: true });
+      if (state.view === "graph") void brandGraph.loadGraph();
       toast(`Active brand: ${state.activeBrand?.name || "Updated"}`);
     } catch (err) {
       toast(`Could not switch brand: ${err.message}`, "err");
