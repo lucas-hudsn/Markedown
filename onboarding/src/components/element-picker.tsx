@@ -245,7 +245,7 @@ export function ElementPicker(props: {
                           {a.share !== null && (
                             <span className="share" title="Share of the weighted evidence for this part">
                               <i style={{ width: `${Math.round(a.share * 100)}%` }} />
-                              <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)}% of the evidence</b>
+                              <b>{a.share > 0 && a.share < 0.005 ? "under 1" : Math.round(a.share * 100)} % of the evidence</b>
                             </span>
                           )}
                           {a.ruled_out && <span className="pick-fit">You decided against it in card 4, so it cannot be picked here.</span>}

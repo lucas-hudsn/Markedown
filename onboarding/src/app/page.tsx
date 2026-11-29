@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight, AtSign, Check, ChevronDown, FileSearch, Globe, Mic, RotateCcw } from "@/components/icons";
+import { ArrowDown, ArrowRight, Check, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -387,15 +387,6 @@ export default function Page() {
             {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {/* the steps still to come, as one quiet line under the card you are on (decoration: the tabs above say the same) */}
-            {!session.plan_confirmed && stepIndex >= 0 && (
-              <p className="upcoming" aria-hidden>
-                <span>Next</span>
-                {STEPS.slice(stepIndex + 1).map((s) => (
-                  <b key={s.id}>{s.label}</b>
-                ))}
-              </p>
-            )}
           </main>
           <aside className="side">
             <GuidePanel
@@ -464,7 +455,7 @@ function StatusChips({
     return (
       <span className="chip checking">
         <span className="spinner" aria-hidden />
-        Checking setup…
+        Checking setup …
       </span>
     );
   const isGemini = health.provider === "gemini";
@@ -491,18 +482,9 @@ function StatusChips({
         : "Models · on the Spark"
       : "Spark unreachable";
 
-  const voiceState = voice.mode === "gradium" ? "ok" : voice.mode === "text" ? "off" : "warn";
-  // the icon's dot also says when the browser refused the microphone (the guide says why)
-  const voiceDot = voice.error && voice.mode !== "text" ? "bad" : voiceState;
-  const voiceLabel = voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off";
-  const webLabel = health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless";
-  const scanLabel = health.brand_import?.enabled ? (health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key") : "";
-  const socialLabel = health.social ? (health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key") : "";
-  const webState = health.tavily.mode === "key" ? "ok" : "warn";
-  const scanState = health.brand_import?.enabled ? (health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn") : null;
-  const socialState = health.social ? (health.social.mode === "live" && health.social.key ? "ok" : "warn") : null;
   return (
     <>
+      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
       <span className={`chip ${modelOk ? "ok" : "bad"}`} title={modelTitle}>
         <i />
         {modelLabel}
@@ -514,28 +496,7 @@ function StatusChips({
           Session store · ClickHouse down
         </span>
       )}
-      {/* the rest of the setup: one quiet button with a status dot per service, the details in a popover */}
-      <button type="button" className="chip setup-more" popoverTarget="setup-popover" aria-label="Setup: model provider, voice, web research and sources">
-        {/* one small icon per service, its state as a dot on it: the names are in the popover */}
-        {(
-          [
-            [voiceDot, Mic, voiceDot === "bad" ? voice.error : voiceLabel],
-            [webState, Globe, webLabel],
-            [scanState, FileSearch, scanLabel],
-            [socialState, AtSign, socialLabel],
-          ] as const
-        ).map(([st, Icon, label], i) =>
-          st ? (
-            <span key={i} className={`svc ${st}`} title={label ?? undefined}>
-              <Icon size={14} stroke={1.1} />
-            </span>
-          ) : null,
-        )}
-        <ChevronDown size={12} />
-      </button>
-      <div id="setup-popover" popover="auto" className="setup-pop" role="dialog" aria-label="Setup">
-      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
-      <span className={`chip ${voiceState}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
+      <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
         {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
       </span>
@@ -575,7 +536,6 @@ function StatusChips({
           {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
         </span>
       )}
-      </div>
     </>
   );
 }
@@ -612,7 +572,7 @@ function Welcome(props: {
         <button className={`primary big ${props.busy ? "busy" : ""}`} onClick={props.onStart} disabled={props.busy || !h}>
           {/* busy: the spinner leads, the arrow goes; the button keeps its width */}
           {props.busy && <span className="spinner" aria-hidden />}
-          {props.busy ? "Starting…" : "Start onboarding"}
+          {props.busy ? "Starting …" : "Start onboarding"}
           {!props.busy && <ArrowRight size={16} />}
         </button>
         <label className="switch">

@@ -155,8 +155,6 @@ function Value({ text }: { text: string }) {
 /** The longer lists of a document (its parts, rules, good practice, what its example does differently): a band under the picture and the facts. */
 function FactsMore({ doc }: { doc: DsDoc }) {
   const drift = doc.examples.flatMap((e) => e.drift.map((x) => ({ ...x, source: e.source })));
-  const sources = [...new Set(drift.map((x) => x.source))];
-  const oneSource = sources.length === 1 ? sources[0] : null;
   return (
     <dl className="facts dsg-list dsg-more">
       <div className="dsg-group">
@@ -173,18 +171,12 @@ function FactsMore({ doc }: { doc: DsDoc }) {
       {doc.rules.brand.length > 0 && (
         <div className="dsg-group">
           <dt>Your rules</dt>
-          {/* the brand's rules stand under every document alike: folded to their count, opened on demand */}
           <dd>
-            <details className="dsg-rules">
-              <summary>
-                {doc.rules.brand.length} brand {doc.rules.brand.length === 1 ? "rule applies" : "rules apply"}
-              </summary>
-              <ul>
-                {doc.rules.brand.map((r) => (
-                  <li key={r.id}>{r.statement}</li>
-                ))}
-              </ul>
-            </details>
+            <ul>
+              {doc.rules.brand.map((r) => (
+                <li key={r.id}>{r.statement}</li>
+              ))}
+            </ul>
           </dd>
         </div>
       )}
@@ -200,6 +192,21 @@ function FactsMore({ doc }: { doc: DsDoc }) {
           </dd>
         </div>
       )}
+      {/* each difference on a row of its own (the words as they were, a colour also as its swatch) */}
+      {drift.length > 0 && (
+        <div className="dsg-group dsg-drift">
+          <dt>Your example differs</dt>
+          <dd>
+            <ul>
+              {drift.map((x, i) => (
+                <li key={i}>
+                  {sentence(x.what)}: <Value text={x.found} /> instead of <Value text={x.expected} /> ({x.source})
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
       {doc.status.notes.length > 0 && (
         <div className="dsg-group">
           <dt>Worth knowing</dt>
@@ -207,26 +214,6 @@ function FactsMore({ doc }: { doc: DsDoc }) {
             <ul>
               {doc.status.notes.map((n) => (
                 <li key={n}>{sentence(plain(n))}</li>
-              ))}
-            </ul>
-          </dd>
-        </div>
-      )}
-      {/* each difference on a row of its own, its source under it: a warning to look at, not an error */}
-      {drift.length > 0 && (
-        <div className="dsg-group dsg-drift">
-          {/* one source for every difference: named once under the label instead of under each row */}
-          <dt>
-            Your example differs
-            {oneSource && <span className="dsg-drift-src">({oneSource})</span>}
-          </dt>
-          <dd>
-            <ul>
-              {drift.map((x, i) => (
-                <li key={i}>
-                  {sentence(x.what)}: <Value text={x.found} /> instead of <Value text={x.expected} />
-                  {!oneSource && <span className="dsg-drift-src"> ({x.source})</span>}
-                </li>
               ))}
             </ul>
           </dd>
@@ -294,7 +281,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
     // `saved`: fetch again after every save, also if the session's timestamp did not move
   }, [session.id, session.updated_at, saved]);
 
-  if (!data) return <p className="hint">Drawing your documents…</p>;
+  if (!data) return <p className="hint">Drawing your documents …</p>;
   const { index, documents, picker } = data;
   const canPick = !!onChoose && !!picker;
 
@@ -385,7 +372,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                   <p className="dsg-caption">
                     Drawn from this design. The words are sample words.
                     {info && Object.values(info.slots).some(slotHasChoice) && (busy ? " Another step is running. You can pick again when it has finished." : " Click a part to change it.")}
-                    {preview[d.id] && " Saving your pick…"}
+                    {preview[d.id] && " Saving your pick …"}
                     {failed === d.id && notSaved}
                   </p>
                   {own.length > 0 && (
@@ -441,16 +428,8 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                 </div>
               </div>
               <FactsMore doc={doc} />
-              {json === d.id && (
-                <pre className="json dsg-json" aria-label={d.file}>
-                  {JSON.stringify(stored, null, 2)}
-                </pre>
-              )}
-              {md?.id === d.id && (
-                <pre className="json dsg-json" aria-label="DESIGN.md">
-                  {md.text}
-                </pre>
-              )}
+              {json === d.id && <pre className="json dsg-json">{JSON.stringify(stored, null, 2)}</pre>}
+              {md?.id === d.id && <pre className="json dsg-json">{md.text}</pre>}
               {here && info && (
                 <ElementPicker
                   // a new part is a new window: the one that is open closes by itself when the click lands elsewhere

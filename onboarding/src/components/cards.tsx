@@ -25,11 +25,10 @@ function Card(props: { n: number; title: string; state: "now" | "past" | "idle";
         <h2>{props.title}</h2>
         {(props.aside || spin) && (
           <div className="card-aside">
-            {/* a step at work: a purple "Running" status pill with its spinner (the voice bar or the guide says what runs) */}
+            {/* a step at work: a spinner in the card's header (the voice bar or the guide says what runs) */}
             {spin && (
               <span className="run-pill" aria-hidden>
                 <span className="spinner" />
-                Running
               </span>
             )}
             {props.aside}
@@ -113,7 +112,7 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
           <span>{c.family}</span>
           <span className="crumb-end">
             <span className="leaf">{c.category}</span>
-            <em>{Math.round(c.confidence * 100)}% sure</em>
+            <em>{Math.round(c.confidence * 100)} % sure</em>
           </span>
         </div>
         {r.mode === "unavailable" ? (
@@ -131,8 +130,7 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
                   <a href={s.url} target="_blank" rel="noreferrer">
                     {s.title}
                   </a>
-                  {/* the snippet as text: markdown heading marks and runs of spaces are left out of the two lines */}
-                  <span>{s.snippet.replace(/(^|\s)#{1,6}(?=\s)/g, "$1").replace(/\s+/g, " ").trim()}</span>
+                  <span>{s.snippet}</span>
                 </li>
               ))}
             </ul>
@@ -316,7 +314,7 @@ export function UploadCard(props: {
                   <img src={`/api/file?sessionId=${id}&name=${t}`} alt={`${f.name}, page ${i + 1}`} />
                   <figcaption title={label?.note}>
                     {f.kind !== "web" && f.kind !== "social" && <b>p.{i + 1}</b>} {label?.doc_type_label ?? (i === 0 ? "?" : "")}
-                    {label && label.confidence > 0 && <em className={label.confidence >= 0.995 ? "sure" : undefined}>{Math.round(label.confidence * 100)}%</em>}
+                    {label && label.confidence > 0 && <em>{Math.round(label.confidence * 100)} %</em>}
                   </figcaption>
                 </figure>
               );
@@ -441,7 +439,7 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
       <span className="opt-detail">{o.detail}</span>
       <span className="share" title="Share of the weighted evidence">
         <i style={{ width: `${Math.round(o.share * 100)}%` }} />
-        <b>{Math.round(o.share * 100)}%</b>
+        <b>{Math.round(o.share * 100)} %</b>
       </span>
     </button>
   );
@@ -828,7 +826,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
                 <td>
                   <span className={`status ${t.status}`}>{t.status === "derived" && t.declared ? "declared, not yet confirmed" : STATUS_TEXT[t.status]}</span>
                 </td>
-                <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)}%`).join("\n")}>
+                <td className="tok-src" title={t.score_breakdown.map((c) => `${c.value}: ${Math.round(c.share * 100)} %`).join("\n")}>
                   {t.declared ? "declared · " : ""}
                   {t.evidence.length} evidence rows
                 </td>

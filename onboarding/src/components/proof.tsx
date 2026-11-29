@@ -89,9 +89,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
           )}
           <span style={{ marginLeft: "auto", fontFamily: body, fontSize: "2.2cqw", opacity: 0.6 }}>Sample slide</span>
         </div>
-        {/* flexShrink 0: in the full column the empty bar was squeezed to 0 px, so the accent it shows (and its marker)
-            vanished. Its top margin gives back its own height, so everything below stays where it was. */}
-        <div style={{ width: "9cqw", height: "0.9cqw", flexShrink: 0, background: accent, marginTop: "4.1cqw", ...ring("accent") }} />
+        <div style={{ width: "9cqw", height: "0.9cqw", background: accent, marginTop: "5cqw", ...ring("accent") }} />
         <div style={{ fontFamily: heading, fontSize: "6.4cqw", lineHeight: 1.1, fontWeight: 600, marginTop: "2.4cqw", maxWidth: "62cqw", ...ring("headingFont", "text") }}>A headline in your heading typeface</div>
         <div style={{ fontFamily: body, fontSize: "2.9cqw", lineHeight: 1.45, marginTop: "2.4cqw", maxWidth: "52cqw", ...ring("bodyFont") }}>
           Body text in your body typeface. Colours, type and logo exactly as they were found in your sources.
@@ -106,7 +104,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
       <div
         style={{ position: "absolute", right: "6cqw", top: "20cqw", width: "22cqw", padding: "3cqw", borderRadius: "1.6cqw", background: theme.surface, border: "0.2cqw solid rgba(128,128,128,.25)", fontFamily: body, ...ring("surface") }}
       >
-        <div style={{ fontFamily: heading, fontSize: "6cqw", fontWeight: 600, lineHeight: 1, color: accent, whiteSpace: "nowrap", width: "fit-content", ...ring("accent") }}>42 %</div>
+        <div style={{ fontFamily: heading, fontSize: "6cqw", fontWeight: 600, lineHeight: 1, color: accent, whiteSpace: "nowrap" }}>42 %</div>
         <div style={{ fontSize: "2.2cqw", opacity: 0.7, marginTop: "1cqw" }}>a number in your accent colour</div>
       </div>
     </div>
@@ -147,15 +145,12 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
   const open = session.questions.filter((q) => q.status === "open").length;
   const parked = session.questions.filter((q) => q.status === "parked").length;
   const text = contrast(theme.text, theme.background);
-  const mostlyDone = confirmed > toConfirm;
   return (
     <section className={`card ${toConfirm ? "now" : "past"}`}>
       <header>
         <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
-          {/* after "Looks right": what is confirmed shows as done, next to what is left */}
-          {toConfirm > 0 && mostlyDone && <span className="count done">{confirmed} confirmed</span>}
           <span className={`count ${toConfirm ? "" : "done"}`}>{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
@@ -174,8 +169,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
             {[open ? `${open} ${open === 1 ? "question is" : "questions are"} still open` : "", parked ? `${parked} smaller ${parked === 1 ? "point is" : "points are"} parked` : ""].filter(Boolean).join(" · ")}; those values stay as they are.
           </span>
         )}
-        {/* most of it confirmed: what is left is a small secondary action, no longer the card's blue call */}
-        <button className={mostlyDone && toConfirm ? "secondary sm" : "primary"} disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
+        <button className={confirmed > toConfirm && toConfirm ? "secondary sm" : "primary"} disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
           {toConfirm ? `Looks right — confirm ${toConfirm === 1 ? "it" : `all ${toConfirm}`}` : "All confirmed"}
         </button>
       </div>

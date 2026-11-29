@@ -23,7 +23,7 @@ type Found = { url: string; kind: string; title: string; why: string; gated: boo
 const STATE_TEXT: Record<SourceRow["state"], string> = {
   new: "to read",
   waiting: "waiting",
-  reading: "reading…",
+  reading: "reading …",
   read: "read ✓",
   have: "already read ✓",
   failed: "not read",
@@ -144,7 +144,7 @@ export function SourceList(props: {
     if (!targets.length || busy) return;
     const idOf = new Map(targets.map((r) => [r.url, r.id]));
     update((old) => old.map((r) => (idOf.has(r.url) ? { ...r, state: "waiting", reason: undefined } : r)));
-    setStatus(`Reading ${targets.length === 1 ? targets[0].label : `${targets.length} ${nounOf(targets, targets.length)}, one after the other`}…`);
+    setStatus(`Reading ${targets.length === 1 ? targets[0].label : `${targets.length} ${nounOf(targets, targets.length)}, one after the other`} …`);
     let done = 0;
     let failed = 0;
     try {
@@ -179,7 +179,7 @@ export function SourceList(props: {
     if (!lookOn) return;
     setLooking(true);
     setNotes([]);
-    setStatus(`Looking for brand pages on ${domain}…`);
+    setStatus(`Looking for brand pages on ${domain} …`);
     try {
       const res = await fetch("/api/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session.id, url: lookOn }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; domain?: string; sources?: Found[]; notes?: string[]; requests?: number };
@@ -232,7 +232,7 @@ export function SourceList(props: {
         placeholder="yourcompany.com/brand or @yourcompany"
         value={text}
         aria-describedby={hintId}
-        aria-invalid={invalid || undefined}
+        className={invalid ? "invalid" : undefined}
         onChange={(e) => {
           const v = e.target.value;
           // a space or a comma after a complete address adds it, so a row of addresses can be typed in one go
@@ -300,7 +300,7 @@ export function SourceList(props: {
               {r.state !== "waiting" && r.state !== "reading" && (
                 <button type="button" className="link src-remove" onClick={() => remove(r.id)} aria-label={`Remove ${r.label} from the list`}>
                   <X size={14} stroke={1.1} />
-                  <span className="sr-only">Remove</span>
+                  Remove
                 </button>
               )}
             </li>
@@ -313,7 +313,7 @@ export function SourceList(props: {
           <div className="row center">
             <button type="button" className="primary" disabled={busy || !toRead.length} onClick={() => void start(toRead.map((r) => r.id))}>
               {running && <span className="spinner" aria-hidden />}
-              {running ? "Reading…" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
+              {running ? "Reading …" : `Read ${toRead.length === 1 ? `this ${nounOf(toRead, 1)}` : `these ${toRead.length} ${nounOf(toRead, toRead.length)}`}`}
             </button>
           </div>
         )}
@@ -321,7 +321,7 @@ export function SourceList(props: {
           <p className="hint">
             <button type="button" className="link raised" disabled={busy || looking} onClick={() => void look()}>
               {looking ? <span className="spinner" aria-hidden /> : <Search size={14} />}
-              {looking ? `Looking on ${domain}…` : `Look for more brand pages on ${domain}`}
+              {looking ? `Looking on ${domain} …` : `Look for more brand pages on ${domain}`}
             </button>
           </p>
         )}
