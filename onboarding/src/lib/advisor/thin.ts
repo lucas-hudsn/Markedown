@@ -16,7 +16,7 @@ const list = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${ite
 
 /** Faces every computer or template ships: they say nothing about a brand. */
 const SYSTEM_FACE = /^(arial|helvetica|times|calibri|cambria|segoe ui|roboto$|verdana|tahoma|georgia$|trebuchet|lucida|courier|liberation|dejavu|system-ui|ui-|-apple-system|blinkmacsystemfont|sf pro|sans-serif|serif|monospace)/i;
-const isSystemFace = (name: string) => SYSTEM_FACE.test(name.trim().replace(/^["']/, ""));
+export const isSystemFace =(name: string) => SYSTEM_FACE.test(name.trim().replace(/^["']/, ""));
 
 const typeOf = (f: SourceFile) => f.labels[0]?.doc_type ?? "";
 /** All pages of one website are one source (as analyze.ts groups them). */

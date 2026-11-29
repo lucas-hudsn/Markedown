@@ -23,3 +23,25 @@ export type AdvisorState = {
   /** why it was offered, as measured then */
   thin: ThinReport;
 };
+
+// Step 1b: what the company's own material fixes, and the three directions shown first.
+export type Constraint = {
+  /** token path, e.g. color.primary */
+  field: string;
+  value: string;
+  /** one plain sentence for the owner: where it comes from */
+  from: string;
+  status: string;
+  /** what this value settles on the axes, so the advisor does not ask about it */
+  settles?: { temperature?: "cool" | "warm"; volume?: "quiet" | "loud" };
+};
+
+export type Direction = {
+  id: string;
+  name: string;
+  line: string;
+  axes: Record<string, string>;
+  fonts: { heading: string; body: string };
+  /** "A", "B" or "C": the order shown */
+  key: "A" | "B" | "C";
+};
