@@ -266,6 +266,8 @@ export type Session = {
   social_links?: SocialLink[];
   /** Instagram names the app already tried to read on its own: one try per name, so a failure is not paid for twice */
   social_tried?: string[];
+  /** Instagram profiles read live (paid) in this session. Recordings and stored copies do not count. Capped, see SOCIAL_LIVE_READS_MAX. */
+  social_live_reads?: number;
   files: SourceFile[];
   evidence: Evidence[];
   tokens: Token[];

@@ -138,6 +138,7 @@ export type SocialImportErrorCode =
   | "RESTRICTED_PROFILE"
   | "EMPTY_PROFILE" // a profile with no posts, no bio and no followers: nothing to read, nothing worth remembering
   | "ACTOR_NOT_FOUND" // APIFY_INSTAGRAM_ACTOR names an actor Apify does not have
+  | "LIVE_LIMIT" // this session already read its share of profiles live
   | "NOT_RECORDED" // APIFY_MOCK is on and no recording exists for this handle
   | "UNKNOWN";
 
@@ -154,6 +155,7 @@ export const SOCIAL_ERROR_MESSAGES: Record<SocialImportErrorCode, string> = {
   RESTRICTED_PROFILE: "Instagram shows that profile only to signed-in or adult visitors, so it cannot be read from here.",
   EMPTY_PROFILE: "That Instagram account has no posts and no description yet, so there is nothing to read.",
   ACTOR_NOT_FOUND: "The tool set up to read Instagram could not be found. Ask the person who runs your Markedown setup to fix it, or drop in a file instead.",
+  LIVE_LIMIT: "You have reached the limit of 5 new Instagram profiles for this session. Profiles already read are kept; drop in a file for anything else.",
   NOT_RECORDED: "This setup is running in demo mode, and I have no saved copy of that profile. Ask the person who runs your Markedown setup to switch to live reading, or try another address.",
   UNKNOWN: "The Instagram profile could not be read. Try again in a minute.",
 };

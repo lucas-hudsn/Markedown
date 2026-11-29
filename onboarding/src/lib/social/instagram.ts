@@ -33,7 +33,7 @@ import type { LogoCandidate } from "../logo";
 import type { Measurement } from "../measure";
 import type { PageLabel } from "../types";
 import { fetchInstagramProfile, type FetchedProfile, type FetchProfileOptions } from "./apify";
-import { MAX_POSTS, apifyMock } from "./config";
+import { MAX_POSTS, SOCIAL_LIVE_READS_MAX, apifyMock } from "./config";
 import { instagramUrl, normalizeHandle, onOwnSite } from "./handle";
 import { PICTURE_MAX_BYTES, colorsOfPicture, downloadPicture, instagramPictureUrl, pictureKind, toThumb } from "./images";
 import { readCachedProfile, writeCachedProfile, writeMissingProfile, type PostPicture, type ProfilePictures } from "./store";
@@ -360,7 +360,7 @@ async function loadPictures(profile: InstagramProfile, get: (which: "avatar" | n
  * Live: one Apify run per profile name in seven days (about $0.003), the pictures copied at once.
  * Recorded (APIFY_MOCK=true, or no key): only a recording for exactly this name is used; nothing is called.
  */
-export async function instagramSource(input: unknown, opts: FetchProfileOptions & { company?: Parameters<typeof onOwnSite>[1] } = {}): Promise<InstagramSource> {
+export async function instagramSource(input: unknown, opts: FetchProfileOptions & { company?: Parameters<typeof onOwnSite>[1]; session?: { social_live_reads?: number } } = {}): Promise<InstagramSource> {
   const handle = normalizeHandle(input);
   if (!handle) throw new SocialImportError("INVALID_HANDLE");
   const mock = opts.mock ?? apifyMock();
@@ -369,6 +369,11 @@ export async function instagramSource(input: unknown, opts: FetchProfileOptions 
   if (cached === "missing") throw new SocialImportError("PROFILE_NOT_FOUND", "Apify said so within the last hour");
   if (cached) return toSource(cached.profile, cached.pictures, { company: opts.company, fromCache: true });
 
+  // a paid read is about to happen: a session gets a few, so a typed list cannot run up the bill
+  if (!mock && opts.session) {
+    if ((opts.session.social_live_reads ?? 0) >= SOCIAL_LIVE_READS_MAX) throw new SocialImportError("LIVE_LIMIT");
+    opts.session.social_live_reads = (opts.session.social_live_reads ?? 0) + 1; // counted before the call: a miss is charged too
+  }
   let fetched: FetchedProfile;
   try {
     fetched = await fetchInstagramProfile(handle, { ...opts, mock });

@@ -378,7 +378,7 @@ async function measurePage(input: string): Promise<Measured> {
  * Apify (the browser would only meet Instagram's sign-in wall). Both come back in the same shape.
  */
 async function measureSource(session: Session, input: string): Promise<Measured> {
-  if (handleOf(input)) return instagramSource(input, { company: session.company });
+  if (handleOf(input)) return instagramSource(input, { company: session.company, session });
   // A post, a reel or a share link on instagram.com: the browser would only meet Instagram's sign-in wall and
   // measure Instagram's own colours as the brand's. Nothing is opened and nothing is stored.
   const blocked = notAProfile(/^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`);
