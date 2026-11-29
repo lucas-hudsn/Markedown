@@ -2,32 +2,19 @@
 
 import { BookMarked, FileText, FolderOpen, Layers, Palette, Search, SlidersHorizontal, Sparkle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { fmt, get, isHex, LABEL } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor, Page } from "./Dashboard";
 import { Icon } from "./Icon";
-import { humanLabel, kindLabel } from "./SourceViewer";
 
-/** Group headers in the menu (spec 4.13 .menu-label), in display order. */
-const GROUP_LABEL: Record<SearchHit["group"], string> = {
-  "Design system": "Design systems",
-  Source: "Sources",
-  Rule: "Rules",
-  Field: "Fields",
-  Palette: "Palette",
-  Artifact: "Artifacts",
-  Copilot: "Copilot",
-};
-const GROUP_ORDER = Object.keys(GROUP_LABEL) as SearchHit["group"][];
-
-/** The matched part of a title in 600 / primary ink (presentation only). */
+/** The matched part of a title in 600 / primary ink (presentation only: the text is unchanged). */
 function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
   if (!tokens.length) return <>{text}</>;
   const esc = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const parts = text.split(new RegExp(`(${esc.join("|")})`, "gi"));
-  return <>{parts.map((p, i) => (i % 2 ? <mark className="search-hit" key={i}>{p}</mark> : p))}</>;
+  return <>{parts.map((p, i) => (i % 2 ? <span className="search-hit" key={i}>{p}</span> : p))}</>;
 }
 
 interface SearchHit {
@@ -191,7 +178,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
       id: `source:${s.sha256}:${idx}`,
       group: "Source",
       title: s.name,
-      subtitle: `${kindLabel(s.kind)} · ${humanLabel(s.labelled_as)} · ${s.pages}p`,
+      subtitle: `${s.kind.toUpperCase()} · ${s.labelled_as} · ${s.pages}p`,
       haystack: `${s.name} ${s.kind} ${s.labelled_as} ${s.url ?? ""} source pdf`.toLowerCase(),
       run: () => onOpenSource(idx),
     });
@@ -200,7 +187,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
   const trimmed = query.trim();
   const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
 
-  const ranked: SearchHit[] = tokens.length === 0
+  const hits: SearchHit[] = tokens.length === 0
     ? [
         ...allItems.filter((item) => item.group === "Design system").slice(0, 3),
         ...allItems.filter((item) => item.group === "Source").slice(0, 3),
@@ -214,9 +201,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
             const bTitle = tokens.every((t) => b.title.toLowerCase().includes(t)) ? 0 : 1;
             return aTitle - bTitle;
           })
-          .slice(0, 10)
-          // shown under group headers: the same hits, grouped in a fixed order (stable within a group)
-          .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)),
+          .slice(0, 10),
         {
           id: `copilot:${trimmed}`,
           group: "Copilot",
@@ -227,7 +212,6 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
         },
       ];
 
-  const hits = ranked;
   const safeIdx = hits.length ? Math.min(activeIdx, hits.length - 1) : 0;
 
   const select = (item: SearchHit) => {
@@ -299,11 +283,8 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
           </div>
           <div className="search-menu-list">
             {hits.map((item, i) => (
-              <div className="search-row" key={item.id} role="presentation">
-                {item.group === "Copilot" && i > 0 && <div className="menu-sep" role="separator" />}
-                {item.group !== "Copilot" && item.group !== hits[i - 1]?.group && (
-                  <div className="menu-label" role="presentation">{GROUP_LABEL[item.group]}</div>
-                )}
+              <Fragment key={item.id}>
+                {item.group === "Copilot" && i > 0 && <div className="menu-sep" aria-hidden="true" />}
                 <button
                   type="button"
                   role="option"
@@ -328,8 +309,9 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
                       {item.path && <> · <span className="mono search-path">{item.path}</span></>}
                     </span>
                   </span>
+                  <span className="tag tag-neutral tag-sm">{item.group}</span>
                 </button>
-              </div>
+              </Fragment>
             ))}
           </div>
         </div>

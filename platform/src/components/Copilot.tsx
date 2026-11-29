@@ -112,8 +112,6 @@ function ActivityDropdown({
   if (toolCount > 0) parts.push(`${toolCount} tool${toolCount === 1 ? "" : "s"}`);
   if (refCount > 0) parts.push(`${refCount} source${refCount === 1 ? "" : "s"}`);
   const summary = label ?? (parts.join(" · ") || "Activity");
-  // a failed tool shows on the collapsed summary too, not only inside the open trace
-  const failed = tools?.filter((t) => t.status !== "running" && !t.ok).length ?? 0;
 
   return (
     <div className="trace" data-open={open}>
@@ -124,10 +122,8 @@ function ActivityDropdown({
         onClick={() => setOpen((o) => !o)}
       >
         {live && <span className="thinking-spinner" aria-hidden="true" />}
-        {!live && failed > 0 && <span className="trace-fail-dot" aria-hidden="true" />}
         <span className="trace-label">{summary}</span>
         {live && parts.length > 0 && <span className="trace-meta">({parts.join(" · ")})</span>}
-        {!live && failed > 0 && <span className="trace-failed">· {failed} failed</span>}
         <span className="trace-caret" aria-hidden="true"><Icon icon={open ? ChevronDown : ChevronRight} size={12} /></span>
       </button>
 
@@ -334,28 +330,28 @@ export function Copilot({
       <div className="side-head">
         <span className="copilot-tile" aria-hidden="true"><Icon icon={Sparkle} size={14} /></span>
         <div className="side-head-text">
-          {/* the model and voice engine live in the title's tooltip, not in the chrome */}
-          <div className="side-title" title={`${modelLabel} · ${hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}`}>Copilot</div>
+          <div className="side-title">Copilot</div>
+          <div className="side-meta">
+            {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
+          </div>
         </div>
-        {/* one anatomy for every header control: 28px ghost icon buttons with a tooltip */}
         <button
           type="button"
-          className="btn btn-ghost btn-icon head-icon voice-toggle"
-          data-tooltip={voiceOn ? "Voice on" : "Voice off"}
-          aria-label={voiceOn ? "Turn voice off" : "Turn voice on"}
-          aria-pressed={voiceOn}
+          className="btn btn-ghost btn-sm head-btn voice-toggle"
+          data-on={voiceOn}
+          title={voiceOn ? "Turn voice off" : "Turn voice on"}
           onClick={onToggleVoice}
         >
           <Icon icon={voiceOn ? Volume2 : VolumeX} size={14} />
-          <span className="sr-only">{voiceOn ? "Voice on" : "Voice off"}</span>
+          {voiceOn ? "Voice on" : "Voice off"}
         </button>
         {messages.length > 1 && (
-          <button className="btn btn-ghost btn-icon head-icon" data-tooltip="Clear chat" aria-label="Clear chat history" disabled={busy} onClick={onClear}>
+          <button className="btn btn-ghost btn-sm head-btn" title="Clear chat history" disabled={busy} onClick={onClear}>
             <Icon icon={RotateCcw} size={14} />
-            <span className="sr-only">Clear</span>
+            Clear
           </button>
         )}
-        <button className="btn btn-ghost btn-icon head-icon" data-tooltip={overlay ? "Close" : "Collapse"} aria-label="Collapse Copilot" onClick={onCollapse}>
+        <button className="btn btn-ghost btn-icon head-icon" title="Collapse" onClick={onCollapse}>
           <Icon icon={overlay ? X : PanelRightClose} size={14} />
         </button>
       </div>
@@ -378,14 +374,12 @@ export function Copilot({
         {messages.map((m, i) => {
           const attachedUrls = m.images?.length ? new Set(m.images.map((img) => img.url)) : undefined;
           const isError = m.from === "agent" && m.text.startsWith("Error:");
-          // the red callout already says "error": the message itself starts after the prefix
-          const shown = isError ? m.text.replace(/^Error:\s*/, "") : m.text;
           return (
             <div className="msg" data-from={m.from} key={i}>
               {m.text.trim().length > 0 && (
                 <div className={isError ? "bubble bubble-error" : "bubble"}>
                   {isError && <Icon icon={CircleAlert} size={14} />}
-                  {m.from === "agent" ? <ChatMarkdown text={shown} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
+                  {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
                 </div>
               )}
               {m.images && m.images.length > 0 && (
@@ -462,13 +456,13 @@ export function Copilot({
           }}
         />
         <div className="composer composer-stacked">
-          {/* the draft's images sit inside the composer, above the message line: 56px thumbnails, the file name
-              in the tooltip, a small × chip on the corner */}
+          {/* the draft's images sit inside the composer, above the message line: small thumbnails with their
+              caption, a small × chip on the corner */}
           {attachments.length > 0 && (
             <div className="attach-strip" aria-label="Attached reference images">
               {attachments.map((img, idx) => (
                 <div className="attach-card" key={`${img.label}-${idx}`} title={img.label}>
-                  <ImagePreview src={img.url} alt={img.label} compact />
+                  <ImagePreview src={img.url} alt={img.label} caption={img.label} compact />
                   <button
                     type="button"
                     className="plain attach-remove"
@@ -483,10 +477,10 @@ export function Copilot({
             </div>
           )}
           {!hasVoice && (
-            // voice off: the mic keeps its slot as a disabled ghost, so the attach button never jumps
-            <button type="button" className="plain mic-btn" disabled aria-hidden="true" tabIndex={-1} title="Voice is off">
+            // voice off: a decorative ghost keeps the mic's slot, so the attach button never jumps
+            <span className="mic-btn mic-btn-ghost" aria-hidden="true">
               <MicIcon off />
-            </button>
+            </span>
           )}
           {hasVoice && (
             <button
@@ -501,7 +495,7 @@ export function Copilot({
               title={voice.speaking ? "Interrupt Copilot" : voice.micOn ? "Mute microphone" : "Talk to Copilot"}
               onClick={onMic}
             >
-              <MicIcon />
+              <MicIcon off={!voice.micOn && !voice.speaking} />
             </button>
           )}
           <button
@@ -535,9 +529,9 @@ export function Copilot({
             }
             aria-label="Message Copilot"
           />
-          <button type="submit" className="btn btn-accent composer-send" disabled={!canSend} aria-label="Send" title="Send">
+          <button type="submit" className="btn btn-accent" disabled={!canSend}>
             <Icon icon={ArrowUp} size={14} />
-            <span className="sr-only">Send</span>
+            Send
           </button>
         </div>
       </form>

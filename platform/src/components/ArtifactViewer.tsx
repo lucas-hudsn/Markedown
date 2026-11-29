@@ -16,22 +16,6 @@ interface Props {
   onFixWithCopilot: (prompt: string) => void;
 }
 
-/** A key path may only break after a "." ("visuals.layout_preferences." / "border_radius"), never mid-word. */
-function breakable(path: string): React.ReactNode[] {
-  return path.split(/(?<=\.)/).flatMap((seg, i) => (i ? [<wbr key={`w${i}`} />, seg] : [seg]));
-}
-
-/** Critic text marks paths and tokens with backticks; show those as inline code instead of raw marks. */
-function withInlineCode(text: string): React.ReactNode[] {
-  return text.split(/(`[^`\n]+`)/g).map((part, i) =>
-    part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
-      <code key={i} className="inline-code" title={part.slice(1, -1)}>{breakable(part.slice(1, -1))}</code>
-    ) : (
-      part
-    ),
-  );
-}
-
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -57,7 +41,7 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
 
   if (artifact.imageUrl && isImageRef(artifact.imageUrl)) {
     return {
-      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f6;padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;border:1px solid rgba(0,0,0,0.06);box-shadow:0 1px 2px rgba(0,0,0,0.05);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
+      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${surface};padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.12);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
     };
   }
 
@@ -157,7 +141,7 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
 
   if (artifact.id === "email-signature") {
     return {
-      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>${commonCss} body{padding:40px;background:#F3F4F6;}</style></head><body>
+      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>${commonCss} body{padding:40px;background:#F5F5F4;}</style></head><body>
         <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border-radius:12px;border:1px solid #E5E5E5;padding:28px;">
           <div style="font-size:13px;color:#737373;margin-bottom:18px">Best regards,</div>
           <table cellpadding="0" cellspacing="0" style="border-top:2px solid ${primary};padding-top:16px;width:100%">
@@ -208,7 +192,7 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
   return {
     html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>
       ${commonCss}
-      body { background: #F3F4F6; padding: 28px; }
+      body { background: #EFECE6; padding: 28px; }
       .sheet { max-width: 720px; margin: 0 auto; background: ${surface}; padding: 44px 48px; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
       .head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 2px solid ${primary}; margin-bottom: 28px; }
       .meta { font-size: 12px; color: #666; text-align: right; }
@@ -265,9 +249,6 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           : /generated|image/i.test(artifact.type)
             ? "grid"
             : "document";
-  // a deck without stored slides is shown as a stand-in preview; say so, and how many slides the file has
-  const standIn = Boolean(slides && !artifact.slides?.length);
-  const fileSlides = Number(/(\d+)\s*slides?/i.exec(artifact.type)?.[1] ?? 0);
   const TitleGlyph = { Decks: Presentation, Documents: FileText, Visuals: ImageIcon }[artifact.category ?? artifactCategory(artifact)];
 
   const avoidColors = new Set(brand.onboarding.avoid.colors.map((c) => c.toLowerCase()));
@@ -301,10 +282,8 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               </span>
               {/* colour stays on the status pill; the critic score is plain tabular text */}
               <span className="modal-score" data-band={scoreTag(artifact.score)}>
-                <span className="modal-score-sep" aria-hidden="true">·</span>
                 Critic <b>{artifact.score}</b><span className="modal-score-of">/100</span>
               </span>
-              {standIn && <span className="tag tag-outline" title="Stand-in preview built from the brand file">Preview</span>}
             </div>
             <div className="modal-sub">
               {artifact.type} · Updated {artifact.updated}
@@ -352,7 +331,6 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                 </button>
                 <span className="pager-label">
                   Slide {slideIdx + 1} of {slides.length}
-                  {standIn && fileSlides > slides.length && <span className="pager-note"> · {fileSlides} in file</span>}
                 </span>
                 <button
                   type="button"
@@ -374,51 +352,37 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               </p>
             </div>
 
-            {/* the same two groups and chip as the source viewer: an overline with a count, then the chips; a
-                swatch dot leads a colour, the Type glyph leads a font */}
-            {(artifact.usedTokens?.colors?.length ?? 0) > 0 && (
+            {artifact.usedTokens && (
               <div className="meta-section">
-                <div className="eyebrow eyebrow-count">Detected colors <span className="count">{artifact.usedTokens!.colors!.length}</span></div>
-                {(artifact.usedTokens?.colors?.length ?? 0) > 0 && (
-                  <div className="chips token-row">
-                    {artifact.usedTokens!.colors!.map((hex) => {
-                      const banned = avoidColors.has(hex.toLowerCase());
-                      return (
-                        <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={hex}>
-                          {isHex(hex) && <span className="dot" style={{ background: hex }} />}
-                          <span className="mono tag-mono">{hex}</span>
-                          {banned ? " (avoid)" : ""}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-            {(artifact.usedTokens?.fonts?.length ?? 0) > 0 && (
-              <div className="meta-section">
-                <div className="eyebrow eyebrow-count">Detected fonts <span className="count">{artifact.usedTokens!.fonts!.length}</span></div>
-                {(artifact.usedTokens?.fonts?.length ?? 0) > 0 && (
-                  <div className="chips token-row">
-                    {artifact.usedTokens!.fonts!.map((f) => {
-                      const banned = avoidFonts.has(f.toLowerCase());
-                      return (
-                        <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f}>
-                          <Icon icon={Type} size={12} className="token-glyph" />
-                          {f}
-                          {banned ? " (avoid)" : ""}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="eyebrow">Detected tokens</div>
+                <div className="chips token-row">
+                  {artifact.usedTokens.colors?.map((hex) => {
+                    const banned = avoidColors.has(hex.toLowerCase());
+                    return (
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={hex}>
+                        {isHex(hex) && <span className="dot" style={{ background: hex }} />}
+                        <span className="mono tag-mono">{hex}</span>
+                        {banned ? " (avoid)" : ""}
+                      </span>
+                    );
+                  })}
+                  {artifact.usedTokens.fonts?.map((f) => {
+                    const banned = avoidFonts.has(f.toLowerCase());
+                    return (
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f}>
+                        <Icon icon={Type} size={12} className="token-glyph" />
+                        {f}
+                        {banned ? " (avoid)" : ""}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
             <div className="meta-section">
-              <div className="eyebrow eyebrow-count">
-                Brand Critic
-                {artifact.criticFindings.length > 0 && <span className="count" title={`${artifact.criticFindings.length} finding${artifact.criticFindings.length === 1 ? "" : "s"}`}>{artifact.criticFindings.length}</span>}
+              <div className="eyebrow">
+                Brand Critic ({artifact.criticFindings.length} finding{artifact.criticFindings.length === 1 ? "" : "s"})
               </div>
               {/* findings and the all-clear share one row format: a status glyph and a line of text, no box */}
               <div className="finding-list">
@@ -426,7 +390,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   artifact.criticFindings.map((f, i) => (
                     <div key={i} className="finding-card">
                       <Icon icon={TriangleAlert} size={14} className="finding-warn" />
-                      <span>{withInlineCode(f)}</span>
+                      <span>{f}</span>
                     </div>
                   ))
                 ) : (

@@ -21,8 +21,6 @@ export function ArtifactsPage({
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [selected, setSelected] = useState<Artifact | null>(null);
   const list = artifacts.filter((a) => filter === "All" || (a.category ?? artifactCategory(a)) === filter);
-  const counts: Record<ArtifactCategory, number> = { Decks: 0, Documents: 0, Visuals: 0 };
-  for (const a of artifacts) counts[a.category ?? artifactCategory(a)] += 1;
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
 
   return (
@@ -39,10 +37,7 @@ export function ArtifactsPage({
 
       <div className="seg" role="radiogroup" aria-label="Filter artifacts">
         {FILTERS.map((f) => (
-          <button key={f} className="plain seg-opt" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
-            {f}
-            {artifacts.length > 0 && <span className="seg-count">{f === "All" ? artifacts.length : counts[f]}</span>}
-          </button>
+          <button key={f} className="plain seg-opt" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{f}</button>
         ))}
       </div>
 

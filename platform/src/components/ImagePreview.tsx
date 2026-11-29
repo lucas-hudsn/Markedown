@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Download, Maximize2, X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "./Icon";
 
@@ -53,13 +53,9 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
             <div className="dialog-head">
               <div className="dialog-head-text">
                 <div className="dialog-title ellipsis">{label}</div>
-                {src.startsWith("data:") ? (
-                  <div className="mono dialog-sub ellipsis">Attached reference image</div>
-                ) : (
-                  <a className="mono dialog-sub dialog-sub-link ellipsis" href={src} target="_blank" rel="noreferrer" title={src}>
-                    {src}
-                  </a>
-                )}
+                <div className="mono dialog-sub ellipsis">
+                  {src.startsWith("data:") ? "Attached reference image" : src}
+                </div>
               </div>
               {badge && <span className="tag tag-neutral">{badge}</span>}
               <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setOpen(false)}>
@@ -68,18 +64,6 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
             </div>
             <div className={`img-lightbox-stage ${darkBg ? "img-preview-dark" : ""}`}>
               <img src={src} alt={label} />
-            </div>
-            {/* footer (spec 4.13): ghost "open" on the left, the raised download on the right */}
-            <div className="dialog-actions">
-              {!src.startsWith("data:") && (
-                <a className="btn btn-ghost btn-sm" href={src} target="_blank" rel="noreferrer">
-                  Open original <Icon icon={ArrowUpRight} size={14} />
-                </a>
-              )}
-              <span className="spacer" />
-              <a className="btn btn-raised btn-sm" href={src} download={label}>
-                <Icon icon={Download} size={14} /> Download
-              </a>
             </div>
           </div>
         </div>

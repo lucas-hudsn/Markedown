@@ -29,13 +29,10 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
             const ob = b.onboarding;
             return (
               <button className="plain brand-card" key={b.brand_id} data-active={b.brand_id === activeId} onClick={() => onSelect(b.brand_id)}>
-                {/* completeness rides on the strip's corner (as status pills do on colour swatches), so the meta line
-                    below has room for version, sources and the domain */}
                 <div className="brand-card-strip">
                   <div className="palette-strip">
                     {ob.palette.slice(0, 12).map((p) => <div key={p.token} style={{ background: p.value }} />)}
                   </div>
-                  <span className="tag tag-neutral tag-sm brand-card-score">{h.pct}% complete</span>
                 </div>
                 <div className="brand-card-row">
                   <div className="brand-avatar" style={{ width: 32, height: 32, ["--avatar-fill" as string]: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff" }}>
@@ -50,25 +47,19 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                     )}
                   </div>
                   <div className="brand-card-text">
-                    {/* a fixed two-line anatomy on every card: the name gets the full row; version, sources and the
-                        domain share the meta line (the domain gives way first) */}
+                    {/* a fixed two-line anatomy on every card: the name, then domain · version · sources */}
                     <div className="brand-card-title">
                       <b className="brand-card-name" title={b.identity.name}>{b.identity.name}</b>
                     </div>
                     <div className="brand-card-meta-row">
                       <div className="muted brand-card-meta">
-                        <span className="brand-card-meta-fixed">
-                          v{ob.rule_set_version} · {ob.sources.length} {ob.sources.length === 1 ? "source" : "sources"}
+                        <span className="brand-card-host">
+                          {[host(b.source_url), `v${ob.rule_set_version}`, `${ob.sources.length} sources`].filter(Boolean).join(" · ")}
                         </span>
-                        {host(b.source_url) && (
-                          <span className="brand-card-host" title={host(b.source_url) ?? undefined}>
-                            <span aria-hidden="true">{"\u00a0·\u00a0"}</span>
-                            {host(b.source_url)}
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>
+                  <span className="tag tag-neutral brand-card-score">{h.pct}% complete</span>
                 </div>
               </button>
             );

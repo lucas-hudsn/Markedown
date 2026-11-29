@@ -1,4 +1,4 @@
-import { Ban, BookOpen, Pause, PenLine, Plus } from "lucide-react";
+import { Ban, BookOpen, PenLine, Plus } from "lucide-react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -30,15 +30,13 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
     ["Indexed sources", String(ob.sources.length)],
   ];
   const addRule = () => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "");
-  // scope and source are said once under the card header; a row only carries a pill where it differs
-  const anyFromFile = rules.some((_, i) => i < fileRuleCount);
 
   return (
     <div className="page" data-screen-label="Memory">
       <section className="page-head">
         <div>
           <h1>Memory</h1>
-          <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in <code className="inline-code">master_brand.json</code></div>
+          <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in master_brand.json</div>
         </div>
         <button className="btn btn-raised" onClick={addRule}><Icon icon={Plus} size={14} />Add rule</button>
       </section>
@@ -55,39 +53,27 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
       <section className="panel panel-list">
         <div className="panel-head">
           <div className="panel-title">Rules</div>
-          <button className="btn btn-ghost btn-xs end" onClick={addRule}>
-            <Icon icon={Plus} size={12} />Add rule
-          </button>
         </div>
-        {rules.length > 0 && (
-          <div className="panel-caption list-caption">
-            Scope: slides &amp; documents{anyFromFile ? " · Onboarding" : ""}
-          </div>
-        )}
         <div className="memory-list">
           {rules.map((r, i) => {
             const off = !!paused[i];
-            const own = i >= fileRuleCount;
             return (
-              <div className="memory-rule" key={i} data-paused={off} title={off ? "Paused — agents ignore this rule" : undefined}>
+              <div className="memory-rule" key={i} data-paused={off}>
                 <div className="memory-rule-body" style={{ minWidth: 0 }}>
                   <div className="memory-rule-text">{r}</div>
+                  <div className="memory-rule-sub">{off ? "Paused — agents ignore this rule" : "Scope: slides & documents"}</div>
                 </div>
-                <button className="btn btn-ghost btn-xs row-reveal memory-rule-edit" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>
-                  <Icon icon={PenLine} size={12} />Edit
-                </button>
-                {off ? (
-                  <span className="tag tag-neutral memory-rule-state"><Icon icon={Pause} size={10} />Paused</span>
-                ) : own ? (
-                  <span className="tag tag-neutral memory-rule-state">You</span>
-                ) : null}
+                <span className="tag tag-neutral memory-rule-state">{i < fileRuleCount ? "Onboarding" : "You"}</span>
                 <button className="plain switch" role="switch" aria-checked={!off} title={off ? "Resume" : "Pause"} onClick={() => onTogglePause(i)}>
                   <span />
+                </button>
+                <button className="btn btn-ghost btn-xs memory-rule-edit" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>
+                  <Icon icon={PenLine} size={12} />Edit
                 </button>
               </div>
             );
           })}
-          {!rules.length && <div className="empty-line"><EmptyGlyph icon={BookOpen} />No rules yet</div>}
+          {!rules.length && <div className="empty-line"><EmptyGlyph icon={BookOpen} />No rules yet.</div>}
         </div>
       </section>
 
@@ -109,7 +95,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
                 <span className="muted avoid-meta">Font{body ? ` · use ${body}` : ""}</span>
               </div>
             ))}
-            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list</div>}
+            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list.</div>}
           </div>
         </div>
 

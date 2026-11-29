@@ -1,27 +1,11 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Info, Ruler, ScanText, Shapes, Sparkle, Tag, TriangleAlert, Type, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Info, ScanText, Sparkle, TriangleAlert, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
-import { Th } from "./ArtifactsTable";
-
-/** Source kind as a sentence-case label ("Web", "PDF", "Social"); pills are never all-caps. */
-export function kindLabel(kind: string): string {
-  const k = kind.trim();
-  if (/^pdf$/i.test(k)) return "PDF";
-  return k.charAt(0).toUpperCase() + k.slice(1).toLowerCase();
-}
-
-/** Source / page label slug ("brand-guideline") as sentence case ("Brand guideline"); the slug stays in the tooltip. */
-const ACRONYM: Record<string, string> = { saas: "SaaS", pdf: "PDF", faq: "FAQ", url: "URL", api: "API", ai: "AI", b2b: "B2B", b2c: "B2C", ui: "UI" };
-export function humanLabel(slug: string): string {
-  const words = slug.replace(/[-_]+/g, " ").trim().split(/\s+/).map((w) => ACRONYM[w.toLowerCase()] ?? w);
-  const t = words.join(" ");
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
 
 interface SourcePreviewData {
   source: BrandSource;
@@ -104,10 +88,6 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
   const avoidFonts = new Set(brand.onboarding.avoid.fonts.map((f) => f.toLowerCase()));
   const canEmbedLive = Boolean(data?.fileUrl || (isWeb && source.url));
   const showEmbed = viewMode === "document" && canEmbedLive;
-  // the per-row page chip only earns its column when specimens come from more than one place
-  const multiLocation = new Set((data?.samples ?? []).map((x) => x.location)).size > 1;
-  // the header keeps its shape in every state: a web source can always be opened, even while loading or failed
-  const openUrl = data?.remoteUrl ?? (isWeb ? source.url || null : null);
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -117,8 +97,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             <div className="modal-title-row">
               <span className="modal-title-icon"><Icon icon={isWeb ? Globe : FileText} size={14} /></span>
               <b className="modal-title ellipsis">{source.name}</b>
-              <span className="tag tag-neutral">{kindLabel(source.kind)}</span>
-              <span className="tag tag-blue" title={source.labelled_as}>{humanLabel(source.labelled_as)}</span>
+              <span className="tag tag-neutral">{source.kind.toUpperCase()}</span>
+              <span className="tag tag-blue">{source.labelled_as}</span>
             </div>
             <div className="modal-sub">
               {source.pages} {source.pages === 1 ? "page" : "pages"} · SHA-256 <span className="mono">{source.sha256.slice(0, 8)}</span>
@@ -131,8 +111,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <Icon icon={ExternalLink} size={14} /> Open PDF
             </a>
           )}
-          {openUrl && (
-            <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+          {data?.remoteUrl && (
+            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
               <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
@@ -172,18 +152,13 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     aria-selected={viewMode === "extracted"}
                     onClick={() => setViewMode("extracted")}
                   >
-                    Extracted evidence <span className="count" data-unknown={!data}>{data ? data.totalEvidence : "—"}</span>
+                    Extracted evidence ({data?.totalEvidence ?? 0})
                   </button>
                 </div>
-                {/* framing advice is a tooltip on an info glyph, and only when there is evidence to switch to */}
-                {viewMode === "document" && isWeb && source.url && !loading && !error && (data?.totalEvidence ?? 0) > 0 && (
-                  <span
-                    className="tip source-mode-note"
-                    tabIndex={0}
-                    aria-label="Some websites block framing — switch to Extracted evidence or open externally."
-                    data-tip="Some websites block framing — switch to Extracted evidence or open externally."
-                  >
+                {viewMode === "document" && isWeb && source.url && (
+                  <span className="muted source-mode-note">
                     <Icon icon={Info} size={14} />
+                    Some websites block framing — switch to Extracted evidence or open externally.
                   </span>
                 )}
               </div>
@@ -195,31 +170,16 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   <span className="thinking-spinner" /> Loading source preview…
                 </div>
               ) : error ? (
-                <div className="stage-error" role="alert">
-                  <span className="empty-icon"><Icon icon={TriangleAlert} size={16} /></span>
-                  <div className="stage-error-title">{error}</div>
-                  {openUrl && (
-                    <div className="stage-error-actions">
-                      <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
-                        <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              ) : showEmbed && data?.fileUrl ? (
-                // the stored PDF is a sheet on the stage: the same paper chrome as a slide (radius, hairline, soft
-                // shadow); the sheet clips the browser viewer's gutters
-                <div className="pdf-sheet">
-                  <iframe
-                    title={source.name}
-                    // a stored PDF opens without Chrome's dark viewer toolbar and thumbnail rail (frame only;
-                    // "Open PDF" above still opens the full viewer)
-                    src={`${data.fileUrl}#toolbar=0&navpanes=0&view=FitH`}
-                    className="artifact-iframe pdf-frame"
-                  />
+                <div className="warn warn-danger warn-row stage-warn">
+                  <Icon icon={TriangleAlert} size={14} />
+                  <span>{error}</span>
                 </div>
               ) : showEmbed ? (
-                <iframe title={source.name} src={source.url || ""} className="artifact-iframe" />
+                <iframe
+                  title={source.name}
+                  src={data?.fileUrl || source.url || ""}
+                  className="artifact-iframe"
+                />
               ) : (
                 <div className="source-stage-scroll">
                   <div className="source-sheet">
@@ -249,7 +209,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                           {data.labels.map((l) => (
                             <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
                               <span className="tag tag-neutral">Page {l.page}</span>
-                              <span className="tag tag-blue" title={l.doc_type}>{humanLabel(l.doc_type)}</span>
+                              <span className="tag tag-blue">{l.doc_type}</span>
                               {l.confidence !== null && (
                                 <span className="muted" style={{ fontSize: 12 }}>
                                   {Math.round(l.confidence * 100)}% confidence
@@ -264,46 +224,30 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
                     {data && data.samples.length > 0 ? (
                       <div className="stack-8">
-                        <div className="eyebrow eyebrow-count">
-                          Measured specimens <span className="count">{data.samples.length} of {data.totalEvidence}</span>
+                        <div className="eyebrow">
+                          Measured specimens ({data.samples.length} of {data.totalEvidence})
                         </div>
-                        <div className="spec-table">
-                          <table className="table">
-                            <colgroup>
-                              {multiLocation && <col style={{ width: 96 }} />}
-                              <col style={{ width: 150 }} />
-                              <col style={{ width: 112 }} />
-                              <col style={{ width: 170 }} />
-                              <col />
-                            </colgroup>
-                            <thead>
-                              <tr>
-                                {multiLocation && <Th icon={FileText}>Page</Th>}
-                                <Th icon={Shapes}>Value</Th>
-                                <Th icon={Tag}>Role</Th>
-                                <Th icon={Ruler}>Size</Th>
-                                <Th icon={Type}>Sample</Th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {data.samples.map((item, i) => (
-                                <tr key={`${item.location}-${item.kind}-${i}`}>
-                                  {multiLocation && <td className="muted">{item.location}</td>}
-                                  <td title={item.value}>
-                                    <span className="spec-value">
-                                      {item.kind === "color" && isHex(item.value) && (
-                                        <span className="dot" style={{ background: item.value }} />
-                                      )}
-                                      <span className={item.kind === "color" ? "mono ellipsis" : "ellipsis"}>{item.value}</span>
-                                    </span>
-                                  </td>
-                                  <td className="muted">{item.role}</td>
-                                  <td className="muted" title={item.detail ?? undefined}>{item.detail}</td>
-                                  <td className="muted" title={item.sample ?? undefined}>{item.sample ? `“${item.sample}”` : ""}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                        <div className="divided sample-list">
+                          {data.samples.map((item, i) => (
+                            <div key={`${item.location}-${item.kind}-${i}`} className="source-sample-row">
+                              <span className="tag tag-neutral tag-sm">{item.location}</span>
+                              <div className="sample-body">
+                                <div className="sample-line">
+                                  {item.kind === "color" && isHex(item.value) && (
+                                    <span className="dot" style={{ width: 10, height: 10, background: item.value }} />
+                                  )}
+                                  <b className={item.kind === "color" ? "mono" : undefined}>{item.value}</b>
+                                  {item.role && <span className="muted">· {item.role}</span>}
+                                  {item.detail && <span className="faint">({item.detail})</span>}
+                                </div>
+                                {item.sample && (
+                                  <div className="muted ellipsis sample-quote">
+                                    “{item.sample}”
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     ) : (
@@ -343,10 +287,10 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             <div>
               <div className="eyebrow">Source metadata</div>
               <div className="source-meta-list">
-                <div><span className="muted">Kind</span><b>{kindLabel(source.kind)}</b></div>
-                <div><span className="muted">Labelled as</span><b title={source.labelled_as}>{humanLabel(source.labelled_as)}</b></div>
+                <div><span className="muted">Kind</span><b>{source.kind.toUpperCase()}</b></div>
+                <div><span className="muted">Labelled as</span><b>{source.labelled_as}</b></div>
                 <div><span className="muted">Pages</span><b>{source.pages}</b></div>
-                <div><span className="muted">Evidence</span><b data-unknown={!data}>{data ? data.totalEvidence : "—"}</b></div>
+                <div><span className="muted">Evidence</span><b>{data?.totalEvidence ?? "—"}</b></div>
                 <div><span className="muted">Checksum</span><span className="mono" title={source.sha256}>{source.sha256.slice(0, 12)}</span></div>
               </div>
             </div>
@@ -364,7 +308,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
             {data && data.colors.length > 0 && (
               <div>
-                <div className="eyebrow eyebrow-count" style={{ marginBottom: 8 }}>Measured colors <span className="count">{data.colors.length}</span></div>
+                <div className="eyebrow" style={{ marginBottom: 8 }}>Measured colors ({data.colors.length})</div>
                 <div className="chips">
                   {data.colors.map((c) => {
                     const banned = avoidColors.has(c.value.toLowerCase());
@@ -382,7 +326,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
             {data && data.fonts.length > 0 && (
               <div>
-                <div className="eyebrow eyebrow-count" style={{ marginBottom: 8 }}>Measured fonts <span className="count">{data.fonts.length}</span></div>
+                <div className="eyebrow" style={{ marginBottom: 8 }}>Measured fonts ({data.fonts.length})</div>
                 <div className="chips">
                   {data.fonts.map((f) => {
                     const banned = avoidFonts.has(f.value.toLowerCase());

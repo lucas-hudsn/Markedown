@@ -1,7 +1,4 @@
-import { Check, Copy, Download, X } from "lucide-react";
-import { useState } from "react";
 import type { MasterBrand } from "@/lib/types";
-import { Icon } from "./Icon";
 
 function Backdrop({ onClose, width, children }: { onClose: () => void; width: number; children: React.ReactNode }) {
   return (
@@ -43,54 +40,20 @@ export function highlightCode(code: string, lang: "json" | "css"): React.ReactNo
 }
 
 export function JsonDialog({ brand, onClose }: { brand: MasterBrand; onClose: () => void }) {
-  const json = JSON.stringify(brand, null, 2);
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(json);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Ignore clipboard errors
-    }
-  };
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "master_brand.json";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
   return (
     <Backdrop onClose={onClose} width={760}>
       <div className="dialog-head">
         <div className="dialog-head-text dialog-title-row">
           <div className="dialog-title"><span className="mono dialog-file">master_brand.json</span></div>
-          <span className="tag tag-accent-2">Saved · v{brand.onboarding.rule_set_version}</span>
+          <span className="tag tag-accent-2" style={{ marginLeft: "auto" }}>Saved · v{brand.onboarding.rule_set_version}</span>
         </div>
-        <button type="button" className="btn btn-secondary btn-icon" aria-label="Close" onClick={onClose}>
-          <Icon icon={X} size={16} />
-        </button>
       </div>
-      {/* the same code box as the CSS tokens panel (spec 4.17): a 36px header with the language and Copy */}
+      {/* the same code box as the CSS tokens panel (spec 4.17), tinted tokens; the text is unchanged */}
       <div className="code code-json">
-        <div className="code-header">
-          <span>JSON</span>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={copy}>
-            {copied ? <><Icon icon={Check} size={12} /> Copied</> : <><Icon icon={Copy} size={12} /> Copy</>}
-          </button>
-        </div>
-        <pre className="json">{highlightCode(json, "json")}</pre>
+        <pre className="json">{highlightCode(JSON.stringify(brand, null, 2), "json")}</pre>
       </div>
       <div className="dialog-actions">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={download}>
-          <Icon icon={Download} size={14} /> Download .json
-        </button>
-        <span className="spacer" />
-        <button type="button" className="btn btn-raised btn-sm" onClick={copy}>
-          <Icon icon={Copy} size={14} /> {copied ? "Copied" : "Copy JSON"}
-        </button>
+        <button className="btn btn-secondary" onClick={onClose}>Close</button>
       </div>
     </Backdrop>
   );

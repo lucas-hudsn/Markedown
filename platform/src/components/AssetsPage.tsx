@@ -1,4 +1,4 @@
-import { Check, Images, Info, Link2, PenLine, Plus, Sparkle, TriangleAlert } from "lucide-react";
+import { Check, Images, Link2, PenLine, Plus, Sparkle, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
@@ -76,9 +76,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             return (
               <div key={k} className="mark-cell">
                 {busy ? (
-                  <div className="mark-slot mark-slot-busy" data-empty={false} data-dark={k === "logo_dark" && !!v && isImageRef(v)}>
-                    {/* the current mark stays in place (dimmed) while a new one is generated */}
-                    {v && isImageRef(v) && <img src={v} alt="" aria-hidden="true" className="mark-slot-ghost" />}
+                  <div className="mark-slot mark-slot-busy" data-empty={false}>
                     <span className="tag tag-purple busy-pill">
                       <span className="loading-line">
                         <span className="thinking-spinner" /> Generating…
@@ -125,19 +123,10 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">Generate with Google Image AI</div>
-          {/* the model names are a detail, not chrome: an info glyph with a tooltip */}
-          <span
-            className="tip end"
-            tabIndex={0}
-            aria-label="Nano Banana Pro · Gemini 3 Pro Image"
-            data-tip="Nano Banana Pro · Gemini 3 Pro Image"
-            data-tip-align="end"
-          >
-            <Icon icon={Info} size={14} />
-          </span>
+          <span className="tag tag-neutral">Nano Banana Pro · Gemini 3 Pro Image</span>
         </div>
 
-        <div className="seg" role="group" aria-label="What to generate">
+        <div className="seg">
           {(
             [
               ["visual", "Brand visual"],
@@ -185,9 +174,6 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
           </button>
         </form>
 
-        {tiles.length > 0 && (
-          <div className="gallery-kicker eyebrow eyebrow-count">Generated <span className="count">{tiles.length}</span></div>
-        )}
         {tiles.length > 0 ? (
           <div className="tile-gallery">
             {tiles.map((t) => {
@@ -204,13 +190,14 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                     <ImagePreview
                       src={imgSrc}
                       alt={t.title}
+                      badge={t.status}
                       darkBg={/logo_dark/i.test(imgSrc)}
                       className="visual-preview"
                     />
                   ) : (
                     <div
                       className={`visual${t.status === "Generating" ? " visual-busy" : ""}${t.status === "Error" ? " visual-failed" : ""}`}
-                      style={{ background: t.status === "Generating" ? "var(--bg-muted)" : t.bg, color: fg }}
+                      style={{ background: t.bg, color: fg }}
                     >
                       {t.status === "Generating" ? (
                         <span className="tag tag-purple busy-pill">
@@ -238,7 +225,6 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                   </div>
                   {imgSrc && t.status !== "Generating" && (
                     <div className="chips chips-tight assign-chips">
-                      <span className="assign-label">Use as</span>
                       {(
                         [
                           ["logo_light", "Light logo", "Logo"],
@@ -267,7 +253,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             })}
           </div>
         ) : (
-          <div className="empty-line"><EmptyGlyph icon={Images} />No generated visuals yet</div>
+          <div className="empty-line"><EmptyGlyph icon={Images} />No generated visuals yet.</div>
         )}
       </section>
     </div>

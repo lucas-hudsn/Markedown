@@ -114,7 +114,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
             <div className="page-sub">Per-document layout, typography, blocks &amp; CSS tokens</div>
           </div>
         </section>
-        <div className="ds-layout" aria-busy="true">
+        <div className="ds-layout">
           <aside className="panel ds-nav">
             <span className="loading-line ds-loading-label"><span className="thinking-spinner" aria-hidden="true" />Loading design systems…</span>
             {Array.from({ length: 10 }, (_, i) => (
@@ -124,7 +124,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               </div>
             ))}
           </aside>
-          <div className="ds-detail" aria-busy="true">
+          <div className="ds-detail">
             <DetailSkeleton />
           </div>
         </div>
@@ -162,8 +162,8 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
     <div className="page" data-screen-label="Design systems">
       <section className="page-head">
         <div>
-          <div className="sync-line" title="Extracted from design-systems/*.json">
-            {index.count} document systems · brand v{index.rule_set_version}
+          <div className="sync-line">
+            {index.count} document systems · brand v{index.rule_set_version} · extracted from design-systems/*.json
           </div>
           <h1>Design systems</h1>
         </div>
@@ -190,7 +190,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
       <div className="ds-layout">
         {/* Left selector list */}
         <aside className="panel ds-nav" aria-label="Document design systems">
-          <div className="eyebrow eyebrow-count">Documents <span className="count">{index.documents.length}</span></div>
+          <div className="eyebrow">Documents ({index.documents.length})</div>
           {index.documents.map((item) => {
             const active = item.id === selectedId;
             return (

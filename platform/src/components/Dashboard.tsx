@@ -744,7 +744,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               onAsk={(q) => void ask(q)}
             />
             {panel === "rail" && (
-              <button className="btn btn-raised btn-sm" aria-label="Copilot" onClick={() => setChatOpen(true)}>
+              <button className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
                 <Icon icon={Sparkle} size={14} />
                 <span className="btn-label">Copilot</span>
               </button>
@@ -789,6 +789,15 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
             onCollapse={() => setChatOpen(false)}
             overlay={narrow}
           />
+        )}
+
+        {panel === "rail" && !narrow && (
+          <aside className="rail">
+            <button className="plain rail-btn" title="Open Copilot" onClick={() => setChatOpen(true)}>
+              <Icon icon={Sparkle} size={14} />
+            </button>
+            <div className="rail-label">Copilot</div>
+          </aside>
         )}
 
         {jsonOpen && <JsonDialog brand={view} onClose={() => setJsonOpen(false)} />}

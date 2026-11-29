@@ -144,15 +144,15 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
           </button>
         </div>
         <div className="html-card-actions">
-          <button type="button" className="btn btn-ghost btn-sm" title="Copy HTML" onClick={copyCode}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
             <Icon icon={copied ? Check : Copy} size={12} />
             {copied ? "Copied" : "Copy"}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" title="Download HTML" onClick={downloadHtml}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={downloadHtml}>
             <Icon icon={Download} size={12} />
             Download
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" title="Open full preview" onClick={() => setExpanded(true)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpanded(true)}>
             <Icon icon={Maximize2} size={12} />
             Full
           </button>

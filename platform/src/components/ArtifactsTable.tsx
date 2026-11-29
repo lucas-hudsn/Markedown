@@ -1,4 +1,4 @@
-import { ArrowUpRight, CircleDot, Clock, FileText, Gauge, Image as ImageIcon, Presentation, Shapes, Sparkle, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, CircleDot, Clock, FileText, Gauge, Image as ImageIcon, MousePointerClick, Presentation, Shapes, Sparkle, type LucideIcon } from "lucide-react";
 import { artifactCategory, type Artifact, type ArtifactStatus } from "@/lib/demo";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
@@ -43,21 +43,23 @@ export function ArtifactsTable({
 }) {
   return (
     <div className="table-wrap">
-      <table className="table table-fixed">
+      <table className="table" style={{ minWidth: 660 }}>
         <colgroup>
           <col />
-          <col className="col-wide" style={{ width: 176 }} />
+          <col style={{ width: 176 }} />
           <col style={{ width: 96 }} />
-          <col className="col-wide" style={{ width: 120 }} />
-          <col className="col-mid" style={{ width: 176 }} />
+          <col style={{ width: 120 }} />
+          <col style={{ width: 128 }} />
+          <col style={{ width: 168 }} />
         </colgroup>
         <thead>
           <tr>
             <Th icon={FileText}>Name</Th>
-            <Th icon={Shapes} className="col-wide">Type</Th>
+            <Th icon={Shapes}>Type</Th>
             <Th icon={Gauge}>Critic</Th>
-            <Th icon={Clock} className="col-wide">Updated</Th>
-            <Th icon={CircleDot} className="col-mid">Status</Th>
+            <Th icon={Clock}>Updated</Th>
+            <Th icon={CircleDot}>Status</Th>
+            <Th icon={MousePointerClick}>Actions</Th>
           </tr>
         </thead>
         <tbody>
@@ -72,32 +74,27 @@ export function ArtifactsTable({
                     <span className="record-name">{a.name}</span>
                   </span>
                 </td>
-                <td className="muted col-wide" title={a.type}>{a.type}</td>
+                <td className="muted" title={a.type}>{a.type}</td>
                 <td>
                   <div className="score">
                     <span className={`tag tag-num ${scoreTag(a.score)}`}>{a.score}</span>
                   </div>
                 </td>
-                <td className="muted col-wide">{a.updated}</td>
-                <td className="col-mid cell-status">
-                  <span className={STATUS_CLS[a.status]}>{a.status}</span>
-                  {/* row actions float over the row's trailing edge (never reflowing the status cell) */}
-                  <div className="row-overlay" onClick={(e) => e.stopPropagation()}>
+                <td className="muted">{a.updated}</td>
+                <td><span className={STATUS_CLS[a.status]}>{a.status}</span></td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <div className="row-buttons">
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs btn-icon row-reveal"
-                      data-tooltip="Open"
-                      aria-label={`Open ${a.name}`}
+                      className="btn btn-ghost btn-xs"
                       onClick={() => onOpen(a)}
                     >
-                      <Icon icon={ArrowUpRight} size={14} />
-                      <span className="sr-only">Open</span>
+                      <Icon icon={ArrowUpRight} size={12} /> Open
                     </button>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs btn-icon row-reveal"
-                      data-tooltip={needsFix ? "Fix with Copilot" : "Ask Copilot"}
-                      aria-label={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
+                      className="btn btn-ghost btn-xs"
+                      title={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
                       onClick={() =>
                         onAsk(
                           needsFix
@@ -106,8 +103,7 @@ export function ArtifactsTable({
                         )
                       }
                     >
-                      <Icon icon={Sparkle} size={14} />
-                      <span className="sr-only">{needsFix ? "Fix" : "Copilot"}</span>
+                      <Icon icon={Sparkle} size={12} /> {needsFix ? "Fix" : "Copilot"}
                     </button>
                   </div>
                 </td>
@@ -115,7 +111,7 @@ export function ArtifactsTable({
             );
           })}
           {!artifacts.length && (
-            <tr className="empty-row"><td colSpan={5}><div className="empty-line"><EmptyGlyph icon={FileText} />No artifacts in this view</div></td></tr>
+            <tr className="empty-row"><td colSpan={6}><div className="empty-line"><EmptyGlyph icon={FileText} />No artifacts in this view.</div></td></tr>
           )}
         </tbody>
       </table>

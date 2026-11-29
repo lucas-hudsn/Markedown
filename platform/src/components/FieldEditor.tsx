@@ -25,7 +25,6 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
   const text = Array.isArray(e.value) ? "" : e.value;
   const hex = isHex(text) ? text : "#888888";
   const avoid = brand.onboarding.avoid;
-  const origMissing = fmt(orig) === "Not found";
 
   const warns: string[] = [];
   if (e.type === "color" && avoid.colors.some((c) => c.toLowerCase() === text.toLowerCase())) warns.push(`${text} is on ${brand.identity.name}’s avoid list.`);
@@ -52,7 +51,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
         <div className="side-head-text">
           <div className="side-title-lg">{e.label}</div>
         </div>
-        <button className="btn btn-secondary btn-icon" title="Close" aria-label="Close editor" onClick={onClose}>
+        <button className="btn btn-secondary btn-icon" title="Close" onClick={onClose}>
           <Icon icon={X} size={14} />
         </button>
       </div>
@@ -60,32 +59,24 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       <div className="side-body">
         <div className="side-intro">
           <div className="eyebrow">Edit field</div>
-          {/* a new item has no stored path or status yet: the panel title names it */}
-          {!isEmptyNew && <div className="mono side-path" title={e.path}>{e.path}</div>}
+          <div className="mono side-path" title={e.path}>{e.path}</div>
         </div>
-        {!isEmptyNew && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
-              {/* a missing field is said once (the pill); the evidence / current-value lines only describe a value */}
-              {!origMissing && <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>}
-            </div>
-            {/* "current value" only earns a line once the draft differs from it (else it repeats the field below) */}
-            {!origMissing && JSON.stringify(orig ?? null) !== JSON.stringify(e.value) && (
-              <div className="muted current-value" style={{ fontSize: 12 }}>
-                Current value:{" "}
-                <b className={isHex(orig) || isImageRef(orig) ? "mono tag-mono" : undefined} title={fmt(orig)} style={{ color: "var(--text-app)", fontWeight: 500 }}>
-                  {fmt(orig)}
-                </b>
-              </div>
-            )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
+            <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>
           </div>
-        )}
+          <div className="muted current-value" style={{ fontSize: 12 }}>
+            Current value:{" "}
+            <b className={isHex(orig) || isImageRef(orig) ? "mono tag-mono" : undefined} title={fmt(orig)} style={{ color: "var(--text-app)", fontWeight: 500 }}>
+              {fmt(orig)}
+            </b>
+          </div>
+        </div>
 
         {e.type === "color" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {/* an invalid hex shows the empty swatch (dashed dot-grid well), never a stand-in grey that looks real */}
-            <label className="color-pick" data-invalid={!!hexError} style={hexError ? undefined : { background: hex }}>
+            <label className="color-pick" style={{ background: hex }}>
               <input type="color" value={hex} aria-label="Pick a color" onChange={(ev) => onChange({ value: ev.target.value.toUpperCase() })} />
             </label>
             <div className="field">
@@ -94,12 +85,11 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
                 id="hex"
                 className="input mono"
                 value={text}
-                aria-invalid={hexError ? true : undefined}
-                aria-describedby={hexError ? "hex-error" : undefined}
+                data-invalid={hexError ? true : undefined}
                 onChange={(ev) => onChange({ value: ev.target.value })}
               />
               {hexError && (
-                <div className="field-error" id="hex-error">
+                <div className="field-error">
                   <Icon icon={CircleAlert} size={12} />
                   {hexError}
                 </div>
@@ -112,19 +102,13 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
                   const r = contrast(hex, bg);
                   return (
                     <div className="contrast-row" key={label}>
-                      <span className="contrast-chip" style={{ background: bg, color: hexError ? "var(--text-4)" : hex }}>Aa</span>
+                      <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
-                      {hexError ? (
-                        <b className="contrast-ratio contrast-none">—</b>
-                      ) : (
-                        <>
-                          <b className="contrast-ratio">{r.toFixed(1)}:1</b>
-                          <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>
-                            {r >= 4.5 ? <Icon icon={Check} size={10} /> : r < 3 ? <Icon icon={X} size={10} /> : null}
-                            {r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}
-                          </span>
-                        </>
-                      )}
+                      <b className="contrast-ratio">{r.toFixed(1)}:1</b>
+                      <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>
+                        {r >= 4.5 ? <Icon icon={Check} size={10} /> : r < 3 ? <Icon icon={X} size={10} /> : null}
+                        {r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}
+                      </span>
                     </div>
                   );
                 })}
@@ -141,12 +125,11 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
               id="val"
               className={isImageRef(text) ? "input input-single" : "input"}
               value={text}
-              autoFocus={isEmptyNew}
               onChange={(ev) => onChange({ value: ev.target.value })}
             />
             {isImageRef(text) && (
               <div style={{ marginTop: 16 }}>
-                <ImagePreview src={text} alt={e.label} darkBg={/logo_dark/i.test(e.path)} />
+                <ImagePreview src={text} alt={e.label} caption={e.label} darkBg={/logo_dark/i.test(e.path)} />
               </div>
             )}
           </div>
