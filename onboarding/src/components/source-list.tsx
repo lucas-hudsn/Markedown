@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { addRows, addSummary, labelOf, parseSource, parseSourceInput, readKeys, sourceKey, splitSourceInput, type Incoming, type PageOutcome, type SourceKind, type SourceRow } from "@/lib/source-input";
 import { instagramCandidates, notAProfile } from "@/lib/social/handle";
 import type { Health, Session } from "@/lib/types";
+import { GlyphText } from "./icons";
 
 /** What the reading reports back per address: that it has started, or how it ended. */
 export type ReadReport = (event: { input: string; state: "reading" } | PageOutcome) => void;
@@ -264,7 +265,7 @@ export function SourceList(props: {
                 {r.note && <span className="count"> · {r.note}</span>}
               </span>
               <span className="src-state">
-                {STATE_TEXT[r.state]}
+                <GlyphText text={STATE_TEXT[r.state]} />
                 {r.reason ? `: ${r.reason}` : ""}
               </span>
               {r.state === "failed" && (

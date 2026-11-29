@@ -11,6 +11,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
+import { Download, Glyph, Upload } from "./icons";
 
 type Example = Health["example"] | undefined;
 
@@ -167,7 +168,11 @@ export function PlanCard(props: {
     >
       <span className="box" aria-hidden />
       <span className="lbl">{p.label}</span>
-      {p.origin === "suggested" && <span className="mark">✦</span>}
+      {p.origin === "suggested" && (
+        <span className="mark">
+          <Glyph char="✦" size={12} />
+        </span>
+      )}
       {p.covered_by.length > 0 && <span className="seen">example in</span>}
     </button>
   );
@@ -176,7 +181,9 @@ export function PlanCard(props: {
       <div className="docs">{selected.map(chip)}</div>
       {maybe.length > 0 && (
         <>
-          <p className="sub">Maybe also? The guide asks about these. ✦ = suggested for your company by the model on the Spark.</p>
+          <p className="sub">
+            Maybe also? The guide asks about these. <Glyph char="✦" size={12} /> = suggested for your company by the model on the Spark.
+          </p>
           <div className="docs">{maybe.map(chip)}</div>
         </>
       )}
@@ -244,11 +251,15 @@ export function UploadCard(props: {
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), take(e.dataTransfer.files))}
       >
+        <span className="drop-icon" aria-hidden>
+          <Upload size={18} />
+        </span>
         <p>
           <b>Drop files here</b> — PDF, PowerPoint or Word: an offer, an invoice, a brand guide, a deck, a template. Messy is fine.
         </p>
         <div className="row center">
           <button onClick={() => input.current?.click()} disabled={props.busy}>
+            <Upload size={16} />
             Choose files
           </button>
           {specimen && (
@@ -706,6 +717,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           <p>The file behind the sheet above, as your tools read it: name, colours, typefaces and the rules you confirmed. What was not found stays empty.</p>
           <div className="row">
             <a className="button primary" href={`/api/master-brand?sessionId=${session.id}&download=1`}>
+              <Download size={16} />
               Download
             </a>
             <button onClick={() => show("master")}>{open === "master" ? "Hide the file" : "Show the file (JSON)"}</button>
@@ -723,6 +735,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </p>
           <div className="row">
             <a className="button" href={`/api/profile?sessionId=${session.id}&download=1`}>
+              <Download size={16} />
               Download
             </a>
             <button onClick={() => show("full")}>{open === "full" ? "Hide the file" : "Show the file (JSON)"}</button>
@@ -738,6 +751,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
           </p>
           <div className="row">
             <a className="button" href={`/api/design-md?sessionId=${session.id}&download=1`}>
+              <Download size={16} />
               Download
             </a>
             <button onClick={() => show("md")}>{open === "md" ? "Hide the file" : "Show the file (DESIGN.md)"}</button>

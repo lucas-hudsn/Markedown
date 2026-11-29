@@ -165,7 +165,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
             {[open ? `${open} ${open === 1 ? "question is" : "questions are"} still open` : "", parked ? `${parked} smaller ${parked === 1 ? "point is" : "points are"} parked` : ""].filter(Boolean).join(" · ")}; those values stay as they are.
           </span>
         )}
-        <button disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
+        <button className="primary" disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
           {toConfirm ? `Looks right — confirm ${toConfirm === 1 ? "it" : `all ${toConfirm}`}` : "All confirmed"}
         </button>
       </div>

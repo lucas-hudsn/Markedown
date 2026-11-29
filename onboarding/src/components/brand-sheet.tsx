@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import type { Session } from "@/lib/types";
+import { Glyph } from "./icons";
 
 type Palette = { token: string; name: string | null; value: string; status: string };
 type MasterBrand = {
@@ -306,11 +307,20 @@ export function BrandSheet({ session }: { session: Session }) {
             {(o.document_plan ?? []).map((d) => (
               <span className={`sheet-chip ${d.has_example ? "has" : ""}`} key={d.id} title={d.has_example ? "You showed an example of this document" : "No example of this document yet"}>
                 {d.label}
-                {d.has_example ? " ✓" : ""}
+                {d.has_example ? (
+                  <>
+                    {" "}
+                    <Glyph char="✓" />
+                  </>
+                ) : (
+                  ""
+                )}
               </span>
             ))}
           </p>
-          <p className="hint">✓ means you showed an example of it.</p>
+          <p className="hint">
+            <Glyph char="✓" /> means you showed an example of it.
+          </p>
         </div>
         <div>
           <h4>Where this comes from</h4>

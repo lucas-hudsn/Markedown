@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { SLOT_LABEL, sameValue, slotHasChoice, slotKind, targetSlots, targetTitle, type Alternative, type ColourUse, type PickerDoc, type PickerSlot, type PickTarget } from "@/lib/design-overrides";
 import type { DesignSlot } from "@/lib/types";
 import { fontOf } from "./doc-picture";
+import { X } from "./icons";
 
 const GROUPS: { origin: Alternative["origin"][]; title: Record<"color" | "font" | "logo", string> }[] = [
   { origin: ["in-use"], title: { color: "In use now, not from your sources", font: "In use now, not from your sources", logo: "" } },
@@ -184,7 +185,7 @@ export function ElementPicker(props: {
           <span>{info.label}</span>
         </div>
         <button type="button" className="pick-x" aria-label="Close" onClick={() => box.current?.hidePopover()}>
-          ×
+          <X size={16} />
         </button>
       </header>
       {slots.length > 1 && (

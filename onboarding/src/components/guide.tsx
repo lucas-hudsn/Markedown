@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceState } from "@/lib/client/voice";
 import type { Health, ModelCall, Session } from "@/lib/types";
+import { AudioLines, Mic, MicOff } from "./icons";
 
 export function GuidePanel(props: {
   session: Session;
@@ -54,6 +55,9 @@ export function GuidePanel(props: {
   return (
     <section className="guide">
       <div className="guide-head">
+        <span className="guide-mark" aria-hidden>
+          <AudioLines size={14} />
+        </span>
         <div>
           <h2>Your guide</h2>
           <p className="status-line">{hasVoice ? (voice.mode === "gradium" ? "Voice · Gradium realtime" : "Voice · browser") : "Voice is off · type your answers"}</p>
@@ -157,13 +161,7 @@ function placeholderFor(s: Session): string {
 }
 
 function MicIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
+  return off ? <MicOff size={20} stroke={1.4} /> : <Mic size={20} stroke={1.4} />;
 }
 
 // ----------------------------------------------------------------------------------- inspector

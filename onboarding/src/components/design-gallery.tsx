@@ -14,6 +14,7 @@ import { ALL_DOCUMENTS, previewDoc, slotHasChoice, targetHasChoice, targetName, 
 import type { DesignSlot, Session } from "@/lib/types";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
+import { Download } from "./icons";
 
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean; chosen?: number }[] };
 /** What card 6 sends to change a design: one pick, one pick taken back (value null), or all picks of a document taken back. */
@@ -366,6 +367,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                 <Facts doc={doc} info={info} open={pick?.open} />
                 <div className="row">
                   <a className="button" href={`${base}&doc=${d.id}&download=1`}>
+                    <Download size={16} />
                     Download {d.file}
                   </a>
                   <button type="button" onClick={() => setJson(json === d.id ? null : d.id)}>
@@ -374,6 +376,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                 </div>
                 <div className="row">
                   <a className="button" href={`${mdBase}&doc=${encodeURIComponent(d.id)}&download=1`}>
+                    <Download size={16} />
                     Download DESIGN.md
                   </a>
                   <button type="button" onClick={() => showMd(d.id)}>
@@ -404,6 +407,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
       </div>
       <div className="row">
         <a className="button primary" href={`${base}&all=1&download=1`}>
+          <Download size={16} />
           Download all {index.count} in one file
         </a>
         <a className="button" href={`${base}&download=1`}>

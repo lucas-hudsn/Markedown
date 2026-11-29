@@ -8,6 +8,7 @@
 import { isSetOfCompany } from "@/lib/example-match";
 import { sourceKey } from "@/lib/source-input";
 import type { ExampleInfo, Session } from "@/lib/types";
+import { GlyphText } from "./icons";
 
 /** "https://x.com/y (how to get there)" becomes a link and the words after it; anything else stays text. */
 function WhereFrom({ text }: { text: string }) {
@@ -50,7 +51,7 @@ export function ExampleSets(props: { sets: ExampleInfo[]; session: Session; busy
               <span className="set">
                 {here.length > 0 && (
                   <button className={todo.length ? "primary" : ""} disabled={props.busy || !todo.length} onClick={() => props.onSet(s.id)} title={here.map((f) => f.name).join("\n")}>
-                    {s.name} · {!todo.length ? `${here.length} ${noun(here.length)} in ✓` : `${gone.length ? `${here.length} of ${s.files.length}` : here.length} ${noun(s.files.length)}`}
+                    <GlyphText text={`${s.name} · ${!todo.length ? `${here.length} ${noun(here.length)} in ✓` : `${gone.length ? `${here.length} of ${s.files.length}` : here.length} ${noun(s.files.length)}`}`} />
                   </button>
                 )}
                 {pages.length > 0 && (
