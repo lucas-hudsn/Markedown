@@ -50,14 +50,25 @@ export function notAProfile(url: string): string | undefined {
 /** Letters and digits only, lower case: "Northwind Labs GmbH" and "northwind.labs" compare as "northwindlabs…". */
 const squash = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
+/** Same, but German letters are spelled out first (ä→ae, ö→oe, ü→ue, ß→ss): "Zeit für Brot" compares as "zeitfuerbrot". */
+const squashDe = (s: string) => squash(s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss"));
+
 /** A profile name that reads like the company's name: "telli" for telli, "zalando_official" for Zalando SE. For the proposal rows of card 2. */
 export function namedLike(handle: string, companyName: string | undefined): boolean {
   const h = squash(handle);
-  // the first word of the name is what a handle usually keeps ("zalando" of "Zalando SE")
-  const first = squash((companyName ?? "").split(/\s+/)[0] ?? "");
-  const whole = squash(companyName ?? "");
   if (h.length < 3) return false;
-  return (first.length >= 3 && h.includes(first)) || (whole.length >= 3 && (h.includes(whole) || whole.includes(h)));
+  const name = companyName ?? "";
+  const firstWord = name.trim().split(/\s+/)[0] ?? "";
+  const multiWord = /\S\s+\S/.test(name.trim());
+  // two spellings of the name: plain ("muller") and with German letters spelled out ("mueller")
+  return [squash, squashDe].some((fold) => {
+    // the first word of the name is what a handle usually keeps ("zalando" of "Zalando SE")
+    const first = fold(firstWord);
+    const whole = fold(name);
+    // a short first word ("Zeit" of "Zeit für Brot") is also the start of unrelated names: then the whole name must match
+    const firstOk = first.length >= 3 && h.includes(first) && !(multiWord && first.length < 5 && !h.includes(whole));
+    return firstOk || (whole.length >= 3 && (h.includes(whole) || whole.includes(h)));
+  });
 }
 
 // first words of company names that are also everyday words: "our Instagram is great" names no profile, also for Great Lakes Brewing

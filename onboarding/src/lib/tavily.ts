@@ -4,6 +4,7 @@
 // that has no tools and must answer inside a fixed schema.
 
 import { config } from "./config";
+import { handleOf, instagramUrl, namedLike } from "./social/handle";
 import type { Company } from "./types";
 
 type TavilySearch = {
@@ -338,6 +339,28 @@ function errorText(status: number, body: unknown): string {
   return `Tavily answered HTTP ${status}${msg ? ": " + String(msg).slice(0, 140) : ""}`;
 }
 
+/**
+ * Instagram profiles named like the company, from one search restricted to instagram.com (1 search credit). The company's
+ * own site rarely links its profile in text a page reader sees, so this is the way to a proposal. Posts and reels are dropped.
+ */
+export async function findInstagramProfiles(name: string): Promise<{ title: string; url: string; snippet: string }[]> {
+  const res = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ query: `${name} instagram`, search_depth: "basic", max_results: 5, include_domains: ["instagram.com"] }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) return [];
+  const results = ((await res.json().catch(() => ({}))) as TavilySearch).results ?? [];
+  const out: { title: string; url: string; snippet: string }[] = [];
+  for (const r of results) {
+    const handle = r.url ? handleOf(r.url) : null;
+    if (!handle || !namedLike(handle, name) || out.some((o) => o.url === instagramUrl(handle))) continue;
+    out.push({ title: (r.title ?? handle).slice(0, 120), url: instagramUrl(handle), snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 200) });
+  }
+  return out.slice(0, 2);
+}
+
 export async function researchCompany(name: string, website?: string): Promise<Company["research"]> {
   const mode: "key" | "keyless" = config.tavily.apiKey ? "key" : "keyless";
   const query = `${name} company: what it does, products or services, industry, customers`;
@@ -364,15 +387,18 @@ export async function researchCompany(name: string, website?: string): Promise<C
     const site = website || ownSite(name, body.results ?? []) || (await findOwnSite(name).catch(() => undefined)) || cardSite(name, body.results ?? []);
     // Read its front page (1 credit per 5 URLs), look for its brand pages and for its design system, all at once.
     // The design system is searched for even when no own site was found: it has an address of its own.
-    const [page, onSite, designSystem] = await Promise.all([
+    const [page, onSite, designSystem, instagram] = await Promise.all([
       site ? extractPage(site).catch(() => null) : null,
       site ? findBrandPages(name, site).catch(() => []) : [],
       findDesignSystem(name, site).catch(() => []),
+      findInstagramProfiles(name).catch(() => []),
     ]);
     // The design system first: it is the most exact account of the brand a company publishes.
     const hostOnly = (u: string) => hostOf(u) ?? u;
     const brandPages = [...designSystem, ...onSite].filter((p, i, all) => all.findIndex((x) => hostOnly(x.url) === hostOnly(p.url)) === i || !designSystem.some((d) => hostOnly(d.url) === hostOnly(p.url))).slice(0, 3);
     if (site && page) sources.unshift({ title: `${site} (company website)`, url: site, snippet: page.slice(0, 900) });
+    // the Instagram search comes after the others: card 2 proposes a profile from it, the rest of the app reads it as one more source
+    for (const p of instagram) sources.push(p);
     // one entry per page: the website's own front page may also be a search result
     const unique = sources.filter((x, i) => sources.findIndex((y) => norm(y.url) === norm(x.url)) === i);
     return { provider: "tavily", mode, query, answer: body.answer?.slice(0, 600), sources: unique, website: site, brand_pages: brandPages };
