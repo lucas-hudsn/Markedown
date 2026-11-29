@@ -431,6 +431,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
           <div className={`q ${isCurrent ? "current" : ""} ${done ? "done" : ""}`} key={q.id}>
             <h3>{q.title}</h3>
             <p className="reason">{q.reason}</p>
+            {q.context && <p className="reason sides">{q.context.says}</p>}
             <div className="opts">
               {q.options.map((o) => (
                 <OptionTile

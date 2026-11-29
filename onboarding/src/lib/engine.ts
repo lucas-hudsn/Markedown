@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
+import { addQuestionContext } from "./context-question";
 import { brandScanSource } from "./brandImport/source";
 import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
@@ -1047,6 +1048,7 @@ export async function reanalyze(session: Session) {
   }
   session.tokens = result.tokens;
   session.questions = result.questions;
+  addQuestionContext(session);
   applyQuestionBudget(session);
 }
 

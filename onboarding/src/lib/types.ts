@@ -191,6 +191,15 @@ export type Question = {
   title: string;
   spoken: string; // what the guide says
   reason: string; // "asking because ..."
+  // Why the two sides disagree, from the tags of the sources behind each side (context-question.ts). Wording only: no value changes.
+  context?: {
+    verdict: "context" | "age" | "either" | "none"; // the sides belong to different contexts, one is newer, both, or neither
+    axis?: "unit" | "audience" | "channel" | "locale";
+    says: string; // one plain sentence about the two sides, shown under the reason
+    override?: "A" | "B"; // the side confined to a context
+    scopes?: { unit?: string; audience?: string; channel?: string; locale?: string }[];
+    exceptions: string[]; // sources named as the one exception to the pattern
+  };
   options: [QuestionOption, QuestionOption];
   // parked: not asked, because the answer would change little or the budget of questions is used up
   status: "open" | "answered" | "review" | "parked";
