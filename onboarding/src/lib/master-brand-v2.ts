@@ -15,6 +15,7 @@
 
 import { contrast, deltaE00, hexToOklch, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { buildMasterBrand } from "./master-brand";
+import { loadMeasurement } from "./store";
 import type { Session, Token } from "./types";
 
 type V1 = Awaited<ReturnType<typeof buildMasterBrand>>;
@@ -22,6 +23,8 @@ type Onboarding = Extract<V1, { onboarding: unknown }>["onboarding"];
 export type V2Options = {
   /** Leaves out per-token evidence lists, alternatives and the tonal ramps (steps that are used become plain values). */
   compact?: boolean;
+  /** Median left margin of the uploaded PDFs that have text pages, in pt, and how many PDFs it comes from. Set by buildMasterBrandV2. */
+  margin?: { pt: number; files: number };
 };
 
 type Status = "confirmed" | "declared" | "measured" | "derived" | "defaulted";
@@ -784,7 +787,7 @@ function radiusTokens(v1: V1, ob: Onboarding | null, changes: Change[]): Record<
 
 // ------------------------------------------------------------------------------------ tier 3: components
 
-function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: number, ob: Onboarding | null): Node {
+function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: number, ob: Onboarding | null, margin?: V2Options["margin"]): Node {
   const bind = (path: string, type: string, description?: string, rule = "component.role-binding.v1") => tok(type, alias(path), { status: "derived", rule, from: [path] }, description);
   /** A text colour on a component: it always says what it stands on and how well it reads there. */
   const textOn = (fg: string, bg: string, against: string) => tok("color", alias(`color.role.${fg}`), { status: "derived", rule: "component.role-binding.v1", from: [`color.role.${fg}`], contrast: contrastOf(c.hex[fg], c.hex[bg], against) });
@@ -847,7 +850,9 @@ function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: numb
       caption: slidePart(caption, "Kicker, footer, source line", "on-surface-variant"),
     },
     document: {
-      "page-margin": fixed(75.59, "generator.default.v1", { value: 20, unit: "mm" }),
+      "page-margin": margin
+        ? tok("dimension", dim(margin.pt / 0.75), { status: "measured", original: { value: round(margin.pt), unit: "pt" }, note: `Median left margin of the text in ${margin.files} uploaded PDF${margin.files === 1 ? "" : "s"}.` })
+        : fixed(75.59, "generator.default.v1", { value: 20, unit: "mm" }),
       background: bind("color.role.background", "color"),
       color: textOn("on-surface", "background", "component.document.background"),
       ...Object.fromEntries(heads.map((x, i) => [`h${i + 1}`, bind(`type.${x}`, "typography", i ? undefined : "Document title", docRule)])),
@@ -1295,7 +1300,7 @@ function buildQuality(p: Parts): Node {
     ["layout.radius", 1, st("radius.md"), "Sharp or rounded corners?"],
     ["layout.archetype", 1, p.style.archetype.status as TextStatus, "Which of two sample slides looks more like you?"],
     ["layout.density", 1, p.style.density.status as TextStatus, "Airy or dense pages?"],
-    ["layout.spacing", 1, "not_found", "Upload a designed document so margins and gaps can be measured."],
+    ["layout.spacing", 1, "not_found", st("component.document.page-margin") === "measured" ? "Page margins are measured from your PDF. Upload a designed document so gaps can be measured too." : "Upload a designed document so margins and gaps can be measured."],
     ["assets.logo_dark", 1, logoFor("dark"), "Upload the logo for dark backgrounds."],
     ["assets.favicon", 1, (p.assets.favicon as { status: TextStatus } | null)?.status ?? "not_found", "Give the website whose icon is yours, or upload the icon."],
     ["assets.imagery", 1, "not_found", "Upload two or three typical images."],
@@ -1408,7 +1413,7 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
     font: { family: fonts.family, ...(Object.keys(weight).length ? { weight } : {}) },
     type: Object.fromEntries([...levels].map(([k, l]) => [k, typeToken(l)])),
     radius: radiusTokens(v1, ob, changes),
-    component: buildComponents(c, levels, Object.keys(color.chart as Node).length, ob),
+    component: buildComponents(c, levels, Object.keys(color.chart as Node).length, ob, opts.margin),
   };
   const modes = buildModes(c, tokens, ob);
   demoteDerived([tokens]);
@@ -1474,5 +1479,12 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
 
 /** The session's brand in the v2 format: today's export, projected. */
 export async function buildMasterBrandV2(session: Session, opts: V2Options = {}): Promise<Record<string, unknown>> {
-  return toV2(await buildMasterBrand(session), session, opts);
+  const lefts: number[] = [];
+  for (const file of session.files) {
+    if (file.kind !== undefined && file.kind !== "pdf") continue;
+    const m = await loadMeasurement(session.id, file.id);
+    if (m?.margins && m.source === "pdf") lefts.push(m.margins.left);
+  }
+  const margin = lefts.length && !opts.margin ? { pt: [...lefts].sort((a, b) => a - b)[lefts.length >> 1], files: lefts.length } : opts.margin;
+  return toV2(await buildMasterBrand(session), session, { ...opts, margin });
 }
