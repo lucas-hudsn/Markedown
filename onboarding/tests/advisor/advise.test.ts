@@ -46,7 +46,8 @@ test("route: start shows three directions, answer B records the pick, contract f
   body = await res.json();
   assert.equal(body.session.advisor.state, "picked");
   assert.match(body.say.join(" "), /recorded in your brand file/);
-  assert.match(body.say.join(" "), /starting point/);
+  assert.match(body.say.join(" "), /as your preference\. Nothing else has changed yet/);
+  assert.doesNotMatch(body.say.join(" "), /next version|starting point/);
 
   const stored = (await loadSession(s.id))!;
   assert.equal(stored.advisor?.answers?.length, 1);

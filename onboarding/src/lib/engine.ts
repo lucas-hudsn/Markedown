@@ -1526,8 +1526,8 @@ type AdviseInput = { action: "start" | "decline" | "answer"; choice?: string; vi
 
 /**
  * The brand advisor, step 1b: show three directions, record the pick, or record that the owner said no. A pick changes
- * no brand field and no document; it is written under onboarding.advisor in the brand file and is the starting point
- * of the next version. Nothing here calls a model.
+ * no brand field and no document; it is written under onboarding.advisor in the brand file and is only a recorded preference.
+ * Nothing here calls a model.
  */
 export async function advise(session: Session, input: AdviseInput): Promise<EngineResult> {
   if (input.action === "decline") {
@@ -1549,7 +1549,7 @@ export async function advise(session: Session, input: AdviseInput): Promise<Engi
   a.answers = [...(a.answers ?? []), { pair: "direction", shown: a.shown, choice: picked.id, key: picked.key, via: input.via ?? "click", ...(input.heard ? { heard: input.heard } : {}), at: now() }];
   a.state = "picked";
   return said(session, [
-    `Noted: ${picked.key}, ${picked.name}. It is recorded in your brand file. In the next version it becomes your starting point; nothing in your brand file's colours or typefaces has changed. You can still pick another one.`,
+    `Noted: ${picked.key}, ${picked.name}. I wrote it into your brand file as your preference. Nothing else has changed yet. You can still pick another one.`,
   ]);
 }
 

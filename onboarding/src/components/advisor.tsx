@@ -1,8 +1,8 @@
 "use client";
 
 // The brand advisor card (docs/plans/brand-advisor.md, step 1b): what was found in words, three directions drawn
-// as the sample slide around the company's own logo and colour, and a way to say "not now". A pick is recorded and
-// becomes the starting point in the next version; it changes no field of the brand file.
+// as the sample slide around the company's own logo and colour, and a way to say "not now". A pick is recorded as a
+// preference in the brand file; it changes no other field.
 // Everything on the tiles is computed in the browser from the session: no model, no request.
 
 import { useMemo } from "react";
@@ -85,8 +85,7 @@ export function AdvisorCard(props: {
           </div>
           {pick && (
             <p className="note" role="status">
-              <b>Recorded: {pick.key}, {pickedName}.</b> It is in your brand file, and in the next version it becomes your starting point. Nothing in your brand file&rsquo;s colours
-              or typefaces has changed. You can pick another one.
+              <b>Recorded: {pick.key}, {pickedName}.</b> I wrote it into your brand file as your preference. Nothing else has changed yet. You can still pick another one.
             </p>
           )}
           <div className="row end">
