@@ -65,6 +65,7 @@ platform/
     │   ├── ArtifactsPage.tsx          # Filterable artifact list (Decks / Documents / Visuals) + ArtifactsTable.tsx
     │   ├── AssetsPage.tsx             # Brand marks (logo_light/logo_dark/favicon) + Nano Banana visual generator
     │   ├── MemoryPage.tsx             # Learned presentation rules (pause/edit/add), avoid lists, activity log
+    │   ├── IntegrationsPage.tsx       # Tool directory (Gemini, Claude, ChatGPT, Claude Code, Codex): preview, mock data + IntegrationLogos.tsx
     │   ├── BrandsPage.tsx             # Multi-brand switcher cards
     │   └── {Dialogs,HealthBar,ArtifactsTable}.tsx
     └── lib/
@@ -90,7 +91,7 @@ platform/
 ```mermaid
 flowchart LR
     subgraph Browser ["Client (DashboardShell / Workspace)"]
-        Pages["Pages\nOverview · BrandKit · DesignSystems\nArtifacts · Assets · Memory · Brands"]
+        Pages["Pages\nOverview · BrandKit · DesignSystems\nArtifacts · Assets · Memory\nIntegrations · Brands"]
         CopilotUI["Copilot Panel\nText · Voice · Image Drop/Paste"]
         Editor["FieldEditor"]
         State["Workspace State\nbrand · artifacts · messages · activity"]
@@ -251,7 +252,7 @@ ClickHouse DDL is defined in both `../db/init/01_schema.sql` and `src/lib/clickh
 | `update_brand_field` | Yes (`brands`) | `brand_published` | Validate and immediately publish a dot-path field update (hex/font avoid warnings included). |
 | `manage_brand_rule` | Yes (`brands`) | `brand_published` | `add` / `edit` / `remove` on `presentation_rules`, `visual_edit_rules`, `avoid_colors`, `avoid_fonts`. |
 | `open_field_editor` | No | `open_editor` | Open `FieldEditor` drawer pre-filled with a suggested value. |
-| `navigate_page` | No | `navigate` | Switch active dashboard route (`Brands`, `Overview`, `Brand kit`, `Design systems`, `Artifacts`, `Assets`, `Memory`). |
+| `navigate_page` | No | `navigate` | Switch active dashboard route (`Brands`, `Overview`, `Brand kit`, `Design systems`, `Artifacts`, `Assets`, `Memory`, `Integrations`). |
 | `generate_brand_image` | Yes (`files`, `brands`, `artifacts`) | `brand_published`, `artifact_saved`, `image_generated` | Generate `logo_light`, `logo_dark`, `favicon`, `hero_image`, or `visual` via Gemini Image with optional chat/asset reference images (`reference_image_urls`, `use_reference_images`). |
 
 ### Environment Variables & Model Fallback Chains
@@ -275,7 +276,7 @@ Model fallback only triggers on HTTP `400` or `404` (alias unavailable on key); 
 
 ## 7. Pages, Navigation & UI Conventions
 
-- **Routes (`src/lib/routes.ts`):** `/` & `/overview` (`Overview`), `/brand-kit` (`BrandKit`), `/design-systems` (`DesignSystemsPage`), `/artifacts` (`ArtifactsPage`), `/assets` (`AssetsPage`), `/memory` (`MemoryPage`), `/brands` (`BrandsPage`).
+- **Routes (`src/lib/routes.ts`):** `/` & `/overview` (`Overview`), `/brand-kit` (`BrandKit`), `/design-systems` (`DesignSystemsPage`), `/artifacts` (`ArtifactsPage`), `/assets` (`AssetsPage`), `/memory` (`MemoryPage`), `/integrations` (`IntegrationsPage`, a preview: mock data in `src/lib/integrations.ts`, nothing connects yet), `/brands` (`BrandsPage`).
 - **Right-hand slot (`Dashboard.tsx`):** Mutually exclusive panel state `editing ? "editor" : chatOpen ? "chat" : "rail"`. Below `1100px` viewport width, `FieldEditor` and `Copilot` render with `data-overlay="true"` (`position: fixed`).
 - **Markdown & HTML previews (`ChatMarkdown.tsx`):** Zero-dependency parser supporting headings, tables, hex color swatches on inline code, `ImagePreview` thumbnails, and interactive sandboxed `<iframe srcDoc>` cards for HTML/SVG blocks (auto-rewriting relative `<img src>` to real brand asset URLs).
 - **Styling rules (`src/app/globals.css`):**

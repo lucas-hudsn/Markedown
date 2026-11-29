@@ -1951,6 +1951,32 @@ textarea.input.input-single {
 /* completeness sits at the end of the name row (never on top of the customer's palette) */
 .brand-card-row > .brand-card-score { align-self: center; }
 
+/* ============================================================ integrations */
+/* tool directory: one compact card per tool, sized around its logo. The vendor's mark keeps its own colour and
+   sits on a raised white tile (the record-logo tile at card size) at the card's top left, the status pill on the
+   same line at the right; the tile is the only chrome. Cards are not links yet, so they have no hover lift. */
+/* the filter keeps each label on one line; on a phone the track scrolls sideways instead of wrapping */
+.integration-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.integration-filter::-webkit-scrollbar { display: none; }
+.integration-filter > .seg-opt { flex: none; white-space: nowrap; }
+/* auto-fill: a wider page gets more columns, so a card stays close to 208px instead of stretching */
+.integration-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 12px; }
+.integration-card {
+  background: #fff; border: 1px solid var(--border); border-radius: var(--radius-card);
+  padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+}
+.integration-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.integration-logo {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-card);
+  background: #fff; box-shadow: var(--shadow-tile); color: var(--text-strong);
+}
+.integration-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.integration-name { font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.16px; color: var(--text-app); overflow-wrap: anywhere; }
+.integration-meta { font-size: 12px; line-height: 16px; }
+.integration-desc { margin-top: 6px; font-size: 14px; line-height: 20px; color: var(--text-2); text-wrap: pretty; }
+/* the action hangs on the card's bottom edge, so buttons share one line across a row of cards */
+.integration-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+
 /* segmented filter */
 .seg { display: inline-flex; align-self: flex-start; padding: 2px; gap: 2px; border-radius: var(--radius-button); background: var(--bg-muted); }
 /* segmented items (spec 4.5, same as onboarding): 14/20 caption-grey text, 0 12px, the thumb eases over 500ms */

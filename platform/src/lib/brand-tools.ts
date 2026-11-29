@@ -38,7 +38,7 @@ export interface ToolContext {
   resolveImage?: (url: string) => Promise<ReferenceImage | null>;
 }
 
-const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
+const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
 
 export const BRAND_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {

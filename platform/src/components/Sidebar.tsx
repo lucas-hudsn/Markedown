@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   PanelLeft,
   Palette,
+  Plug,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import type { Page } from "./Dashboard";
 import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 
-const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
+const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
 
 const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -26,6 +27,7 @@ const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Artifacts: FileText,
   Assets: Images,
   Memory: BookMarked,
+  Integrations: Plug,
 };
 
 interface Props {
