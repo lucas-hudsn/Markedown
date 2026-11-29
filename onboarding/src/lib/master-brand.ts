@@ -16,6 +16,7 @@ import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./c
 import { config } from "./config";
 import { designChoicesExport } from "./design-overrides";
 import type { CssFacts, Measurement } from "./measure";
+import { sourceTags } from "./scope";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
@@ -441,7 +442,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       open_question_details: session.questions.filter((q) => q.status === "open").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value) })),
       // disagreements that were not asked: the leading value is exported, unconfirmed
       parked_questions: session.questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value), priority: q.priority ?? null })),
-      sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256 })),
+      sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256, ...sourceTags(f) })),
       // Social profiles among the sources, as read. Social content, not a brand guide: their colours are in the
       // evidence at low authority, a word of theirs is in the voice only after the owner's yes, and the hashtags
       // are listed here and used for nothing. null when no profile was read.

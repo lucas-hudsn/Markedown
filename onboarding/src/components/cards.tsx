@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
 import { fetchFileText } from "@/lib/fetch-file-text";
+import { contextsVisible, sourceLabels } from "@/lib/scope";
 import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
@@ -221,6 +222,7 @@ export function UploadCard(props: {
   social?: Health["social"];
 }) {
   const { files, id, step } = props.session;
+  const showLabels = contextsVisible(props.session);
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   // The way on from this card, whatever is or is not in it. What the button says is what the guide will do.
@@ -313,6 +315,11 @@ export function UploadCard(props: {
                   : "web page, read live"
                 : `${f.pages} ${f.pages === 1 ? "page" : "pages"} · ${(f.bytes / 1024).toFixed(0)} kB${f.picture_only ? " · pictures only, no text layer" : ""}`}
             </p>
+            {showLabels && sourceLabels(f).length > 0 && (
+              <p className="hint source-labels" title={Object.values(f.scope_why ?? {}).join("; ")}>
+                {sourceLabels(f).join(" · ")}
+              </p>
+            )}
             <ul>
               {/* a profile has no pages, typefaces or stated values: it lists what it has instead */}
               {f.kind === "social" && f.social && <SocialFacts file={f} />}

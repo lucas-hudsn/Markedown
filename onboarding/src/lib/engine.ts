@@ -25,11 +25,11 @@ import { measurePdf, samePages, type Measurement } from "./measure";
 import { isOfficeFile, measureOffice } from "./office";
 import { applyRuleDecision, decisionSentence, guideRulesByState, type RuleAction } from "./rule-decisions";
 import { geminiModels, getModelProvider, SparkError, sparkChat } from "./spark";
-import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
+import { createSession, loadMeasurement, newId, readUpload, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
-import { pdfMeta, tagSource } from "./scope";
+import { applyUnits, pdfMeta, tagSource } from "./scope";
 import { measureUrl } from "./webpage";
 import { handleOf, instagramCandidates, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
 import { playsMockError, recordedHandles } from "./social/apify";
@@ -1036,11 +1036,49 @@ export async function reanalyze(session: Session) {
     const m = await loadMeasurement(session.id, file.id);
     if (m) measured.push({ file, m });
   }
+  await tagStored(session, measured);
   const result = analyze(measured, session);
   session.evidence = result.evidence;
+  // each evidence row carries where its source applies, copied after the analysis (the analysis itself is untouched)
+  for (const e of session.evidence) {
+    const f = session.files.find((x) => x.id === e.source_ref);
+    if (f?.scope) e.scope = f.scope;
+    if (f?.source_date) e.source_date = f.source_date;
+  }
   session.tokens = result.tokens;
   session.questions = result.questions;
   applyQuestionBudget(session);
+}
+
+/**
+ * Tags for sessions stored before the tags existed, and the unit tag for every session (a unit needs all the
+ * sources side by side). Reads only what is stored: the address, the name, the measured text and, for a PDF, the
+ * stored file's own metadata. Where the file is gone, its date and program stay empty. A tag already set stays.
+ */
+async function tagStored(session: Session, measured: MeasuredFile[]) {
+  try {
+    for (const { file, m } of measured) {
+      if (file.scope || file.source_date || file.made_with || file.kind === "social") continue;
+      let meta;
+      if (file.kind === "pdf" || file.kind === undefined) {
+        try {
+          meta = pdfMeta((await readUpload(session.id, `${file.id}.pdf`)).toString("latin1"));
+        } catch {
+          meta = undefined;
+        }
+      }
+      const t = tagSource({ address: file.url, name: file.name, text: m.text, kind: file.kind, pages: file.pages, meta });
+      if (Object.keys(t.scope).length) {
+        file.scope = t.scope;
+        file.scope_why = t.why;
+      }
+      if (t.source_date) file.source_date = t.source_date;
+      if (t.made_with) file.made_with = t.made_with;
+    }
+    applyUnits(session.files, new Map(measured.map(({ file, m }) => [file.id, m.text])), session.company?.name);
+  } catch (err) {
+    console.error("[engine] tagging stored sources failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 const MIN_PRIORITY = 0.1;
