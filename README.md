@@ -7,6 +7,25 @@
 
 **Markedown** is an agentic branding and marketing design platform built with **LangGraph**, **Qontext**, and the **Next-Gen Google Gemini Model Suite** (**Gemini 4 Argon**, **Gemini 3.1 Flash**, and **Nano Banana 2 / Pro**). It ingests a company's website, extracts a canonical brand identity (`master_brand.json` + Qontext knowledge repository), and powers a fleet of context-aware agents that generate, visually edit, refine, and advise on brand-consistent artifacts—starting with **on-brand slide presentations** in the MVP and scaling to interactive web dashboards, merchandise, web templates, and document systems.
 
+
+## Contents
+
+- [High-Level Architecture](#high-level-architecture)
+- [Team Split & Integration Boundaries](#team-split--integration-boundaries)
+- [Gemini Model Suite Architecture (Core + Optional Editions)](#gemini-model-suite-architecture-core--optional-editions)
+  - [Core MVP Models](#core-mvp-models)
+  - [Optional & Multi-Modal Editions (Visuals, Merch & Interactive Polish)](#optional--multi-modal-editions-visuals-merch--interactive-polish)
+- [Data Contract: master_brand.json](#data-contract-master_brandjson)
+- [Core Tech Stack (Agentic Track)](#core-tech-stack-agentic-track)
+- [Getting started](#getting-started)
+  - [1. Prerequisites](#1-prerequisites)
+  - [2. Clone and configure](#2-clone-and-configure)
+  - [3. Run with Docker (recommended)](#3-run-with-docker-recommended)
+  - [4. Run locally with hot reload (development)](#4-run-locally-with-hot-reload-development)
+  - [5. First walkthrough](#5-first-walkthrough)
+  - [Troubleshooting](#troubleshooting)
+  - [Advanced: run the generation pipeline from the command line](#advanced-run-the-generation-pipeline-from-the-command-line)
+
 ---
 
 ## High-Level Architecture
@@ -152,80 +171,125 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 ---
 
-## Quickstart (Unified Demo App — One Command)
+## Getting started
 
-Start **all three tracks** (`onboarding/` on `:3100`, `platform/` on `:3200`, and `presentation/` Unified App + Agentic Engine on `:8000`) together and open **one streamlined URL**:
+Markedown runs as four services. With Docker, one command starts all of them:
 
-```bash
-./start.sh --install   # first time (installs missing node_modules if needed)
-./start.sh             # subsequent runs
-```
-
-Then open **`http://localhost:8000`** for the unified **Markedown Command Hub** connecting:
-1. **Track 1 · Voice Onboarding** (`onboarding/` embedded live + 1-click Sync to Engine)
-2. **Track 2 · Brand Platform & Copilot** (`platform/` embedded live with route tabs)
-3. **Track 3 · Creation Studio** (LangGraph SSE Slide Decks, Business Documents, A4 Collateral, Landing Pages, Merch Lookbooks, Neon SVG Studio, Nano Banana Visuals, Motion Reels)
-4. **Artifacts Gallery** (live preview modal with per-slide AI regeneration & Market Appeal Critic)
-5. **Governance & Memory** (5-Pillar Brand Audit with 1-click patches, `DESIGN.md` Workbench, 4-Gate Compliance Firewall, and Qontext Memory)
-
----
-
-## Quickstart — Local Docker + ClickHouse Setup
-
-Everything (brands, design systems, sources, artifacts, chatbot history, onboarding sessions, activity & LLM telemetry) runs locally with free **ClickHouse** and auto-seeds the example brands on first boot:
-
-```bash
-# Optional: copy .env.example to .env and add GEMINI_API_KEY / GRADIUM_API_KEY / TAVILY_API_KEY
-cp .env.example .env
-
-# Build & start ClickHouse, Platform Dashboard, and Onboarding Guide in one command
-docker compose up --build
-```
-
-| Service | URL | Notes |
+| Service | What it is | Address |
 | :--- | :--- | :--- |
-| **Platform Dashboard** | `http://localhost:4320` | Brand kit, design systems, artifacts, assets, memory & Copilot |
-| **Onboarding Guide** | `http://localhost:4310` | Voice/file/web brand intake — syncs straight into ClickHouse |
-| **ClickHouse SQL Playground** | `http://localhost:8123/play` | User: `markedown` · Password: `markedown` · DB: `markedown` |
+| **Unified Studio** (`presentation/`) | The main app: command hub, creation studio, artifacts, governance, Brand Graph, Copilot | http://localhost:8000 |
+| **Onboarding** (`onboarding/`) | Voice, file and web brand intake | http://localhost:4310 |
+| **Platform** (`platform/`) | Brand kit, design systems, artifacts, assets, memory, Copilot | http://localhost:4320 |
+| **ClickHouse** | Database for brands, sessions, artifacts, chat history and telemetry | http://localhost:8123/play |
 
-**Local dev with hot reload (only ClickHouse in Docker):**
+You normally work in the Unified Studio on port 8000; it embeds onboarding and the platform.
+
+### 1. Prerequisites
+
+- **Git** and **Docker Desktop** (with Docker Compose v2). That is all you need to run the project.
+- **A Google Gemini API key** for the AI features (Copilot, generation, onboarding analysis): create one at https://aistudio.google.com/apikey. Without a key everything starts, but the AI features do not work.
+- Only for local development with hot reload (step 4): **Node.js 22+** and **Python 3.11+** (3.12 recommended).
+- Optional: a **Gradium** key (realtime voice), a **Tavily** key (web research during onboarding), a **Qontext** key (remote brand memory).
+
+### 2. Clone and configure
+
 ```bash
-docker compose up -d clickhouse
-cd platform && npm install && npm run dev      # http://localhost:3200
-cd onboarding && npm install && npm run dev    # http://localhost:3100
+git clone https://github.com/lucas-hudsn/Markedown.git
+cd Markedown
+cp .env.example .env
 ```
 
----
+Open `.env` and set at least `GEMINI_API_KEY`. Docker Compose reads only this root `.env`; the `.env` files inside `onboarding/` and `platform/` are used when you run those apps on their own.
 
-## Quickstart (Agentic Python Track)
+| Variable | Needed for | Default |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | All AI features | empty: AI off |
+| `GRADIUM_API_KEY` | Realtime voice in onboarding and Copilot | empty: browser speech fallback |
+| `TAVILY_API_KEY` | Web research during onboarding | empty: keyless mode |
+| `QONTEXT_API_KEY` | Remote brand memory in the studio | empty: local memory |
+| `MODEL_PROVIDER` | `gemini`, or `spark` for local models through Ollama | `gemini` |
+| `EXAMPLE_SET` | Example brand offered in onboarding | `telli` |
+| `ONBOARDING_PORT`, `PLATFORM_PORT`, `PRESENTATION_PORT` | Host ports, if the defaults are taken | `4310`, `4320`, `8000` |
 
-1. **Create virtual environment & install dependencies:**
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install langgraph langchain-core langchain-google-genai google-genai Pillow pydantic fastapi uvicorn sse-starlette python-dotenv httpx
-   ```
+### 3. Run with Docker (recommended)
 
-2. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   # Add GEMINI_API_KEY (and optional QONTEXT_API_KEY)
-   ```
+```bash
+docker compose up -d --build
+```
 
-3. **Run with mock `master_brand.json` or Sebastian's onboarding output:**
-   ```bash
-   # Using sample brand
-   python -m src.agents.graph --brand data/sample_master_brand.json --prompt "Pitch deck for Series A investors"
+The first build takes a few minutes. On first start, ClickHouse creates its tables from `db/init/` and the platform loads the example brands (telli, Deutsche Bahn, Zalando) from `onboarding/local-examples/`.
 
-   # Using Sebastian's onboarding specimen (Mustermann Präzisionstechnik)
-   python -m src.agents.graph --brand onboarding/data/examples/example-master_brand.json --prompt "Precision CNC capabilities pitch deck for machine builders"
-   ```
+Check that everything is up:
 
-4. **Start the API server & Sebastian's Onboarding App:**
-   ```bash
-   # Terminal 1: Agentic Generation Engine & Qontext API (port 8000)
-   uvicorn src.api.server:app --reload --port 8000
+```bash
+docker compose ps                         # four services, all "Up"
+curl -s localhost:8000/api/health         # {"status":"ok", ...}
+```
 
-   # Terminal 2: Sebastian's Voice-Guided Onboarding App (port 3100)
-   cd onboarding && npm install && npm run dev
-   ```
+Then open **http://localhost:8000**.
+
+**Everyday commands**
+
+| Task | Command |
+| :--- | :--- |
+| Start everything | `docker compose up -d` |
+| Apply code changes | `docker compose up -d --build` (or `--build <service>`, e.g. `platform`) |
+| Apply `.env` changes | `docker compose up -d` |
+| Follow one service's logs | `docker compose logs -f presentation` (or `onboarding`, `platform`, `clickhouse`) |
+| Stop everything (data is kept) | `docker compose down` |
+| Start over with an empty database | `docker compose down -v` (deletes all brands, sessions and chat history) |
+
+Use `docker compose up`, not `docker compose start`: `start` only restarts containers that already exist.
+
+### 4. Run locally with hot reload (development)
+
+For working on the code, run the apps directly on your machine and keep only ClickHouse in Docker.
+
+```bash
+# once: Python environment for the presentation engine, Node dependencies for the two web apps
+python3 -m venv .venv
+.venv/bin/pip install -r presentation/requirements.txt
+
+# stop the Docker versions of the apps (keeps ClickHouse and its data)
+docker compose stop onboarding platform presentation
+
+# start ClickHouse (if needed) and all three apps
+./start.sh --install --with-db
+```
+
+`start.sh` loads the root `.env` and starts the studio on http://localhost:8000, onboarding on http://localhost:3100 and the platform on http://localhost:3200, all with hot reload. `Ctrl+C` stops all three. Leave out `--install` after the first run.
+
+To run one app on its own instead:
+
+```bash
+cd platform   && npm install && npm run dev                            # http://localhost:3200
+cd onboarding && npm install && npm run dev                            # http://localhost:3100
+cd presentation && ../.venv/bin/uvicorn src.api.server:app --reload --port 8000
+```
+
+### 5. First walkthrough
+
+1. Open http://localhost:8000. The **Copilot** chat is on the right of every page; the toggle in the top bar shows or hides it.
+2. Go to **6 · Brand Graph** and ask the Copilot: *"Show me our accent colour"*. It selects the node in the graph and explains it.
+3. Go to **1 · Onboard Brand** and pick the example **telli.com** to see onboarding read a real brand.
+4. Go to **3 · Creation Studio** and create a slide deck for the active brand.
+
+### Troubleshooting
+
+| Symptom | Fix |
+| :--- | :--- |
+| Copilot or generation says the AI is not configured | Set `GEMINI_API_KEY` in the root `.env`, then `docker compose up -d` |
+| A code change does not show up in Docker | Rebuild: `docker compose up -d --build` |
+| `docker compose start` fails with "missing dependency clickhouse" | Run `docker compose up -d` instead |
+| The studio shows "Platform dashboard isn't running yet" or an empty frame | Make sure all four services are up (`docker compose ps`), then reload |
+| A port is already in use | Change `ONBOARDING_PORT`, `PLATFORM_PORT` or `PRESENTATION_PORT` in `.env`, or stop what uses it |
+| `start.sh` says the virtualenv is missing | Create it as shown in step 4 |
+| Local models (`MODEL_PROVIDER=spark`) do not answer | Install Ollama and pull `qwen3.8:27b`, `qwen3.5:9b`, `gemma4:12b` and `qwen3-vl:8b`; Docker reaches it at `http://host.docker.internal:11434` |
+
+### Advanced: run the generation pipeline from the command line
+
+```bash
+cd presentation
+../.venv/bin/python -m src.agents.graph --brand data/sample_master_brand.json --prompt "Pitch deck for Series A investors"
+../.venv/bin/python -m src.agents.graph --brand ../onboarding/data/examples/example-master_brand.json --prompt "Precision CNC capabilities pitch deck for machine builders"
+```
