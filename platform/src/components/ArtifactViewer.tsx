@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CircleCheck, Download, Sparkle, TriangleAlert, Type, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Download, FileText, Image as ImageIcon, Presentation, Sparkle, TriangleAlert, Type, X } from "lucide-react";
 import { useState } from "react";
 import { isHex } from "@/lib/brand";
-import type { Artifact } from "@/lib/demo";
+import { artifactCategory, type Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { scoreTag } from "./ArtifactsTable";
 import { Icon } from "./Icon";
@@ -16,11 +16,16 @@ interface Props {
   onFixWithCopilot: (prompt: string) => void;
 }
 
+/** A key path may only break after a "." ("visuals.layout_preferences." / "border_radius"), never mid-word. */
+function breakable(path: string): React.ReactNode[] {
+  return path.split(/(?<=\.)/).flatMap((seg, i) => (i ? [<wbr key={`w${i}`} />, seg] : [seg]));
+}
+
 /** Critic text marks paths and tokens with backticks; show those as inline code instead of raw marks. */
 function withInlineCode(text: string): React.ReactNode[] {
   return text.split(/(`[^`\n]+`)/g).map((part, i) =>
     part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
-      <code key={i} className="inline-code" title={part.slice(1, -1)}>{part.slice(1, -1)}</code>
+      <code key={i} className="inline-code" title={part.slice(1, -1)}>{breakable(part.slice(1, -1))}</code>
     ) : (
       part
     ),
@@ -247,6 +252,23 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
   const preview = buildArtifactPreview(artifact, brand);
   const slides = preview.slides;
   const activeHtml = slides ? slides[slideIdx] : preview.html ?? "";
+  // what the stage frames (presentation only): decks and A4 sheets keep the tall stage, a signature or a single
+  // image lets the dialog shrink to its content, a visual grid / stored HTML is framed so its background stays inside
+  const kind = slides
+    ? "deck"
+    : artifact.html?.trim()
+      ? "html"
+      : artifact.id === "email-signature"
+        ? "signature"
+        : artifact.imageUrl && isImageRef(artifact.imageUrl)
+          ? "image"
+          : /generated|image/i.test(artifact.type)
+            ? "grid"
+            : "document";
+  // a deck without stored slides is shown as a stand-in preview; say so, and how many slides the file has
+  const standIn = Boolean(slides && !artifact.slides?.length);
+  const fileSlides = Number(/(\d+)\s*slides?/i.exec(artifact.type)?.[1] ?? 0);
+  const TitleGlyph = { Decks: Presentation, Documents: FileText, Visuals: ImageIcon }[artifact.category ?? artifactCategory(artifact)];
 
   const avoidColors = new Set(brand.onboarding.avoid.colors.map((c) => c.toLowerCase()));
   const avoidFonts = new Set(brand.onboarding.avoid.fonts.map((f) => f.toLowerCase()));
@@ -268,17 +290,21 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog artifact-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog artifact-modal" role="dialog" aria-modal="true" data-kind={kind} onClick={(e) => e.stopPropagation()}>
         <div className="artifact-modal-head">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="modal-title-row">
+              <span className="modal-title-icon" aria-hidden="true"><Icon icon={TitleGlyph} size={14} /></span>
               <b className="modal-title">{artifact.name}</b>
               <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-red" : "tag tag-neutral"}>
                 {artifact.status}
               </span>
-              <span className="muted modal-score">
-                Critic <span className={`tag tag-num ${scoreTag(artifact.score)}`}>{artifact.score}<span className="tag-num-of">/100</span></span>
+              {/* colour stays on the status pill; the critic score is plain tabular text */}
+              <span className="modal-score" data-band={scoreTag(artifact.score)}>
+                <span className="modal-score-sep" aria-hidden="true">·</span>
+                Critic <b>{artifact.score}</b><span className="modal-score-of">/100</span>
               </span>
+              {standIn && <span className="tag tag-outline" title="Stand-in preview built from the brand file">Preview</span>}
             </div>
             <div className="modal-sub">
               {artifact.type} · Updated {artifact.updated}
@@ -290,7 +316,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           </button>
           <button
             type="button"
-            className="btn btn-raised btn-sm"
+            className={artifact.status === "Needs fixes" ? "btn btn-accent btn-sm" : "btn btn-raised btn-sm"}
             onClick={() => {
               onClose();
               onFixWithCopilot(fixPrompt);
@@ -326,6 +352,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                 </button>
                 <span className="pager-label">
                   Slide {slideIdx + 1} of {slides.length}
+                  {standIn && fileSlides > slides.length && <span className="pager-note"> · {fileSlides} in file</span>}
                 </span>
                 <button
                   type="button"
@@ -347,13 +374,14 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               </p>
             </div>
 
-            {artifact.usedTokens && (
+            {/* the same two groups and chip as the source viewer: an overline with a count, then the chips; a
+                swatch dot leads a colour, the Type glyph leads a font */}
+            {(artifact.usedTokens?.colors?.length ?? 0) > 0 && (
               <div className="meta-section">
-                <div className="eyebrow">Detected tokens</div>
-                {/* colours on one row, fonts on the next; every hex is set in mono */}
-                {(artifact.usedTokens.colors?.length ?? 0) > 0 && (
+                <div className="eyebrow eyebrow-count">Detected colors <span className="count">{artifact.usedTokens!.colors!.length}</span></div>
+                {(artifact.usedTokens?.colors?.length ?? 0) > 0 && (
                   <div className="chips token-row">
-                    {artifact.usedTokens.colors?.map((hex) => {
+                    {artifact.usedTokens!.colors!.map((hex) => {
                       const banned = avoidColors.has(hex.toLowerCase());
                       return (
                         <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={hex}>
@@ -365,13 +393,18 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                     })}
                   </div>
                 )}
-                {(artifact.usedTokens.fonts?.length ?? 0) > 0 && (
+              </div>
+            )}
+            {(artifact.usedTokens?.fonts?.length ?? 0) > 0 && (
+              <div className="meta-section">
+                <div className="eyebrow eyebrow-count">Detected fonts <span className="count">{artifact.usedTokens!.fonts!.length}</span></div>
+                {(artifact.usedTokens?.fonts?.length ?? 0) > 0 && (
                   <div className="chips token-row">
-                    {artifact.usedTokens.fonts?.map((f) => {
+                    {artifact.usedTokens!.fonts!.map((f) => {
                       const banned = avoidFonts.has(f.toLowerCase());
                       return (
                         <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f}>
-                          <Icon icon={Type} size={12} />
+                          <Icon icon={Type} size={12} className="token-glyph" />
                           {f}
                           {banned ? " (avoid)" : ""}
                         </span>

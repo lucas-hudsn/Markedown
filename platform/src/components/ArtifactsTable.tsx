@@ -1,4 +1,4 @@
-import { CircleDot, Clock, Eye, FileText, Gauge, Image as ImageIcon, Presentation, Shapes, Sparkle, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, CircleDot, Clock, FileText, Gauge, Image as ImageIcon, Presentation, Shapes, Sparkle, type LucideIcon } from "lucide-react";
 import { artifactCategory, type Artifact, type ArtifactStatus } from "@/lib/demo";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
@@ -49,7 +49,7 @@ export function ArtifactsTable({
           <col className="col-wide" style={{ width: 176 }} />
           <col style={{ width: 96 }} />
           <col className="col-wide" style={{ width: 120 }} />
-          <col className="col-mid" style={{ width: 232 }} />
+          <col className="col-mid" style={{ width: 176 }} />
         </colgroup>
         <thead>
           <tr>
@@ -79,39 +79,43 @@ export function ArtifactsTable({
                   </div>
                 </td>
                 <td className="muted col-wide">{a.updated}</td>
-                <td className="col-mid">
-                  <div className="status-cell">
-                    <span className={STATUS_CLS[a.status]}>{a.status}</span>
-                    <div className="row-buttons" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs row-reveal"
-                        onClick={() => onOpen(a)}
-                      >
-                        <Icon icon={Eye} size={12} /> Open
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs row-reveal"
-                        title={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
-                        onClick={() =>
-                          onAsk(
-                            needsFix
-                              ? `How do I fix “${a.name}” to be more on-brand?`
-                              : `Review “${a.name}” against our brand file and suggest any improvements.`,
-                          )
-                        }
-                      >
-                        <Icon icon={Sparkle} size={12} /> {needsFix ? "Fix" : "Copilot"}
-                      </button>
-                    </div>
+                <td className="col-mid cell-status">
+                  <span className={STATUS_CLS[a.status]}>{a.status}</span>
+                  {/* row actions float over the row's trailing edge (never reflowing the status cell) */}
+                  <div className="row-overlay" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs btn-icon row-reveal"
+                      data-tooltip="Open"
+                      aria-label={`Open ${a.name}`}
+                      onClick={() => onOpen(a)}
+                    >
+                      <Icon icon={ArrowUpRight} size={14} />
+                      <span className="sr-only">Open</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs btn-icon row-reveal"
+                      data-tooltip={needsFix ? "Fix with Copilot" : "Ask Copilot"}
+                      aria-label={needsFix ? `Ask Copilot how to fix ${a.name}` : `Review ${a.name} with Copilot`}
+                      onClick={() =>
+                        onAsk(
+                          needsFix
+                            ? `How do I fix “${a.name}” to be more on-brand?`
+                            : `Review “${a.name}” against our brand file and suggest any improvements.`,
+                        )
+                      }
+                    >
+                      <Icon icon={Sparkle} size={14} />
+                      <span className="sr-only">{needsFix ? "Fix" : "Copilot"}</span>
+                    </button>
                   </div>
                 </td>
               </tr>
             );
           })}
           {!artifacts.length && (
-            <tr><td colSpan={5} className="muted"><EmptyGlyph icon={FileText} />No artifacts in this view.</td></tr>
+            <tr className="empty-row"><td colSpan={5}><div className="empty-line"><EmptyGlyph icon={FileText} />No artifacts in this view</div></td></tr>
           )}
         </tbody>
       </table>

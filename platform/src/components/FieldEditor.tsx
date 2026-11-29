@@ -60,20 +60,27 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       <div className="side-body">
         <div className="side-intro">
           <div className="eyebrow">Edit field</div>
-          <div className="mono side-path" title={e.path}>{e.path}</div>
+          {/* a new item has no stored path or status yet: the panel title names it */}
+          {!isEmptyNew && <div className="mono side-path" title={e.path}>{e.path}</div>}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
-            {/* a missing field is said once (the pill); the evidence / current-value lines only describe a value */}
-            {!origMissing && <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>}
-          </div>
-          {!origMissing && (
-            <div className="muted" style={{ fontSize: 12 }}>
-              Current value: <b className={isHex(orig) ? "mono tag-mono" : undefined} style={{ color: "var(--text-app)", fontWeight: 500 }}>{fmt(orig)}</b>
+        {!isEmptyNew && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
+              {/* a missing field is said once (the pill); the evidence / current-value lines only describe a value */}
+              {!origMissing && <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>}
             </div>
-          )}
-        </div>
+            {/* "current value" only earns a line once the draft differs from it (else it repeats the field below) */}
+            {!origMissing && JSON.stringify(orig ?? null) !== JSON.stringify(e.value) && (
+              <div className="muted current-value" style={{ fontSize: 12 }}>
+                Current value:{" "}
+                <b className={isHex(orig) || isImageRef(orig) ? "mono tag-mono" : undefined} title={fmt(orig)} style={{ color: "var(--text-app)", fontWeight: 500 }}>
+                  {fmt(orig)}
+                </b>
+              </div>
+            )}
+          </div>
+        )}
 
         {e.type === "color" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -130,7 +137,13 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
           <div className="field">
             <label htmlFor="val">Value</label>
             {/* an image URL is one line: a 36px single-line field, the preview 16px under it (the panel title names it) */}
-            <textarea id="val" className={isImageRef(text) ? "input input-single" : "input"} value={text} onChange={(ev) => onChange({ value: ev.target.value })} />
+            <textarea
+              id="val"
+              className={isImageRef(text) ? "input input-single" : "input"}
+              value={text}
+              autoFocus={isEmptyNew}
+              onChange={(ev) => onChange({ value: ev.target.value })}
+            />
             {isImageRef(text) && (
               <div style={{ marginTop: 16 }}>
                 <ImagePreview src={text} alt={e.label} darkBg={/logo_dark/i.test(e.path)} />

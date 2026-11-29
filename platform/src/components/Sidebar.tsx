@@ -64,20 +64,25 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         const live = !!brand;
         const NavGlyph = NAV_ICON[label];
         const count = brand ? counts[label] ?? "" : "";
-        const alert = label === "Brand kit";
         const hasCount = count !== "" && count !== "0";
-        // Brand kit's number is "fields missing" (attention), every other number is a plain total
-        const countTitle = hasCount ? (alert ? `${count} missing fields` : `${count} ${label.toLowerCase()}`) : undefined;
+        // Every count chip is a neutral total. Brand kit's number means "fields missing", so it is not a count:
+        // it becomes one 6px attention dot (the File health card says how many), the only mark on the rail.
+        const alert = label === "Brand kit" && hasCount;
+        const countTitle = alert ? `${count} fields missing` : hasCount ? `${count} ${label.toLowerCase()}` : undefined;
         const inner = (
           <>
             <span className="nav-glyph">
               <Icon icon={NavGlyph} className="nav-icon" size={14} />
-              {!full && hasCount && <span className="nav-dot" data-alert={alert} aria-hidden="true" />}
+              {!full && alert && <span className="nav-dot" data-alert="true" aria-hidden="true" />}
             </span>
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
-                <span className="nav-count" data-alert={alert} data-zero={count === "0"} title={countTitle}>{count}</span>
+                {alert ? (
+                  <span className="nav-attn" role="img" title={countTitle} aria-label={countTitle} />
+                ) : (
+                  <span className="nav-count" data-zero={count === "0"} title={countTitle}>{count}</span>
+                )}
               </>
             )}
           </>

@@ -11,7 +11,7 @@ import { docIcon } from "./docIcon";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
 import { SyncLine } from "./Overview";
-import { kindLabel, SourceViewer } from "./SourceViewer";
+import { humanLabel, kindLabel, SourceViewer } from "./SourceViewer";
 
 interface Props {
   /** Published brand (field status comes from here). */
@@ -41,10 +41,6 @@ const LAYOUT_PRESETS: Record<string, string[]> = {
 };
 const FONTS = ["visuals.typography.heading_font", "visuals.typography.body_font", "visuals.typography.mono_font"];
 
-/** Status pills are kept for the legend's states; where a value came from ("measured", "from headline", "flexible")
- *  is provenance, shown as quiet meta after the value instead of a competing pill. */
-const PILL_STATES = new Set(["Confirmed", "Declared", "Inferred", "Missing", "Open question", "Draft"]);
-const isProvenance = (label: string) => !PILL_STATES.has(label);
 
 export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, onOpenJson, onAsk, editingPath }: Props) {
   const [inlinePath, setInlinePath] = useState<string | null>(null);
@@ -186,19 +182,17 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
       );
     }
 
-    const provenance = isProvenance(label);
+    // one status anatomy in every row: the shared pill (with its 6px dot), right-aligned on the content edge;
+    // the row action appears to its left on hover
     return (
       <div className="field-row" key={p}>
         <span className="label">{fieldLabel}</span>
-        <span className="value" data-missing={miss}>
-          {text}
-          {provenance && !miss && <span className="value-meta">{label.toLowerCase()}</span>}
-        </span>
+        <span className="value" data-missing={miss}>{text}</span>
         <div className="row-actions">
-          {!provenance && <span className={cls} data-status={label}>{label}</span>}
           <button className={miss ? "btn btn-ghost btn-xs btn-fill row-reveal" : "btn btn-ghost btn-xs row-reveal"} onClick={() => startInline(p)}>
             <Icon icon={PenLine} size={12} />{miss ? "Fill in" : "Edit"}
           </button>
+          <span className={cls} data-status={label}>{label}</span>
         </div>
       </div>
     );
@@ -253,7 +247,11 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">Identity</div>
-            {ob.sector && <span className="tag tag-neutral">{ob.sector.category} · {Math.round(ob.sector.confidence * 100)}%</span>}
+            {ob.sector && (
+              <span className="tag tag-neutral" title={`Industry · ${Math.round(ob.sector.confidence * 100)}% confidence`}>
+                {ob.sector.category}
+              </span>
+            )}
           </div>
           {ob.summary && <p className="panel-note">{ob.summary}</p>}
           <div className="divided">
@@ -282,19 +280,17 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             const p = `visuals.colors.${k}`;
             const hex = view.visuals.colors[k];
             const [cls, tagLabel] = tag(p);
-            const provenance = isProvenance(tagLabel);
             return (
               <button className="plain role" key={k} data-editing={editingPath === p} onClick={() => onEdit(p)}>
                 <div className="role-swatch" data-empty={!hex} style={{ background: hex ?? "transparent" }}>
                   {hex ? (
-                    !provenance && <span className={`${cls} tag-sm`} data-status={tagLabel}>{tagLabel}</span>
+                    <span className={`${cls} tag-sm`} data-status={tagLabel}>{tagLabel}</span>
                   ) : (
                     <span className="role-add"><Icon icon={Plus} size={12} />Add</span>
                   )}
                 </div>
                 <div className="role-name" title={label}>
                   <b>{label}</b>
-                  {hex && provenance && <span className="role-prov">{tagLabel.toLowerCase()}</span>}
                 </div>
                 <div className="role-meta" title={hex ? `${hex} · ${paletteName(view, hex) ?? "Custom"}` : undefined}>
                   {hex ? (
@@ -312,16 +308,17 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div style={{ paddingTop: 16, borderTop: "1px solid var(--border-weak)", display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="eyebrow">Full palette · {ob.palette.length} declared</div>
           <div className="palette-grid">
-            {ob.palette.map((c, i) => (
-              <button className="plain swatch" key={c.token} title={c.token} data-editing={editingPath === `onboarding.palette.${i}.value`} onClick={() => onEdit(`onboarding.palette.${i}.value`, `${c.name} (${c.token})`)}>
-                <div className="swatch-chip" data-draft={!!pending[`onboarding.palette.${i}.value`]} style={{ background: c.value }} />
-                {/* an unnamed colour keeps its name line (muted dash), so names and hex codes share baselines */}
-                <div className="swatch-name" data-empty={!c.name || c.name.toLowerCase() === c.value.toLowerCase()}>
-                  {!c.name || c.name.toLowerCase() === c.value.toLowerCase() ? "—" : c.name}
-                </div>
-                <div className="swatch-hex mono">{c.value}</div>
-              </button>
-            ))}
+            {ob.palette.map((c, i) => {
+              const named = !!c.name && c.name.toLowerCase() !== c.value.toLowerCase();
+              return (
+                <button className="plain swatch" key={c.token} title={c.token} data-named={named} data-editing={editingPath === `onboarding.palette.${i}.value`} onClick={() => onEdit(`onboarding.palette.${i}.value`, `${c.name} (${c.token})`)}>
+                  <div className="swatch-chip" data-draft={!!pending[`onboarding.palette.${i}.value`]} style={{ background: c.value }} />
+                  {/* an unnamed colour has no name line: its hex is the label */}
+                  {named && <div className="swatch-name">{c.name}</div>}
+                  <div className="swatch-hex mono">{c.value}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -336,15 +333,23 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             const text = fmt(get(view, p));
             const [cls, label] = tag(p);
             const miss = text === "Not found";
-            const provenance = isProvenance(label);
+            // an empty font reads like an empty colour role: a dashed "+ Add" slot, the role and "Not found" under it
+            if (miss) {
+              return (
+                <button className="plain tile tile-empty" key={p} data-empty="true" data-editing={editingPath === p} onClick={() => onEdit(p)}>
+                  <span className="tile-slot"><span className="role-add"><Icon icon={Plus} size={12} />Add</span></span>
+                  <span className="tile-role">{LABEL[p]}</span>
+                  <span className="tile-missing">Not found</span>
+                </button>
+              );
+            }
             return (
               <button className="plain tile" key={p} data-editing={editingPath === p} onClick={() => onEdit(p)}>
                 <div className="tile-head">
                   {LABEL[p]}
-                  {!miss && !provenance && <span className={cls} data-status={label}>{label}</span>}
-                  {!miss && provenance && <span className="tile-prov">{label.toLowerCase()}</span>}
+                  <span className={cls} data-status={label}>{label}</span>
                 </div>
-                <div className="tile-value" data-missing={miss}>{text}</div>
+                <div className="tile-value">{text}</div>
               </button>
             );
           })}
@@ -378,6 +383,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               <Icon icon={Plus} size={12} />Add rule
             </button>
           </div>
+          {rules.length > 0 && <div className="eyebrow rules-kicker">Slides</div>}
           <div className="divided">
             {rules.map((r, i) => (
               <div className="rule-row" key={i}>
@@ -408,7 +414,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               </div>
             )}
             {!rules.length && !ob.avoid.colors.length && !ob.avoid.fonts.length && (
-              <div className="empty-line rules-empty"><EmptyGlyph icon={BookOpen} />No rules yet.</div>
+              <div className="empty-line rules-empty"><EmptyGlyph icon={BookOpen} />No rules yet</div>
             )}
           </div>
         </div>
@@ -423,8 +429,10 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             {ob.document_plan.map((d) => (
               <Link className="plain list-row" key={d.id} href={`/design-systems?doc=${encodeURIComponent(d.id)}`}>
                 <Icon icon={docIcon(`${d.id} ${d.label}`)} size={14} />
-                <span className="list-row-name">{d.label}</span>
-                {d.has_example && <span className="tag tag-accent-2">Example on file</span>}
+                <span className="list-row-main">
+                  <span className="list-row-name">{d.label}</span>
+                  {d.has_example && <span className="tag tag-accent-2">Example on file</span>}
+                </span>
                 <span className="meta">
                   <span className="meta-text">{d.has_example ? "View spec" : "View design system"}</span>
                   <Icon icon={ChevronRight} size={12} />
@@ -473,13 +481,13 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                     )}
                   </td>
                   <td className="col-mid"><span className="tag tag-neutral">{kindLabel(s.kind)}</span></td>
-                  <td className="muted col-wide">{s.labelled_as}</td>
+                  <td className="col-wide"><span className="tag tag-blue" title={s.labelled_as}>{humanLabel(s.labelled_as)}</span></td>
                   <td className="col-mid td-num">{s.pages}</td>
                   <td className="mono faint col-wide" style={{ fontSize: 12 }} title={s.sha256}>{s.sha256.slice(0, 8)}</td>
                   <td className="cell-icon" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      className="plain row-icon"
+                      className="plain row-icon row-reveal"
                       title={`Preview ${s.name}`}
                       onClick={() => setPreviewSourceIdx(idx)}
                     >
@@ -490,7 +498,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                 </tr>
               ))}
               {!ob.sources.length && (
-                <tr><td colSpan={6} className="muted"><EmptyGlyph icon={FolderOpen} />No sources yet.</td></tr>
+                <tr className="empty-row"><td colSpan={6}><div className="empty-line"><EmptyGlyph icon={FolderOpen} />No sources yet</div></td></tr>
               )}
             </tbody>
           </table>

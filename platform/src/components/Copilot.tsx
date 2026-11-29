@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, Sparkle, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, RotateCcw, Sparkle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
 import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
@@ -334,32 +334,35 @@ export function Copilot({
       <div className="side-head">
         <span className="copilot-tile" aria-hidden="true"><Icon icon={Sparkle} size={14} /></span>
         <div className="side-head-text">
-          <div className="side-title">Copilot</div>
+          {/* the model and voice engine live in the title's tooltip, not in the chrome */}
+          <div className="side-title" title={`${modelLabel} · ${hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}`}>Copilot</div>
         </div>
+        {/* one anatomy for every header control: 28px ghost icon buttons with a tooltip */}
         <button
           type="button"
-          className="btn btn-ghost btn-sm voice-toggle"
-          title={voiceOn ? "Turn voice off" : "Turn voice on"}
+          className="btn btn-ghost btn-icon head-icon voice-toggle"
+          data-tooltip={voiceOn ? "Voice on" : "Voice off"}
+          aria-label={voiceOn ? "Turn voice off" : "Turn voice on"}
           aria-pressed={voiceOn}
           onClick={onToggleVoice}
         >
           <Icon icon={voiceOn ? Volume2 : VolumeX} size={14} />
-          {voiceOn ? "Voice on" : "Voice off"}
+          <span className="sr-only">{voiceOn ? "Voice on" : "Voice off"}</span>
         </button>
         {messages.length > 1 && (
-          <button className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
+          <button className="btn btn-ghost btn-icon head-icon" data-tooltip="Clear chat" aria-label="Clear chat history" disabled={busy} onClick={onClear}>
+            <Icon icon={RotateCcw} size={14} />
+            <span className="sr-only">Clear</span>
+          </button>
         )}
-        <button className="btn btn-secondary btn-icon" title="Collapse" aria-label="Collapse Copilot" onClick={onCollapse}>
-          <Icon icon={overlay ? X : PanelRightClose} size={overlay ? 16 : 14} />
+        <button className="btn btn-ghost btn-icon head-icon" data-tooltip={overlay ? "Close" : "Collapse"} aria-label="Collapse Copilot" onClick={onCollapse}>
+          <Icon icon={overlay ? X : PanelRightClose} size={14} />
         </button>
       </div>
 
       <div className="side-context">
         <div className="side-context-top">
           <div className="eyebrow">Context · {on} of {keys.length} sources</div>
-          <div className="side-meta" title={`${modelLabel} · ${hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}`}>
-            {modelLabel}
-          </div>
         </div>
         <div className="chips">
           {keys.map((k) => (
@@ -375,12 +378,14 @@ export function Copilot({
         {messages.map((m, i) => {
           const attachedUrls = m.images?.length ? new Set(m.images.map((img) => img.url)) : undefined;
           const isError = m.from === "agent" && m.text.startsWith("Error:");
+          // the red callout already says "error": the message itself starts after the prefix
+          const shown = isError ? m.text.replace(/^Error:\s*/, "") : m.text;
           return (
             <div className="msg" data-from={m.from} key={i}>
               {m.text.trim().length > 0 && (
                 <div className={isError ? "bubble bubble-error" : "bubble"}>
                   {isError && <Icon icon={CircleAlert} size={14} />}
-                  {m.from === "agent" ? <ChatMarkdown text={m.text} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
+                  {m.from === "agent" ? <ChatMarkdown text={shown} hideImageUrls={attachedUrls} brand={viewBrand} /> : m.text}
                 </div>
               )}
               {m.images && m.images.length > 0 && (
@@ -445,29 +450,6 @@ export function Copilot({
         )}
         {voice.error && <div className="voice-msg voice-msg-err">{voice.error}</div>}
         {voiceStatus && !voice.error && <div className="voice-msg">{voiceStatus}</div>}
-        {attachments.length > 0 && (
-          <div className="attach-strip" aria-label="Attached reference images">
-            {attachments.map((img, idx) => (
-              <div className="attach-card" key={`${img.label}-${idx}`}>
-                <ImagePreview
-                  src={img.url}
-                  alt={img.label}
-                  caption={img.label}
-                  compact
-                />
-                <button
-                  type="button"
-                  className="plain attach-remove"
-                  aria-label={`Remove ${img.label}`}
-                  title="Remove image"
-                  onClick={() => removeAttachment(idx)}
-                >
-                  <Icon icon={X} size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -480,6 +462,26 @@ export function Copilot({
           }}
         />
         <div className="composer composer-stacked">
+          {/* the draft's images sit inside the composer, above the message line: 56px thumbnails, the file name
+              in the tooltip, a small × chip on the corner */}
+          {attachments.length > 0 && (
+            <div className="attach-strip" aria-label="Attached reference images">
+              {attachments.map((img, idx) => (
+                <div className="attach-card" key={`${img.label}-${idx}`} title={img.label}>
+                  <ImagePreview src={img.url} alt={img.label} compact />
+                  <button
+                    type="button"
+                    className="plain attach-remove"
+                    aria-label={`Remove ${img.label}`}
+                    title="Remove image"
+                    onClick={() => removeAttachment(idx)}
+                  >
+                    <Icon icon={X} size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {!hasVoice && (
             // voice off: the mic keeps its slot as a disabled ghost, so the attach button never jumps
             <button type="button" className="plain mic-btn" disabled aria-hidden="true" tabIndex={-1} title="Voice is off">

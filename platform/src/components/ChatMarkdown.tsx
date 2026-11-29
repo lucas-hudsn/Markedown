@@ -169,7 +169,7 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
           />
         </div>
       ) : (
-        <pre className="md-pre" style={{ borderRadius: 0 }}>
+        <pre className="md-pre">
           <code>{highlightHtml(resolvedCode)}</code>
         </pre>
       )}
@@ -184,6 +184,7 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
                 <div className="mono dialog-sub ellipsis">{filename}</div>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={copyCode}>
+                <Icon icon={copied ? Check : Copy} size={14} />
                 {copied ? "Copied" : "Copy HTML"}
               </button>
               <button type="button" className="btn btn-accent btn-sm" onClick={downloadHtml}>

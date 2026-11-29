@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -21,6 +21,8 @@ export function ArtifactsPage({
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [selected, setSelected] = useState<Artifact | null>(null);
   const list = artifacts.filter((a) => filter === "All" || (a.category ?? artifactCategory(a)) === filter);
+  const counts: Record<ArtifactCategory, number> = { Decks: 0, Documents: 0, Visuals: 0 };
+  for (const a of artifacts) counts[a.category ?? artifactCategory(a)] += 1;
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
 
   return (
@@ -37,7 +39,10 @@ export function ArtifactsPage({
 
       <div className="seg" role="radiogroup" aria-label="Filter artifacts">
         {FILTERS.map((f) => (
-          <button key={f} className="plain seg-opt" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{f}</button>
+          <button key={f} className="plain seg-opt" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+            {f}
+            {artifacts.length > 0 && <span className="seg-count">{f === "All" ? artifacts.length : counts[f]}</span>}
+          </button>
         ))}
       </div>
 
@@ -50,12 +55,13 @@ export function ArtifactsPage({
           <div className="panel-head">
             <div className="panel-title">Start from your document plan</div>
           </div>
-          <div className="list-grid list-grid-flush">
+          {/* the same bordered cells as Brand kit › Document plan; a trailing + says "start one" */}
+          <div className="list-cells list-cells-start">
             {brand.onboarding.document_plan.map((d) => (
               <button key={d.id} type="button" className="plain list-row" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
                 <Icon icon={docIcon(`${d.id} ${d.label}`)} size={14} />
                 <span className="list-row-name">{d.label}</span>
-                <Icon icon={ArrowUpRight} size={12} className="list-row-arrow" />
+                <span className="meta"><Icon icon={Plus} size={14} /></span>
               </button>
             ))}
           </div>

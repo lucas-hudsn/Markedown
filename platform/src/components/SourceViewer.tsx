@@ -15,6 +15,14 @@ export function kindLabel(kind: string): string {
   return k.charAt(0).toUpperCase() + k.slice(1).toLowerCase();
 }
 
+/** Source / page label slug ("brand-guideline") as sentence case ("Brand guideline"); the slug stays in the tooltip. */
+const ACRONYM: Record<string, string> = { saas: "SaaS", pdf: "PDF", faq: "FAQ", url: "URL", api: "API", ai: "AI", b2b: "B2B", b2c: "B2C", ui: "UI" };
+export function humanLabel(slug: string): string {
+  const words = slug.replace(/[-_]+/g, " ").trim().split(/\s+/).map((w) => ACRONYM[w.toLowerCase()] ?? w);
+  const t = words.join(" ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 interface SourcePreviewData {
   source: BrandSource;
   fileUrl: string | null;
@@ -110,7 +118,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <span className="modal-title-icon"><Icon icon={isWeb ? Globe : FileText} size={14} /></span>
               <b className="modal-title ellipsis">{source.name}</b>
               <span className="tag tag-neutral">{kindLabel(source.kind)}</span>
-              <span className="tag tag-blue">{source.labelled_as}</span>
+              <span className="tag tag-blue" title={source.labelled_as}>{humanLabel(source.labelled_as)}</span>
             </div>
             <div className="modal-sub">
               {source.pages} {source.pages === 1 ? "page" : "pages"} · SHA-256 <span className="mono">{source.sha256.slice(0, 8)}</span>
@@ -119,12 +127,12 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
           </div>
 
           {data?.fileUrl && (
-            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
+            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
               <Icon icon={ExternalLink} size={14} /> Open PDF
             </a>
           )}
           {openUrl && (
-            <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
+            <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
               <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
@@ -164,7 +172,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     aria-selected={viewMode === "extracted"}
                     onClick={() => setViewMode("extracted")}
                   >
-                    Extracted evidence <span className="count">{data?.totalEvidence ?? 0}</span>
+                    Extracted evidence <span className="count" data-unknown={!data}>{data ? data.totalEvidence : "—"}</span>
                   </button>
                 </div>
                 {/* framing advice is a tooltip on an info glyph, and only when there is evidence to switch to */}
@@ -198,14 +206,20 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     </div>
                   )}
                 </div>
+              ) : showEmbed && data?.fileUrl ? (
+                // the stored PDF is a sheet on the stage: the same paper chrome as a slide (radius, hairline, soft
+                // shadow); the sheet clips the browser viewer's gutters
+                <div className="pdf-sheet">
+                  <iframe
+                    title={source.name}
+                    // a stored PDF opens without Chrome's dark viewer toolbar and thumbnail rail (frame only;
+                    // "Open PDF" above still opens the full viewer)
+                    src={`${data.fileUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    className="artifact-iframe pdf-frame"
+                  />
+                </div>
               ) : showEmbed ? (
-                <iframe
-                  title={source.name}
-                  // a stored PDF opens without Chrome's dark viewer toolbar and thumbnail rail (frame only;
-                  // "Open PDF" above still opens the full viewer)
-                  src={data?.fileUrl ? `${data.fileUrl}#toolbar=0&navpanes=0&view=FitH` : source.url || ""}
-                  className={data?.fileUrl ? "artifact-iframe pdf-frame" : "artifact-iframe"}
-                />
+                <iframe title={source.name} src={source.url || ""} className="artifact-iframe" />
               ) : (
                 <div className="source-stage-scroll">
                   <div className="source-sheet">
@@ -235,7 +249,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                           {data.labels.map((l) => (
                             <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
                               <span className="tag tag-neutral">Page {l.page}</span>
-                              <span className="tag tag-blue">{l.doc_type}</span>
+                              <span className="tag tag-blue" title={l.doc_type}>{humanLabel(l.doc_type)}</span>
                               {l.confidence !== null && (
                                 <span className="muted" style={{ fontSize: 12 }}>
                                   {Math.round(l.confidence * 100)}% confidence
@@ -330,9 +344,9 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <div className="eyebrow">Source metadata</div>
               <div className="source-meta-list">
                 <div><span className="muted">Kind</span><b>{kindLabel(source.kind)}</b></div>
-                <div><span className="muted">Labelled as</span><b>{source.labelled_as}</b></div>
+                <div><span className="muted">Labelled as</span><b title={source.labelled_as}>{humanLabel(source.labelled_as)}</b></div>
                 <div><span className="muted">Pages</span><b>{source.pages}</b></div>
-                <div><span className="muted">Evidence</span><b>{data?.totalEvidence ?? "—"}</b></div>
+                <div><span className="muted">Evidence</span><b data-unknown={!data}>{data ? data.totalEvidence : "—"}</b></div>
                 <div><span className="muted">Checksum</span><span className="mono" title={source.sha256}>{source.sha256.slice(0, 12)}</span></div>
               </div>
             </div>
@@ -374,6 +388,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     const banned = avoidFonts.has(f.value.toLowerCase());
                     return (
                       <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f.value} title={`${f.role} · ${f.count}×`}>
+                        <Icon icon={Type} size={12} className="token-glyph" />
                         {f.value}
                         {banned ? " (avoid)" : ""}
                       </span>

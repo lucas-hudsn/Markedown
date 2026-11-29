@@ -8,9 +8,9 @@ import {
   Copy,
   FilePlus2,
   FileText,
+  Info,
   Layers,
   LayoutTemplate,
-  TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fontStack } from "@/lib/brand";
@@ -162,8 +162,8 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
     <div className="page" data-screen-label="Design systems">
       <section className="page-head">
         <div>
-          <div className="sync-line">
-            {index.count} document systems · brand v{index.rule_set_version} · extracted from design-systems/*.json
+          <div className="sync-line" title="Extracted from design-systems/*.json">
+            {index.count} document systems · brand v{index.rule_set_version}
           </div>
           <h1>Design systems</h1>
         </div>
@@ -206,10 +206,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               >
                 <div className="ds-item-top">
                   <Icon icon={docIcon(`${item.id} ${item.label}`)} size={14} className="ds-item-icon" />
-                  <span className="ds-item-name ellipsis">{item.label}</span>
-                  {item.drift_in_examples > 0 && (
-                    <span className="tag tag-accent">{item.drift_in_examples} drift</span>
-                  )}
+                  <span className="ds-item-name ellipsis" title={item.label}>{item.label}</span>
                 </div>
                 <div className="ds-item-meta">
                   <span>{item.format}</span>
@@ -219,6 +216,13 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                     <>
                       <span>·</span>
                       <span className="ds-example">Example</span>
+                    </>
+                  )}
+                  {/* drift is meta, never a pill in the title row: the name always gets the full width */}
+                  {item.drift_in_examples > 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="ds-drift">{item.drift_in_examples} drift</span>
                     </>
                   )}
                 </div>
@@ -351,8 +355,8 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                           </div>
                         </div>
                         <div className="ds-block-foot">
-                          <span className="mono muted ds-mono-sm">
-                            {b.typography.font} · {fg}
+                          <span className="ds-block-token ellipsis" title={`${b.typography.font} · ${fg}`}>
+                            {b.typography.font} · <span className="mono">{fg}</span>
                           </span>
                           {contrastInfo && (
                             <span className={`tag tag-sm ${contrastInfo.passes ? "tag-accent-2" : "tag-red"}`}>
@@ -368,7 +372,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               </section>
 
               {/* Color roles + Type scale */}
-              <section className="grid-2">
+              <section className="grid-2 grid-2-top">
                 <div className="panel" style={{ gap: 10 }}>
                   <div className="panel-head"><div className="panel-title">Type scale ({doc.typography.unit})</div></div>
                   <div className="divided">
@@ -426,7 +430,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                       <div className="eyebrow">Notes</div>
                       {doc.status.notes.map((n, i) => (
                         <div key={i} className="ds-rule-line muted">
-                          <Icon icon={TriangleAlert} size={14} style={{ color: "var(--text-4)" }} />
+                          <Icon icon={Info} size={14} style={{ color: "var(--text-4)" }} />
                           <span>{n}</span>
                         </div>
                       ))}

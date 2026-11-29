@@ -1,4 +1,4 @@
-import { Check, Images, Link2, PenLine, Sparkle, TriangleAlert } from "lucide-react";
+import { Check, Images, Info, Link2, PenLine, Plus, Sparkle, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
@@ -99,7 +99,9 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                 )}
                 <div className="mark-cell-foot">
                   <b className="ellipsis">{label}</b>
-                  {/* one pair, one weight: two 24px ghost actions with leading glyphs */}
+                  {/* one pair, one weight: two 24px ghost actions with leading glyphs; the group's trailing padding is
+                      pulled back so "Edit" ends on the stage's right edge */}
+                  <span className="mark-actions">
                   <button
                     className="btn btn-ghost btn-xs"
                     disabled={busy}
@@ -112,6 +114,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                     <Icon icon={v ? PenLine : Link2} size={12} />
                     {v ? "Edit" : "URL"}
                   </button>
+                  </span>
                 </div>
               </div>
             );
@@ -122,7 +125,16 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">Generate with Google Image AI</div>
-          <span className="end panel-caption">Nano Banana Pro · Gemini 3 Pro Image</span>
+          {/* the model names are a detail, not chrome: an info glyph with a tooltip */}
+          <span
+            className="tip end"
+            tabIndex={0}
+            aria-label="Nano Banana Pro · Gemini 3 Pro Image"
+            data-tip="Nano Banana Pro · Gemini 3 Pro Image"
+            data-tip-align="end"
+          >
+            <Icon icon={Info} size={14} />
+          </span>
         </div>
 
         <div className="seg" role="group" aria-label="What to generate">
@@ -173,6 +185,9 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
           </button>
         </form>
 
+        {tiles.length > 0 && (
+          <div className="gallery-kicker eyebrow eyebrow-count">Generated <span className="count">{tiles.length}</span></div>
+        )}
         {tiles.length > 0 ? (
           <div className="tile-gallery">
             {tiles.map((t) => {
@@ -223,6 +238,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                   </div>
                   {imgSrc && t.status !== "Generating" && (
                     <div className="chips chips-tight assign-chips">
+                      <span className="assign-label">Use as</span>
                       {(
                         [
                           ["logo_light", "Light logo", "Logo"],
@@ -239,7 +255,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                             aria-pressed={active}
                             onClick={() => onAssignAsset(slot, imgSrc, fieldLabel)}
                           >
-                            {active && <Icon icon={Check} size={12} />}
+                            <Icon icon={active ? Check : Plus} size={active ? 10 : 12} />
                             {btnLabel}
                           </button>
                         );
@@ -251,7 +267,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             })}
           </div>
         ) : (
-          <div className="empty-line"><EmptyGlyph icon={Images} />No generated visuals yet.</div>
+          <div className="empty-line"><EmptyGlyph icon={Images} />No generated visuals yet</div>
         )}
       </section>
     </div>

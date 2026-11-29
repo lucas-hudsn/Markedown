@@ -1,11 +1,11 @@
-import { Ban, BookOpen, PenLine } from "lucide-react";
+import { Ban, BookOpen, Pause, PenLine, Plus } from "lucide-react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
+import { ActivityFeed } from "./ActivityFeed";
 import type { OpenEditor } from "./Dashboard";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
-import { TONE } from "./Overview";
 
 interface Props {
   brand: MasterBrand;
@@ -30,6 +30,8 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
     ["Indexed sources", String(ob.sources.length)],
   ];
   const addRule = () => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "");
+  // scope and source are said once under the card header; a row only carries a pill where it differs
+  const anyFromFile = rules.some((_, i) => i < fileRuleCount);
 
   return (
     <div className="page" data-screen-label="Memory">
@@ -38,7 +40,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
           <h1>Memory</h1>
           <div className="page-sub">What every agent remembers about {brand.identity.name} · stored in <code className="inline-code">master_brand.json</code></div>
         </div>
-        <button className="btn btn-accent" onClick={addRule}>Add rule</button>
+        <button className="btn btn-raised" onClick={addRule}><Icon icon={Plus} size={14} />Add rule</button>
       </section>
 
       <section className="kpis">
@@ -50,64 +52,70 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
         ))}
       </section>
 
-      <section className="panel">
-        <div className="panel-head"><div className="panel-title">Rules</div></div>
-        <div className="divided">
+      <section className="panel panel-list">
+        <div className="panel-head">
+          <div className="panel-title">Rules</div>
+          <button className="btn btn-ghost btn-xs end" onClick={addRule}>
+            <Icon icon={Plus} size={12} />Add rule
+          </button>
+        </div>
+        {rules.length > 0 && (
+          <div className="panel-caption list-caption">
+            Scope: slides &amp; documents{anyFromFile ? " · Onboarding" : ""}
+          </div>
+        )}
+        <div className="memory-list">
           {rules.map((r, i) => {
             const off = !!paused[i];
+            const own = i >= fileRuleCount;
             return (
-              <div className="memory-rule" key={i} data-paused={off}>
+              <div className="memory-rule" key={i} data-paused={off} title={off ? "Paused — agents ignore this rule" : undefined}>
                 <div className="memory-rule-body" style={{ minWidth: 0 }}>
                   <div className="memory-rule-text">{r}</div>
-                  <div className="muted memory-rule-meta">{off ? "Paused — agents ignore this rule" : "Scope: slides & documents"}</div>
                 </div>
-                <span className="tag tag-neutral">{i < fileRuleCount ? "Onboarding" : "You"}</span>
-                <button className="plain switch" role="switch" aria-checked={!off} title={off ? "Resume" : "Pause"} onClick={() => onTogglePause(i)}>
-                  <span />
-                </button>
                 <button className="btn btn-ghost btn-xs row-reveal memory-rule-edit" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>
                   <Icon icon={PenLine} size={12} />Edit
+                </button>
+                {off ? (
+                  <span className="tag tag-neutral memory-rule-state"><Icon icon={Pause} size={10} />Paused</span>
+                ) : own ? (
+                  <span className="tag tag-neutral memory-rule-state">You</span>
+                ) : null}
+                <button className="plain switch" role="switch" aria-checked={!off} title={off ? "Resume" : "Pause"} onClick={() => onTogglePause(i)}>
+                  <span />
                 </button>
               </div>
             );
           })}
-          {!rules.length && <div className="empty-line"><EmptyGlyph icon={BookOpen} />No rules yet.</div>}
+          {!rules.length && <div className="empty-line"><EmptyGlyph icon={BookOpen} />No rules yet</div>}
         </div>
       </section>
 
       <section className="stack">
-        <div className="panel">
+        <div className="panel panel-list">
           <div className="panel-head"><div className="panel-title">Avoid</div></div>
-          <div className="divided">
+          <div className="memory-list">
             {[...new Set(ob.avoid.colors)].map((c, i) => (
               <div className="avoid-row" key={`${c}-${i}`}>
                 <span className="dot" style={{ width: 16, height: 16, background: c }} />
-                <b>{c}</b>
-                <span className="muted" style={{ marginLeft: "auto" }}>Color{text ? ` · use ${paletteName(brand, text) ?? "text color"} ${text}` : ""}</span>
+                <span className="avoid-name mono">{c}</span>
+                <span className="muted avoid-meta">Color{text ? ` · use ${paletteName(brand, text) ?? "text color"} ${text}` : ""}</span>
               </div>
             ))}
             {[...new Set(ob.avoid.fonts)].map((f, i) => (
               <div className="avoid-row" key={`${f}-${i}`}>
                 <Icon icon={Ban} size={12} className="avoid-icon" />
-                <b>{f}</b>
-                <span className="muted" style={{ marginLeft: "auto" }}>Font{body ? ` · use ${body}` : ""}</span>
+                <span className="avoid-name">{f}</span>
+                <span className="muted avoid-meta">Font{body ? ` · use ${body}` : ""}</span>
               </div>
             ))}
-            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list.</div>}
+            {!ob.avoid.colors.length && !ob.avoid.fonts.length && <div className="empty-line"><EmptyGlyph icon={Ban} />Nothing on the avoid list</div>}
           </div>
         </div>
 
-        <div className="panel">
+        <div className="panel panel-list panel-feed">
           <div className="panel-head"><div className="panel-title">Recent learning</div></div>
-          <div className="activity-list">
-            {activity.map((e, i) => (
-              <div className="activity-row" key={i}>
-                <span className="time">{e.time}</span>
-                <span className="dot" style={{ background: TONE[e.tone] }} />
-                <div><b>{e.agent}</b> <span className="activity-text">{e.text}</span></div>
-              </div>
-            ))}
-          </div>
+          <ActivityFeed entries={activity} />
         </div>
       </section>
     </div>
