@@ -142,6 +142,7 @@
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E");
   --checkbox-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-activity: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2'/%3E%3C/svg%3E");
   --dot-grid: radial-gradient(circle at 8.5px 8.5px, #d3d8df .75px, transparent 1px);
 
   /* ---------- the names this app already uses ---------- */
@@ -521,64 +522,7 @@ body { background-image: var(--dot-grid); background-size: 16px 16px; }
 .setup b { color: var(--text); font-weight: 600; }
 .welcome > .note, .welcome > .alert { margin: 0 0 12px; }
 
-/* the welcome picture: hairline rings around the guide, with what it reads on them (decoration only) */
-.welcome-art { position: absolute; top: calc(12vh - 36px); left: calc(100% + 56px); width: 460px; height: 460px; pointer-events: none; }
-.welcome-art::before {
-  content: "";
-  position: absolute;
-  inset: -40px;
-  background: var(--dot-grid);
-  background-size: 16px 16px;
-  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%);
-  mask: radial-gradient(closest-side, #000 30%, transparent 100%);
-  opacity: .9;
-}
-.art-ring { position: absolute; left: 50%; top: 50%; border-radius: var(--radius-full); border: 1px solid rgba(28, 40, 64, .9); transform: translate(-50%, -50%); animation: rings 3.6s var(--ease-in-out-cubic) infinite; }
-.art-ring.r1 { width: 200px; height: 200px; opacity: .11; }
-.art-ring.r2 { width: 320px; height: 320px; opacity: .08; animation-delay: .3s; }
-.art-ring.r3 { width: 440px; height: 440px; opacity: .06; animation-delay: .6s; }
-.art-core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 104px;
-  height: 104px;
-  margin: -52px 0 0 -52px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: #fff;
-  border: 1px solid rgba(20, 39, 59, .05);
-  box-shadow: var(--shadow-4);
-  color: var(--text);
-}
-.art-core span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(-30deg, #1c1d1f 25%, #2e3238 163%); color: #fff; box-shadow: var(--shadow-3); }
-.art-tile {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 8px 0 4px;
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: var(--shadow-float);
-}
-.art-tile i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1px solid; }
-.art-tile b { display: block; width: 36px; height: 6px; border-radius: var(--radius-full); background: var(--bg-strong); }
-.art-tile.t-blue i { background: var(--tag-blue-bg); border-color: var(--tag-blue-border); color: var(--tag-blue-icon); }
-.art-tile.t-purple i { background: var(--tag-purple-bg); border-color: var(--tag-purple-border); color: var(--tag-purple-icon); }
-.art-tile.t-green i { background: var(--tag-green-bg); border-color: var(--tag-green-border); color: var(--tag-green-icon); }
-.art-tile.t-orange i { background: var(--tag-orange-bg); border-color: var(--tag-orange-border); color: var(--tag-orange-icon); }
-.art-tile.t-magenta i { background: var(--tag-magenta-bg); border-color: var(--tag-magenta-border); color: var(--tag-magenta-icon); }
-.art-tile.a1 { left: 258px; top: 78px; }
-.art-tile.a2 { left: 34px; top: 150px; }
-.art-tile.a3 { left: 318px; top: 284px; }
-.art-tile.a4 { left: 92px; top: 352px; }
-.art-tile.a5 { left: 168px; top: 20px; }
-@keyframes rings { 0%, 100% { opacity: var(--o, .08); } 50% { opacity: calc(var(--o, .08) * 2); } }
-.art-ring.r1 { --o: .1; } .art-ring.r2 { --o: .07; } .art-ring.r3 { --o: .05; }
-@media (max-width: 1260px) { .welcome-art { display: none; } }
+/* the welcome picture and the floor under it: see "illustration and motion" at the end of this file */
 
 /* ---------- layout ---------- */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; padding-top: 20px; }
@@ -1525,4 +1469,195 @@ dl.facts.dsg-list { grid-template-columns: 92px minmax(0, 1fr); }
   .thumbs { flex-wrap: wrap; }
   .thumbs figure { width: calc((100% - 20px) / 3); }
   .steps li { padding-right: 6px; }
+}
+
+/* =====================================================================================================
+   Illustration and motion
+   The pictures in src/components/illustrations.tsx and the few states that move: the guide at work, cards
+   arriving, the step underline, the empty model-call list, the brand file. Everything here is decoration:
+   hidden from screen readers, no pointer events, placed so that nothing in the layout moves. Every
+   animation sits in prefers-reduced-motion: no-preference and moves only transform and opacity; without it
+   each picture is still.
+   ===================================================================================================== */
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes caret { to { opacity: 0; } }
+@keyframes underline-grow { from { transform: scaleX(0); } }
+@keyframes dot-ping { from { transform: scale(1); opacity: .45; } 75%, 100% { transform: scale(2.6); opacity: 0; } }
+
+/* ---------- the welcome picture: hairline rings around the guide, and what it reads on them ---------- */
+.welcome-art { position: absolute; top: calc(12vh - 36px); left: calc(100% + 56px); width: 460px; height: 460px; pointer-events: none; user-select: none; }
+.welcome-art::before {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  background: var(--dot-grid);
+  background-size: 16px 16px;
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  opacity: .9;
+}
+.art-ring { position: absolute; left: 50%; top: 50%; border-radius: var(--radius-full); border: 1px solid rgb(28, 40, 64); transform: translate(-50%, -50%); opacity: var(--o); }
+.art-ring.r1 { width: 200px; height: 200px; --o: .11; --o-peak: .2; }
+.art-ring.r2 { width: 320px; height: 320px; --o: .08; --o-peak: .15; }
+.art-ring.r3 { width: 440px; height: 440px; --o: .06; --o-peak: .11; }
+/* the signal: a dot at the top of a box as large as the middle ring, which turns */
+.art-orbit { position: absolute; left: 70px; top: 70px; width: 320px; height: 320px; transform: rotate(-40deg); }
+.art-orbit i { position: absolute; left: 50%; top: -3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: var(--radius-full); background: var(--accent); box-shadow: 0 0 0 1.5px #fff; }
+.art-orbit i::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; background: var(--accent); opacity: .14; }
+.art-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: #fff;
+  border: 1px solid rgba(20, 39, 59, .05);
+  box-shadow: var(--shadow-4);
+}
+.art-core > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(-30deg, #1c1d1f 25%, #2e3238 163%); color: #fff; box-shadow: var(--shadow-3); }
+/* the pieces on the rings: small raised cards and pills */
+.art-tile {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: var(--shadow-float);
+}
+.art-tile > i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1px solid; }
+.art-tile > i.t-orange { background: var(--tag-orange-bg); border-color: var(--tag-orange-border); color: var(--tag-orange-icon); }
+.art-tile > i.t-magenta { background: var(--tag-magenta-bg); border-color: var(--tag-magenta-border); color: var(--tag-magenta-icon); }
+.art-tile > b { display: block; width: 36px; height: 6px; border-radius: var(--radius-full); background: var(--bg-strong); }
+.art-bars { display: grid; gap: 4px; }
+.art-bars i { display: block; width: 30px; height: 4px; border-radius: 2px; background: var(--bg-strong); }
+.art-bars i:first-child { width: 40px; background: var(--border-default); }
+.art-palette { gap: 4px; padding: 0 8px; }
+.art-palette > i { width: 12px; height: 12px; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.art-type { gap: 8px; padding: 0 10px 0 9px; }
+.art-type > b { width: auto; height: auto; background: none; border-radius: 0; font-family: var(--font-display); font-variation-settings: "opsz" 32; font-size: 14px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.art-doc { height: auto; gap: 10px; padding: 8px 12px 8px 8px; border-radius: var(--radius-card); }
+.art-doc svg { display: block; }
+.art-ok { height: 26px; gap: 5px; padding: 0 8px 0 7px; border: 1px solid var(--tag-green-border); background: var(--tag-green-bg); box-shadow: none; color: var(--tag-green-icon); }
+.art-ok > b { width: 28px; height: 5px; background: var(--tag-green-border); }
+.art-tile.a1 { left: 295px; top: 93px; }
+.art-tile.a2 { left: -17px; top: 141px; }
+.art-tile.a3 { left: 325px; top: 271px; }
+.art-tile.a4 { left: 90px; top: 410px; }
+.art-tile.a5 { left: 136px; top: 4px; }
+.art-tile.a6 { left: 112px; top: 267px; }
+@media (max-width: 1260px) { .welcome-art { display: none; } }
+
+/* ---------- the floor under the welcome page: a periwinkle wash with fine pinstripes, faded in from the top ---------- */
+.shell:has(> .welcome) { overflow: clip; display: flex; flex-direction: column; }
+/* the welcome section reaches the bottom of the frame, so the floor does too on a tall screen */
+.welcome { isolation: isolate; flex: 1 0 auto; }
+.hero-wash {
+  position: absolute;
+  z-index: -1;
+  left: -24px;
+  width: 1392px;
+  bottom: -80px;
+  height: 440px;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 100% at 50% 0%, var(--bg-subtle) 20%, rgba(250, 250, 251, 0) 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .5) 0 1px, transparent 1px 8px),
+    radial-gradient(90% 80% at 50% 100%, rgba(230, 236, 255, .3) 0%, rgba(188, 203, 255, .3) 45%, rgba(134, 160, 238, .3) 100%);
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 60%);
+  mask: linear-gradient(to bottom, transparent 0, #000 60%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* the rings breathe, the guide in the middle bobs, one signal travels the middle ring, the pieces float */
+  .art-ring { animation: art-breathe 3.6s var(--ease-in-out-cubic) infinite; }
+  .art-ring.r2 { animation-delay: .3s; }
+  .art-ring.r3 { animation-delay: .6s; }
+  .art-core { animation: art-in 500ms cubic-bezier(0, 0, .58, 1) backwards, art-bob 3.6s var(--ease-in-out-quad) infinite; }
+  .art-orbit { animation: art-orbit 36s linear infinite; }
+  .art-orbit i::after { animation: art-halo 2.4s cubic-bezier(0, 0, .2, 1) infinite; }
+  .art-tile { animation: art-in 500ms cubic-bezier(0, 0, .58, 1) backwards, art-float 7s var(--ease-in-out-quad) infinite; }
+  .art-tile.a1 { animation-delay: 120ms, -1.2s; animation-duration: 500ms, 6.4s; }
+  .art-tile.a2 { animation-delay: 200ms, -3.1s; animation-duration: 500ms, 7.6s; }
+  .art-tile.a3 { animation-delay: 280ms, -0.4s; animation-duration: 500ms, 6.8s; }
+  .art-tile.a4 { animation-delay: 360ms, -4.6s; animation-duration: 500ms, 8.2s; }
+  .art-tile.a5 { animation-delay: 440ms, -2.2s; animation-duration: 500ms, 7.2s; }
+  .art-tile.a6 { animation-delay: 520ms, -5.3s; animation-duration: 500ms, 6.2s; }
+}
+@keyframes art-breathe { 0%, 100% { opacity: var(--o); } 50% { opacity: var(--o-peak); } }
+@keyframes art-bob { 50% { translate: 0 -5px; } }
+@keyframes art-float { 50% { translate: 0 -4px; } }
+@keyframes art-in { from { opacity: 0; scale: .9; } }
+@keyframes art-orbit { from { transform: rotate(-40deg); } to { transform: rotate(320deg); } }
+@keyframes art-halo { 0% { transform: scale(.5); opacity: .3; } 80%, 100% { transform: scale(1.6); opacity: 0; } }
+
+/* ---------- the guide at work: a pulsing status dot and the outline of its next answer, swept by light ---------- */
+/* (.turn.thinking is also the walk's busy signal: it stays an element of its own) */
+.turn.thinking { display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: center; gap: 7px 10px; width: min(100%, 248px); max-width: none; padding: 6px 0 2px; }
+.turn.thinking i { position: relative; display: block; width: 100%; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; animation: none; }
+.turn.thinking i:first-child { grid-row: 1 / span 2; width: 8px; height: 8px; border-radius: 50%; background: var(--tag-purple-icon); overflow: visible; }
+.turn.thinking i:nth-child(3) { width: 62%; }
+.turn.thinking i:first-child::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; opacity: 0; }
+.turn.thinking i:not(:first-child)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); transform: translateX(-100%); }
+/* a word the guide is still hearing gets a caret */
+.turn.from-user.partial::after { content: ""; display: inline-block; width: 1.5px; height: 14px; margin-left: 3px; vertical-align: -2px; background: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .turn.thinking { animation: fade-in var(--dur-base) var(--ease-standard) backwards; }
+  .turn.thinking i:first-child { animation: pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+  .turn.thinking i:first-child::after { animation: dot-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+  .turn.thinking i:not(:first-child)::after { animation: sweep 1.4s var(--ease-in-out-cubic) infinite; }
+  .turn.thinking i:nth-child(3)::after { animation-delay: .12s; }
+  .turn.from-user.partial::after { animation: caret .5s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+}
+
+/* ---------- cards arrive: a short rise, staggered when several come at once ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .stage > .card { animation: rise-in 420ms cubic-bezier(0, 0, .58, 1) backwards; }
+  .stage > .card:nth-of-type(2) { animation-delay: 50ms; }
+  .stage > .card:nth-of-type(3) { animation-delay: 100ms; }
+  .stage > .card:nth-of-type(n + 4) { animation-delay: 150ms; }
+  /* the step you reach: its underline draws in from the left */
+  .steps li.now::after { transform-origin: left center; animation: underline-grow 450ms var(--ease-in-out-cubic) backwards; }
+  /* a file dragged over the drop zone lifts its icon */
+  .drop-icon { transition: transform var(--dur-slow) var(--ease-emphasized); }
+  .drop.over .drop-icon { transform: translateY(-3px); }
+}
+
+/* ---------- no model call yet: an empty state with a raised icon tile ---------- */
+.inspector > .hint { position: relative; padding-top: 64px; }
+.inspector > .hint::before { content: ""; position: absolute; top: 18px; left: 50%; width: 32px; height: 32px; margin-left: -16px; border-radius: var(--radius-control); background: #fff; box-shadow: var(--shadow-control); }
+.inspector > .hint::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: var(--text-3);
+  -webkit-mask: var(--icon-activity) center / contain no-repeat;
+  mask: var(--icon-activity) center / contain no-repeat;
+}
+
+/* ---------- the brand file: its colours and typefaces come in one after another; a live dot once it is done ---------- */
+.card.now:has(> .exports) > header .count::before { content: ""; flex: none; width: 6px; height: 6px; margin-right: 6px; border-radius: var(--radius-full); background: var(--live); }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-colors > .sheet-color, .sheet-type > .sheet-font { animation: rise-in 420ms cubic-bezier(0, 0, .58, 1) backwards; }
+  .sheet-colors > :nth-child(2), .sheet-type > :nth-child(2) { animation-delay: 40ms; }
+  .sheet-colors > :nth-child(3), .sheet-type > :nth-child(3) { animation-delay: 80ms; }
+  .sheet-colors > :nth-child(4) { animation-delay: 120ms; }
+  .sheet-colors > :nth-child(5) { animation-delay: 160ms; }
+  .sheet-colors > :nth-child(6) { animation-delay: 200ms; }
+  .sheet-colors > :nth-child(n + 7) { animation-delay: 240ms; }
+  .card.now:has(> .exports) > header .count::before { animation: pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
 }

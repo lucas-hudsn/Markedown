@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight, AudioLines, FileText, Globe, Image as ImageIcon, Palette, Type } from "@/components/icons";
+import { ArrowDown, ArrowRight } from "@/components/icons";
+import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
@@ -538,6 +539,7 @@ function Welcome(props: {
   const modelReady = h ? (isGemini ? h.gemini.configured && h.gemini.reachable : h.spark.reachable) : false;
   return (
     <section className="welcome">
+      <HeroWash />
       <WelcomeArt />
       <p className="eyebrow">Brand onboarding</p>
       <h1>
@@ -626,34 +628,5 @@ function Welcome(props: {
         </ul>
       )}
     </section>
-  );
-}
-
-/** The welcome page's picture: hairline rings around the guide, with what it reads on them. Decoration only. */
-function WelcomeArt() {
-  const tiles = [
-    { at: "a1", tone: "t-blue", icon: <FileText size={12} /> },
-    { at: "a2", tone: "t-purple", icon: <Palette size={12} /> },
-    { at: "a3", tone: "t-green", icon: <Type size={12} /> },
-    { at: "a4", tone: "t-orange", icon: <ImageIcon size={12} /> },
-    { at: "a5", tone: "t-magenta", icon: <Globe size={12} /> },
-  ];
-  return (
-    <div className="welcome-art" aria-hidden>
-      <span className="art-ring r3" />
-      <span className="art-ring r2" />
-      <span className="art-ring r1" />
-      <span className="art-core">
-        <span>
-          <AudioLines size={20} />
-        </span>
-      </span>
-      {tiles.map((t) => (
-        <span key={t.at} className={`art-tile ${t.at} ${t.tone}`}>
-          <i>{t.icon}</i>
-          <b />
-        </span>
-      ))}
-    </div>
   );
 }
