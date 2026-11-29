@@ -407,6 +407,14 @@ test("live: an empty or cut-off answer is “try again”, not “no such profil
   assert.equal(runs, 3);
 });
 
+test("an empty profile is refused and nothing is written to the cache", async () => {
+  const fetchImpl = (async () =>
+    new Response(JSON.stringify([{ username: "telli.ai", fullName: "Telli", biography: null, followersCount: 0, latestPosts: [] }]), { status: 201, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  const opts = { mock: false, apiKey: "apify_api_TEST", fetchImpl, retryDelayMs: 0 };
+  await assert.rejects(instagramSource("telli.ai", opts), (err: unknown) => err instanceof SocialImportError && err.code === "EMPTY_PROFILE");
+  assert.equal(await readCachedProfile("telli.ai"), null);
+});
+
 // ------------------------------------------------------------------------------- post colours never outrank a document
 
 /** A one-page A4 offer as it is measured: a band 60 pt high across the page and a 24 pt headline in the brand colour, body text in ink. */

@@ -709,7 +709,7 @@ function profileLine(f: SourceFile): string {
         ? ` Its bio links to ${s.external_url!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 50)}, not to the website I have for you: check that it is your account.`
         : "";
   return (
-    `I read the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}${s.specimen ? " of an invented specimen profile" : s.via === "recording" ? " from a recorded answer" : " through Apify"}.` +
+    `I read ${posts === 0 ? (s.words.words > 0 ? "the bio" : "the profile, which has no bio or posts yet") : `the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}`}${s.specimen ? " of an invented specimen profile" : s.via === "recording" ? " from a recorded answer" : " through Apify"}.` +
     (s.pictures
       ? ` In ${s.pictures === 1 ? "the one picture" : `${s.pictures} pictures`} I counted ${f.stats.colors} flat ${f.stats.colors === 1 ? "colour" : "colours"}: approximate, and weighted at half of a document.`
       : " I have no pictures from it, so it adds no colours.") +

@@ -136,6 +136,7 @@ export type SocialImportErrorCode =
   | "PROFILE_NOT_FOUND"
   | "PRIVATE_PROFILE"
   | "RESTRICTED_PROFILE"
+  | "EMPTY_PROFILE" // a profile with no posts, no bio and no followers: nothing to read, nothing worth remembering
   | "ACTOR_NOT_FOUND" // APIFY_INSTAGRAM_ACTOR names an actor Apify does not have
   | "NOT_RECORDED" // APIFY_MOCK is on and no recording exists for this handle
   | "UNKNOWN";
@@ -151,6 +152,7 @@ export const SOCIAL_ERROR_MESSAGES: Record<SocialImportErrorCode, string> = {
   PROFILE_NOT_FOUND: "Instagram has no public profile with that name. Check the spelling.",
   PRIVATE_PROFILE: "That profile is private, so its posts cannot be read.",
   RESTRICTED_PROFILE: "Instagram shows that profile only to signed-in or adult visitors, so it cannot be read from here.",
+  EMPTY_PROFILE: "That Instagram account has no posts and no description yet, so there is nothing to read.",
   ACTOR_NOT_FOUND: "Apify does not know the Instagram reader named in APIFY_INSTAGRAM_ACTOR. Remove that line from onboarding/.env.local to use the default.",
   NOT_RECORDED: "APIFY_MOCK is on and nothing is recorded for that profile. Set APIFY_MOCK=false in onboarding/.env.local (and add a key) to read it live.",
   UNKNOWN: "The Instagram profile could not be read. Try again in a minute.",

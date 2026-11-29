@@ -150,6 +150,10 @@ test("201 with no usable profile: unknown, private and age-gated accounts each g
   assert.equal(await answer([{ fullName: "No name" }]), "PROFILE_NOT_FOUND");
   // a restricted profile that still shows posts is read
   assert.equal(readItems([{ ...profile, isRestrictedProfile: true }], "acme.tools").username, "acme.tools");
+  // a fully empty account is refused (and never cached); a bio or followers without posts still passes
+  assert.equal(await answer([{ username: "telli.ai", biography: null, followersCount: 0, latestPosts: [] }]), "EMPTY_PROFILE");
+  assert.equal(readItems([{ username: "telli.ai", biography: "Hello", followersCount: 0, latestPosts: [] }], "telli.ai").username, "telli.ai");
+  assert.equal(readItems([{ username: "telli.ai", biography: null, followersCount: 5, latestPosts: [] }], "telli.ai").username, "telli.ai");
   // the row for the asked name is taken, not just the first one
   assert.equal(readItems([{ username: "other" }, profile], "acme.tools").fullName, "Acme Tools");
 });
