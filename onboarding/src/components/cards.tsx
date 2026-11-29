@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
+import { fetchFileText } from "@/lib/fetch-file-text";
 import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
@@ -653,8 +654,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length);
   const show = async (which: keyof typeof EXPORTS) => {
     if (open === which) return setOpen(null);
-    const res = await fetch(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`);
-    setJson(await res.text());
+    setJson(await fetchFileText(`${EXPORTS[which].route}?sessionId=${encodeURIComponent(session.id)}`));
     setOpen(which);
   };
   return (

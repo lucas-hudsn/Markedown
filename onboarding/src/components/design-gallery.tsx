@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { ALL_DOCUMENTS, previewDoc, slotHasChoice, targetHasChoice, targetName, type Alternative, type PickerDoc, type PickTarget } from "@/lib/design-overrides";
 import type { DesignSlot, Session } from "@/lib/types";
+import { fetchFileText } from "@/lib/fetch-file-text";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
 
@@ -211,8 +212,7 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
   const mdBase = `/api/design-md?sessionId=${sid}`;
   const showMd = async (id: string) => {
     if (md?.id === id) return setMd(null);
-    const res = await fetch(`${mdBase}&doc=${encodeURIComponent(id)}`);
-    setMd({ id, text: res.ok ? await res.text() : "Could not build this DESIGN.md." });
+    setMd({ id, text: await fetchFileText(`${mdBase}&doc=${encodeURIComponent(id)}`) });
   };
 
   // the part whose picker is open keeps its outline for as long as the picker is open
