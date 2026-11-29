@@ -11,7 +11,7 @@ function StatusGlyph({ tone }: { tone: Tone }) {
   const Glyph = tone === "accent" ? CircleAlert : CircleCheck;
   return (
     <span className="feed-status" data-tone={tone} aria-hidden="true">
-      <Glyph size={16} strokeWidth={1.5} absoluteStrokeWidth focusable={false} />
+      <Glyph size={16} strokeWidth={1.25} absoluteStrokeWidth focusable={false} />
     </span>
   );
 }

@@ -275,7 +275,6 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             return (
               <button className="plain role" key={k} data-editing={editingPath === p} onClick={() => onEdit(p)}>
                 <div className="role-swatch" data-empty={!hex} style={{ background: hex ?? "transparent" }}>
-                  <span className={`${cls} tag-sm`} data-status={tagLabel}>{tagLabel}</span>
                   {!hex && <span className="role-add"><Icon icon={Plus} size={12} />Add</span>}
                 </div>
                 <div className="role-name" title={label}>
@@ -286,6 +285,8 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                     <span className="mono">{hex ?? "—"}</span> · {paletteName(view, hex) ?? (hex ? "Custom" : "Not found")}
                   </span>
                 </div>
+                {/* the status sits in its own column beside the swatch, never painted over the customer's colour */}
+                <span className={cls} data-status={tagLabel}>{tagLabel}</span>
               </button>
             );
           })}

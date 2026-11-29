@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, RotateCcw, Sparkle, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, FileText, ImagePlus, Mic, MicOff, PanelRightClose, RotateCcw, Sparkle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
 import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
@@ -342,7 +342,7 @@ export function Copilot({
           title={voiceOn ? "Turn voice off" : "Turn voice on"}
           onClick={onToggleVoice}
         >
-          <Icon icon={voiceOn ? Volume2 : VolumeX} size={14} />
+          <span className="switch" data-on={voiceOn} aria-hidden="true"><span /></span>
           {voiceOn ? "Voice on" : "Voice off"}
         </button>
         {messages.length > 1 && (

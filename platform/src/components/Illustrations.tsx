@@ -27,7 +27,7 @@ export function EmptyGlyph({ icon: Glyph }: { icon: LucideIcon }) {
 
 /**
  * Idle "stage" for the Copilot panel: concentric hairline rings that breathe, a raised centre disc,
- * and the four context sources orbiting slowly. A source switched off in the context chips turns grey.
+ * and the four context sources parked on the rings. A source switched off in the context chips turns grey.
  * It fills the free space under the greeting and hides itself when that space is too small.
  */
 export function CopilotStage({ scopes }: { scopes: Record<string, boolean> }) {
@@ -52,7 +52,7 @@ export function CopilotStage({ scopes }: { scopes: Record<string, boolean> }) {
           </div>
         ))}
         <div className="stage-core">
-          <Sparkle size={22} strokeWidth={1.4} absoluteStrokeWidth aria-hidden focusable={false} />
+          <Sparkle size={22} strokeWidth={1.25} absoluteStrokeWidth aria-hidden focusable={false} />
         </div>
       </div>
     </div>
