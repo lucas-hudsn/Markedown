@@ -99,10 +99,14 @@ const EVERYDAY = new Set(["best", "continue", "first", "good", "great", "next", 
  * four letters and is not an everyday word.
  */
 function spokenLike(word: string, companyName: string | undefined): boolean {
-  const h = squash(word);
-  const whole = squash(companyName ?? "");
-  const first = squash((companyName ?? "").trim().split(/\s+/)[0] ?? "");
-  return (whole.length >= 3 && h.startsWith(whole)) || (first.length >= 4 && !EVERYDAY.has(first) && h.startsWith(first));
+  const name = (companyName ?? "").trim();
+  // two spellings, as in namedLike: "zeitfurbrot" and "zeitfuerbrot" both match "Zeit für Brot"
+  return [squash, squashDe].some((fold) => {
+    const h = fold(word);
+    const whole = fold(name);
+    const first = fold(name.split(/\s+/)[0] ?? "");
+    return (whole.length >= 3 && h.startsWith(whole)) || (first.length >= 4 && !EVERYDAY.has(first) && h.startsWith(first));
+  });
 }
 
 /**

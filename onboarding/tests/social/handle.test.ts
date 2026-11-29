@@ -152,3 +152,13 @@ test("namedLike takes the whole name, with a common affix or without its legal f
   assert.ok(!namedLike("telling_stories", "telli"));
   assert.ok(!namedLike("mytelli", "telli"));
 });
+
+test("umlauts: both the spelled-out and the plain-vowel handle match, in a proposal row and in speech", () => {
+  for (const h of ["zeitfuerbrot", "zeitfurbrot", "zeit_fuer_brot"]) assert.ok(namedLike(h, "Zeit für Brot"), h);
+  assert.ok(namedLike("mueller", "Müller") && namedLike("muller", "Müller"));
+  assert.ok(namedLike("strasse", "Straße") && namedLike("strase", "Straße") === false);
+  assert.equal(instagramInText("our Instagram is zeitfuerbrot", "Zeit für Brot"), "zeitfuerbrot");
+  assert.equal(instagramInText("our Instagram is zeitfurbrot", "Zeit für Brot"), "zeitfurbrot");
+  assert.equal(instagramInText("our Instagram is muellerbackerei", "Müller Bäckerei"), "muellerbackerei");
+  assert.equal(instagramInText("our Instagram is great", "Zeit für Brot"), null);
+});
