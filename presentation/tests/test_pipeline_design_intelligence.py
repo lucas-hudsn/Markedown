@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-
 from src.agents.graph import build_presentation_graph
 from src.api.server import app
 from src.context.brand_store import load_brand
