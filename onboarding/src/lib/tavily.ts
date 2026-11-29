@@ -29,14 +29,11 @@ const translit = (s: string) =>
 /** Both spellings a domain may use: "zeitfuerbrot" and "zeitfurbrot" (accents simply dropped). */
 const nameKeys = (s: string) => [...new Set([translit(s), s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "")])];
 
-/**
- * The company's own site among search results: the first one on a domain named like the company
- * ("telli" → telli.com, not telliind.com) whose title also carries the name.
- */
-export function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
+/** The hosts among search results that pass the own-site test: a domain named like the company, and a title that carries the name. */
+function ownHosts(name: string, results: { url?: string; title?: string }[]): string[] {
   const keys = nameKeys(name).filter((k) => k.length >= 3);
-  if (!keys.length) return undefined;
   const hosts: string[] = [];
+  if (!keys.length) return hosts;
   for (const r of results) {
     const host = r.url ? hostOf(r.url) : null;
     if (!host || !keys.includes(siteDomain(host).split(".")[0])) continue;
@@ -46,6 +43,25 @@ export function ownSite(name: string, results: { url?: string; title?: string }[
     }
     hosts.push(host);
   }
+  return hosts;
+}
+
+/**
+ * Another domain of the company besides its website's, seen in the search results (bahn.de next to deutschebahn.com).
+ * Same test as for the own site. At most one, the first.
+ */
+export function otherOwnDomain(name: string, site: string, results: { url?: string; title?: string }[]): string | undefined {
+  const host = hostOf(site);
+  const main = host ? siteDomain(host) : "";
+  return ownHosts(name, results).map(siteDomain).find((d) => d !== main);
+}
+
+/**
+ * The company's own site among search results: the first one on a domain named like the company
+ * ("telli" → telli.com, not telliind.com) whose title also carries the name.
+ */
+export function ownSite(name: string, results: { url?: string; title?: string }[]): string | undefined {
+  const hosts = ownHosts(name, results);
   // the main site rather than jobs.sw.siemens.com, when both were found
   const main = hosts.find((h) => h === siteDomain(h) || h === `www.${siteDomain(h)}`);
   return main ? `https://${main}` : hosts[0] ? `https://www.${siteDomain(hosts[0])}` : undefined;
@@ -85,19 +101,30 @@ const BRAND_TITLE = /brand (kit|guide|guidelines|assets|hub|portal|identity)|pre
  * Pages on the company's own site that explain the brand itself: a brand kit, a press kit, a style guide.
  * One search restricted to the site's domain; a page counts only if its address or title says what it is.
  */
-async function findBrandPages(name: string, site: string): Promise<{ title: string; url: string; snippet: string }[]> {
+async function findBrandPages(name: string, site: string, seen: SearchHit[] = []): Promise<{ title: string; url: string; snippet: string }[]> {
   const host = hostOf(site);
   if (!host) return [];
   const domain = siteDomain(host);
-  const res = await fetch("https://api.tavily.com/search", {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ query: `${name} brand kit, brand guidelines, logo, colours, typography, press kit`, search_depth: "basic", max_results: 6, include_domains: [domain] }),
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) return [];
-  const body = (await res.json().catch(() => ({}))) as TavilySearch;
-  return pickBrandPages(body.results ?? [], domain);
+  const search = async (d: string): Promise<SearchHit[]> => {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ query: `${name} brand kit, brand guidelines, logo, colours, typography, press kit`, search_depth: "basic", max_results: 6, include_domains: [d] }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return [];
+    return ((await res.json().catch(() => ({}))) as TavilySearch).results ?? [];
+  };
+  // One more search for another own domain the research already saw (bahn.de: also deutschebahn.com), not more.
+  const extra = otherOwnDomain(name, site, seen);
+  const [main, more] = await Promise.all([search(domain), extra ? search(extra).catch(() => []) : []]);
+  return mergeBrandPages(pickBrandPages(main, domain), extra ? pickBrandPages(more, extra) : []);
+}
+
+/** Pages of the website's domain and of another own domain: the best of each first, so the second domain is not crowded out by the cap of two. */
+export function mergeBrandPages<T extends { url: string }>(main: T[], other: T[]): T[] {
+  const all = [main[0], other[0], ...main.slice(1), ...other.slice(1)].filter((p): p is T => !!p);
+  return all.filter((p, i) => all.findIndex((x) => x.url === p.url) === i).slice(0, 2);
 }
 
 // A press release or news story: a headline as the address (6+ words) or a title that announces something.
@@ -398,7 +425,7 @@ export async function researchCompany(name: string, website?: string): Promise<C
     // The design system is searched for even when no own site was found: it has an address of its own.
     const [page, onSite, designSystem, instagram] = await Promise.all([
       site ? extractPage(site).catch(() => null) : null,
-      site ? findBrandPages(name, site).catch(() => []) : [],
+      site ? findBrandPages(name, site, body.results ?? []).catch(() => []) : [],
       findDesignSystem(name, site).catch(() => []),
       findInstagramProfiles(name).catch(() => []),
     ]);

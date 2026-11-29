@@ -56,3 +56,34 @@ test("cardSite: reads the website from Tavily's company card", () => {
   assert.equal(cardSite("Vodafone", [card]), undefined);
   assert.equal(cardSite("Telekom", [{ ...card, url: "https://example.com/knowledge/company/telekom" }]), undefined);
 });
+
+import { mergeBrandPages, otherOwnDomain } from "../src/lib/tavily";
+
+test("otherOwnDomain: bahn.de also finds deutschebahn.com, from recorded search results", () => {
+  const seen = [
+    { url: "https://www.bahn.de/", title: "Deutsche Bahn: Bahn fahren" },
+    { url: "https://www.deutschebahn.com/de/konzern", title: "Deutsche Bahn AG - Konzern" },
+    { url: "https://www.deutschebahn-fan.de/x", title: "Deutsche Bahn Fans" },
+    { url: "https://marketingportal.extranet.deutschebahn.com/", title: "Marketingportal Deutsche Bahn" },
+  ];
+  assert.equal(otherOwnDomain("Deutsche Bahn", "https://www.bahn.de", seen), "deutschebahn.com");
+  // nothing else seen, or the title does not carry the name: no extra search
+  assert.equal(otherOwnDomain("Deutsche Bahn", "https://www.bahn.de", [seen[0]]), undefined);
+  assert.equal(otherOwnDomain("Deutsche Bahn", "https://www.bahn.de", [{ url: "https://www.deutschebahn.com/", title: "Cats" }]), undefined);
+  assert.equal(otherOwnDomain("Deutsche Bahn", "https://www.deutschebahn.com", seen), undefined);
+});
+
+test("brand pages of a second own domain are kept next to the first, filters unchanged", () => {
+  const recorded = [
+    hit("https://marketingportal.extranet.deutschebahn.com/marketingportal/brand-guidelines", "DB Marken Portal: Brand guidelines"),
+    hit("https://design-system.deutschebahn.com/core-web/", "Design System"),
+    hit("https://www.deutschebahn.com/de/presse/news-2025.html", "Press kit news"),
+  ];
+  const second = pickBrandPages(recorded, "deutschebahn.com");
+  assert.deepEqual(urls(second), ["https://marketingportal.extranet.deutschebahn.com/marketingportal/brand-guidelines", "https://design-system.deutschebahn.com/core-web"]);
+  // without the second domain these hits are lost (bahn.de only)
+  assert.deepEqual(pickBrandPages(recorded, "bahn.de"), []);
+  const main = pickBrandPages([hit("https://www.bahn.de/brand", "a"), hit("https://www.bahn.de/press-kit", "b")], "bahn.de");
+  assert.deepEqual(urls(mergeBrandPages(main, second)), ["https://www.bahn.de/brand", "https://marketingportal.extranet.deutschebahn.com/marketingportal/brand-guidelines"]);
+  assert.deepEqual(urls(mergeBrandPages(main, [])), ["https://www.bahn.de/brand", "https://www.bahn.de/press-kit"]);
+});
