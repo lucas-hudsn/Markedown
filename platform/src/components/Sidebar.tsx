@@ -17,6 +17,7 @@ import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
 import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
+import { LogoMark } from "./Logo";
 
 const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
 
@@ -45,7 +46,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
     <aside className="sidebar" data-collapsed={!full} style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
         <Link href={PAGE_TO_ROUTE.Brands} className="plain sidebar-brand-link" title="All brands">
-          <div className="logo-mark">m</div>
+          <LogoMark />
           {full && <div className="logo-word">Markedown</div>}
         </Link>
         <button

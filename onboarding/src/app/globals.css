@@ -539,8 +539,11 @@ body { background: var(--bg-subtle) var(--dot-grid-light); }
 /* a jump to a card (a link, the keyboard) stops under the bar and the tabs, not behind them */
 html { scroll-padding-top: calc(var(--topbar-h) + var(--tabs-h) + 12px); }
 .brand { display: flex; align-items: center; gap: 10px; }
+/* the brand mark, one recipe in both apps: two pillars and a down chevron (an "M" whose middle points down),
+   a bare near-black glyph drawn inline in page.tsx */
+.logo-mark { flex: none; display: block; color: var(--text-strong); }
 .logo {
-  /* the brand mark, one recipe in both apps: a lowercase "m" in the Display cut on the dark tile */
+  /* the former letter tile; the header no longer uses it, the element picker's logo preview (.pick-prev.logo) still does */
   display: grid;
   place-items: center;
   flex: none;

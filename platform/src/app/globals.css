@@ -611,14 +611,9 @@ tr:hover .row-quiet, .row-quiet:focus-visible { color: var(--text-app); }
 }
 .nav-item[data-active="true"] .nav-dot { box-shadow: 0 0 0 1.5px var(--surface-selected); }
 
-.logo-mark {
-  width: 28px; height: 28px; border-radius: var(--radius-control); flex: none; display: grid; place-items: center;
-  background: linear-gradient(-30deg, #1c1d1f 25%, #2e3238 163%); color: #fff;
-  font-family: var(--font-display); font-variation-settings: "opsz" 32;
-  font-size: 16px; line-height: 1; font-weight: 600; letter-spacing: -0.03em;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 2px rgba(16, 16, 16, .16);
-  padding-bottom: 2px;
-}
+/* the brand mark, one recipe in both apps: two pillars and a down chevron (an "M" whose middle points down),
+   drawn in components/Logo.tsx. A bare near-black glyph, no tile: the dark tile is left to nothing else. */
+.logo-mark { flex: none; display: block; color: var(--text-strong); }
 /* Copilot identity: a tinted icon tile (accent hue), distinct from the dark app-identity tile */
 .copilot-tile {
   width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;

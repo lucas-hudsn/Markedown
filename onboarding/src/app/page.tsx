@@ -323,9 +323,14 @@ export default function Page() {
     <div className="shell">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden>
-            M
-          </span>
+          {/* the Markedown mark: the same paths as platform/src/components/Logo.tsx */}
+          <svg className="logo-mark" viewBox="3.5 5 17 14" width={(18 * 17) / 14} height={18} aria-hidden focusable={false}>
+            <g fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round">
+              <path d="M4 5.5h2.4v13H4z" />
+              <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
+              <path d="M17.6 5.5H20v13h-2.4z" />
+            </g>
+          </svg>
           <span className="wordmark">Markedown</span>
           <span className="tag">Onboarding · draft</span>
         </div>
