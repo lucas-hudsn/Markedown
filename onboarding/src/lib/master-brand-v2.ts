@@ -15,6 +15,7 @@
 
 import { contrast, deltaE00, hexToOklch, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { buildMasterBrand } from "./master-brand";
+import { scanLogo } from "./logo-choice";
 import { loadMeasurement } from "./store";
 import type { Session, Token } from "./types";
 
@@ -996,7 +997,7 @@ function buildAssets(v1: V1, session: Session): Node {
   // a crop behind a cookie banner and a social profile's picture come last, as in v1's fileRank
   const rank = (f: Session["files"][number]) =>
     (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
-  const logos = session.files
+  const logos: Node[] = session.files
     .filter((f) => f.logo)
     .sort((a, b) => rank(a) - rank(b))
     .map((f, i) => {
@@ -1017,6 +1018,24 @@ function buildAssets(v1: V1, session: Session): Node {
         license_verified: false,
       });
     });
+  // The logo Firecrawl's brand scan named: listed after every crop of our own, by address (no crop exists), never approved.
+  for (const f of session.files) {
+    const sl = f.logo ? null : scanLogo(f);
+    if (!sl) continue;
+    const ext = sl.vector ? "svg" : (/^data:image\/(png|jpe?g|webp|gif)/i.exec(sl.url)?.[1] ?? /\.(png|webp|jpe?g)(?:[?#]|$)/i.exec(sl.url)?.[1] ?? "png").toLowerCase().replace("jpeg", "jpg");
+    logos.push(clean({
+      id: `logo-${logos.length + 1}`,
+      variant: "mark",
+      for_background: "light",
+      format: ext,
+      url: sl.url,
+      status: "measured",
+      needs_confirmation: true,
+      note: "Named by Firecrawl's brand scan of the website. Not cropped here and not confirmed by a person.",
+      approved: false,
+      license_verified: false,
+    }));
+  }
   const a = v1.visuals.assets;
   const ref = (url: string, status: Status) => ({ url, status, approved: false });
   return { logos, favicon: a.favicon ? ref(a.favicon, "declared") : null, hero_images: a.hero_images.map((u) => ref(u, "measured")), generated_assets: a.generated_assets.map((u) => ref(u, "derived")), imagery: null };

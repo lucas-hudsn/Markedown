@@ -19,6 +19,7 @@ import type { CssFacts, Measurement } from "./measure";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
+import { scanLogo } from "./logo-choice";
 import type { Session, SourceFile, Token, Rule } from "./types";
 
 /** How a value got into the file. */
@@ -242,12 +243,16 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
   const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
   const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
+  // The logo Firecrawl's brand scan named, by address (no crop: MuPDF cannot draw SVG). It stands in only where
+  // no crop of our own fits light backgrounds, and it is never marked as confirmed.
+  const scanLogos = session.files.flatMap((f) => (f.logo ? [] : [{ f, s: scanLogo(f) }]).filter((x) => x.s));
   // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds
   const forLight = withLogo.find((f) => f.logo!.tone !== "light");
   const forDark = withLogo.find((f) => f.logo!.tone === "light");
   const favicon = session.files.find((f) => f.favicon)?.favicon ?? null;
   const logoStatus = (f?: SourceFile): FieldStatus => (!f ? "not_found" : f.logo!.confirmed ? "confirmed" : f.logo!.picked_by === "model" ? "picked_by_model" : "measured");
-  status["visuals.assets.logo_light"] = logoStatus(forLight);
+  const scanForLight = forLight ? undefined : scanLogos[0];
+  status["visuals.assets.logo_light"] = scanForLight ? "brand_scan" : logoStatus(forLight);
   status["visuals.assets.logo_dark"] = logoStatus(forDark);
   status["visuals.assets.favicon"] = favicon ? "declared" : "not_found";
   missing("visuals.assets.hero_images");
@@ -346,7 +351,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       colors,
       typography,
       assets: {
-        logo_light: logoRef(forLight),
+        logo_light: logoRef(forLight) ?? scanForLight?.s?.url ?? null,
         logo_dark: logoRef(forDark),
         favicon,
         hero_images: [] as string[],
@@ -403,8 +408,9 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
         .filter((t) => t.$type === "color" && t.status !== "accident")
         .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : onlySocial(t) ? "social_profile" : "measured") : t.status, ...(printOf(t.value) ? { print: printOf(t.value) } : {}) })),
       // where each logo comes from and how it was found; null when none was found
-      logo: withLogo.length
-        ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
+      logo: withLogo.length || scanLogos.length
+        ? [...withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates })),
+            ...scanLogos.map(({ f, s }) => ({ source: f.name, how: "named by Firecrawl's brand scan; no crop was made", picked_by: "brand_scan", confidence: null, mark_is: null, background_seen: null, clear_space_in_mark_heights: null, vector_copy: s!.vector, candidates_looked_at: 1, address: s!.url, confirmed: false }))]
         : null,
       // rules a brand guide states in words that the owner has not confirmed yet (confirmed ones are in learned_preferences)
       rule_candidates: session.rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
