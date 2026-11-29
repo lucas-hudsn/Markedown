@@ -516,6 +516,19 @@ test("a colour seen only in post pictures is not exported as “measured”: the
   assert.equal((await buildDesignSystems(r.session)).documents.offer.colors.primary.status, "measured");
 });
 
+test("the brand file says how and when a profile was read, and what it gave to the voice", async () => {
+  const s = await onCard2();
+  const r = await ingestUrl(s, `@${SPECIMEN}`);
+  const brand = (await buildMasterBrand(r.session)) as unknown as { onboarding: { social: Record<string, unknown>[] } };
+  const so = brand.onboarding.social[0];
+  assert.equal(so.read_via, "recording");
+  assert.equal(typeof so.fetched_at, "string");
+  assert.equal(typeof so.from_cache, "boolean");
+  assert.equal(typeof (so.voice_material as { words: number }).words, "number");
+  assert.match(String(so.weight_note), /unconfirmed/);
+  for (const k of ["network", "handle", "posts_read", "specimen"]) assert.ok(k in so, k);
+});
+
 test("master_brand v2 lists logos in v1's order: a profile picture comes after the mark of a document", async () => {
   const s = await onCard2();
   const r = await ingestUrl(s, `@${SPECIMEN}`);

@@ -442,7 +442,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       social: session.files.some((f) => f.social)
         ? session.files.flatMap((f) =>
             f.social
-              ? [{ network: f.social.network, handle: f.social.handle, url: f.url ?? null, bio: f.social.bio, link_in_bio: f.social.external_url, link_leads_to_website: f.social.site_match === "match" ? true : f.social.site_match === "other" ? false : null, posts_read: f.social.posts.length, pictures_kept: f.social.pictures, hashtags: f.social.hashtags, specimen: f.social.specimen }]
+              ? [{ network: f.social.network, handle: f.social.handle, url: f.url ?? null, bio: f.social.bio, link_in_bio: f.social.external_url, link_leads_to_website: f.social.site_match === "match" ? true : f.social.site_match === "other" ? false : null, posts_read: f.social.posts.length, pictures_kept: f.social.pictures, hashtags: f.social.hashtags, specimen: f.social.specimen, read_via: f.social.via, fetched_at: f.social.fetched_at, from_cache: f.social.from_cache, voice_material: f.social.words, weight_note: SOCIAL_WEIGHT_NOTE }]
               : [],
           )
         : null,
@@ -450,6 +450,9 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
     },
   };
 }
+
+/** One fixed sentence for the owner: how much a profile counts. */
+const SOCIAL_WEIGHT_NOTE = "Colours from these posts are approximate and unconfirmed. A word of theirs reaches the voice only after the owner says yes. Hashtags are listed and not used.";
 
 const hasHue = (hex: string) => !isNeutral(hex);
 
