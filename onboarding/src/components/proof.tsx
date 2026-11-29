@@ -71,7 +71,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
   const primary = theme.primary ?? theme.text;
   const accent = theme.accent ?? primary;
   // the app's own marker, not the brand's: a hairline in the app's accent stroke, as on a part of a document picture
-  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1px, 0.3cqw) solid #709ff5", outlineOffset: "1.4cqw" } : {});
+  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1.5px, 0.3cqw) solid #266df0", outlineOffset: "1.4cqw" } : {});
   const heading = stack(theme.headingFont);
   const body = stack(theme.bodyFont);
   return (

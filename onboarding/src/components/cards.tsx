@@ -111,8 +111,10 @@ export function CompanyCard(props: { session: Session; busy: boolean; sets: Exam
         <div className="crumbs" title={c.reason}>
           <span>{c.sector}</span>
           <span>{c.family}</span>
-          <span className="leaf">{c.category}</span>
-          <em>{Math.round(c.confidence * 100)}% sure</em>
+          <span className="crumb-end">
+            <span className="leaf">{c.category}</span>
+            <em>{Math.round(c.confidence * 100)}% sure</em>
+          </span>
         </div>
         {r.mode === "unavailable" ? (
           <p className="note warn">
@@ -353,10 +355,10 @@ export function UploadCard(props: {
                       {f.design_system.guidelines ? `; guidance read from ${f.design_system.guidelines} of its pages` : ""}
                     </li>
                   )}
-              <li>
+              <li className={f.stats.colors ? undefined : "zero"}>
                 <b>{f.stats.colors}</b> {f.picture_only ? "colours counted in the pixels" : "colours measured"}
               </li>
-              <li>
+              <li className={f.picture_only || f.stats.fonts ? undefined : "zero"}>
                 {f.picture_only ? (
                   "typefaces can't be read from a picture"
                 ) : (
@@ -365,7 +367,7 @@ export function UploadCard(props: {
                   </>
                 )}
               </li>
-              <li>
+              <li className={f.stats.declared ? undefined : "zero"}>
                 <b>{f.stats.declared}</b> values stated in writing
               </li>
                 </>
