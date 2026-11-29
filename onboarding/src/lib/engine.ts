@@ -1690,7 +1690,7 @@ async function hearDecision(session: Session, said: string, via: Via): Promise<E
 export function quickChoice(said: string, eachOffered = false): "A" | "B" | "both" | "neither" | "each" | null {
   const s = said.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
   // "both, on purpose", "each in its place", "A here, B there": both are right, each in its context
-  if (eachOffered && (/\b(on purpose|each in|each one|one for each|each has|for each|depending on|in its own place|in their own place)\b/.test(s) || /\bboth\b.*\b(here|there|different|separate|each)\b/.test(s))) return "each";
+  if (eachOffered && (/\b(on purpose|each in|each one|one for each|each has|for each|depending on|in its own place|in their own place)\b/.test(s))) return "each";
   if (/\bboth\b/.test(s)) return "both";
   if (/\b(neither|none of them|none)\b/.test(s)) return "neither";
   const a = /^(a|eh|ay)$|\b(option|answer|letter|take|choose|pick) a\b|\bthe first\b|\bfirst one\b|\ba is right\b|\ba please\b/.test(s);

@@ -243,6 +243,8 @@ test("by voice: both on purpose means each, only when the question offers it", (
   assert.equal(quickChoice("each in its own place", true), "each");
   assert.equal(quickChoice("both, on purpose", false), "both");
   assert.equal(quickChoice("both", true), "both");
+  assert.equal(quickChoice("both are fine, they are not that different", true), "both");
+  assert.equal(quickChoice("both work here", true), "both");
   assert.equal(quickChoice("neither", true), "neither");
 });
 
