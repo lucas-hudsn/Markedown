@@ -583,3 +583,28 @@ test("a profile only a search found, or one this server cannot read, is not read
   assert.equal(b.session.files.filter((f) => f.kind === "social").length, 0);
   assert.equal(b.session.social_tried, undefined);
 });
+
+test("the next sure profile is tried when the first cannot be read, each name once", async () => {
+  const s = await onCard2({
+    files: [sitePage()],
+    social_links: [
+      { network: "instagram", handle: "notfound.specimen", from: "northwind-labs.example" },
+      { network: "instagram", handle: SPECIMEN, from: "northwind-labs.example" },
+    ],
+  });
+  const r = await ingestUrls(s, [], { earlier: ["https://northwind-labs.example/"] });
+  assert.equal(r.session.files.filter((f) => f.kind === "social")[0]?.social?.handle, SPECIMEN);
+  assert.deepEqual(r.session.social_tried, ["notfound.specimen", SPECIMEN]);
+  assert.match(said(r), /Your website links to @northwindlabs\.specimen on Instagram, so I read that too\./);
+  assert.doesNotMatch(said(r), /could not read it/);
+});
+
+test("when no linked profile can be read, the guide says so in one sentence", async () => {
+  const s = await onCard2({ files: [sitePage()], social_links: [{ network: "instagram", handle: "notfound.specimen", from: "northwind-labs.example" }] });
+  const r = await ingestUrls(s, [], { earlier: ["https://northwind-labs.example/"] });
+  assert.equal(r.session.files.filter((f) => f.kind === "social").length, 0);
+  assert.match(said(r), /Your website links to @notfound\.specimen on Instagram, but I could not read it: Instagram has no public profile with that name\. Check the spelling\. You can add it again in card 2\./);
+  assert.deepEqual(r.session.social_tried, ["notfound.specimen"]);
+  const again = await ingestUrls((await loadSession(s.id))!, [], { earlier: ["https://northwind-labs.example/"] });
+  assert.doesNotMatch(said(again), /could not read it/);
+});

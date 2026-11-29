@@ -32,7 +32,7 @@ import { researchCompany } from "./tavily";
 import { pdfMeta, tagSource } from "./scope";
 import { measureUrl } from "./webpage";
 import { handleOf, instagramCandidates, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
-import { recordedHandles } from "./social/apify";
+import { playsMockError, recordedHandles } from "./social/apify";
 import { apifyMock } from "./social/config";
 import { instagramSource } from "./social/instagram";
 import { SocialImportError, socialFailure, type SocialSummary } from "./social/types";
@@ -673,24 +673,37 @@ export async function decideRules(session: Session, ids: string[] | "all", actio
  * site's text); one found by a search stays a proposal to check. One profile per session, one try per name
  * (about $0.003, kept for a week), and only where this server can read it: a key, or a recording of that name.
  */
-async function readLinkedProfile(session: Session): Promise<SourceFile | null> {
-  if (session.files.some((f) => f.kind === "social")) return null;
-  const sure = instagramCandidates(session.company, session.social_links).find((c) => !/check that it is your account/.test(c.note));
-  if (!sure || session.social_tried?.includes(sure.handle)) return null;
-  if (apifyMock() && !(await recordedHandles()).includes(sure.handle)) return null;
-  (session.social_tried ??= []).push(sure.handle);
-  try {
-    return await register(session, await measureSource(session, sure.url));
-  } catch (err) {
-    logSourceFailure(sure.url, err);
-    return null;
+async function readLinkedProfile(session: Session): Promise<{ profile: SourceFile | null; failed: { handle: string; reason: string }[] }> {
+  const failed: { handle: string; reason: string }[] = [];
+  if (session.files.some((f) => f.kind === "social")) return { profile: null, failed };
+  const sure = instagramCandidates(session.company, session.social_links).filter((c) => !/check that it is your account/.test(c.note));
+  const recorded = apifyMock() ? await recordedHandles() : [];
+  let tries = 0;
+  for (const c of sure) {
+    if (tries >= 2) break;
+    if (session.social_tried?.includes(c.handle)) continue;
+    if (apifyMock() && !recorded.includes(c.handle) && !playsMockError(c.handle)) continue;
+    tries++;
+    (session.social_tried ??= []).push(c.handle);
+    try {
+      return { profile: await register(session, await measureSource(session, c.url)), failed };
+    } catch (err) {
+      logSourceFailure(c.url, err);
+      failed.push({ handle: c.handle, reason: sourceFailure(err) });
+    }
   }
+  return { profile: null, failed };
 }
 
 /** After one or more new sources: analyse everything again and say what was found. */
 async function afterIngest(session: Session, added: SourceFile[], lead: string): Promise<EngineResult> {
   const before = new Set(session.questions.filter((q) => q.status === "open").map((q) => q.id));
-  const profile = added.some((f) => f.kind === "social") ? null : await readLinkedProfile(session);
+  const linked = added.some((f) => f.kind === "social") ? { profile: null, failed: [] } : await readLinkedProfile(session);
+  const profile = linked.profile;
+  if (!profile && linked.failed.length) {
+    const f = linked.failed[linked.failed.length - 1];
+    lead = `${lead} Your website links to @${f.handle} on Instagram, but I could not read it: ${f.reason} You can add it again in card 2.`;
+  }
   if (profile) {
     added = [...added, profile];
     lead = `${lead} Your website links to ${profile.name.replace(/ on Instagram.*$/, "")} on Instagram, so I read that too. ${profileLine(profile)}`;

@@ -105,6 +105,9 @@ const MOCK_ERRORS: Record<string, SocialImportErrorCode> = {
   "empty.specimen": "EMPTY_PROFILE",
 };
 
+/** True for a profile name that plays an error in mock mode: trying it costs nothing and sends nothing. */
+export const playsMockError = (handle: string): boolean => handle in MOCK_ERRORS;
+
 export function fixturesDir(): string {
   return path.join(process.cwd(), "fixtures", "instagram");
 }
