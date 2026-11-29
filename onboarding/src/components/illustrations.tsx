@@ -70,7 +70,7 @@ export function WelcomeArt() {
       {/* values the owner confirmed */}
       <span className="art-tile a6">
         <i className="t-green">
-          <Check size={12} stroke={1.5} />
+          <Check size={12} stroke={1.25} />
         </i>
         4 values
       </span>

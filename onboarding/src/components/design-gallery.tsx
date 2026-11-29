@@ -14,6 +14,7 @@ import { ALL_DOCUMENTS, previewDoc, slotHasChoice, targetHasChoice, targetName, 
 import type { DesignSlot, Session } from "@/lib/types";
 import { DocPicture, fontOf, type DsDoc, type Picking } from "./doc-picture";
 import { ElementPicker } from "./element-picker";
+import { JsonText } from "./code";
 import { ChevronDown, Download, Pencil, Undo2 } from "./icons";
 
 type DsIndex = { brand_id: string; count: number; documents: { id: string; label: string; file: string; archetype: string; medium: string; format: string; has_example: boolean; drift_in_examples: number; ready: boolean; chosen?: number }[] };
@@ -428,7 +429,11 @@ export function DesignGallery({ session, path, onChoose, busy }: { session: Sess
                 </div>
               </div>
               <FactsMore doc={doc} />
-              {json === d.id && <pre className="json dsg-json">{JSON.stringify(stored, null, 2)}</pre>}
+              {json === d.id && (
+                <pre className="json dsg-json">
+                  <JsonText text={JSON.stringify(stored, null, 2)} />
+                </pre>
+              )}
               {md?.id === d.id && <pre className="json dsg-json">{md.text}</pre>}
               {here && info && (
                 <ElementPicker

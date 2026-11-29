@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
 import { GuidePanel, Inspector } from "@/components/guide";
-import { ArrowDown, ArrowRight, Check, RotateCcw } from "@/components/icons";
+import { ArrowRight, Check, RotateCcw } from "@/components/icons";
 import { HeroWash, WelcomeArt } from "@/components/illustrations";
 import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
@@ -307,7 +307,7 @@ export default function Page() {
       <header className="top">
         <div className="brand">
           <span className="logo" aria-hidden>
-            M<ArrowDown size={10} stroke={1.6} />
+            M
           </span>
           <span className="wordmark">Markedown</span>
           <span className="tag">Onboarding · draft</span>
@@ -346,7 +346,7 @@ export default function Page() {
                   {/* the tab bar is the one progress indicator: a done step carries a green check, the number stays for screen readers */}
                   {i < stepIndex && (
                     <i className="step-done" aria-hidden>
-                      <Check size={10} stroke={1.5} />
+                      <Check size={10} stroke={1.25} />
                     </i>
                   )}
                   <span className="sr-only">{i + 1}</span>

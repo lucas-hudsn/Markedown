@@ -1,6 +1,7 @@
 // The app's one icon set: thin-stroke outline icons drawn on a 24-unit grid, after lucide (ISC licence).
 // Every icon inherits the text colour, has round caps and joins, and keeps a hairline stroke whatever its
-// size: `stroke` is the width in screen pixels (1.25 at 16 px), converted to the 24-unit grid here.
+// size: `stroke` is the width in screen pixels (1.1 up to 14 px, 1.25 above, as in the platform), converted to the
+// 24-unit grid here.
 // Icons are decoration: they are hidden from screen readers. Where a glyph used to carry meaning in the text
 // (✓, ✦), `Glyph` keeps that character for screen readers and text search, and only draws the icon.
 
@@ -10,7 +11,7 @@ type IconProps = Omit<SVGProps<SVGSVGElement>, "stroke"> & { size?: number; stro
 
 function icon(paths: ReactNode, name: string) {
   function Icon({ size = 16, stroke, className, ...rest }: IconProps) {
-    const px = stroke ?? (size <= 12 ? 1 : size <= 14 ? 1.15 : size <= 18 ? 1.25 : 1.4);
+    const px = stroke ?? (size <= 14 ? 1.1 : 1.25);
     return (
       <svg
         width={size}

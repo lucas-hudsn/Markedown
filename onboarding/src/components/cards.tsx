@@ -11,6 +11,7 @@ import { SourceList, type ReadReport, type SourceToRead } from "./source-list";
 import { Slide, themeFromSession, themeKey, type BrandTheme } from "./proof";
 import { BrandScanPreview } from "./scan-preview";
 import { SocialFacts, SocialPreview } from "./social-preview";
+import { JsonText } from "./code";
 import { ChevronDown, Download, FileCode, FileJson, FileText, FileUp, Glyph, Pencil, Upload } from "./icons";
 
 type Example = Health["example"] | undefined;
@@ -806,7 +807,7 @@ export function ResultCard({ session, masterBrandPath }: { session: Session; mas
       </div>
       {open && json && (
         <pre className="json" aria-label={EXPORTS[open].label}>
-          {json}
+          {open === "md" ? json : <JsonText text={json} />}
         </pre>
       )}
       <details className="devs">

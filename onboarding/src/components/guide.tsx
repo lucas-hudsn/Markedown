@@ -56,7 +56,7 @@ export function GuidePanel(props: {
     <section className="guide">
       <div className="guide-head">
         <span className="guide-mark" aria-hidden>
-          <AudioLines size={16} stroke={1.2} />
+          <AudioLines size={14} />
         </span>
         <div>
           <h2>Your guide</h2>
@@ -85,9 +85,10 @@ export function GuidePanel(props: {
         {voice.partial && <p className="turn from-user partial">{voice.partial} …</p>}
         {busy && (
           <p className="turn from-guide thinking">
-            <i />
-            <i />
-            <i />
+            {/* the guide at work: the purple running tile (the class stays: it is also the walk's busy signal) */}
+            <span className="run-pill" aria-hidden>
+              <span className="spinner" />
+            </span>
           </p>
         )}
       </div>
@@ -105,11 +106,7 @@ export function GuidePanel(props: {
             aria-label={voice.speaking ? "Interrupt the guide" : voice.micOn ? "Mute the microphone" : "Turn the microphone on"}
           >
             {state === "thinking" ? (
-              <span className="dots">
-                <i />
-                <i />
-                <i />
-              </span>
+              <span className="spinner" aria-hidden />
             ) : (
               <MicIcon off={!voice.micOn && !voice.speaking} />
             )}
