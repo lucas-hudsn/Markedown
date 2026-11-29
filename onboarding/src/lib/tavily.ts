@@ -87,8 +87,20 @@ async function findBrandPages(name: string, site: string): Promise<{ title: stri
   });
   if (!res.ok) return [];
   const body = (await res.json().catch(() => ({}))) as TavilySearch;
+  return pickBrandPages(body.results ?? [], domain);
+}
+
+// A press release or news story: a headline as the address (6+ words) or a title that announces something.
+const ARTICLE_TITLE = /\b(unveils?|announces?|launch(es|ed)?|introduces?|reveals?|appoints?|wins?)\b/i;
+function looksLikeArticle(pathname: string, title: string): boolean {
+  const last = pathname.replace(/\/+$/, "").split("/").pop() ?? "";
+  return last.split("-").filter(Boolean).length >= 6 || ARTICLE_TITLE.test(title);
+}
+
+/** The search hits that are brand pages of the company's own domain (pure, so it can be tested). */
+export function pickBrandPages(results: SearchHit[], domain: string): { title: string; url: string; snippet: string }[] {
   const out: { title: string; url: string; snippet: string }[] = [];
-  for (const r of body.results ?? []) {
+  for (const r of results) {
     if (!r.url || (r.score ?? 0) < 0.4) continue;
     let u: URL;
     try {
@@ -97,7 +109,7 @@ async function findBrandPages(name: string, site: string): Promise<{ title: stri
       continue;
     }
     if (siteDomain(u.hostname) !== domain || u.pathname === "/" || NOT_A_SOURCE.test(u.pathname)) continue;
-    if (!BRAND_PATH.test(u.pathname) && !BRAND_TITLE.test(r.title ?? "")) continue;
+    if (!BRAND_PATH.test(u.pathname) && (!BRAND_TITLE.test(r.title ?? "") || looksLikeArticle(u.pathname, r.title ?? ""))) continue;
     const clean = `${u.origin}${u.pathname}`.replace(/\/+$/, "");
     if (!out.some((x) => x.url === clean)) out.push({ title: (r.title ?? clean).slice(0, 120), url: clean, snippet: (r.content ?? "").replace(/\s+/g, " ").slice(0, 300) });
   }
