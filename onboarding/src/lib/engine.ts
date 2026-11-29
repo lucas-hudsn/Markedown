@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
-import { addQuestionContext } from "./context-question";
+import { addQuestionContext, offersEach } from "./context-question";
+import { applyEach, clearVariants, reconcileVariants } from "./variants";
 import { brandScanSource } from "./brandImport/source";
 import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
@@ -1050,6 +1051,7 @@ export async function reanalyze(session: Session) {
   session.questions = result.questions;
   addQuestionContext(session);
   applyQuestionBudget(session);
+  reconcileVariants(session);
 }
 
 /**
@@ -1323,14 +1325,17 @@ export async function listExampleSets(): Promise<ExampleInfo[]> {
 export async function answer(
   session: Session,
   questionId: string,
-  choice: "A" | "B" | "both" | "neither",
+  choice: "A" | "B" | "both" | "neither" | "each",
   via: Via,
   heardText?: string,
 ): Promise<EngineResult> {
   const q = session.questions.find((x) => x.id === questionId);
   if (!q) return finish(session, []);
   const say: string[] = [];
+  // "each" is only offered where the sources belong to different contexts; otherwise nothing is recorded
+  if (choice === "each" && !offersEach(q)) return reply(session, ["Those two are not used in different places, so I can't keep one for each. Pick A or B, or say both are fine."]);
   q.answer = { choice, via, heard: heardText, at: now() };
+  clearVariants(session, q.id); // an earlier "each" answer to this question is taken back
   const token = session.tokens.find((t) => t.path === q.token_path);
   const [a, b] = q.options;
 
@@ -1377,6 +1382,9 @@ export async function answer(
         ? `Noted: option ${chosen.key} it is. I'll flag the other one from now on.`
         : `Noted: ${chosen.value} it is. I'll flag ${rejected.value} from now on.`,
     );
+  } else if (choice === "each") {
+    const what = q.kind === "color" ? `the ${token?.role ?? "brand"} colour${token?.name ? ` (${token.name})` : ""}` : token?.role === "heading" ? "headings" : "body text";
+    say.push(applyEach(session, q, token, what, now) ?? "I could not keep one for each.");
   } else if (choice === "both") {
     q.status = "answered";
     if (token) Object.assign(token, { status: "flexible", confirmed_by: "onboarding user", confirmed_at: now() });
@@ -1537,7 +1545,7 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
 async function hearDecision(session: Session, said: string, via: Via): Promise<EngineResult> {
   const q = session.questions.find((x) => x.status === "open");
   if (!q) return reply(session, [wrapUp(session)]);
-  let choice: "A" | "B" | "both" | "neither" | null = quickChoice(said);
+  let choice: "A" | "B" | "both" | "neither" | "each" | null = quickChoice(said, offersEach(q));
   if (!choice) {
     const [a, b] = q.options;
     const { json } = await sparkChat<{ choice: string }>({
@@ -1548,12 +1556,12 @@ async function hearDecision(session: Session, said: string, via: Via): Promise<E
         `Question: ${q.title}\n` +
         `Option A: ${a.title}. ${a.detail}${a.sample ? `. Example text: "${a.sample}"` : ""}\n` +
         `Option B: ${b.title}. ${b.detail}${b.sample ? `. Example text: "${b.sample}"` : ""}\n\n` +
-        `The person said: "${said}"\n\nWhich did they pick: A, B, both, neither, or unclear?`,
-      schema: { type: "object", properties: { choice: { type: "string", enum: ["A", "B", "both", "neither", "unclear"] } }, required: ["choice"] },
+        `The person said: "${said}"\n\nWhich did they pick: A, B, both, neither${offersEach(q) ? ", each (both are right, each in its own place)" : ""}, or unclear?`,
+      schema: { type: "object", properties: { choice: { type: "string", enum: ["A", "B", "both", "neither", ...(offersEach(q) ? ["each"] : []), "unclear"] } }, required: ["choice"] },
       log: session.model_calls,
     });
     const picked = json?.choice;
-    choice = picked === "A" || picked === "B" || picked === "both" || picked === "neither" ? picked : null;
+    choice = picked === "A" || picked === "B" || picked === "both" || picked === "neither" || (picked === "each" && offersEach(q)) ? picked : null;
   }
   if (!choice) {
     return reply(session, [`I didn't catch which one. Say "A", "B", "both" or "neither".`]);
@@ -1562,8 +1570,10 @@ async function hearDecision(session: Session, said: string, via: Via): Promise<E
 }
 
 /** Obvious answers skip the model. */
-function quickChoice(said: string): "A" | "B" | "both" | "neither" | null {
+export function quickChoice(said: string, eachOffered = false): "A" | "B" | "both" | "neither" | "each" | null {
   const s = said.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+  // "both, on purpose", "each in its place", "A here, B there": both are right, each in its context
+  if (eachOffered && (/\b(on purpose|each in|each one|one for each|each has|for each|depending on|in its own place|in their own place)\b/.test(s) || /\bboth\b.*\b(here|there|different|separate|each)\b/.test(s))) return "each";
   if (/\bboth\b/.test(s)) return "both";
   if (/\b(neither|none of them|none)\b/.test(s)) return "neither";
   const a = /^(a|eh|ay)$|\b(option|answer|letter|take|choose|pick) a\b|\bthe first\b|\bfirst one\b|\ba is right\b|\ba please\b/.test(s);

@@ -17,6 +17,7 @@ import { config } from "./config";
 import { designChoicesExport } from "./design-overrides";
 import type { CssFacts, Measurement } from "./measure";
 import { sourceTags } from "./scope";
+import { variantsExport } from "./variants";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
 import { slug } from "./taxonomy";
@@ -372,8 +373,13 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   };
   if (opts.strict) return contract;
 
+  // New optional top-level key: values the owner confirmed for one context only ("both, each in its place").
+  // Not there at all until that answer is given. The contract fields above stay the master.
+  const variants = variantsExport(session);
+
   return {
     ...contract,
+    ...(variants ? { variants } : {}),
     onboarding: {
       note:
         "Extension written by the onboarding app; not part of the master_brand.json contract. " +

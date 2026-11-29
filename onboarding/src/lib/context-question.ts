@@ -127,7 +127,7 @@ function describe(side: Side, spoken: boolean): string {
 
 const AUDIENCE_PLURAL: Record<string, string> = { investors: "documents for investors", press: "documents for press", careers: "documents for candidates", candidates: "documents for candidates" };
 const CHANNEL_PLURAL: Record<string, string> = { office: "Word and PowerPoint files", system: "documents printed by a system", print: "print pieces", web: "web pages", document: "documents", advert: "adverts", social: "social posts" };
-function contextPhrase(axis: ScopeAxis, values: string[]): string {
+export function contextPhrase(axis: ScopeAxis, values: string[]): string {
   const one = (v: string) => (axis === "unit" ? `${v} documents` : axis === "locale" ? `${LANGUAGES[v] ?? v} documents` : axis === "audience" ? AUDIENCE_PLURAL[v] ?? `documents for ${v}` : CHANNEL_PLURAL[v] ?? v);
   return listOf(values.map(one));
 }
@@ -197,4 +197,20 @@ export function addQuestionContext(session: Pick<Session, "tokens" | "evidence" 
     const ask = q.spoken.match(/\s*(Which [^.?]*\?)$/);
     q.spoken = ask ? `${q.spoken.slice(0, ask.index)} ${spoken} ${ask[1]}` : `${q.spoken} ${spoken}`;
   }
+}
+
+/** Can this question be answered "each"? Only when the sides were found to belong to different contexts. */
+export function offersEach(q: Pick<Question, "context">): boolean {
+  const c = q.context;
+  return !!c && (c.verdict === "context" || c.verdict === "either") && !!c.override && !!c.axis && !!c.scopes?.length;
+}
+
+/** What the third button promises, written out in full before the click. */
+export function eachPromise(q: Question): string | null {
+  if (!offersEach(q)) return null;
+  const c = q.context!;
+  const over = q.options[c.override === "A" ? 0 : 1];
+  const master = q.options[c.override === "A" ? 1 : 0];
+  const values = c.scopes!.map((s) => s[c.axis!]!).filter(Boolean);
+  return `${over.value} in ${contextPhrase(c.axis!, values)}, ${master.value} everywhere else`;
 }

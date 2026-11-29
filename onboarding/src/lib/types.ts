@@ -205,7 +205,7 @@ export type Question = {
   status: "open" | "answered" | "review" | "parked";
   priority?: number; // 0..1: how much the answer changes what gets made (role × how undecided × how visible)
   answer?: {
-    choice: "A" | "B" | "both" | "neither";
+    choice: "A" | "B" | "both" | "neither" | "each"; // each: both are right, each in its context (see Variant)
     via: "voice" | "click" | "text";
     heard?: string;
     at: string;
@@ -216,7 +216,8 @@ export type Rule = {
   id: string;
   statement: string;
   rationale: string;
-  scope: { doc_types: string[]; medium: string[] };
+  // optional unit, audience, channel and locale narrow a rule to one context (a scoped rule lives in session.scoped_rules)
+  scope: { doc_types: string[]; medium: string[]; unit?: string[]; audience?: string[]; channel?: string[]; locale?: string[] };
   severity: "blocking" | "warning" | "advisory";
   check_kind: "exact" | "judge" | "human_first";
   check_spec: Record<string, unknown>;
@@ -260,6 +261,26 @@ export type DesignChoice = {
   replaced?: { value: string; status: string }; // what stood there when the pick was made
 };
 
+/**
+ * A value the owner confirmed for one context ("each" answer): the master keeps its value, this one applies where
+ * `scope` says. Never part of session.tokens. See docs/plans/brand-variants.md.
+ */
+export type Variant = {
+  id: string;
+  scope: { unit?: string; audience?: string; channel?: string; locale?: string };
+  kind: "token";
+  path: string; // token path when it was made, e.g. "color.text"
+  field: string; // contract path, e.g. "visuals.colors.text_primary"
+  value: string;
+  replaces: string; // the master value it stands in for
+  status: "observed" | "confirmed" | "declared";
+  sources: string[];
+  question_id?: string;
+  confirmed_by?: string;
+  confirmed_at?: string;
+  needs_review?: boolean; // after a new analysis no token knows `replaces` any more: kept, listed, never applied silently
+};
+
 export type Session = {
   id: string;
   created_at: string;
@@ -284,6 +305,10 @@ export type Session = {
   rules: Rule[];
   exemplars: Exemplar[];
   rule_set_version: number;
+  /** Values confirmed for one context only. Left unset until an "each" answer. */
+  variants?: Variant[];
+  /** Rules that hold in one context only. session.rules stays the master's. */
+  scoped_rules?: Rule[];
   // what a brand guide says about the brand's voice, in the guide's own words (code copied them; a model only pointed)
   // `confirmed`: the owner said yes to at least one of these (voice found by quote is asked before it counts)
   voice?: { tone_of_voice: string[]; target_audience: string | null; keywords: string[]; sources: string[]; confirmed?: boolean };

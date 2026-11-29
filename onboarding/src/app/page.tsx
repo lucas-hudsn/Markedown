@@ -296,7 +296,7 @@ export default function Page() {
       session &&
       run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "each" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
     // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
     chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {

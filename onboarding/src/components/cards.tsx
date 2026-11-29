@@ -5,6 +5,7 @@ import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, 
 import type { Rule } from "@/lib/types";
 import { fetchFileText } from "@/lib/fetch-file-text";
 import { contextsVisible, sourceLabels } from "@/lib/scope";
+import { eachPromise } from "@/lib/context-question";
 import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
@@ -414,7 +415,7 @@ function OptionTile(props: { q: Question; o: QuestionOption; chosen: boolean; re
   );
 }
 
-export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "ask") => void }) {
+export function DecisionCards(props: { session: Session; busy: boolean; onChoose: (id: string, c: "A" | "B" | "both" | "neither" | "each" | "ask") => void }) {
   const { step } = props.session;
   const parked = props.session.questions.filter((q) => q.status === "parked");
   const questions = props.session.questions.filter((q) => q.status !== "parked");
@@ -427,6 +428,7 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
         const isCurrent = q === current;
         const done = q.status !== "open";
         const choice = q.answer?.choice;
+        const promise = eachPromise(q);
         return (
           <div className={`q ${isCurrent ? "current" : ""} ${done ? "done" : ""}`} key={q.id}>
             <h3>{q.title}</h3>
@@ -438,16 +440,22 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
                   key={o.key}
                   q={q}
                   o={o}
-                  chosen={choice === o.key || choice === "both"}
-                  rejected={done && choice !== o.key && choice !== "both"}
+                  chosen={choice === o.key || choice === "both" || choice === "each"}
+                  rejected={done && choice !== o.key && choice !== "both" && choice !== "each"}
                   disabled={props.busy || !isCurrent}
                   theme={theme}
                   onPick={() => props.onChoose(q.id, o.key)}
                 />
               ))}
             </div>
+            {isCurrent && promise && <p className="reason sides">Both, on purpose: {promise}.</p>}
             {isCurrent && (
               <div className="row end">
+                {promise && (
+                  <button disabled={props.busy} onClick={() => props.onChoose(q.id, "each")} title={`Keeps both: ${promise}.`}>
+                    Both, on purpose
+                  </button>
+                )}
                 <button disabled={props.busy} onClick={() => props.onChoose(q.id, "both")}>
                   Both are fine
                 </button>
@@ -458,7 +466,8 @@ export function DecisionCards(props: { session: Session; busy: boolean; onChoose
             )}
             {done && (
               <p className="verdict">
-                {choice === "both" && "Both are fine: kept flexible, not checked."}
+                {choice === "both" && "Either is fine: kept flexible, not checked."}
+                {choice === "each" && `Both are right, each in its place: ${eachPromise(q) ?? "kept for each context"}. Nothing is flagged.`}
                 {choice === "neither" && "Neither: sent to the review list."}
                 {(choice === "A" || choice === "B") && (
                   <>
