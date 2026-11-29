@@ -5,7 +5,16 @@ import { computeSixPillarReadiness, fileHealth } from "./brand";
 import type { Artifact } from "./demo";
 import type { BrandCompleteness, MasterBrand } from "./types";
 
-export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory" | "Integrations";
+export type PageName =
+  | "Brands"
+  | "Overview"
+  | "Brand kit"
+  | "Design systems"
+  | "Artifacts"
+  | "Assets"
+  | "Memory"
+  | "Brand graph"
+  | "Integrations";
 
 export interface ChatImageAttachment {
   url: string;
@@ -205,6 +214,11 @@ export const PAGE_QUICK_PROMPTS: Partial<Record<PageName, string[]>> = {
     "Audit brand alignment with BrandAdvisor",
     "Add a copywriting rule banning hype clichés",
     "Add a presentation rule capping bullets at 4 per slide",
+  ],
+  "Brand graph": [
+    "Audit brand alignment with BrandAdvisor",
+    "Check our color contrast and avoid rules",
+    "Which brand tokens have the highest blast radius?",
   ],
 };
 

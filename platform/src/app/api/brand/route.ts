@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { publishPending, type Pending } from "@/lib/brand";
 import { dbListActivity, dbListArtifacts } from "@/lib/db";
+import { resolveEngineBaseUrl } from "@/lib/engine-url";
 import { findBrandRecord, loadDesignSystemFile, saveBrand } from "@/lib/load-brand";
 import { normalizeBrand } from "@/lib/seed";
 import type { BrandV2Patch, MasterBrand } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULT_ENGINE_URL = "http://127.0.0.1:8000";
 const ENGINE_SYNC_TIMEOUT_MS = 3_000;
 
 const BLOCKED_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -95,25 +95,6 @@ function applyV2Patch(base: MasterBrand, patch: BrandV2Patch, bumpVersion: boole
   }
 
   return { next, touchedSections };
-}
-
-function resolveEngineBaseUrl(): string {
-  const raw = process.env.AGENT_ENGINE_URL?.trim() || DEFAULT_ENGINE_URL;
-  try {
-    const parsed = new URL(raw);
-    if (
-      parsed.protocol === "http:" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
-      parsed.port &&
-      !parsed.username &&
-      !parsed.password
-    ) {
-      return parsed.origin;
-    }
-  } catch {
-    // Fall back to default localhost engine
-  }
-  return DEFAULT_ENGINE_URL;
 }
 
 /**

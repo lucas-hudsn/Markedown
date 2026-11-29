@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+.git
+.pytest_cache
+.ruff_cache
+.venv
+__pycache__
+*.pyc
+*.pyo
+outputs/
+data/qontext_memory/*.sqlite
+data/qontext_memory/*.sqlite-wal
+data/qontext_memory/*.sqlite-shm

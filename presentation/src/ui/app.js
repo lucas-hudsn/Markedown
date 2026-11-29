@@ -5,12 +5,12 @@
 
   const PAGE_TITLES = {
     hub: "Command Hub",
-    onboarding: "1 · Onboard Brand",
-    platform: "2 · Brand Platform",
-    studio: "3 · Creation Studio",
-    artifacts: "4 · Artifacts Gallery",
-    governance: "5 · Governance & Memory",
-    graph: "6 · Brand Graph",
+    onboarding: "Onboard Brand",
+    platform: "Brand Platform",
+    studio: "Creation Studio",
+    artifacts: "Artifacts Gallery",
+    governance: "Governance & Memory",
+    graph: "Brand Graph",
   };
 
   const MERCH_ITEM_TYPES = [
@@ -257,7 +257,7 @@
         });
       }
     } else if (viewName === "graph") {
-      void brandGraph.loadGraph();
+      void brandGraph.openView(extra);
     }
   }
 
@@ -1290,7 +1290,7 @@
       } else if (msgType === "markedown:navigate") {
         const target = String(data.target || "").trim();
         const bid = typeof data.brandId === "string" ? data.brandId.trim() : "";
-        if (target === "platform" || target === "studio" || target === "hub" || target === "governance") {
+        if (["platform", "studio", "hub", "governance", "graph", "artifacts"].includes(target)) {
           void (async () => {
             await loadBrands();
             if (bid) {

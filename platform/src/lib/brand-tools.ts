@@ -67,7 +67,17 @@ export interface ToolContext {
   resolveImage?: (url: string) => Promise<ReferenceImage | null>;
 }
 
-const VALID_PAGES: PageName[] = ["Brands", "Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
+const VALID_PAGES: PageName[] = [
+  "Brands",
+  "Overview",
+  "Brand kit",
+  "Design systems",
+  "Artifacts",
+  "Assets",
+  "Memory",
+  "Brand graph",
+  "Integrations",
+];
 
 const DEFAULT_ENGINE_URL = "http://127.0.0.1:8000";
 const ENGINE_SYNC_TIMEOUT_MS = 3_500;
@@ -989,7 +999,10 @@ function resolveEngineBaseUrl(): string {
     const parsed = new URL(raw);
     if (
       parsed.protocol === "http:" &&
-      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      (parsed.hostname === "127.0.0.1" ||
+        parsed.hostname === "localhost" ||
+        parsed.hostname === "presentation" ||
+        parsed.hostname === "host.docker.internal") &&
       parsed.port &&
       !parsed.username &&
       !parsed.password

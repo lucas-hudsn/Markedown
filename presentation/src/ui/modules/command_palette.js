@@ -3,53 +3,78 @@
 (() => {
   "use strict";
 
+  const CMD_ICON_PATHS = {
+    hub: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+    plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+    sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+    fileText: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    bookMarked: '<path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+    network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+    zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+    shieldAlert: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    shieldCheck: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    arrowUpRight: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+  };
+
+  function cmdIconSvg(name) {
+    const inner = CMD_ICON_PATHS[name];
+    if (!inner) return "";
+    return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
+  }
+
   const CMD_NAV_DEFS = [
     {
       id: "nav-hub",
       label: "Command Hub",
       subtitle: "Overview, 6-pillar readiness ribbon, brand DNA & recent artifacts",
-      icon: "⌘",
+      iconKey: "hub",
       view: "hub",
       keywords: "home overview hub dashboard readiness",
     },
     {
       id: "nav-onboarding",
-      label: "Track 1 · Onboarding",
+      label: "Onboard Brand",
       subtitle: "Voice-guided brand intake from web pages & PDFs (:3100)",
-      icon: "1",
+      iconKey: "mic",
       view: "onboarding",
-      keywords: "track 1 onboard sebastian ingest website pdf extract",
+      keywords: "track 1 onboard sebastian ingest website pdf extract voice",
     },
     {
       id: "nav-platform",
-      label: "Track 2 · Brand Platform",
+      label: "Brand Platform",
       subtitle: "Interactive brand kit editor, assets, memory & Copilot (:3200)",
-      icon: "2",
+      iconKey: "palette",
       view: "platform",
-      keywords: "track 2 platform ivan brand kit copilot dashboard",
+      keywords: "track 2 platform brand kit copilot dashboard",
     },
     {
       id: "nav-integrations",
-      label: "Platform · Integrations (Preview)",
+      label: "Platform · Integrations",
       subtitle: "Connect Figma, Canva, Pitch, Google Slides, Notion & AI agents",
-      icon: "⇄",
+      iconKey: "plug",
       view: "platform",
       platformRoute: "/integrations",
       keywords: "integrations figma canva pitch slides notion claude mcp connectors",
     },
     {
       id: "nav-studio",
-      label: "Track 3 · Creation Studio",
+      label: "Creation Studio",
       subtitle: "8 unified LangGraph generation pipelines & HITL gates (:8000)",
-      icon: "3",
+      iconKey: "sparkles",
       view: "studio",
-      keywords: "track 3 studio lucas create generate pipeline",
+      keywords: "track 3 studio create generate pipeline",
     },
     {
       id: "nav-artifacts",
       label: "Artifacts Gallery",
       subtitle: "Browse live rendered outputs & pending human approvals",
-      icon: "4",
+      iconKey: "fileText",
       view: "artifacts",
       keywords: "gallery artifacts outputs approvals pending files",
     },
@@ -57,17 +82,17 @@
       id: "nav-governance",
       label: "Governance & Memory",
       subtitle: "6-Lens Brand Advisor, 5-Pillar Audit, DESIGN.md & Qontext memory",
-      icon: "5",
+      iconKey: "bookMarked",
       view: "governance",
       keywords: "governance memory audit advisor firewall design.md qontext",
     },
     {
       id: "nav-graph",
-      label: "6 · Brand Graph",
-      subtitle: "Knowledge graph explorer, What-If blast radius, surface crawler & local SQLite FTS5 memory",
-      icon: "6",
+      label: "Brand Graph",
+      subtitle: "Knowledge graph explorer, token lineage, WCAG contrast edges & conflict diagnostics",
+      iconKey: "network",
       view: "graph",
-      keywords: "graph knowledge provenance drift surface crawl what-if blast radius memory sqlite fts5 qontext",
+      keywords: "brand graph knowledge lineage provenance drift surface crawl what-if blast radius memory sqlite fts5 qontext",
     },
   ];
 
@@ -213,7 +238,7 @@
           group: "Navigation Views",
           label: nav.label,
           subtitle: nav.subtitle,
-          icon: nav.icon,
+          iconSvg: cmdIconSvg(nav.iconKey),
           badge: isCurrentNav ? "Current" : "",
           badgeCls: isCurrentNav ? "tag-accent-2" : "tag-neutral",
           keywords: nav.keywords,
@@ -240,14 +265,70 @@
         });
       }
 
-      // 3. Launch Any of the 8 Pipelines
+      // 3. Brand Graph & Local Memory Commands
+      items.push(
+        {
+          id: "graph-whatif-blast",
+          group: "Brand Graph & Memory",
+          label: "What-If Blast Radius",
+          subtitle: "Simulate color token edits and preview downstream WCAG contrast flips",
+          iconSvg: cmdIconSvg("zap"),
+          badge: "Simulator",
+          badgeCls: "tag-accent",
+          keywords: "brand graph what-if blast radius simulator color token contrast wcag patch",
+          run: () => {
+            deps.navigate?.("graph", { graphLens: "blast_radius", focusSel: "#graph-sim-hex" });
+          },
+        },
+        {
+          id: "graph-surface-crawler",
+          group: "Brand Graph & Memory",
+          label: "Surface Drift Crawler",
+          subtitle: "Crawl live website pages and detect rogue colors, font drift & cohesion gaps",
+          iconSvg: cmdIconSvg("globe"),
+          badge: "Crawler",
+          badgeCls: "tag-accent-2",
+          keywords: "brand graph surface drift crawler crawl website url rogue colors alignment",
+          run: () => {
+            deps.navigate?.("graph", { graphLens: "surface_map", focusSel: "#graph-surface-url" });
+          },
+        },
+        {
+          id: "graph-local-memory",
+          group: "Brand Graph & Memory",
+          label: "Local Graph Memory",
+          subtitle: "Query hybrid SQLite FTS5 BM25 + 1-hop Graph-RAG memory and record episodic rules",
+          iconSvg: cmdIconSvg("database"),
+          badge: "SQLite FTS5",
+          badgeCls: "tag-neutral",
+          keywords: "brand graph local memory sqlite fts5 bm25 rag episodes rules qontext",
+          run: () => {
+            deps.navigate?.("graph", { graphTab: "memory", focusSel: "#graph-mem-query-input" });
+          },
+        },
+        {
+          id: "graph-conflicts-drift",
+          group: "Brand Graph & Memory",
+          label: "Graph Conflicts & Drift",
+          subtitle: "Filter Brand Graph to active WCAG conflicts, fragile hubs & rogue tokens",
+          iconSvg: cmdIconSvg("shieldAlert"),
+          badge: "Diagnostics",
+          badgeCls: "tag-neutral",
+          keywords: "brand graph conflicts drift fragile hubs rogue tokens wcag diagnostics",
+          run: () => {
+            deps.navigate?.("graph", { graphLens: "conflicts" });
+          },
+        },
+      );
+
+      // 4. Launch Any of the 8 Pipelines
       for (const pipe of CMD_PIPELINE_DEFS) {
         items.push({
           id: pipe.id,
           group: "Launch Pipeline",
           label: pipe.label,
           subtitle: pipe.subtitle,
-          icon: "+",
+          iconSvg: cmdIconSvg("plus"),
           badge: "Studio",
           badgeCls: "tag-accent",
           keywords: `create generate launch pipeline ${pipe.keywords}`,
@@ -266,14 +347,14 @@
         });
       }
 
-      // 4. Quick Governance Actions
+      // 5. Quick Governance Actions
       items.push(
         {
           id: "gov-advisor-critique",
           group: "Quick Governance Actions",
           label: "Run Brand Advisor Critique",
           subtitle: "Launch Deep Gemini 6-lens brand alignment synthesis in Governance",
-          icon: "★",
+          iconSvg: cmdIconSvg("sparkles"),
           badge: "6-Lens",
           badgeCls: "tag-accent",
           keywords: "governance advisor critique gemini alignment lenses review",
@@ -287,7 +368,7 @@
           group: "Quick Governance Actions",
           label: "Run 5-Pillar Audit",
           subtitle: "Score completeness, WCAG contrast & DESIGN.md integrity with 1-click patches",
-          icon: "✓",
+          iconSvg: cmdIconSvg("shieldCheck"),
           badge: "Audit",
           badgeCls: "tag-neutral",
           keywords: "governance 5 pillar audit wcag completeness design.md patches",
@@ -304,7 +385,7 @@
           group: "Quick Governance Actions",
           label: "Refresh All Tracks",
           subtitle: "Sync brands, service health (:3100/:3200/:8000), artifacts & pending runs",
-          icon: "↻",
+          iconSvg: cmdIconSvg("refresh"),
           badge: "Sync",
           badgeCls: "tag-neutral",
           keywords: "refresh reload sync all tracks status brands artifacts",
@@ -314,7 +395,7 @@
         },
       );
 
-      // 5. Recent Artifacts
+      // 6. Recent Artifacts
       const recent = artifacts.slice(0, 12);
       for (const art of recent) {
         const score = art.decision_score ?? art.score;
@@ -323,7 +404,7 @@
           group: "Recent Artifacts",
           label: art.name || "Generated Artifact",
           subtitle: `${art.type_label || art.category || "Artifact"} · ${art.brand_id || ""}${art.status ? ` · ${art.status}` : ""}`,
-          icon: "↗",
+          iconSvg: cmdIconSvg("arrowUpRight"),
           badge: score !== undefined && score !== null ? `Score ${score}` : art.category || "",
           badgeCls: Number(score) >= 85 ? "tag-accent-2" : "tag-neutral",
           keywords: `artifact preview open recent ${art.type_label || ""} ${art.category || ""} ${art.brand_id || ""}`,
@@ -402,7 +483,7 @@
           flatItems.push(item);
           const visualLead = item.swatch
             ? `<span class="cmd-item-swatch" style="background:${esc(item.swatch)}" aria-hidden="true"></span>`
-            : `<span class="cmd-item-icon" aria-hidden="true">${esc(item.icon || "→")}</span>`;
+            : `<span class="cmd-item-icon" aria-hidden="true">${item.iconSvg || esc(item.icon || "→")}</span>`;
           const badgeHtml = item.badge
             ? `<span class="tag ${esc(item.badgeCls || "tag-neutral")}">${esc(item.badge)}</span>`
             : "";

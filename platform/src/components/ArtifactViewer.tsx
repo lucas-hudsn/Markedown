@@ -53,9 +53,16 @@ const VIEWPORT_OPTIONS: Array<{
   { id: "mobile", label: "Mobile", hint: "Mobile · 390px", Icon: Smartphone },
 ];
 
+const ENGINE_STATIC_HOSTNAMES = new Set([
+  "localhost",
+  "127.0.0.1",
+  "presentation",
+  "host.docker.internal",
+]);
+
 /**
  * Normalizes Agentic Engine (:8000) static paths (`/outputs/...`, `/base-templates/...`,
- * or localhost:8000 URLs) to Platform's SSRF-safe `/api/engine/...` proxy path.
+ * or localhost/Docker engine URLs) to Platform's SSRF-safe `/api/engine/...` proxy path.
  */
 export function normalizeEngineUrl(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== "string") return null;
@@ -70,7 +77,8 @@ export function normalizeEngineUrl(raw: string | null | undefined): string | nul
   try {
     const parsed = new URL(trimmed);
     if (
-      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.protocol === "http:" &&
+      ENGINE_STATIC_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
       parsed.port === "8000" &&
       (parsed.pathname.startsWith("/outputs/") || parsed.pathname.startsWith("/base-templates/"))
     ) {
@@ -83,7 +91,10 @@ export function normalizeEngineUrl(raw: string | null | undefined): string | nul
 }
 
 function rewriteEngineAssetRefs(html: string): string {
-  return html.replace(/(["'(])(\/(?:outputs|base-templates)\/)/g, "$1/api/engine$2");
+  return html.replace(
+    /(["'(])(?:https?:\/\/(?:localhost|127\.0\.0\.1|presentation|host\.docker\.internal):8000)?(\/(?:outputs|base-templates)\/)/gi,
+    "$1/api/engine$2",
+  );
 }
 
 function isSvgText(raw: string): boolean {

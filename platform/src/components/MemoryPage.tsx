@@ -1,6 +1,7 @@
 "use client";
 
-import { Ban, Check, PenLine, Plus, RotateCcw, Search, Sparkle, Trash2, X } from "lucide-react";
+import { Ban, Check, Network, PenLine, Plus, RotateCcw, Search, Sparkle, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paletteName } from "@/lib/brand";
 import type { ActivityEntry } from "@/lib/demo";
@@ -196,6 +197,10 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onSave
           <h1>Memory</h1>
           <div className="page-sub">What every agent remembers about {brand.identity.name} · synced with master_brand.json &amp; Qontext</div>
         </div>
+        <Link href="/brand-graph" className="btn btn-raised btn-sm">
+          <Icon icon={Network} size={14} />
+          <span>Brand graph</span>
+        </Link>
         <button
           className="btn btn-raised"
           onClick={() =>

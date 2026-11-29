@@ -495,4 +495,4 @@ The unified verification script [`scripts/verify_unified.sh`](./scripts/verify_u
 
 1. **Track 3 (`presentation/`):** `ruff check` (`E,F,W,I`), **14 pytest suites (146 test functions)** including Aikido SAST security, Brand Knowledge Graph, ClickHouse parity, FigmaEval/DB UX/DesignSpecs, Artifact Geometry Lock, and all 8 workflow pipelines — plus `DESIGN.md` compile & lint verification across 4 brand fixtures.
 2. **Track 1 (`onboarding/`):** `tsc --noEmit`, **51 offline Node test files** (network calls strictly blocked by `tests/setup.mjs`), Sharma-Wu-Dalal (2005) CIEDE2000 reference check (`check:color`), and Next.js production build.
-3. **Track 2 (`platform/`):** `tsc --noEmit`, **2 offline Node test suites (14 tests)** covering image security, SSRF URL sanitization, bundle export/import, guided interviews, artifact filters, and 4-scope rules, plus Next.js production build.
+3. **Track 2 (`platform/`):** `tsc --noEmit`, **2 offline Node test suites (17 tests)** covering image security, SSRF URL sanitization, bundle export/import, guided interviews, artifact filters, and 4-scope rules, plus Next.js production build.

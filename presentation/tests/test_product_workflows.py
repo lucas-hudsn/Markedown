@@ -1387,10 +1387,11 @@ def test_workspace_status_reports_pending_approvals(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(
         workspace_router_mod,
         "_probe_local_service",
-        lambda base_url, path, timeout=0.75: {
+        lambda base_url, path, timeout=0.75, *, public_url=None: {
             "online": False,
             "status_code": None,
-            "url": base_url,
+            "url": public_url or base_url,
+            "internal_url": base_url,
             "detail": None,
         },
     )

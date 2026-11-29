@@ -34,6 +34,8 @@ services:
     depends_on:
       clickhouse:
         condition: service_healthy
+      presentation:
+        condition: service_healthy
     ports:
       - "${PLATFORM_PORT:-4320}:3200"
     environment:
@@ -43,7 +45,7 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-markedown}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
-      AGENT_ENGINE_URL: ${AGENT_ENGINE_URL:-http://presentation:8000}
+      AGENT_ENGINE_URL: http://presentation:8000
       SEED_EXAMPLES_DIR: /app/seed-examples
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}
@@ -75,7 +77,7 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-markedown}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
-      AGENT_ENGINE_URL: ${AGENT_ENGINE_URL:-http://presentation:8000}
+      AGENT_ENGINE_URL: http://presentation:8000
       CHROME_PATH: /usr/bin/chromium
       MODEL_PROVIDER: ${MODEL_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -88,7 +90,6 @@ services:
       EXAMPLE_SET: ${EXAMPLE_SET:-telli}
 
   presentation:
-    profiles: ["full"]
     build:
       context: ./presentation
       dockerfile: Dockerfile
@@ -104,12 +105,28 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-markedown}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-markedown}
       CLICKHOUSE_DATABASE: ${CLICKHOUSE_DB:-markedown}
+      SEED_EXAMPLES_DIR: /app/onboarding/local-examples
       ONBOARDING_URL: http://onboarding:3100
       PLATFORM_URL: http://platform:3200
+      PUBLIC_ONBOARDING_URL: http://localhost:${ONBOARDING_PORT:-4310}
+      PUBLIC_PLATFORM_URL: http://localhost:${PLATFORM_PORT:-4320}
+      ONBOARDING_ALLOWED_ORIGINS: http://onboarding:3100,http://localhost:4310,http://127.0.0.1:4310,http://localhost:3100,http://127.0.0.1:3100
+      PLATFORM_ALLOWED_ORIGINS: http://platform:3200,http://localhost:4320,http://127.0.0.1:4320,http://localhost:3200,http://127.0.0.1:3200
+      CORS_ALLOW_ORIGINS: http://localhost:4320,http://127.0.0.1:4320,http://localhost:4310,http://127.0.0.1:4310,http://localhost:3200,http://127.0.0.1:3200,http://localhost:3100,http://127.0.0.1:3100,http://localhost:8000,http://127.0.0.1:8000
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       QONTEXT_API_KEY: ${QONTEXT_API_KEY:-}
     volumes:
       - ./presentation/outputs:/app/presentation/outputs
+      - ./onboarding/local-examples:/app/onboarding/local-examples:ro
+      - qontext_memory_data:/app/presentation/data/qontext_memory
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
 
 volumes:
   clickhouse_data:
+  qontext_memory_data:

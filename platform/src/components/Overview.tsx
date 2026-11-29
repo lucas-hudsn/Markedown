@@ -1,4 +1,5 @@
-import { Check, CheckCircle2, Compass, MessageSquarePlus, PenLine, ShieldAlert, Sparkle } from "lucide-react";
+import { Check, CheckCircle2, Compass, MessageSquarePlus, Network, PenLine, ShieldAlert, Sparkle } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { countPendingReviewArtifacts } from "@/lib/artifacts-filter";
 import { computeSixPillarReadiness, isHex, ROLES, syncedLabel, type Health } from "@/lib/brand";
@@ -159,6 +160,10 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
           </div>
           <SyncLine brand={brand} />
         </div>
+        <Link href="/brand-graph" className="btn btn-raised btn-sm">
+          <Icon icon={Network} size={14} />
+          <span>Brand graph</span>
+        </Link>
         <button className="btn btn-raised" onClick={onOpenBrand}>Open brand kit</button>
         <button className="btn btn-accent" onClick={() => onAsk("What should I generate first?")}>
           New artifact

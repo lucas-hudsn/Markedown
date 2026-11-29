@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Layers,
   Megaphone,
+  Network,
   Palette,
   Scale,
   Search,
@@ -45,6 +46,7 @@ type SearchGroup =
   | "Artifact"
   | "Rule"
   | "Source"
+  | "Brand graph"
   | "Copilot";
 
 interface SearchHit {
@@ -80,6 +82,7 @@ function GroupIcon({ group }: { group: SearchGroup }) {
   if (group === "Artifact") return <Icon icon={FileText} size={14} />;
   if (group === "Rule") return <Icon icon={BookMarked} size={14} />;
   if (group === "Source") return <Icon icon={FolderOpen} size={14} />;
+  if (group === "Brand graph") return <Icon icon={Network} size={14} />;
   if (group === "Copilot") return <Icon icon={Sparkle} size={14} />;
   return <Icon icon={SlidersHorizontal} size={14} />;
 }
@@ -503,12 +506,51 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
     });
   });
 
+  // 12. Brand Graph & Local Graph Memory Quick Navigation
+  const graphHits: Array<{ id: string; title: string; subtitle: string; haystack: string }> = [
+    {
+      id: "graph:knowledge-graph",
+      title: "Brand Knowledge Graph",
+      subtitle: "6-layer token provenance, WCAG contrast edges & cohesion",
+      haystack: "brand knowledge graph lineage tokens provenance wcag contrast cohesion network conflicts",
+    },
+    {
+      id: "graph:what-if-simulator",
+      title: "What-If Blast Radius Simulator",
+      subtitle: "Simulate color token changes and WCAG contrast flips",
+      haystack: "what-if what if blast radius simulator patch impact wcag contrast flip brand graph",
+    },
+    {
+      id: "graph:surface-crawler",
+      title: "External Surface Drift Crawler",
+      subtitle: "Crawl live website pages and score cross-surface drift",
+      haystack: "external surface drift crawler map website audit rogue colors brand graph",
+    },
+    {
+      id: "graph:sqlite-memory",
+      title: "Local SQLite FTS5 Graph Memory",
+      subtitle: "Hybrid BM25 + Graph-RAG retrieval & episodic timeline",
+      haystack: "local sqlite fts5 graph memory bm25 rag episodes qontext brand graph",
+    },
+  ];
+  for (const g of graphHits) {
+    allItems.push({
+      id: g.id,
+      group: "Brand graph",
+      title: g.title,
+      subtitle: g.subtitle,
+      haystack: g.haystack,
+      run: () => onNavigate("Brand graph"),
+    });
+  }
+
   const trimmed = query.trim();
   const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
 
   const hits: SearchHit[] =
     tokens.length === 0
       ? [
+          ...allItems.filter((item) => item.group === "Brand graph").slice(0, 1),
           ...allItems.filter((item) => item.group === "Persona").slice(0, 2),
           ...allItems.filter((item) => item.group === "Design system").slice(0, 3),
           ...allItems.filter((item) => item.group === "Source").slice(0, 2),

@@ -372,14 +372,22 @@ def load_brand_by_id(brand_id: str) -> BrandMaster | None:
         except Exception:
             pass
 
-    candidates = [
-        LIVE_MASTER_BRAND_PATH,
-        REPO_ROOT / "onboarding" / "local-examples" / safe_id / "output" / "master_brand.json",
-        PROJECT_ROOT / "data" / f"{safe_id}_master_brand.json",
-        TELLI_MASTER_BRAND_PATH,
-        SAMPLE_MASTER_BRAND_PATH,
-        ONBOARDING_EXAMPLE_BRAND_PATH,
-    ]
+    candidates: list[Path] = [LIVE_MASTER_BRAND_PATH]
+    seed_dir = os.getenv("SEED_EXAMPLES_DIR", "").strip()
+    if seed_dir:
+        seed_root = Path(seed_dir)
+        if not seed_root.is_absolute():
+            seed_root = REPO_ROOT / seed_root
+        candidates.append(seed_root / safe_id / "output" / "master_brand.json")
+    candidates.extend(
+        [
+            REPO_ROOT / "onboarding" / "local-examples" / safe_id / "output" / "master_brand.json",
+            PROJECT_ROOT / "data" / f"{safe_id}_master_brand.json",
+            TELLI_MASTER_BRAND_PATH,
+            SAMPLE_MASTER_BRAND_PATH,
+            ONBOARDING_EXAMPLE_BRAND_PATH,
+        ]
+    )
     for candidate in candidates:
         if not candidate.is_file():
             continue

@@ -4228,3 +4228,1155 @@ select:focus-visible,
     justify-content: flex-end;
   }
 }
+
+/* ============================================================ brand graph */
+.bgraph-page {
+  --page-stack-gap: 16px;
+}
+
+.bgraph-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bgraph-spin {
+  animation: spin 0.85s linear infinite;
+}
+
+.bgraph-kpis {
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+}
+
+.bgraph-kpi-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bgraph-kpi-eyebrow .icon {
+  color: var(--text-4);
+}
+
+.bgraph-tone-ok {
+  color: var(--success-text);
+}
+
+.bgraph-tone-warn {
+  color: var(--warning-text);
+}
+
+.bgraph-tone-bad {
+  color: var(--danger-text);
+}
+
+/* Loading skeleton & offline states */
+.bgraph-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bgraph-skel {
+  border-radius: var(--radius-chip);
+  background: linear-gradient(90deg, var(--bg-muted) 25%, var(--bg-strong) 50%, var(--bg-muted) 75%);
+  background-size: 200% 100%;
+  animation: shine 1.4s ease infinite;
+}
+
+.bgraph-skel-sm {
+  width: 96px;
+  height: 12px;
+}
+
+.bgraph-skel-lg {
+  width: 72px;
+  height: 28px;
+}
+
+.bgraph-skel-md {
+  width: 124px;
+  height: 12px;
+}
+
+.bgraph-loading-canvas {
+  min-height: 280px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  background: var(--bg-subtle) var(--dot-grid-light);
+}
+
+.bgraph-offline-banner {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-color: var(--tag-red-border);
+  background: var(--tag-red-bg);
+}
+
+.bgraph-offline-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--bg);
+  border: 1px solid var(--tag-red-border);
+  color: var(--tag-red-text);
+}
+
+.bgraph-offline-body {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bgraph-offline-detail {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--tag-red-text);
+  overflow-wrap: anywhere;
+}
+
+.bgraph-inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--tag-yellow-bg);
+  border: 1px solid var(--tag-yellow-border);
+  color: var(--tag-yellow-text);
+  font-size: 12.5px;
+}
+
+.bgraph-inline-alert > .btn {
+  margin-left: auto;
+}
+
+/* Toolbar */
+.bgraph-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bgraph-lens-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.bgraph-seg-opt {
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.bgraph-seg-opt .icon {
+  color: var(--icon);
+}
+
+.bgraph-seg-opt[aria-checked="true"] .icon {
+  color: var(--text-app);
+}
+
+.bgraph-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 210px;
+  min-width: 170px;
+  max-width: 300px;
+}
+
+.bgraph-search-ico {
+  position: absolute;
+  left: 9px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.input.bgraph-search-input {
+  height: 30px;
+  padding: 0 28px 0 30px;
+  font-size: 13px;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+}
+
+.input.bgraph-search-input:focus,
+.input.bgraph-search-input:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.bgraph-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.bgraph-search-clear {
+  position: absolute;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-chip);
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.bgraph-search-clear:hover {
+  background: var(--bg-muted);
+  color: var(--text-app);
+}
+
+.bgraph-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.bgraph-zoom-reset {
+  min-width: 52px;
+  font-size: 12.5px;
+}
+
+/* Contextual panels (What-If Simulator & Surface Crawler) */
+.bgraph-context-panel {
+  gap: 12px;
+  padding: 14px 18px 16px;
+}
+
+.bgraph-context-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bgraph-context-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-app);
+}
+
+.bgraph-context-title .icon {
+  color: var(--accent);
+}
+
+.bgraph-context-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bgraph-surface-form {
+  align-items: center;
+}
+
+.bgraph-inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bgraph-inline-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.input.bgraph-compact-input {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 13px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.input.bgraph-compact-input:focus,
+.input.bgraph-compact-input:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.bgraph-color-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bgraph-color-picker {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.bgraph-hex-input {
+  width: 106px;
+}
+
+.bgraph-url-input {
+  flex: 1 1 260px;
+  min-width: 200px;
+}
+
+.bgraph-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.bgraph-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.bgraph-form-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--tag-red-bg);
+  border: 1px solid var(--tag-red-border);
+  color: var(--tag-red-text);
+  font-size: 12.5px;
+}
+
+.bgraph-sim-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.bgraph-risk-high {
+  background: var(--tag-red-bg);
+  border-color: var(--tag-red-border);
+}
+
+.bgraph-risk-medium {
+  background: var(--tag-yellow-bg);
+  border-color: var(--tag-yellow-border);
+}
+
+.bgraph-risk-low {
+  background: var(--tag-green-bg);
+  border-color: var(--tag-green-border);
+}
+
+.bgraph-sim-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bgraph-sim-summary {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-app);
+}
+
+.bgraph-sim-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bgraph-flip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bgraph-flip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-app);
+}
+
+.bgraph-flip-regressed {
+  border-color: var(--tag-red-border);
+}
+
+.bgraph-flip-improved {
+  border-color: var(--tag-green-border);
+}
+
+.bgraph-try-hex {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  font-size: 11.5px;
+  color: var(--accent);
+}
+
+.bgraph-try-hex:hover {
+  text-decoration: underline;
+}
+
+/* External surface cards */
+.bgraph-surface-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bgraph-surface-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.bgraph-surface-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.bgraph-surface-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow-xs);
+}
+
+.bgraph-surface-card[data-cluster="off_brand_outlier"] {
+  border-color: var(--tag-red-border);
+}
+
+.bgraph-surface-card[data-cluster="minor_drift"] {
+  border-color: var(--tag-yellow-border);
+}
+
+.bgraph-surface-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bgraph-surface-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-app);
+}
+
+.bgraph-swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bgraph-swatch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.bgraph-swatch-chip i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.bgraph-surface-finding {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+/* Main split layout */
+.bgraph-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Canvas card */
+.bgraph-canvas-panel {
+  min-width: 0;
+}
+
+.bgraph-canvas-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-weak);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.bgraph-canvas-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bgraph-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  padding: 2px 7px;
+  border-radius: var(--radius-chip);
+  background: var(--tag-blue-bg);
+  border: 1px solid var(--tag-blue-border);
+  color: var(--tag-blue-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bgraph-canvas-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.bgraph-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.bgraph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.bgraph-line {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px solid var(--border-strong);
+}
+
+.bgraph-line-governs {
+  border-top-color: #266df0;
+}
+
+.bgraph-line-contrast {
+  border-top-color: #007d53;
+}
+
+.bgraph-line-drift {
+  border-top: 2px dashed #ad7c00;
+}
+
+.bgraph-viewport {
+  position: relative;
+  min-height: 560px;
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--bg-subtle) var(--dot-grid-light);
+  scrollbar-width: thin;
+  scrollbar-color: #d3d8df transparent;
+}
+
+.bgraph-viewport::-webkit-scrollbar,
+.bgraph-inspector-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.bgraph-viewport::-webkit-scrollbar-thumb,
+.bgraph-inspector-body::-webkit-scrollbar-thumb {
+  background: #d3d8df;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.bgraph-canvas-empty {
+  min-height: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 32px 24px;
+}
+
+.bgraph-empty-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-button);
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  color: var(--icon);
+}
+
+.bgraph-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-app);
+}
+
+.bgraph-stage-outer {
+  position: relative;
+}
+
+.bgraph-stage-inner {
+  position: relative;
+  transform-origin: top left;
+}
+
+.bgraph-lane {
+  position: absolute;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.bgraph-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-weak);
+  background: rgba(250, 250, 251, 0.9);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.bgraph-lane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+}
+
+.bgraph-lane-title .icon {
+  color: var(--icon);
+}
+
+.bgraph-lane-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-muted);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.bgraph-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Node Cards */
+.bgraph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: var(--radius-button);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard);
+}
+
+.bgraph-node:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-1px);
+  z-index: 2;
+}
+
+.bgraph-node.bgraph-sev-warning {
+  border-left: 3px solid var(--warning);
+}
+
+.bgraph-node.bgraph-sev-critical {
+  border-left: 3px solid var(--danger);
+}
+
+.bgraph-node.bgraph-sev-info {
+  border-left: 3px solid var(--accent);
+}
+
+.bgraph-node.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--ring-highlight), var(--shadow-float);
+  z-index: 3;
+}
+
+.bgraph-node.is-dimmed {
+  opacity: 0.24;
+}
+
+.bgraph-node.is-dimmed:hover {
+  opacity: 0.85;
+}
+
+.bgraph-node-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bgraph-node-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.bgraph-node-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-muted);
+  color: var(--icon);
+}
+
+.bgraph-sev-critical .bgraph-node-ico {
+  background: var(--tag-red-bg);
+  color: var(--tag-red-text);
+}
+
+.bgraph-sev-warning .bgraph-node-ico {
+  background: var(--tag-yellow-bg);
+  color: var(--tag-yellow-text);
+}
+
+.bgraph-node-label {
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-app);
+}
+
+.bgraph-node-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bgraph-node-val {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--text-3);
+}
+
+.bgraph-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--tag-gray-border);
+  background: var(--tag-gray-bg);
+  color: var(--tag-gray-text);
+}
+
+.bgraph-pill-healthy {
+  background: var(--tag-green-bg);
+  border-color: var(--tag-green-border);
+  color: var(--tag-green-text);
+}
+
+.bgraph-pill-info {
+  background: var(--tag-blue-bg);
+  border-color: var(--tag-blue-border);
+  color: var(--tag-blue-text);
+}
+
+.bgraph-pill-warning {
+  background: var(--tag-yellow-bg);
+  border-color: var(--tag-yellow-border);
+  color: var(--tag-yellow-text);
+}
+
+.bgraph-pill-critical {
+  background: var(--tag-red-bg);
+  border-color: var(--tag-red-border);
+  color: var(--tag-red-text);
+}
+
+/* Right Inspector & Memory Drawer */
+.bgraph-inspector {
+  position: sticky;
+  top: 64px;
+  max-height: calc(70vh + 45px);
+  display: flex;
+  flex-direction: column;
+}
+
+.bgraph-inspector-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-weak);
+  background: var(--bg);
+}
+
+.bgraph-inspector-seg {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.bgraph-inspector-seg .seg-opt {
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.bgraph-inspector-body {
+  padding: 14px;
+  overflow: auto;
+  flex: 1 1 auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d3d8df transparent;
+}
+
+.bgraph-insp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bgraph-insp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bgraph-eyebrow-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bgraph-eyebrow-icon .icon {
+  color: var(--text-4);
+}
+
+.bgraph-insp-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bgraph-insp-title {
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-app);
+  overflow-wrap: anywhere;
+}
+
+.bgraph-insp-val {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-app);
+}
+
+.bgraph-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.bgraph-mini-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-weak);
+}
+
+.bgraph-mini-stat b {
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--text);
+}
+
+.bgraph-mini-stat span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.bgraph-insp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bgraph-jump-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bgraph-jump-row,
+.bgraph-diag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.bgraph-jump-row:hover,
+.bgraph-diag-card:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.bgraph-diag-critical {
+  border-left: 3px solid var(--danger);
+}
+
+.bgraph-diag-warning {
+  border-left: 3px solid var(--warning);
+}
+
+.bgraph-diag-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bgraph-rogue-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bgraph-hub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-weak);
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.bgraph-hub-row:hover {
+  background: var(--bg-muted);
+  border-color: var(--border-strong);
+}
+
+.bgraph-ok-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--tag-green-bg);
+  border: 1px solid var(--tag-green-border);
+  color: var(--tag-green-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bgraph-small-note {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* Memory tab */
+.bgraph-mem-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bgraph-mem-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.bgraph-mem-hits-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bgraph-episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bgraph-episode-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-weak);
+  background: var(--bg-subtle);
+}
+
+.bgraph-episode-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bgraph-episode-summary {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-app);
+}
+
+@media (max-width: 1100px) {
+  .bgraph-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .bgraph-split {
+    grid-template-columns: 1fr;
+  }
+
+  .bgraph-inspector {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .bgraph-search {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .bgraph-zoom {
+    margin-left: 0;
+  }
+}

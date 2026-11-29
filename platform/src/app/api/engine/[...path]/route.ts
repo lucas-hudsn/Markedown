@@ -1,12 +1,11 @@
-// SSRF-safe transparent localhost proxy from Platform (:3200) to Agentic Engine (:8000).
+// SSRF-safe transparent proxy from Platform (:3200) to Agentic Engine (:8000).
 // Supports GET, POST, PATCH, DELETE and zero-buffering SSE (`text/event-stream`) streaming.
 
 import { NextResponse } from "next/server";
+import { resolveValidatedEngineOrigin } from "@/lib/engine-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const DEFAULT_ENGINE_URL = "http://127.0.0.1:8000";
 
 const ALLOWED_PATH_PREFIXES = [
   "api/workflows",
@@ -46,36 +45,13 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
-function resolveValidatedEngineOrigin(): { origin: string } | { error: string } {
-  const raw = process.env.AGENT_ENGINE_URL?.trim() || DEFAULT_ENGINE_URL;
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return { error: "Invalid AGENT_ENGINE_URL configuration." };
-  }
-
-  if (parsed.protocol !== "http:") {
-    return { error: "AGENT_ENGINE_URL must use http:// on localhost or 127.0.0.1." };
-  }
-  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
-    return { error: "AGENT_ENGINE_URL hostname must be 127.0.0.1 or localhost." };
-  }
-  if (parsed.username || parsed.password) {
-    return { error: "AGENT_ENGINE_URL must not contain credentials." };
-  }
-  const portNum = Number(parsed.port);
-  if (!parsed.port || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
-    return { error: "AGENT_ENGINE_URL must specify a valid port." };
-  }
-
-  return { origin: `http://${parsed.hostname}:${portNum}` };
-}
-
-function hasUnsafeSegment(segment: string): boolean {
+function hasUnsafeSegment(segment: string, allowColon: boolean = false): boolean {
   if (!segment || segment === "." || segment === "..") return true;
   if (segment.includes("/") || segment.includes("\\") || segment.includes("\0")) return true;
-  if (segment.includes("..") || segment.includes("@") || segment.includes(":")) return true;
+  if (segment.includes("..") || segment.includes("@")) return true;
+  if (segment.includes(":")) {
+    if (!allowColon || segment.includes("://")) return true;
+  }
   if (/[\r\n\t]/.test(segment)) return true;
   return false;
 }
@@ -91,15 +67,24 @@ function validateAndJoinPath(reqUrl: URL, segments: string[] | undefined): { pat
     return { status: 400, error: "Target engine path is required." };
   }
 
+  const isGraphNeighborhood =
+    segments.length >= 5 &&
+    segments[0] === "api" &&
+    segments[1] === "brand" &&
+    segments[2] === "graph" &&
+    segments[3] === "neighborhood";
+
   const cleanSegments: string[] = [];
-  for (const rawSeg of segments) {
+  for (let i = 0; i < segments.length; i += 1) {
+    const rawSeg = segments[i];
     let decoded: string;
     try {
       decoded = decodeURIComponent(rawSeg);
     } catch {
       return { status: 400, error: "Malformed URL encoding in path segment." };
     }
-    if (hasUnsafeSegment(rawSeg) || hasUnsafeSegment(decoded)) {
+    const allowColon = isGraphNeighborhood && i >= 4;
+    if (hasUnsafeSegment(rawSeg, allowColon) || hasUnsafeSegment(decoded, allowColon)) {
       return { status: 400, error: "Invalid path segment." };
     }
     cleanSegments.push(rawSeg);

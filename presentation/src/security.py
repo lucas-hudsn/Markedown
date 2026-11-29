@@ -43,6 +43,10 @@ DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
     "http://127.0.0.1:3100",
     "http://localhost:3200",
     "http://127.0.0.1:3200",
+    "http://localhost:4310",
+    "http://127.0.0.1:4310",
+    "http://localhost:4320",
+    "http://127.0.0.1:4320",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:8000",
@@ -53,6 +57,9 @@ DEFAULT_ONBOARDING_ORIGINS: frozenset[str] = frozenset(
     {
         "http://localhost:3100",
         "http://127.0.0.1:3100",
+        "http://localhost:4310",
+        "http://127.0.0.1:4310",
+        "http://onboarding:3100",
     }
 )
 
@@ -162,6 +169,12 @@ def _allowed_brand_roots() -> list[Path]:
         if not env_p.is_absolute():
             env_p = PROJECT_ROOT / env_p
         roots.append(env_p.resolve().parent)
+    seed_dir = os.getenv("SEED_EXAMPLES_DIR", "").strip()
+    if seed_dir:
+        seed_p = Path(seed_dir)
+        if not seed_p.is_absolute():
+            seed_p = REPO_ROOT / seed_p
+        roots.append(seed_p.resolve())
     if "PYTEST_CURRENT_TEST" in os.environ:
         roots.append(Path(tempfile.gettempdir()).resolve())
     return roots

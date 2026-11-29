@@ -5,6 +5,7 @@ import {
   Images,
   Layers,
   LayoutDashboard,
+  Network,
   PanelLeft,
   Palette,
   Plug,
@@ -20,7 +21,16 @@ import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 import { LogoMark } from "./Logo";
 
-const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
+const NAV: Exclude<Page, "Brands">[] = [
+  "Overview",
+  "Brand kit",
+  "Design systems",
+  "Artifacts",
+  "Assets",
+  "Memory",
+  "Brand graph",
+  "Integrations",
+];
 
 const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -29,6 +39,7 @@ const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Artifacts: FileText,
   Assets: Images,
   Memory: BookMarked,
+  "Brand graph": Network,
   Integrations: Plug,
 };
 

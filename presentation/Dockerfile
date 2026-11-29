@@ -9,6 +9,7 @@ COPY requirements.txt /app/presentation/requirements.txt
 RUN pip install --no-cache-dir -r /app/presentation/requirements.txt
 
 COPY . /app/presentation
+RUN mkdir -p /app/presentation/data/qontext_memory /app/presentation/outputs
 
 EXPOSE 8000
 

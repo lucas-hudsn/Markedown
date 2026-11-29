@@ -8,6 +8,7 @@ import {
   Layers,
   LayoutDashboard,
   LayoutGrid,
+  Network,
   Palette,
   Plug,
   Sparkle,
@@ -95,7 +96,17 @@ const SCOPES = ["Brand file", "Artifacts", "Memory", "Sources"];
 const COPILOT_OPEN_KEY = "markedown:copilot-open";
 const EMBED_SESSION_KEY = "markedown:embed";
 
-const EMBED_TABS: Page[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations", "Brands"];
+const EMBED_TABS: Page[] = [
+  "Overview",
+  "Brand kit",
+  "Design systems",
+  "Artifacts",
+  "Assets",
+  "Memory",
+  "Brand graph",
+  "Integrations",
+  "Brands",
+];
 
 const EMBED_TAB_ICON: Record<Page, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -104,11 +115,14 @@ const EMBED_TAB_ICON: Record<Page, LucideIcon> = {
   Artifacts: FileText,
   Assets: Images,
   Memory: BookMarked,
+  "Brand graph": Network,
   Integrations: Plug,
   Brands: LayoutGrid,
 };
 
 const KNOWN_ROUTES = new Set<string>(["/", ...Object.values(PAGE_TO_ROUTE)]);
+
+const ALLOWED_LOCAL_PORTS = new Set(["8000", "4320", "4310", "3200", "3100"]);
 
 function isInsideIframe(): boolean {
   try {
@@ -126,7 +140,7 @@ function isAllowedMessageOrigin(origin: string): boolean {
     return (
       (parsed.protocol === "http:" || parsed.protocol === "https:") &&
       (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
-      parsed.port === "8000"
+      ALLOWED_LOCAL_PORTS.has(parsed.port)
     );
   } catch {
     return false;

@@ -73,6 +73,9 @@ _ALLOWED_PLATFORM_ORIGINS: frozenset[str] = frozenset(
     {
         "http://localhost:3200",
         "http://127.0.0.1:3200",
+        "http://localhost:4320",
+        "http://127.0.0.1:4320",
+        "http://platform:3200",
     }
 )
 
@@ -80,8 +83,24 @@ _ALLOWED_PLATFORM_ORIGINS: frozenset[str] = frozenset(
 _ACTIVE_BRAND_PATH: Path | None = None
 
 
+def _allowed_platform_origins() -> set[str]:
+    extra_platform = {
+        o.strip().rstrip("/")
+        for o in os.getenv("PLATFORM_ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    }
+    return set(_ALLOWED_PLATFORM_ORIGINS) | extra_platform
+
+
+def _validate_platform_origin(raw_url: str, fallback: str) -> str:
+    cleaned = (raw_url or "").strip().rstrip("/")
+    if cleaned and cleaned in _allowed_platform_origins():
+        return cleaned
+    return fallback
+
+
 def _get_service_urls() -> tuple[str, str]:
-    """Return validated `(onboarding_url, platform_url)` for localhost probes & embedding."""
+    """Return validated internal `(onboarding_url, platform_url)` for server-side probes & sync."""
     raw_onboarding = os.getenv("ONBOARDING_URL", "http://localhost:3100").strip().rstrip("/")
     try:
         onboarding_url = validate_onboarding_base_url(raw_onboarding)
@@ -89,23 +108,43 @@ def _get_service_urls() -> tuple[str, str]:
         onboarding_url = "http://localhost:3100"
 
     raw_platform = os.getenv("PLATFORM_URL", "http://localhost:3200").strip().rstrip("/")
-    extra_platform = {
-        o.strip().rstrip("/")
-        for o in os.getenv("PLATFORM_ALLOWED_ORIGINS", "").split(",")
-        if o.strip()
-    }
-    if raw_platform in (_ALLOWED_PLATFORM_ORIGINS | extra_platform):
-        platform_url = raw_platform
-    else:
-        platform_url = "http://localhost:3200"
+    platform_url = _validate_platform_origin(raw_platform, "http://localhost:3200")
 
     return onboarding_url, platform_url
 
 
-def _probe_local_service(base_url: str, path: str, timeout: float = 0.75) -> dict[str, Any]:
-    """Perform a fast, SSRF-safe local health probe against an allowlisted localhost service."""
+def _get_public_service_urls(onboarding_url: str, platform_url: str) -> tuple[str, str]:
+    """Return browser-reachable `(public_onboarding_url, public_platform_url)` validated against allowlists."""
+    raw_pub_onboarding = os.getenv("PUBLIC_ONBOARDING_URL", "").strip().rstrip("/")
+    if raw_pub_onboarding:
+        try:
+            public_onboarding_url = validate_onboarding_base_url(raw_pub_onboarding)
+        except ValueError:
+            public_onboarding_url = onboarding_url
+    else:
+        public_onboarding_url = onboarding_url
+
+    raw_pub_platform = os.getenv("PUBLIC_PLATFORM_URL", "").strip().rstrip("/")
+    public_platform_url = (
+        _validate_platform_origin(raw_pub_platform, platform_url)
+        if raw_pub_platform
+        else platform_url
+    )
+
+    return public_onboarding_url, public_platform_url
+
+
+def _probe_local_service(
+    base_url: str,
+    path: str,
+    timeout: float = 0.75,
+    *,
+    public_url: str | None = None,
+) -> dict[str, Any]:
+    """Perform a fast, SSRF-safe health probe against an allowlisted local/Docker service."""
     probe_base = base_url.replace("http://localhost:", "http://127.0.0.1:")
     url = f"{probe_base}{path}"
+    browser_url = public_url or base_url
     try:
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             resp = client.get(url)
@@ -120,14 +159,16 @@ def _probe_local_service(base_url: str, path: str, timeout: float = 0.75) -> dic
             return {
                 "online": resp.status_code < 500,
                 "status_code": resp.status_code,
-                "url": base_url,
+                "url": browser_url,
+                "internal_url": base_url,
                 "detail": payload,
             }
     except (httpx.HTTPError, OSError):
         return {
             "online": False,
             "status_code": None,
-            "url": base_url,
+            "url": browser_url,
+            "internal_url": base_url,
             "detail": None,
         }
 
@@ -165,14 +206,30 @@ def _discover_brand_files() -> list[tuple[Path, str]]:
     if SAMPLE_MASTER_BRAND_PATH.is_file():
         candidates.append((SAMPLE_MASTER_BRAND_PATH.resolve(), "Gold-Standard Brand"))
 
-    local_examples_dir = REPO_ROOT / "onboarding" / "local-examples"
-    if local_examples_dir.is_dir():
+    local_examples_dirs: list[Path] = []
+    seed_dir_env = os.getenv("SEED_EXAMPLES_DIR", "").strip()
+    if seed_dir_env:
+        seed_p = Path(seed_dir_env)
+        if not seed_p.is_absolute():
+            seed_p = REPO_ROOT / seed_p
+        local_examples_dirs.append(seed_p)
+    default_examples_dir = REPO_ROOT / "onboarding" / "local-examples"
+    if default_examples_dir not in local_examples_dirs:
+        local_examples_dirs.append(default_examples_dir)
+
+    seen_example_paths: set[Path] = set()
+    for local_examples_dir in local_examples_dirs:
+        if not local_examples_dir.is_dir():
+            continue
         for entry in sorted(local_examples_dir.iterdir(), key=lambda x: x.name.lower()):
             if not entry.is_dir():
                 continue
             mb = entry / "output" / "master_brand.json"
             if mb.is_file():
-                candidates.append((mb.resolve(), "Onboarding Output"))
+                resolved_mb = mb.resolve()
+                if resolved_mb not in seen_example_paths:
+                    seen_example_paths.add(resolved_mb)
+                    candidates.append((resolved_mb, "Onboarding Output"))
 
     if ONBOARDING_EXAMPLE_BRAND_PATH.is_file():
         candidates.append((ONBOARDING_EXAMPLE_BRAND_PATH.resolve(), "Onboarding Specimen"))
@@ -761,8 +818,15 @@ def _scan_real_artifacts(
 def workspace_status_endpoint() -> dict[str, Any]:
     """Return live health and readiness across all three Markedown tracks."""
     onboarding_url, platform_url = _get_service_urls()
-    onboarding_probe = _probe_local_service(onboarding_url, "/api/health")
-    platform_probe = _probe_local_service(platform_url, "/api/brand")
+    public_onboarding_url, public_platform_url = _get_public_service_urls(
+        onboarding_url, platform_url
+    )
+    onboarding_probe = _probe_local_service(
+        onboarding_url, "/api/health", public_url=public_onboarding_url
+    )
+    platform_probe = _probe_local_service(
+        platform_url, "/api/brand", public_url=public_platform_url
+    )
 
     qontext = get_qontext_client()
     active_path = _resolve_active_brand_path()
