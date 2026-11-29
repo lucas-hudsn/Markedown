@@ -70,6 +70,26 @@ function wrapHtmlDoc(html: string, brand?: MasterBrand): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:16px;font-family:system-ui,-apple-system,sans-serif;}</style></head><body>${resolved}</body></html>`;
 }
 
+/**
+ * Read-only tint for the HTML tab (spec 4.17 code colours): tag names blue, attribute names grey, quoted values
+ * purple. The text is unchanged; it is only split into spans.
+ */
+function highlightHtml(code: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const re = /(<\/?[a-zA-Z][\w:-]*|\/?>)|(\s[a-zA-Z_:][\w:.-]*)(?==)|("[^"]*"|'[^']*')/g;
+  let last = 0;
+  let k = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(code)) !== null) {
+    if (m.index > last) out.push(code.slice(last, m.index));
+    const cls = m[1] ? "tok-tag" : m[2] ? "tok-attr" : "tok-str";
+    out.push(<span key={k++} className={cls}>{m[0]}</span>);
+    last = m.index + m[0].length;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return out;
+}
+
 function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; brand?: MasterBrand }) {
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const [expanded, setExpanded] = useState(false);
@@ -150,7 +170,7 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
         </div>
       ) : (
         <pre className="md-pre" style={{ borderRadius: 0 }}>
-          <code>{resolvedCode}</code>
+          <code>{highlightHtml(resolvedCode)}</code>
         </pre>
       )}
       <span className="ellipsis html-card-title" title={title}>{title}</span>

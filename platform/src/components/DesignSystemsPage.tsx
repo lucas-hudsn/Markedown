@@ -6,13 +6,13 @@ import {
   CircleAlert,
   CircleCheck,
   Copy,
+  FilePlus2,
   FileText,
   Layers,
   LayoutTemplate,
   Mail,
   Monitor,
   Printer,
-  Sparkle,
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -183,7 +183,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 )
               }
             >
-              <Icon icon={Sparkle} size={14} /> Generate {doc.document.label.toLowerCase()}
+              <Icon icon={FilePlus2} size={14} /> Generate {doc.document.label.toLowerCase()}
             </button>
           </>
         )}
@@ -209,7 +209,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 <div className="ds-item-top">
                   <span className="ds-item-name ellipsis">{item.label}</span>
                   {item.drift_in_examples > 0 && (
-                    <span className="tag tag-accent tag-sm">{item.drift_in_examples} drift</span>
+                    <span className="tag tag-accent">{item.drift_in_examples} drift</span>
                   )}
                 </div>
                 <div className="ds-item-meta">

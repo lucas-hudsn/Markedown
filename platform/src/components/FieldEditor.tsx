@@ -1,4 +1,4 @@
-import { CircleAlert, Sparkle, X } from "lucide-react";
+import { CircleAlert, Sparkle, TriangleAlert, X } from "lucide-react";
 import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
@@ -63,7 +63,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className={tagCls}>{tagLabel}</span>
+            <span className={tagCls} data-status={tagLabel}>{tagLabel}</span>
             <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>
           </div>
           <div className="muted" style={{ fontSize: 12 }}>
@@ -95,14 +95,14 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
             </div>
             {contrastRows.length > 0 && (
               <div className="contrast-list" data-invalid={!!hexError}>
-                <div className="eyebrow">Contrast</div>
+                <div className="field-label">Contrast</div>
                 {contrastRows.map(([label, bg]) => {
                   const r = contrast(hex, bg);
                   return (
                     <div className="contrast-row" key={label}>
                       <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
-                      <b style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{r.toFixed(1)}:1</b>
+                      <b className="contrast-ratio">{r.toFixed(1)}:1</b>
                       <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-red"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
                     </div>
                   );
@@ -158,11 +158,16 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
           </div>
         )}
 
-        {warns.length > 0 && <div className="warn">{warns.join(" ")}</div>}
+        {warns.length > 0 && (
+          <div className="warn warn-row">
+            <Icon icon={TriangleAlert} size={14} />
+            <span>{warns.join(" ")}</span>
+          </div>
+        )}
 
         {suggest.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="eyebrow">Copilot suggests</div>
+            <div className="field-label">Copilot suggests</div>
             <div className="chips">
               {suggest.map((s) => (
                 <button className="plain chip" key={s} onClick={() => (e.type === "list" ? addItem(s) : onChange({ value: s }))}>

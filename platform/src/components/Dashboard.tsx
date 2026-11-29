@@ -740,9 +740,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               onAsk={(q) => void ask(q)}
             />
             {panel === "rail" && (
-              <button className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
+              <button className="btn btn-raised btn-sm" aria-label="Copilot" onClick={() => setChatOpen(true)}>
                 <Icon icon={Sparkle} size={14} />
-                Copilot
+                <span className="btn-label">Copilot</span>
               </button>
             )}
           </header>

@@ -20,7 +20,7 @@ interface Props {
 function withInlineCode(text: string): React.ReactNode[] {
   return text.split(/(`[^`\n]+`)/g).map((part, i) =>
     part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
-      <code key={i} className="inline-code">{part.slice(1, -1)}</code>
+      <code key={i} className="inline-code" title={part.slice(1, -1)}>{part.slice(1, -1)}</code>
     ) : (
       part
     ),
@@ -52,7 +52,7 @@ function buildArtifactPreview(artifact: Artifact, brand: MasterBrand): { slides?
 
   if (artifact.imageUrl && isImageRef(artifact.imageUrl)) {
     return {
-      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${surface};padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.12);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
+      html: `<!DOCTYPE html><html><head><meta charset="utf-8" />${baseTag}<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f6;padding:24px;box-sizing:border-box}img{max-width:100%;max-height:86vh;border-radius:12px;border:1px solid rgba(0,0,0,0.06);box-shadow:0 1px 2px rgba(0,0,0,0.05);object-fit:contain}</style></head><body><img src="${esc(artifact.imageUrl)}" alt="${esc(artifact.name)}" /></body></html>`,
     };
   }
 
@@ -277,7 +277,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                 {artifact.status}
               </span>
               <span className="muted modal-score">
-                Critic <span className={`tag tag-num ${scoreTag(artifact.score)}`}>{artifact.score}</span>/100
+                Critic <span className={`tag tag-num ${scoreTag(artifact.score)}`}>{artifact.score}<span className="tag-num-of">/100</span></span>
               </span>
             </div>
             <div className="modal-sub">

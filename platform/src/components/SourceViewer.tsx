@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Globe, ScanText, Sparkle, TriangleAlert, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Ruler, ScanText, Shapes, Sparkle, Tag, TriangleAlert, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
 import { Icon } from "./Icon";
 import { EmptyGlyph } from "./Illustrations";
+import { Th } from "./ArtifactsTable";
 
 /** Source kind as a sentence-case label ("Web", "PDF", "Social"); pills are never all-caps. */
 export function kindLabel(kind: string): string {
@@ -95,6 +96,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
   const avoidFonts = new Set(brand.onboarding.avoid.fonts.map((f) => f.toLowerCase()));
   const canEmbedLive = Boolean(data?.fileUrl || (isWeb && source.url));
   const showEmbed = viewMode === "document" && canEmbedLive;
+  // the per-row page chip only earns its column when specimens come from more than one place
+  const multiLocation = new Set((data?.samples ?? []).map((x) => x.location)).size > 1;
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
@@ -105,7 +108,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <span className="modal-title-icon"><Icon icon={isWeb ? Globe : FileText} size={14} /></span>
               <b className="modal-title ellipsis">{source.name}</b>
               <span className="tag tag-neutral">{kindLabel(source.kind)}</span>
-              <span className="tag tag-neutral">{source.labelled_as}</span>
+              <span className="tag tag-blue">{source.labelled_as}</span>
             </div>
             <div className="modal-sub">
               {source.pages} {source.pages === 1 ? "page" : "pages"} · SHA-256 <span className="mono">{source.sha256.slice(0, 8)}</span>
@@ -115,12 +118,12 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
           {data?.fileUrl && (
             <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
-              <Icon icon={ArrowUpRight} size={14} /> Open PDF
+              <Icon icon={ExternalLink} size={14} /> Open PDF
             </a>
           )}
           {data?.remoteUrl && (
             <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-raised btn-sm">
-              <Icon icon={ArrowUpRight} size={14} /> {isWeb ? "Open page" : "Original PDF"}
+              <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
           <button
@@ -183,8 +186,10 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               ) : showEmbed ? (
                 <iframe
                   title={source.name}
-                  src={data?.fileUrl || source.url || ""}
-                  className="artifact-iframe"
+                  // a stored PDF opens without Chrome's dark viewer toolbar and thumbnail rail (frame only;
+                  // "Open PDF" above still opens the full viewer)
+                  src={data?.fileUrl ? `${data.fileUrl}#toolbar=0&navpanes=0&view=FitH` : source.url || ""}
+                  className={data?.fileUrl ? "artifact-iframe pdf-frame" : "artifact-iframe"}
                 />
               ) : (
                 <div className="source-stage-scroll">
@@ -211,9 +216,9 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     {data && data.labels.length > 0 && (
                       <div className="stack-8">
                         <div className="eyebrow">Page classifications</div>
-                        {data.labels.map((l) => (
-                          <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <div>
+                          {data.labels.map((l) => (
+                            <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
                               <span className="tag tag-neutral">Page {l.page}</span>
                               <span className="tag tag-blue">{l.doc_type}</span>
                               {l.confidence !== null && (
@@ -221,10 +226,10 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                                   {Math.round(l.confidence * 100)}% confidence
                                 </span>
                               )}
+                              {l.note && <p>{l.note}</p>}
                             </div>
-                            {l.note && <p>{l.note}</p>}
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     )}
 
@@ -233,27 +238,43 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                         <div className="eyebrow">
                           Measured specimens ({data.samples.length} of {data.totalEvidence})
                         </div>
-                        <div className="divided">
-                          {data.samples.map((item, i) => (
-                            <div key={`${item.location}-${item.kind}-${i}`} className="source-sample-row">
-                              <span className="tag tag-neutral tag-sm">{item.location}</span>
-                              <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 13 }}>
-                                  {item.kind === "color" && isHex(item.value) && (
-                                    <span className="dot" style={{ width: 10, height: 10, background: item.value }} />
-                                  )}
-                                  <b className={item.kind === "color" ? "mono" : undefined}>{item.value}</b>
-                                  {item.role && <span className="muted">· {item.role}</span>}
-                                  {item.detail && <span className="faint">({item.detail})</span>}
-                                </div>
-                                {item.sample && (
-                                  <div className="muted ellipsis" style={{ fontSize: 13 }}>
-                                    “{item.sample}”
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                        <div className="spec-table">
+                          <table className="table">
+                            <colgroup>
+                              {multiLocation && <col style={{ width: 96 }} />}
+                              <col style={{ width: 150 }} />
+                              <col style={{ width: 112 }} />
+                              <col style={{ width: 170 }} />
+                              <col />
+                            </colgroup>
+                            <thead>
+                              <tr>
+                                {multiLocation && <Th icon={FileText}>Page</Th>}
+                                <Th icon={Shapes}>Value</Th>
+                                <Th icon={Tag}>Role</Th>
+                                <Th icon={Ruler}>Size</Th>
+                                <Th icon={Type}>Sample</Th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {data.samples.map((item, i) => (
+                                <tr key={`${item.location}-${item.kind}-${i}`}>
+                                  {multiLocation && <td className="muted">{item.location}</td>}
+                                  <td title={item.value}>
+                                    <span className="spec-value">
+                                      {item.kind === "color" && isHex(item.value) && (
+                                        <span className="dot" style={{ background: item.value }} />
+                                      )}
+                                      <span className={item.kind === "color" ? "mono ellipsis" : "ellipsis"}>{item.value}</span>
+                                    </span>
+                                  </td>
+                                  <td className="muted">{item.role}</td>
+                                  <td className="muted" title={item.detail ?? undefined}>{item.detail}</td>
+                                  <td className="muted" title={item.sample ?? undefined}>{item.sample ? `“${item.sample}”` : ""}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       </div>
                     ) : (

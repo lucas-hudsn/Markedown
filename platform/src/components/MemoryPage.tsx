@@ -41,7 +41,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
         <button className="btn btn-accent" onClick={addRule}>Add rule</button>
       </section>
 
-      <section className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+      <section className="kpis">
         {kpis.map(([label, value]) => (
           <div className="kpi" key={label}>
             <div className="eyebrow">{label}</div>
@@ -50,8 +50,8 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
         ))}
       </section>
 
-      <section className="panel" style={{ gap: 0 }}>
-        <div className="panel-head" style={{ marginBottom: 4 }}><div className="panel-title">Rules</div></div>
+      <section className="panel">
+        <div className="panel-head"><div className="panel-title">Rules</div></div>
         <div className="divided">
           {rules.map((r, i) => {
             const off = !!paused[i];
@@ -65,7 +65,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
                 <button className="plain switch" role="switch" aria-checked={!off} title={off ? "Resume" : "Pause"} onClick={() => onTogglePause(i)}>
                   <span />
                 </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>Edit</button>
+                <button className="btn btn-ghost btn-xs row-reveal" onClick={() => onEdit(`learned_preferences.presentation_rules.${i}`, `Rule ${i + 1}`)}>Edit</button>
               </div>
             );
           })}
@@ -73,7 +73,7 @@ export function MemoryPage({ brand, fileRuleCount, paused, onTogglePause, onEdit
         </div>
       </section>
 
-      <section className="grid-2">
+      <section className="stack">
         <div className="panel">
           <div className="panel-head"><div className="panel-title">Avoid</div></div>
           <div className="divided">

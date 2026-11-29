@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { useState } from "react";
 import { Icon } from "./Icon";
 
@@ -37,11 +37,12 @@ export function ImagePreview({ src, alt, caption, badge, compact, darkBg, classN
       >
         <div className="img-preview-stage">
           <img src={src} alt={label} />
-          {badge && <span className="tag tag-neutral img-preview-badge">{badge}</span>}
+          <span className="img-preview-zoom" aria-hidden="true"><Icon icon={Maximize2} size={12} /></span>
         </div>
-        {caption && (
+        {(caption || badge) && (
           <div className="img-preview-cap">
             <span className="ellipsis">{caption}</span>
+            {badge && <span className="tag tag-neutral tag-sm">{badge}</span>}
           </div>
         )}
       </button>

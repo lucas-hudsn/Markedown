@@ -66,7 +66,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
-                <span className="nav-count" data-alert={label === "Brand kit"}>{brand ? counts[label] : ""}</span>
+                <span className="nav-count" data-alert={label === "Brand kit"} data-zero={counts[label] === "0"}>{brand ? counts[label] : ""}</span>
               </>
             )}
           </>
@@ -94,11 +94,11 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
 
       <Link href={PAGE_TO_ROUTE.Brands} className="plain brand-chip" title="All brands" data-active={page === "Brands"}>
         <div
-          className="brand-avatar"
+          className={brand ? "brand-avatar" : "brand-avatar brand-avatar-empty"}
           style={
             brand
-              ? { background: brand.visuals.colors.primary ?? "var(--color-neutral-700)", color: brand.visuals.colors.background ?? "#fff", overflow: "hidden" }
-              : { border: "1px dashed var(--border-default)", color: "var(--text-4)", outline: "none" }
+              ? { ["--avatar-fill" as string]: brand.visuals.colors.primary ?? "var(--color-neutral-700)", color: brand.visuals.colors.background ?? "#fff" }
+              : undefined
           }
         >
           {brand && (isImageRef(brand.visuals.assets.favicon) || isImageRef(brand.visuals.assets.logo_dark) || isImageRef(brand.visuals.assets.logo_light)) ? (
@@ -106,7 +106,6 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
               src={(brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!}
               alt={brand.identity.name}
               data-initial={brand.identity.name.charAt(0)}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           ) : (
             brand ? brand.identity.name.charAt(0) : "+"

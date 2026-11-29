@@ -1,4 +1,4 @@
-import { Brain, FileText, Globe, Palette, Sparkles, type LucideIcon } from "lucide-react";
+import { Brain, FileText, Globe, Palette, Sparkle, type LucideIcon } from "lucide-react";
 
 /*
  * Decorative illustrations. Every one is aria-hidden, ignores the pointer and draws only geometry
@@ -52,7 +52,7 @@ export function CopilotStage({ scopes }: { scopes: Record<string, boolean> }) {
           </div>
         ))}
         <div className="stage-core">
-          <Sparkles size={22} strokeWidth={1.4} absoluteStrokeWidth aria-hidden focusable={false} />
+          <Sparkle size={22} strokeWidth={1.4} absoluteStrokeWidth aria-hidden focusable={false} />
         </div>
       </div>
     </div>

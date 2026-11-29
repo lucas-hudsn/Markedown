@@ -1,9 +1,10 @@
-import { ArrowUpRight, FileText } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { artifactCategory, type Artifact, type ArtifactCategory } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
+import { docIcon } from "./docIcon";
 import { Icon } from "./Icon";
 
 const FILTERS: ("All" | ArtifactCategory)[] = ["All", "Decks", "Documents", "Visuals"];
@@ -49,12 +50,12 @@ export function ArtifactsPage({
           <div className="panel-head">
             <div className="panel-title">Start from your document plan</div>
           </div>
-          <div className="plan-grid">
+          <div className="list-grid list-grid-flush">
             {brand.onboarding.document_plan.map((d) => (
-              <button key={d.id} type="button" className="plain plan-cell" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
-                <Icon icon={FileText} size={14} />
-                <span>{d.label}</span>
-                <Icon icon={ArrowUpRight} size={12} className="plan-cell-arrow" />
+              <button key={d.id} type="button" className="plain list-row" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+                <Icon icon={docIcon(`${d.id} ${d.label}`)} size={14} />
+                <span className="list-row-name">{d.label}</span>
+                <Icon icon={ArrowUpRight} size={12} className="list-row-arrow" />
               </button>
             ))}
           </div>

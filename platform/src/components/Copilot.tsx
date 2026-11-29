@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, CircleAlert, ImagePlus, Mic, MicOff, PanelRightClose, Sparkle, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, FileText, ImagePlus, Mic, MicOff, PanelRightClose, Sparkle, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
 import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
@@ -149,7 +149,7 @@ function ActivityDropdown({
           {refCount > 0 && (
             <div className="chips chips-tight">
               {refs!.map((r) => (
-                <span className="tag tag-neutral" key={r}>{r}</span>
+                <span className="tag tag-neutral" key={r}><Icon icon={FileText} size={12} />{r}</span>
               ))}
             </div>
           )}
@@ -331,9 +331,6 @@ export function Copilot({
         <span className="copilot-tile" aria-hidden="true"><Icon icon={Sparkle} size={14} /></span>
         <div className="side-head-text">
           <div className="side-title">Copilot</div>
-          <div className="side-meta" title={`${modelLabel} · ${hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}`}>
-            {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
-          </div>
         </div>
         <button
           type="button"
@@ -349,12 +346,17 @@ export function Copilot({
           <button className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
         )}
         <button className="btn btn-secondary btn-icon" title="Collapse" aria-label="Collapse Copilot" onClick={onCollapse}>
-          <Icon icon={PanelRightClose} size={14} />
+          <Icon icon={overlay ? X : PanelRightClose} size={overlay ? 16 : 14} />
         </button>
       </div>
 
       <div className="side-context">
-        <div className="eyebrow">Context · {on} of {keys.length} sources</div>
+        <div className="side-context-top">
+          <div className="eyebrow">Context · {on} of {keys.length} sources</div>
+          <div className="side-meta" title={`${modelLabel} · ${hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}`}>
+            {modelLabel}
+          </div>
+        </div>
         <div className="chips">
           {keys.map((k) => (
             <button className="plain scope" key={k} aria-pressed={scopes[k]} onClick={() => onToggleScope(k)}>
@@ -518,7 +520,10 @@ export function Copilot({
             }
             aria-label="Message Copilot"
           />
-          <button type="submit" className="btn btn-accent" disabled={!canSend}>Send</button>
+          <button type="submit" className="btn btn-accent composer-send" disabled={!canSend} aria-label="Send" title="Send">
+            <Icon icon={ArrowUp} size={14} />
+            <span className="sr-only">Send</span>
+          </button>
         </div>
       </form>
     </aside>

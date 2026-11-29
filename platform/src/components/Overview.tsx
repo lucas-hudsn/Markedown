@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { syncedLabel, type Health } from "@/lib/brand";
 import type { ActivityEntry, Artifact, Tone } from "@/lib/demo";
@@ -5,6 +6,7 @@ import type { MasterBrand } from "@/lib/types";
 import { ArtifactsTable } from "./ArtifactsTable";
 import { ArtifactViewer } from "./ArtifactViewer";
 import { HealthBar } from "./HealthBar";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 export const TONE: Record<Tone, string> = { sage: "var(--live)", accent: "var(--warning)", neutral: "var(--text-4)" };
@@ -36,12 +38,14 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
     <div className="page page-overview" data-screen-label="Overview">
       <section className="page-head">
         <div>
+          <div className="page-title">
+            <h1>{brand.identity.name}</h1>
+            <span className="lede">{brand.identity.tagline ?? ob.summary}</span>
+          </div>
           <div className="sync-line">
             <span className="dot" style={{ width: 6, height: 6, background: "var(--live)" }} />
             {syncedLabel(brand)}
           </div>
-          <h1>{brand.identity.name}</h1>
-          <div className="lede">{brand.identity.tagline ?? ob.summary}</div>
         </div>
         <button className="btn btn-secondary" onClick={onOpenBrand}>Open brand kit</button>
         <button className="btn btn-accent" onClick={() => onAsk("What should I generate first?")}>
@@ -60,11 +64,11 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
       </section>
 
       <section className="grid-2">
-        <div className="panel" style={{ gap: 16 }}>
+        <div className="panel">
           <div className="panel-head">
             <div className="panel-title">Brand file</div>
             <span className="tag tag-neutral mono">master_brand.json</span>
-            <button className="btn btn-ghost btn-sm end" onClick={onOpenBrand}>Edit</button>
+            <button className="btn btn-ghost btn-xs end" onClick={onOpenBrand}><Icon icon={Pencil} size={12} />Edit</button>
           </div>
           <div className="palette-strip">
             {ob.palette.slice(0, 12).map((p) => (
@@ -86,7 +90,7 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
               )}
             </div>
           )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="completeness">
             <div className="completeness-head">
               <span className="muted">Completeness</span>
               <b>{health.pct}%</b>

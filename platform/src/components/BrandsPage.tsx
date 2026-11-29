@@ -14,7 +14,7 @@ interface Props {
 /** Switcher between the brands that have a master_brand.json. Brands are added in onboarding, not here. */
 export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
   return (
-    <div className="page page-overview" data-screen-label="Brands" style={{ maxWidth: 1180 }}>
+    <div className="page page-overview" data-screen-label="Brands">
       <section className="page-head">
         <div>
           <div className="sync-line">{brands.length} brand file{brands.length === 1 ? "" : "s"}</div>
@@ -33,13 +33,12 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                   {ob.palette.slice(0, 12).map((p) => <div key={p.token} style={{ background: p.value }} />)}
                 </div>
                 <div className="brand-card-row">
-                  <div className="brand-avatar" style={{ width: 32, height: 32, borderRadius: 8, background: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff", overflow: "hidden" }}>
+                  <div className="brand-avatar" style={{ width: 32, height: 32, ["--avatar-fill" as string]: b.visuals.colors.primary ?? "var(--color-neutral-700)", color: b.visuals.colors.background ?? "#fff" }}>
                     {(isImageRef(b.visuals.assets.favicon) || isImageRef(b.visuals.assets.logo_light) || isImageRef(b.visuals.assets.logo_dark)) ? (
                       <img
                         src={(b.visuals.assets.favicon || b.visuals.assets.logo_light || b.visuals.assets.logo_dark)!}
                         alt={b.identity.name}
                         data-initial={b.identity.name.charAt(0)}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
                       />
                     ) : (
                       b.identity.name.charAt(0)
@@ -48,10 +47,12 @@ export function BrandsPage({ brands, activeId, loadErrors, onSelect }: Props) {
                   <div className="brand-card-text">
                     <div className="brand-card-title">
                       <b className="brand-card-name">{b.identity.name}</b>
-                      <span className="tag tag-neutral">{h.pct}% complete</span>
                     </div>
-                    <div className="muted brand-card-meta ellipsis" title={host(b.source_url) ?? undefined}>
-                      {[host(b.source_url), `v${ob.rule_set_version}`, `${ob.sources.length} sources`].filter(Boolean).join(" · ")}
+                    <div className="brand-card-meta-row">
+                      <div className="muted brand-card-meta ellipsis" title={host(b.source_url) ?? undefined}>
+                        {[host(b.source_url), `v${ob.rule_set_version}`, `${ob.sources.length} sources`].filter(Boolean).join(" · ")}
+                      </div>
+                      <span className="tag tag-neutral brand-card-score">{h.pct}% complete</span>
                     </div>
                   </div>
                 </div>
