@@ -153,6 +153,29 @@ function tidyMentions(sentence: string): string | null {
   return t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length >= 3 ? t : null;
 }
 
+/**
+ * Certificate and register codes: "DE-ÖKO-006", "DE-123456", "HRB 12345", "USt-IdNr. DE123456789". Upper-case groups joined
+ * by hyphens with a number of three digits (or three groups, one of them a number); ordinary hyphenated words such as
+ * "Bio-Qualität", "E-Mail", "4-Tage-Woche" or "COVID-19" stay.
+ */
+const CODE_GROUPS = /(?<![\p{L}\p{N}-])[\p{Lu}\p{N}]+(?:-[\p{Lu}\p{N}]+)+(?![\p{L}\p{N}-])/gu;
+const REGISTER = /(?<![\p{L}\p{N}])(?:HR[AB]|USt-?IdNr\.?|St\.?-?Nr\.?|VAT(?:\s+ID)?)\s*:?\s*(?:[A-Z]{2}\s*)?\d[\d\s./]*\d(?![\p{L}\p{N}])/gu;
+function isCode(t: string): boolean {
+  const groups = t.split("-");
+  if (!/\p{L}/u.test(t)) return false; // "2015-2020", "10-20-30" are numbers, not codes
+  const digits = groups.filter((g) => /^\d+$/.test(g) || (/\d/.test(g) && /^[\p{Lu}\p{N}]+$/u.test(g)));
+  return digits.some((g) => (g.match(/\d/g) ?? []).length >= 3) || (groups.length >= 3 && digits.length > 0);
+}
+const DASH = "[—–\\-•·*|]";
+/** A label that ends in a colon with nothing after it: a whole line ("Jobs:", "— Jobs:", "• Kontakt:") or the end of a line after a dash or sentence. */
+const LABEL_LINE = new RegExp(`^(?:${DASH}\\s*[^\\s:]+(?:\\s+[^\\s:]+){0,3}|[\\p{L}][\\p{L}\\p{N}]*)\\s*:$`, "u");
+const LABEL_TAIL = new RegExp(`(?:\\s+${DASH}\\s*[^\\s:.!?]+(?:\\s+[^\\s:.!?]+){0,3}|(?<=[.!?])\\s+[\\p{L}][\\p{L}\\p{N}]*):$`, "u");
+function dropEmptyLabel(line: string): string {
+  const l = line.trim();
+  if (LABEL_LINE.test(l)) return "";
+  return l.replace(LABEL_TAIL, "").trim();
+}
+
 /** A caption or bio as words to read: no hashtags, no names of other accounts, no links, no email addresses, no phone numbers, no emoji. Line breaks stay. */
 export function plainWords(text: string): string {
   return text
@@ -166,6 +189,8 @@ export function plainWords(text: string): string {
         .replace(/(^|\s)#[\p{L}\p{N}._]+/gu, "$1")
         .replace(/(^|[\s(\[])@[\p{L}\p{N}._]*[\p{L}\p{N}_]/gu, `$1${MENTION}`)
         .replace(EMOJI, " ")
+        .replace(REGISTER, " ")
+        .replace(CODE_GROUPS, (m) => (isCode(m) ? " " : m))
         .replace(/\s+/g, " ")
         .replace(/\s+([.,!?;:])/g, "$1")
         .trim()
@@ -174,6 +199,7 @@ export function plainWords(text: string): string {
         .filter((sentence): sentence is string => !!sentence)
         .join(" "),
     )
+    .map(dropEmptyLabel)
     .filter((line) => /\p{L}/u.test(line))
     .join("\n");
 }

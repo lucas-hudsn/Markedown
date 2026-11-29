@@ -89,6 +89,16 @@ test("every value from outside is checked: wrong types, odd links and too many p
   assert.throws(() => normalizeProfile({ fullName: "No name" }, { via: "apify", specimen: false, fetchedAt: "" }), SocialImportError);
 });
 
+test("the words read for the voice: no empty labels, no certificate or register codes", () => {
+  // the cached @zeitfuerbrot bio
+  assert.equal(plainWords("Bioland-Backwaren. Vor Ort handgemacht.\n— Jobs: fleissig@zeitfuerbrot.com\nDE-ÖKO-006"), "Bioland-Backwaren. Vor Ort handgemacht.");
+  assert.equal(plainWords("Kontakt:\n• Presse:\nBäckerei in Berlin"), "Bäckerei in Berlin");
+  assert.equal(plainWords("Bäckerei in Berlin. Jobs: hi@x.de"), "Bäckerei in Berlin.");
+  assert.equal(plainWords("Bäckerei seit 1990 — Jobs: hi@x.de"), "Bäckerei seit 1990");
+  assert.equal(plainWords("Bio-Qualität, E-Mail-Bestellung, 4-Tage-Woche, COVID-19 vorbei. HRB 12345 USt-IdNr DE123456789"), "Bio-Qualität, E-Mail-Bestellung, 4-Tage-Woche, COVID-19 vorbei.");
+  assert.equal(plainWords("Zertifiziert: DE-ÖKO-006\nBrot aus Sauerteig"), "Brot aus Sauerteig");
+});
+
 test("the words read for the voice: no hashtags, no other accounts' names, no links, no emoji", () => {
   assert.equal(plainWords("Three things technicians told us this month. Swipe. 👉\n\nThanks @vanfleet.specimen for the ride-along.\n\n#fieldservice #customerstories"), "Three things technicians told us this month. Swipe.\nThanks for the ride-along.");
   assert.equal(plainWords("New in 🇩🇪: https://example.com/de 🚐 #neu"), "New in:");
