@@ -129,3 +129,26 @@ test("a bare word after “Instagram” is a profile only when it starts with th
   // "@name" and an address always count, whatever the company is called
   assert.equal(instagramInText("our instagram is @there", "The Body Shop"), "there");
 });
+
+test("namedLike takes the whole name, with a common affix or without its legal form, and nothing looser", () => {
+  // the name itself, or with an affix
+  assert.ok(namedLike("zeitfuerbrot", "Zeit für Brot"));
+  assert.ok(namedLike("zeit_fuer_brot_official", "Zeit für Brot"));
+  assert.ok(namedLike("telli_de", "telli"));
+  assert.ok(namedLike("thetelli", "telli"));
+  assert.ok(namedLike("telli.app", "telli"));
+  assert.ok(namedLike("deutschebahn", "Deutsche Bahn"));
+  assert.ok(namedLike("deutsche_bahn_official", "Deutsche Bahn"));
+  assert.ok(namedLike("deutschebahn.ag", "Deutsche Bahn AG"));
+  assert.ok(namedLike("zalando", "Zalando SE")); // without its legal form
+  // a part of the name, or a handle that only contains it, is someone else
+  assert.ok(!namedLike("zeit", "Zeit für Brot"));
+  assert.ok(!namedLike("brot", "Zeit für Brot"));
+  assert.ok(!namedLike("zeit_online", "Zeit für Brot"));
+  assert.ok(!namedLike("bahn", "Deutsche Bahn"));
+  assert.ok(!namedLike("deutsche", "Deutsche Bahn"));
+  assert.ok(!namedLike("deutschebahnfans", "Deutsche Bahn"));
+  assert.ok(!namedLike("tellishop", "telli"));
+  assert.ok(!namedLike("telling_stories", "telli"));
+  assert.ok(!namedLike("mytelli", "telli"));
+});

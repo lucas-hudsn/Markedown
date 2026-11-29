@@ -53,21 +53,40 @@ const squash = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-
 /** Same, but German letters are spelled out first (ä→ae, ö→oe, ü→ue, ß→ss): "Zeit für Brot" compares as "zeitfuerbrot". */
 const squashDe = (s: string) => squash(s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss"));
 
-/** A profile name that reads like the company's name: "telli" for telli, "zalando_official" for Zalando SE. For the proposal rows of card 2. */
+// Legal forms and a trailing "Group": a handle may leave them out ("zalando" for "Zalando SE").
+const LEGAL = new Set(["se", "ag", "gmbh", "mbh", "kg", "ug", "ohg", "gbr", "ev", "eg", "co", "inc", "ltd", "llc", "corp", "plc", "sa", "sas", "bv", "nv", "ab", "as", "oy", "srl", "spa", "group", "gruppe", "holding"]);
+
+// What a handle commonly adds to a name: "telli.hq", "zalando_official", "thetelli", "telli_de".
+const AFFIXES = ["official", "hq", "app", "ai", "group", "the", "de", "germany", "deutschland", "at", "ch", "uk", "us", "eu"];
+
+/** The name without its legal form ("Northwind Labs GmbH & Co. KG" → "Northwind Labs"); the name itself when nothing else is left. */
+function withoutLegalForm(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => w !== "&");
+  while (words.length > 1 && LEGAL.has(squash(words[words.length - 1]))) words.pop();
+  return words.join(" ");
+}
+
+/** true when `h` is `base` plus at most two common affixes in front or behind. */
+function baseWithAffixes(h: string, base: string): boolean {
+  if (base.length < 3) return false;
+  if (h === base) return true;
+  return AFFIXES.some((a) => (h.startsWith(a) && baseWithAffixes(h.slice(a.length), base)) || (h.endsWith(a) && baseWithAffixes(h.slice(0, -a.length), base)));
+}
+
+/**
+ * A profile name that reads like the company's name, for the proposal rows of card 2. Squashed (letters and digits
+ * only), the handle must be the name, the name without its legal form, or one of those plus a common affix
+ * ("official", "hq", "app", "ai", "group", "the", a country). A part of the name never counts: not its first
+ * word ("zeit" of "Zeit für Brot"), not a handle that only contains the name ("tellishop", "deutschebahnfans").
+ */
 export function namedLike(handle: string, companyName: string | undefined): boolean {
   const h = squash(handle);
   if (h.length < 3) return false;
   const name = companyName ?? "";
-  const firstWord = name.trim().split(/\s+/)[0] ?? "";
-  const multiWord = /\S\s+\S/.test(name.trim());
-  // two spellings of the name: plain ("muller") and with German letters spelled out ("mueller")
+  // two spellings: plain ("muller") and with German letters spelled out ("mueller")
   return [squash, squashDe].some((fold) => {
-    // the first word of the name is what a handle usually keeps ("zalando" of "Zalando SE")
-    const first = fold(firstWord);
-    const whole = fold(name);
-    // a short first word ("Zeit" of "Zeit für Brot") is also the start of unrelated names: then the whole name must match
-    const firstOk = first.length >= 3 && h.includes(first) && !(multiWord && first.length < 5 && !h.includes(whole));
-    return firstOk || (whole.length >= 3 && (h.includes(whole) || whole.includes(h)));
+    const bases = [fold(name), fold(withoutLegalForm(name))];
+    return bases.some((base) => baseWithAffixes(h, base));
   });
 }
 
