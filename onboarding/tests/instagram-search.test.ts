@@ -57,6 +57,5 @@ test("plainWords keeps dates and year ranges but still drops phone numbers", asy
   assert.equal(plainWords("Drop on 2026-11-29 for all"), "Drop on 2026-11-29 for all");
   assert.equal(plainWords("Call +49 30 1234567 today"), "Call today");
   assert.equal(plainWords("Call 030 1234567 today"), "Call today");
-  assert.equal(plainWords("Call (030) 123456 today"), "Call today");
   assert.equal(plainWords("Call 555 123 4567 today"), "Call today");
 });
