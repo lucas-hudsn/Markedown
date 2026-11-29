@@ -132,10 +132,7 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
     <div className="page page-overview" data-screen-label="Overview">
       <section className="page-head">
         <div>
-          <div className="sync-line">
-            <span className="dot" style={{ width: 7, height: 7, background: "var(--color-accent-2)" }} />
-            {syncedLabel(brand)}
-          </div>
+          <div className="sync-line">{syncedLabel(brand)}</div>
           <h1>{brand.identity.name}</h1>
           <div className="lede">{brand.identity.tagline ?? ob.summary}</div>
         </div>
@@ -151,8 +148,9 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onOp
             <div className="eyebrow">{k.label}</div>
             <div className="kpi-value">{k.value}</div>
             <div className="kpi-delta-row">
-              <span className="kpi-delta" style={{ color: k.color }}>{k.delta}</span>
-              {k.badge && <span className="tag tag-accent tag-sm kpi-review-badge">{k.badge}</span>}
+              <span className="kpi-delta" style={{ color: k.color }}>
+                {k.badge ? `${k.delta} · ${k.badge}` : k.delta}
+              </span>
             </div>
           </div>
         ))}

@@ -177,7 +177,7 @@
       if (!report) {
         if (scoreTag) {
           scoreTag.textContent = "Analyzing…";
-          scoreTag.className = "tag tag-neutral";
+          scoreTag.className = "muted small-copy";
         }
         insightsEl.innerHTML = "";
         return;
@@ -185,8 +185,8 @@
 
       const score = Number(report.overall_alignment_score ?? 0);
       if (scoreTag) {
-        scoreTag.textContent = `Alignment ${score}/100`;
-        scoreTag.className = `tag ${score >= 85 ? "tag-accent-2" : score >= 70 ? "tag-warn" : "tag-danger"}`;
+        scoreTag.textContent = `${score}/100`;
+        scoreTag.className = "muted small-copy";
       }
       if (modelTag) {
         modelTag.textContent = report.model_used || "deterministic-fast";

@@ -38,7 +38,7 @@ interface Props {
   counts: Partial<Record<Page, string>>;
 }
 
-export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
+export function Sidebar({ brand, page, full, onToggle }: Props) {
   return (
     <aside className="sidebar" data-collapsed={!full} style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
@@ -63,13 +63,8 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         const Icon = NAV_ICON[label];
         const inner = (
           <>
-            <Icon className="nav-icon" size={17} strokeWidth={1.9} aria-hidden />
-            {full && (
-              <>
-                <span style={{ flex: 1 }}>{label}</span>
-                <span className="nav-count" data-alert={label === "Brand kit"}>{brand ? counts[label] : ""}</span>
-              </>
-            )}
+            <Icon className="nav-icon" size={17} strokeWidth={1.85} aria-hidden />
+            {full && <span style={{ flex: 1 }}>{label}</span>}
           </>
         );
         if (!live) {

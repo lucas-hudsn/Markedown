@@ -343,7 +343,8 @@
     const online = Boolean(svc?.online);
     const frame = $("#frame-onboarding");
     const cover = $("#offline-onboarding");
-    $("#link-open-onboarding").href = baseUrl;
+    const openObLink = $("#link-open-onboarding");
+    if (openObLink) openObLink.href = baseUrl;
 
     if (!online) {
       cover.classList.remove("hidden");
@@ -363,7 +364,8 @@
     const frame = $("#frame-platform");
     const cover = $("#offline-platform");
     const brandId = state.activeBrand?.brand_id || "";
-    $("#link-open-platform").href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
+    const openPlLink = $("#link-open-platform");
+    if (openPlLink) openPlLink.href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
 
     $$("#platform-route-tabs .seg-opt").forEach((btn) => {
       btn.setAttribute("aria-checked", String(btn.dataset.platformPath === state.platformRoute));
@@ -385,7 +387,8 @@
     const svc = state.status?.services?.platform;
     const baseUrl = svc?.url || "http://localhost:3200";
     const brandId = state.activeBrand?.brand_id || "";
-    $("#link-open-platform").href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
+    const openPlLink = $("#link-open-platform");
+    if (openPlLink) openPlLink.href = buildPlatformStandaloneUrl(baseUrl, state.platformRoute, brandId);
     $$("#platform-route-tabs .seg-opt").forEach((btn) => {
       btn.setAttribute("aria-checked", String(btn.dataset.platformPath === state.platformRoute));
     });
@@ -475,13 +478,17 @@
 
     for (const id of ["#dot-onboarding", "#strip-dot-onboarding"]) {
       const el = $(id);
-      el.classList.toggle("online", obOn);
-      el.classList.toggle("offline", !obOn);
+      if (el) {
+        el.classList.toggle("online", obOn);
+        el.classList.toggle("offline", !obOn);
+      }
     }
     for (const id of ["#dot-platform", "#strip-dot-platform"]) {
       const el = $(id);
-      el.classList.toggle("online", plOn);
-      el.classList.toggle("offline", !plOn);
+      if (el) {
+        el.classList.toggle("online", plOn);
+        el.classList.toggle("offline", !plOn);
+      }
     }
 
     const ch = s.clickhouse || s.services?.clickhouse || null;
@@ -518,25 +525,38 @@
     }
 
     const obTag = $("#hub-tag-onboarding");
-    obTag.textContent = obOn ? "Online · :3100" : "Offline · :3100";
-    obTag.className = `tag end ${obOn ? "tag-accent-2" : "tag-accent"}`;
+    if (obTag) {
+      obTag.textContent = obOn ? "Online · :3100" : "Offline · :3100";
+      obTag.className = `tag end ${obOn ? "tag-accent-2" : "tag-accent"}`;
+    }
 
     const plTag = $("#hub-tag-platform");
-    plTag.textContent = plOn ? "Online · :3200" : "Offline · :3200";
-    plTag.className = `tag end ${plOn ? "tag-accent-2" : "tag-accent"}`;
+    if (plTag) {
+      plTag.textContent = plOn ? "Online · :3200" : "Offline · :3200";
+      plTag.className = `tag end ${plOn ? "tag-accent-2" : "tag-accent"}`;
+    }
 
     const embOb = $("#embed-status-onboarding");
-    embOb.textContent = obOn ? "Live · :3100" : "Offline · :3100";
-    embOb.className = `tag ${obOn ? "tag-accent-2" : "tag-accent"}`;
+    if (embOb) {
+      embOb.textContent = obOn ? "Live · :3100" : "Offline · :3100";
+      embOb.className = `tag ${obOn ? "tag-accent-2" : "tag-accent"}`;
+    }
 
     const embPl = $("#embed-status-platform");
-    embPl.textContent = plOn ? "Live · :3200" : "Offline · :3200";
-    embPl.className = `tag ${plOn ? "tag-accent-2" : "tag-accent"}`;
+    if (embPl) {
+      embPl.textContent = plOn ? "Live · :3200" : "Offline · :3200";
+      embPl.className = `tag ${plOn ? "tag-accent-2" : "tag-accent"}`;
+    }
 
-    $("#kpi-models").textContent = gemLive ? "Gemini Live" : "Deterministic";
-    $("#kpi-models-sub").textContent =
-      `${s.services?.engine?.models?.planner || "gemini"} · ${qRem ? "Qontext Cloud" : "Local Memory"}`;
-    $("#qontext-mode-tag").textContent = qRem ? "Qontext Cloud" : "Local Qontext Store";
+    const kpiModels = $("#kpi-models");
+    if (kpiModels) kpiModels.textContent = gemLive ? "Gemini Live" : "Deterministic";
+    const kpiModelsSub = $("#kpi-models-sub");
+    if (kpiModelsSub) {
+      kpiModelsSub.textContent =
+        `${s.services?.engine?.models?.planner || "gemini"} · ${qRem ? "Qontext Cloud" : "Local Memory"}`;
+    }
+    const qMode = $("#qontext-mode-tag");
+    if (qMode) qMode.textContent = qRem ? "Qontext Cloud" : "Local Qontext Store";
 
     if (typeof s.counts?.pending_approvals === "number") {
       studio.setPendingCountFallback(s.counts.pending_approvals);
@@ -1340,10 +1360,10 @@
         toast(err.message, "err");
       }
     };
-    $("#btn-import-onboarding").addEventListener("click", () => void doSyncOnboarding());
-    $("#hub-sync-onboarding").addEventListener("click", () => void doSyncOnboarding());
-    $("#btn-reload-onboarding").addEventListener("click", () => ensureOnboardingFrame(true));
-    $("#btn-retry-onboarding").addEventListener("click", async () => {
+    $("#btn-import-onboarding")?.addEventListener("click", () => void doSyncOnboarding());
+    $("#hub-sync-onboarding")?.addEventListener("click", () => void doSyncOnboarding());
+    $("#btn-reload-onboarding")?.addEventListener("click", () => ensureOnboardingFrame(true));
+    $("#btn-retry-onboarding")?.addEventListener("click", async () => {
       await loadStatus();
       ensureOnboardingFrame(true);
     });
@@ -1354,12 +1374,12 @@
         navigatePlatformFrameRoute(btn.dataset.platformPath || "/overview");
       });
     });
-    $("#btn-reload-platform").addEventListener("click", () => ensurePlatformFrame(true));
-    $("#btn-retry-platform").addEventListener("click", async () => {
+    $("#btn-reload-platform")?.addEventListener("click", () => ensurePlatformFrame(true));
+    $("#btn-retry-platform")?.addEventListener("click", async () => {
       await loadStatus();
       ensurePlatformFrame(true);
     });
-    $("#btn-sync-platform-brand").addEventListener("click", () => {
+    $("#btn-sync-platform-brand")?.addEventListener("click", () => {
       if (state.activeBrand) void selectBrand(state.activeBrand.brand_path);
     });
 

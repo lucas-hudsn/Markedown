@@ -20,12 +20,13 @@ html[data-embedded="true"] .app .main,
 }
 
 .embed-nav {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 3px;
+  flex-wrap: nowrap;
+  gap: 2px;
   padding: 3px;
   border-radius: 10px;
-  border: 1px solid var(--line-2, var(--color-divider));
+  border: 1px solid var(--line, var(--color-divider));
   background: var(--card, var(--color-neutral-100));
   overflow-x: auto;
   scrollbar-width: none;
@@ -40,16 +41,18 @@ html[data-embedded="true"] .app .main,
 .embed-nav-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 8px;
-  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
   color: var(--ink-2, var(--color-neutral-700));
+  text-decoration: none;
   white-space: nowrap;
   flex: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .embed-nav-pill[data-live="true"] {
@@ -57,8 +60,8 @@ html[data-embedded="true"] .app .main,
 }
 
 .embed-nav-pill[data-live="true"]:hover {
-  background: var(--color-neutral-200);
-  color: var(--color-text);
+  background: #f6f3ea;
+  color: var(--ink, var(--color-text));
 }
 
 .embed-nav-pill[data-live="false"] {
@@ -67,27 +70,28 @@ html[data-embedded="true"] .app .main,
 }
 
 .embed-nav-pill[data-active="true"] {
-  background: var(--color-neutral-900);
-  color: var(--color-neutral-100);
+  background: var(--ink, var(--color-neutral-900));
+  color: #fff;
+  font-weight: 600;
 }
 
 .embed-nav-pill[data-active="true"]:hover {
-  background: var(--color-neutral-900);
-  color: var(--color-neutral-100);
+  background: var(--ink, var(--color-neutral-900));
+  color: #fff;
 }
 
 .embed-nav-ico {
   flex: none;
-  color: var(--color-neutral-600);
-  transition: color 0.15s ease;
+  color: var(--muted, var(--color-neutral-600));
+  transition: color 0.14s ease;
 }
 
 .embed-nav-pill[data-live="true"]:hover .embed-nav-ico {
-  color: var(--color-text);
+  color: var(--ink, var(--color-text));
 }
 
 .embed-nav-pill[data-active="true"] .embed-nav-ico {
-  color: var(--color-accent-400);
+  color: var(--accent, var(--color-accent));
 }
 
 .embed-nav-count {

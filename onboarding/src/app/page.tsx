@@ -484,27 +484,26 @@ export default function Page() {
 
   return (
     <div className={`shell${isEmbedded ? " is-embedded" : ""}`}>
-      <header className={isEmbedded ? "top top-embedded" : "top"}>
-        {!isEmbedded && (
-          <div className="brand">
-            <span className="logo" aria-hidden>
-              M<i>↓</i>
-            </span>
-            <span className="wordmark">Markedown</span>
-            <span className="tag">Onboarding</span>
-          </div>
-        )}
-        <div className="chips">
-          <div className="chips-group">
-            <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
-          </div>
-          {session && (
-            <button type="button" className="link restart-btn" onClick={restart}>
-              Start over
-            </button>
+      {(!isEmbedded || session) && (
+        <header className={isEmbedded ? "top top-embedded" : "top"}>
+          {!isEmbedded && (
+            <div className="brand">
+              <span className="logo" aria-hidden>
+                M<i>↓</i>
+              </span>
+              <span className="wordmark">Markedown</span>
+              <span className="tag">Onboarding</span>
+            </div>
           )}
-        </div>
-      </header>
+          <div className="chips">
+            {session && (
+              <button type="button" className="link restart-btn" onClick={restart}>
+                Start over
+              </button>
+            )}
+          </div>
+        </header>
+      )}
 
       {!session ? (
         <Welcome
@@ -653,106 +652,6 @@ function ProviderToggle({
         Local (Spark)
       </button>
     </div>
-  );
-}
-
-function StatusChips({
-  health,
-  voice,
-  switching,
-  onProvider,
-}: {
-  health: Health | null;
-  voice: VoiceState;
-  switching: boolean;
-  onProvider: (p: "spark" | "gemini") => void;
-}) {
-  if (!health) return <span className="chip">Checking setup …</span>;
-  const isGemini = health.provider === "gemini";
-  const missing = Object.values(health.spark.models).filter((m) => !m.present);
-  const sparkOk = health.spark.reachable && !missing.length;
-  const geminiOk = health.gemini.configured && health.gemini.reachable;
-  const modelOk = isGemini ? geminiOk : sparkOk;
-  const modelTitle = isGemini
-    ? health.gemini.reachable
-      ? Object.entries(health.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join("\n")
-      : health.gemini.error
-    : health.spark.reachable
-      ? Object.entries(health.spark.models).map(([role, m]) => `${role}: ${m.name}${m.present ? "" : " (missing)"}`).join("\n")
-      : health.spark.error;
-  const modelLabel = isGemini
-    ? geminiOk
-      ? `Models · Gemini API`
-      : health.gemini.configured
-        ? "Gemini unreachable"
-        : "Gemini · add API key"
-    : health.spark.reachable
-      ? missing.length
-        ? `Spark · ${missing.length} model missing`
-        : "Models · Local Spark"
-      : "Spark unreachable";
-
-  return (
-    <>
-      <ProviderToggle provider={health.provider} disabled={switching} onChange={onProvider} />
-      <span className={`chip ${modelOk ? "ok" : "bad"}`} title={modelTitle}>
-        <i />
-        {modelLabel}
-      </span>
-      <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
-        <i />
-        {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
-      </span>
-      <span className={`chip ${health.tavily.mode === "key" ? "ok" : "warn"}`} title={health.tavily.mode === "key" ? "Tavily API key set" : "No TAVILY_API_KEY: keyless mode with a small daily cap"}>
-        <i />
-        {health.tavily.mode === "key" ? "Web · Tavily" : "Web · Tavily keyless"}
-      </span>
-      {health.clickhouse && (
-        <span
-          className={`chip ${health.clickhouse.reachable ? "ok" : "bad"}`}
-          title={
-            health.clickhouse.reachable
-              ? `ClickHouse connected (${health.clickhouse.database} at ${health.clickhouse.url})`
-              : `Sessions are kept in ClickHouse, which does not answer at ${health.clickhouse.url}. Start it with: docker compose up -d clickhouse (in the repo root).`
-          }
-        >
-          <i />
-          {health.clickhouse.reachable ? "ClickHouse" : "Session store · ClickHouse down"}
-        </span>
-      )}
-      {/* experiment (FEATURE_BRAND_IMPORT): Firecrawl's brand scan of the company's site, as one more source */}
-      {health.brand_import?.enabled && (
-        <span
-          className={`chip ${health.brand_import.mode === "live" && health.brand_import.key ? "ok" : "warn"}`}
-          title={
-            health.brand_import.mode === "mock"
-              ? "FIRECRAWL_MOCK is on: only answers recorded in fixtures/branding are used, no credits"
-              : health.brand_import.key
-                ? "Your company's website is also read by Firecrawl's brand scan (about 1 credit, kept for 7 days)"
-                : "No FIRECRAWL_API_KEY in .env.local: the brand scan is skipped"
-          }
-        >
-          <i />
-          {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
-        </span>
-      )}
-      {/* a company's Instagram profile as one more source in card 2, read through Apify */}
-      {health.social && (
-        <span
-          className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
-          title={
-            health.social.mode === "live" && health.social.key
-              ? "Apify key set: an Instagram profile you add in card 2 is read through Apify (about $0.003 per profile, kept for 7 days)"
-              : health.social.key
-                ? "APIFY_MOCK is on: only profiles recorded in fixtures/instagram are read, at no cost"
-                : "No APIFY_API_KEY in .env.local: Instagram profiles cannot be read, except the recorded specimen"
-          }
-        >
-          <i />
-          {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
-        </span>
-      )}
-    </>
   );
 }
 
@@ -945,80 +844,64 @@ function Welcome(props: {
           {props.error}
         </div>
       )}
-      {h?.clickhouse && !h.clickhouse.reachable && (
-        <p className="note warn" role="status">
-          <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
-          <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
-        </p>
-      )}
       {h && (
-        <ul className="setup">
-          <li className={modelReady ? "ok" : "bad"}>
-            <b>Models</b>
-            <div className="setup-models">
-              <ProviderToggle provider={h.provider} disabled={props.switching} onChange={props.onProvider} />
-              {isGemini ? (
-                h.gemini.configured && h.gemini.reachable ? (
+        <details className="devs">
+          <summary>Model &amp; connection settings</summary>
+          <ul className="setup">
+            <li className={modelReady ? "ok" : "bad"}>
+              <b>Models</b>
+              <div className="setup-models">
+                <ProviderToggle provider={h.provider} disabled={props.switching} onChange={props.onProvider} />
+                {isGemini ? (
+                  h.gemini.configured && h.gemini.reachable ? (
+                    <span>
+                      Google Gemini API — {Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}.
+                    </span>
+                  ) : (
+                    <span>
+                      {h.gemini.error || "Google Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or root .env) and restart, or switch to Local (Spark).
+                    </span>
+                  )
+                ) : h.spark.reachable ? (
                   <span>
-                    Google Gemini API (default) — {Object.entries(h.gemini.models).map(([role, m]) => `${role}: ${m.name}`).join(", ")}.
+                    Local Spark — Ollama {h.spark.version} ({h.spark.url}):{" "}
+                    {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
                   </span>
                 ) : (
-                  <span>
-                    {h.gemini.error || "Google Gemini API is the effortless default."} Add GEMINI_API_KEY to onboarding/.env.local (or root .env) and restart, or switch to Local (Spark).
-                  </span>
-                )
-              ) : h.spark.reachable ? (
-                <span>
-                  Optional Local Spark — Ollama {h.spark.version} ({h.spark.url}):{" "}
-                  {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
-                </span>
+                  <span>Local Spark does not answer at {h.spark.url}. Switch to Gemini API or check SPARK_OLLAMA_URL.</span>
+                )}
+              </div>
+            </li>
+            <li className={h.gradium.configured ? "ok" : "warn"}>
+              <b>Voice</b>
+              {h.gradium.configured ? (
+                <span>Gradium realtime speech-to-text and text-to-speech.</span>
               ) : (
-                <span>Local Spark does not answer at {h.spark.url}. Switch to Gemini API (recommended) or check SPARK_OLLAMA_URL.</span>
-              )}
-            </div>
-          </li>
-          <li className={h.gradium.configured ? "ok" : "warn"}>
-            <b>Voice</b>
-            {h.gradium.configured ? (
-              <span>Gradium realtime speech-to-text and text-to-speech.</span>
-            ) : (
-              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add GRADIUM_API_KEY to onboarding/.env.local and restart.</span>
-            )}
-          </li>
-          <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
-            <b>Web research</b>
-            {h.tavily.mode === "key" ? (
-              <span>Tavily search with your API key.</span>
-            ) : (
-              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
-            )}
-          </li>
-          {h.clickhouse && (
-            <li className={h.clickhouse.reachable ? "ok" : "bad"}>
-              <b>Brand store</b>
-              {h.clickhouse.reachable ? (
-                <span>ClickHouse connected ({h.clickhouse.database} at {h.clickhouse.url}).</span>
-              ) : (
-                <span>ClickHouse does not answer at {h.clickhouse.url}. Start it with docker compose up -d clickhouse in the repo root, then reload.</span>
+                <span>Browser voice fallback (add GRADIUM_API_KEY to enable realtime voice).</span>
               )}
             </li>
-          )}
-          {h.social && (
-            <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
-              <b>Social media</b>
-              {h.social.mode === "live" && h.social.key ? (
-                <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
-              ) : h.social.key ? (
-                <span>APIFY_MOCK is on: only Instagram profiles recorded in fixtures/instagram are read. Set APIFY_MOCK=false in onboarding/.env.local to read real ones.</span>
+            <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
+              <b>Web research</b>
+              {h.tavily.mode === "key" ? (
+                <span>Tavily search with your API key.</span>
               ) : (
-                <span>
-                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add APIFY_API_KEY to
-                  onboarding/.env.local and restart.
-                </span>
+                <span>Keyless Tavily search (add TAVILY_API_KEY for higher daily limits).</span>
               )}
             </li>
-          )}
-        </ul>
+            {h.social && (
+              <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
+                <b>Social media</b>
+                {h.social.mode === "live" && h.social.key ? (
+                  <span>Instagram profiles are read live and cached for 7 days.</span>
+                ) : h.social.key ? (
+                  <span>Mock mode enabled — recorded Instagram examples only.</span>
+                ) : (
+                  <span>Add APIFY_API_KEY to read live Instagram profiles.</span>
+                )}
+              </li>
+            )}
+          </ul>
+        </details>
       )}
     </section>
   );

@@ -164,27 +164,19 @@ function artifactsToVisuals(list: Artifact[]): GeneratedVisual[] {
 function EmbedNavBar({
   brand,
   page,
-  counts,
 }: {
   brand: MasterBrand | null;
   page: Page;
-  counts: Partial<Record<Page, string>>;
 }) {
   return (
     <nav className="embed-nav" aria-label="Platform sections">
       {EMBED_TABS.map((tab) => {
         const Icon = EMBED_TAB_ICON[tab];
         const live = Boolean(brand) || tab === "Brands";
-        const count = tab === "Brands" ? counts.Brands : brand ? counts[tab] : "";
         const content = (
           <>
-            <Icon className="embed-nav-ico" size={14} strokeWidth={1.95} aria-hidden="true" />
+            <Icon className="embed-nav-ico" size={14} strokeWidth={1.85} aria-hidden="true" />
             <span>{tab}</span>
-            {count ? (
-              <span className="embed-nav-count" data-alert={tab === "Brand kit"}>
-                {count}
-              </span>
-            ) : null}
           </>
         );
 
@@ -192,7 +184,7 @@ function EmbedNavBar({
           return (
             <span
               key={tab}
-              className="plain embed-nav-pill"
+              className="embed-nav-pill"
               data-live={false}
               data-active={false}
               aria-disabled="true"
@@ -206,7 +198,7 @@ function EmbedNavBar({
           <Link
             key={tab}
             href={PAGE_TO_ROUTE[tab]}
-            className="plain embed-nav-pill"
+            className="embed-nav-pill"
             data-live={true}
             data-active={page === tab}
           >
@@ -420,7 +412,6 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
                 <EmbedNavBar
                   brand={null}
                   page="Brands"
-                  counts={{ Brands: brands.length ? String(brands.length) : "" }}
                 />
               ) : (
                 <div className="crumbs">
@@ -1143,7 +1134,7 @@ function Workspace({
           <header className={isEmbedded ? "topbar embed-topbar" : "topbar"}>
             {isEmbedded ? (
               <>
-                <EmbedNavBar brand={view} page={page} counts={navCounts} />
+                <EmbedNavBar brand={view} page={page} />
                 <div className="embed-topbar-actions">
                   <GlobalSearch
                     brand={view}

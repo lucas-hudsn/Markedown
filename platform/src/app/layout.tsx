@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import DashboardShell from "@/components/Dashboard";
-import "@/components/embed.css";
 import { loadBrands } from "@/lib/load-brand";
 import "./globals.css";
+import "@/components/embed.css";
 
 export const metadata: Metadata = {
   title: "Markedown · Platform",

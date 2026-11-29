@@ -39,26 +39,22 @@
         <button type="button" class="plain nav-item" data-nav="onboarding">
           <span class="nav-step">1</span>
           <span class="nav-text">Onboard Brand</span>
-          <span class="svc-dot" id="dot-onboarding" title="Onboarding server (:3100)"></span>
         </button>
 
         <button type="button" class="plain nav-item" data-nav="platform">
           <span class="nav-step">2</span>
           <span class="nav-text">Brand Platform</span>
-          <span class="svc-dot" id="dot-platform" title="Platform dashboard (:3200)"></span>
         </button>
 
         <button type="button" class="plain nav-item" data-nav="studio">
           <span class="nav-step">3</span>
           <span class="nav-text">Creation Studio</span>
-          <span class="svc-dot online" id="dot-engine" title="Agentic engine (:8000)"></span>
         </button>
 
         <button type="button" class="plain nav-item" data-nav="artifacts">
           <span class="nav-step">4</span>
           <span class="nav-text">Artifacts Gallery</span>
           <span class="nav-pending-badge hidden" id="nav-pending-count" title="Pending human approvals">0</span>
-          <span class="nav-count" id="nav-artifact-count">0</span>
         </button>
 
         <button type="button" class="plain nav-item" data-nav="governance">
@@ -66,32 +62,6 @@
           <span class="nav-text">Governance &amp; Memory</span>
         </button>
       </nav>
-
-      <!-- Live Service Strip -->
-      <div class="service-strip" id="service-strip">
-        <div class="service-strip-title">Connected Tracks</div>
-        <div class="service-row">
-          <span class="svc-dot" id="strip-dot-onboarding"></span>
-          <span>Onboarding</span>
-          <span class="mono service-port">:3100</span>
-        </div>
-        <div class="service-row">
-          <span class="svc-dot" id="strip-dot-platform"></span>
-          <span>Platform</span>
-          <span class="mono service-port">:3200</span>
-        </div>
-        <div class="service-row">
-          <span class="svc-dot online" id="strip-dot-engine"></span>
-          <span>Agentic Engine</span>
-          <span class="mono service-port">:8000</span>
-        </div>
-        <div class="service-row service-row-ch" id="strip-row-clickhouse" title="ClickHouse DB (:8123)">
-          <span class="svc-dot" id="strip-dot-clickhouse"></span>
-          <span>ClickHouse DB</span>
-          <span class="mono service-port" id="strip-port-clickhouse">:8123</span>
-          <span class="svc-mode-pill fallback" id="strip-badge-clickhouse">Local Fallback</span>
-        </div>
-      </div>
 
       <!-- Active Brand Chip -->
       <div class="brand-switcher-wrap">
@@ -139,10 +109,6 @@
         <div class="page page-overview">
           <section class="page-head">
             <div>
-              <div class="sync-line">
-                <span class="dot" style="background: var(--color-accent-2)"></span>
-                <span id="hub-sync-line">Connected across Onboarding, Brand Platform &amp; Agentic Engine</span>
-              </div>
               <h1 id="hub-brand-name">Markedown</h1>
               <div class="lede" id="hub-brand-tagline">Loading active brand identity…</div>
             </div>
@@ -192,10 +158,8 @@
           <section class="panel advisor-strip" id="hub-advisor-strip">
             <div class="panel-head">
               <div class="advisor-strip-title-row">
-                <span class="step-badge">6-Lens Advisor</span>
-                <div class="panel-title">Brand Advisor Alignment</div>
-                <span class="tag tag-neutral" id="hub-advisor-score-tag">Analyzing…</span>
-                <span class="tag tag-neutral mono" id="hub-advisor-model-tag">Fast Pass</span>
+                <div class="panel-title">Brand Advisor</div>
+                <span class="muted small-copy" id="hub-advisor-score-tag">Analyzing…</span>
               </div>
               <div class="end card-footer-row" style="margin-top:0">
                 <button type="button" class="btn btn-primary btn-sm" id="hub-advisor-deep-btn">Deep Gemini Critique</button>
@@ -210,11 +174,9 @@
           <section class="pipeline-grid">
             <article class="panel pipeline-card">
               <div class="panel-head">
-                <span class="step-badge">Track 1</span>
                 <div class="panel-title">Voice Onboarding</div>
-                <span class="tag tag-neutral end" id="hub-tag-onboarding">Checking…</span>
               </div>
-              <p class="muted small-copy">Sebastian’s brand extractor ingests websites, PDFs, and guidelines into canonical <code>master_brand.json</code> and per-document design systems.</p>
+              <p class="muted small-copy">Ingest websites, PDFs, Instagram profiles, and brand guides into canonical <code>master_brand.json</code> and per-document design systems.</p>
               <div class="card-footer-row">
                 <button type="button" class="btn btn-secondary btn-sm" data-nav="onboarding">Open Onboarding</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="hub-sync-onboarding">Import latest →</button>
@@ -223,11 +185,9 @@
 
             <article class="panel pipeline-card">
               <div class="panel-head">
-                <span class="step-badge">Track 2</span>
                 <div class="panel-title">Brand Platform &amp; Copilot</div>
-                <span class="tag tag-neutral end" id="hub-tag-platform">Checking…</span>
               </div>
-              <p class="muted small-copy">Ivan’s interactive dashboard lets teams inspect file health, tweak brand tokens, manage rules, generate visuals, and talk with Markedown Copilot.</p>
+              <p class="muted small-copy">Inspect brand completeness, refine tokens and rules, manage visual assets, and work directly with Markedown Copilot.</p>
               <div class="card-footer-row">
                 <button type="button" class="btn btn-secondary btn-sm" data-nav="platform">Open Platform</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-nav="platform" data-platform-route="/brand-kit">Edit Brand Kit →</button>
@@ -236,11 +196,9 @@
 
             <article class="panel pipeline-card">
               <div class="panel-head">
-                <span class="step-badge">Track 3</span>
                 <div class="panel-title">Agentic Creation Studio</div>
-                <span class="tag tag-accent-2 end">Live · :8000</span>
               </div>
-              <p class="muted small-copy">Lucas’s LangGraph + Gemini + DESIGN.md engine builds brand-locked slide decks, documents, collateral, landing pages, merch lookbooks, and SVGs.</p>
+              <p class="muted small-copy">Generate brand-locked slide decks, documents, collateral, landing pages, merch lookbooks, and SVGs grounded in <code>DESIGN.md</code>.</p>
               <div class="card-footer-row">
                 <button type="button" class="btn btn-dark btn-sm" data-nav="studio">Open Studio</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-nav="governance">Audit &amp; Firewall →</button>
@@ -293,15 +251,10 @@
       <section class="view view-embed hidden" id="view-onboarding">
         <div class="embed-bar">
           <div class="embed-bar-left">
-            <span class="step-badge">Track 1</span>
-            <b>Voice-Guided Brand Onboarding</b>
-            <span class="tag tag-neutral" id="embed-status-onboarding">Checking :3100…</span>
+            <b>Brand Onboarding</b>
           </div>
           <div class="embed-bar-actions">
-            <input type="text" class="input input-compact" id="onboarding-session-input" placeholder="Optional session ID…" aria-label="Onboarding session ID" />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-import-onboarding">Sync to Engine &amp; Studio</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-reload-onboarding">Reload</button>
-            <a class="btn btn-ghost btn-sm" id="link-open-onboarding" href="http://localhost:3100" target="_blank" rel="noreferrer">Open ↗</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-import-onboarding">Sync to Studio</button>
             <button type="button" class="btn btn-dark btn-sm" data-nav="platform">Next: Platform →</button>
           </div>
         </div>
@@ -309,7 +262,7 @@
           <iframe id="frame-onboarding" title="Markedown Onboarding" allow="microphone; clipboard-read; clipboard-write"></iframe>
           <div class="offline-cover hidden" id="offline-onboarding">
             <div class="panel offline-card">
-              <div class="eyebrow">Track 1 · Port 3100</div>
+              <div class="eyebrow">Onboarding</div>
               <h2>Onboarding server isn’t running yet</h2>
               <p class="muted">Start all three Markedown apps together from the repository root with one command:</p>
               <pre class="code-box">./start.sh</pre>
@@ -323,28 +276,8 @@
         </div>
       </section>
 
-      <!-- VIEW: 2. BRAND PLATFORM (EMBEDDED IVAN APP) -->
+      <!-- VIEW: 2. BRAND PLATFORM (EMBEDDED PLATFORM APP — SINGLE CLEAN HEADER) -->
       <section class="view view-embed hidden" id="view-platform">
-        <div class="embed-bar">
-          <div class="embed-bar-left">
-            <span class="step-badge">Track 2</span>
-            <div class="seg seg-sm" role="tablist" aria-label="Platform pages" id="platform-route-tabs">
-              <button type="button" class="plain seg-opt" data-platform-path="/overview" aria-checked="true">Overview</button>
-              <button type="button" class="plain seg-opt" data-platform-path="/brand-kit" aria-checked="false">Brand Kit</button>
-              <button type="button" class="plain seg-opt" data-platform-path="/artifacts" aria-checked="false">Artifacts</button>
-              <button type="button" class="plain seg-opt" data-platform-path="/assets" aria-checked="false">Assets</button>
-              <button type="button" class="plain seg-opt" data-platform-path="/memory" aria-checked="false">Memory</button>
-              <button type="button" class="plain seg-opt" data-platform-path="/brands" aria-checked="false">Brands</button>
-            </div>
-            <span class="tag tag-neutral" id="embed-status-platform">Checking :3200…</span>
-          </div>
-          <div class="embed-bar-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-platform-brand">Recompile DESIGN.md</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-reload-platform">Reload</button>
-            <a class="btn btn-ghost btn-sm" id="link-open-platform" href="http://localhost:3200" target="_blank" rel="noreferrer">Open ↗</a>
-            <button type="button" class="btn btn-dark btn-sm" data-nav="studio">Next: Creation Studio →</button>
-          </div>
-        </div>
         <div class="embed-stage">
           <iframe id="frame-platform" title="Markedown Platform Dashboard" allow="microphone; clipboard-read; clipboard-write"></iframe>
           <div class="offline-cover hidden" id="offline-platform">
