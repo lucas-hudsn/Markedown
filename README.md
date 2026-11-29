@@ -1,11 +1,11 @@
 # Markedown — Agentic Branding & Marketing Design Platform
 
 > **Team:**  
-> - **Lucas:** Agentic Generation Engine, Shared Memory (`LangGraph` + `Qontext`) & Gemini Multimodal Suite  
+> - **Lucas:** Agentic Generation Engine, Shared Memory (`LangGraph` + local brand memory) & Gemini Multimodal Suite  
 > - **Sebastian:** Onboarding & Brand Extraction Pipeline (`URL -> master_brand.json`)  
 > - **Ivan:** Interactive Web Dashboard, Live Artifact Canvas & Brand Controls
 
-**Markedown** is an agentic branding and marketing design platform built with **LangGraph**, **Qontext**, and the **Next-Gen Google Gemini Model Suite** (**Gemini 4 Argon**, **Gemini 3.1 Flash**, and **Nano Banana 2 / Pro**). It ingests a company's website, extracts a canonical brand identity (`master_brand.json` + Qontext knowledge repository), and powers a fleet of context-aware agents that generate, visually edit, refine, and advise on brand-consistent artifacts—starting with **on-brand slide presentations** in the MVP and scaling to interactive web dashboards, merchandise, web templates, and document systems.
+**Markedown** is an agentic branding and marketing design platform built with **LangGraph** and the **Next-Gen Google Gemini Model Suite** (**Gemini 4 Argon**, **Gemini 3.1 Flash**, and **Nano Banana 2 / Pro**). It ingests a company's website, extracts a canonical brand identity (`master_brand.json` + local brand memory), and powers a fleet of context-aware agents that generate, visually edit, refine, and advise on brand-consistent artifacts—starting with **on-brand slide presentations** in the MVP and scaling to interactive web dashboards, merchandise, web templates, and document systems.
 
 
 ## Contents
@@ -38,8 +38,8 @@ flowchart LR
     end
 
     subgraph Memory ["2. Shared Context & Memory"]
-        MasterJSON <--> Qontext[("Qontext\nContext Layer / MCP")]
-        Qontext <--> BrandState["LangGraph Shared State"]
+        MasterJSON <--> BrandMemory[("Brand Memory\nLocal SQLite FTS5")]
+        BrandMemory <--> BrandState["LangGraph Shared State"]
     end
 
     subgraph AgenticCore ["3. Agentic Generation Engine (Lucas - MVP)"]
@@ -53,7 +53,7 @@ flowchart LR
 
     subgraph Platform ["4. Interactive Dashboard & Multi-Product (Ivan)"]
         Renderer --> Dashboard["Interactive Artifact Canvas"]
-        Dashboard -->|User Edits & Tweaks| Qontext
+        Dashboard -->|User Edits & Tweaks| BrandMemory
         Dashboard -->|Visual Micro-Edits| NanoBanana
         BrandState --> Advisor["Brand Strategy Advisor Agent\n(Gemini 4 Argon)"]
         BrandState --> MultiOut["Merch · Web Design · Docs"]
@@ -67,8 +67,8 @@ flowchart LR
 | Area | Owner | Responsibilities | Key Handoff / Contract |
 | :--- | :--- | :--- | :--- |
 | **Onboarding & Brand Extraction** | **Sebastian** | Scrape target URL, extract colors, typography, logos, tone of voice, value propositions, and imagery into the local master JSON. | Produces `data/master_brand.json` matching the agreed JSON Schema. |
-| **Agentic Generation & Memory** | **Lucas** | Sync `master_brand.json` with **Qontext**; build the **LangGraph** + **Gemini** presentation generator workflow, Nano Banana 2 visual asset editor, Brand Critic loop, and Brand Advisor agent. | Consumes `master_brand.json` + user prompt; outputs structured slide deck JSON + rendered HTML/PPTX/Markdown deck & edited visual assets. |
-| **Interactive Dashboard & Platform UI** | **Ivan** | Render generated artifacts in an interactive canvas; allow live tweaking of brand tokens, slide components, and natural-language image/product edits. | Sends patch updates back to `master_brand.json` / Qontext so subsequent generations stay consistent. |
+| **Agentic Generation & Memory** | **Lucas** | Sync `master_brand.json` into brand memory; build the **LangGraph** + **Gemini** presentation generator workflow, Nano Banana 2 visual asset editor, Brand Critic loop, and Brand Advisor agent. | Consumes `master_brand.json` + user prompt; outputs structured slide deck JSON + rendered HTML/PPTX/Markdown deck & edited visual assets. |
+| **Interactive Dashboard & Platform UI** | **Ivan** | Render generated artifacts in an interactive canvas; allow live tweaking of brand tokens, slide components, and natural-language image/product edits. | Sends patch updates back to `master_brand.json` so subsequent generations stay consistent. |
 
 ---
 
@@ -79,7 +79,7 @@ We use a single **Google Gemini API Key** (`GEMINI_API_KEY`) via `google-genai` 
 ### Core MVP Models
 | Model | Role in Markedown | Why It Fits |
 | :--- | :--- | :--- |
-| **Gemini 4 Argon** (`gemini-4-argon`) | **Narrative Planner & Brand Advisor** | Frontier agentic reasoning over `master_brand.json` + Qontext memory to structure persuasive pitch decks, audit brand positioning, and resolve complex multi-slide consistency constraints with high token efficiency. |
+| **Gemini 4 Argon** (`gemini-4-argon`) | **Narrative Planner & Brand Advisor** | Frontier agentic reasoning over `master_brand.json` + brand memory to structure persuasive pitch decks, audit brand positioning, and resolve complex multi-slide consistency constraints with high token efficiency. |
 | **Gemini 3.1 Flash** (`gemini-3.1-flash`) | **Fast Slide Designer & Multimodal Critic** | High-speed structured JSON output (`SlideDeck` AST) and vision-based inspection of rendered slide screenshots to verify color contrast, text density, and brand alignment. |
 | **Gemini 3.1 Flash-Lite** (`gemini-3.1-flash-lite`) | **Real-Time Micro-Copy & Dashboard Autocomplete** | Sub-second latency for Ivan's interactive dashboard when users click *"Make headline punchier"*, *"Shorten bullets"*, or translate slide copy on the fly. |
 
@@ -96,7 +96,7 @@ We use a single **Google Gemini API Key** (`GEMINI_API_KEY`) via `google-genai` 
 
 ## Data Contract: `master_brand.json`
 
-To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation engine, and **Ivan's** interactive dashboard, all three tracks share a single local source-of-truth schema (`data/master_brand.json`) that syncs into **Qontext** as structured markdown/context blocks:
+To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation engine, and **Ivan's** interactive dashboard, all three tracks share a single local source-of-truth schema (`data/master_brand.json`):
 
 ```json
 {
@@ -162,7 +162,7 @@ To decouple **Sebastian's** onboarding pipeline, **Lucas's** agentic generation 
 
 - **LLM & Multimodal Suite:** **Google Gemini API** (`google-genai`, `langchain-google-genai`) — **Gemini 4 Argon** (`gemini-4-argon`), **Gemini 3.1 Flash** (`gemini-3.1-flash`), **Gemini 3.1 Flash-Lite** (`gemini-3.1-flash-lite`), and **Nano Banana 2 / Pro** (`gemini-3.1-flash-image` / `gemini-3-pro-image`) for conversational image/product editing.
 - **Orchestration:** [LangGraph](https://github.com/langchain-ai/langgraph) (Stateful multi-agent graph, cyclic critique loops, checkpointing)
-- **Shared Context & Long-Term Memory:** [Qontext](https://qontext.ai) (Centralized brand context repository, hybrid retrieval, MCP / API integration so every agent & product generator shares live brand memory)
+- **Shared Context & Long-Term Memory:** Local SQLite FTS5 brand memory, so every agent & product generator shares the same brand context
 - **Structured Outputs & Validation:** `Pydantic` v2
 - **Presentation Rendering:**
   - **Interactive Web Deck (Primary for Ivan's Dashboard):** Structured Slide JSON + HTML/CSS (Reveal.js or Tailwind slide components injected with CSS variables from `master_brand.json`)
@@ -189,7 +189,7 @@ You normally work in the Unified Studio on port 8000; it embeds onboarding and t
 - **Git** and **Docker Desktop** (with Docker Compose v2). That is all you need to run the project.
 - **A Google Gemini API key** for the AI features (Copilot, generation, onboarding analysis): create one at https://aistudio.google.com/apikey. Without a key everything starts, but the AI features do not work.
 - Only for local development with hot reload (step 4): **Node.js 22+** and **Python 3.11+** (3.12 recommended).
-- Optional: a **Gradium** key (realtime voice), a **Tavily** key (web research during onboarding), a **Qontext** key (remote brand memory).
+- Optional: a **Gradium** key (realtime voice), and a **Tavily** key (web research during onboarding).
 
 ### 2. Clone and configure
 
@@ -206,9 +206,7 @@ Open `.env` and set at least `GEMINI_API_KEY`. Docker Compose reads only this ro
 | `GEMINI_API_KEY` | All AI features | empty: AI off |
 | `GRADIUM_API_KEY` | Realtime voice in onboarding and Copilot | empty: browser speech fallback |
 | `TAVILY_API_KEY` | Web research during onboarding | empty: keyless mode |
-| `QONTEXT_API_KEY` | Remote brand memory in the studio | empty: local memory |
 | `MODEL_PROVIDER` | `gemini`, or `spark` for local models through Ollama | `gemini` |
-| `EXAMPLE_SET` | Example brand offered in onboarding | `telli` |
 | `ONBOARDING_PORT`, `PLATFORM_PORT`, `PRESENTATION_PORT` | Host ports, if the defaults are taken | `4310`, `4320`, `8000` |
 
 ### 3. Run with Docker (recommended)

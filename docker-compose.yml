@@ -117,7 +117,6 @@ services:
       ONBOARDING_PUBLIC_URL: http://localhost:${ONBOARDING_PORT:-4310}
       PLATFORM_PUBLIC_URL: http://localhost:${PLATFORM_PORT:-4320}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      QONTEXT_API_KEY: ${QONTEXT_API_KEY:-}
     volumes:
       - ./presentation/outputs:/app/presentation/outputs
 
