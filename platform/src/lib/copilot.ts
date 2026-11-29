@@ -4,7 +4,7 @@ import { fileHealth } from "./brand";
 import type { Artifact } from "./demo";
 import type { MasterBrand } from "./types";
 
-export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory";
+export type PageName = "Brands" | "Overview" | "Brand kit" | "Design systems" | "Artifacts" | "Assets" | "Memory" | "Integrations";
 
 export interface ChatImageAttachment {
   url: string;

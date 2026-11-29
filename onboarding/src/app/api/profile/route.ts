@@ -1,9 +1,9 @@
-import { bad, sessionFrom } from "@/lib/http";
+import { bad, sessionFrom, withStore } from "@/lib/http";
 import { buildProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+async function get(req: Request) {
   const url = new URL(req.url);
   const session = await sessionFrom(url.searchParams.get("sessionId"));
   if (!session) return bad("session not found", 404);
@@ -12,3 +12,5 @@ export async function GET(req: Request) {
   if (url.searchParams.get("download")) headers["Content-Disposition"] = `attachment; filename="${profile.brand.slug}.brand.json"`;
   return new Response(JSON.stringify(profile, null, 2), { headers });
 }
+
+export const GET = withStore(get);

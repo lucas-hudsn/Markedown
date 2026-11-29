@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight, Sparkle } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
@@ -14,6 +15,7 @@ import { Copilot } from "./Copilot";
 import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
 import { GlobalSearch } from "./GlobalSearch";
+import { Icon } from "./Icon";
 import { Sidebar } from "./Sidebar";
 import { SourceViewer } from "./SourceViewer";
 
@@ -52,6 +54,8 @@ export interface DashboardContextValue {
   generateVisual: (prompt: string, kind?: AssetKind) => void;
   assignAsset: (slot: "logo_light" | "logo_dark" | "favicon", url: string, label: string) => void;
   navigate: (p: Page) => void;
+  /** Field path the side editor is open for (null when closed); pages mark that field's tile. */
+  editingPath: string | null;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -136,6 +140,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
       generateVisual: () => {},
       assignAsset: () => {},
       navigate,
+      editingPath: null,
     };
     return (
       <DashboardContext.Provider value={emptyCtx}>
@@ -150,7 +155,7 @@ export default function DashboardShell({ brands: initial, loadErrors, children }
           />
           <main className="main">
             <header className="topbar">
-              <div className="crumbs">Markedown <span className="faint">/</span> <b>Brands</b></div>
+              <div className="crumbs">Markedown <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>Brands</b></div>
             </header>
             {children}
           </main>
@@ -700,6 +705,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
     generateVisual,
     assignAsset,
     navigate,
+    editingPath: editing?.path ?? null,
   };
 
   const narrow = vw < 1100;
@@ -726,7 +732,7 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
         <main className="main">
           <header className="topbar">
             <div className="crumbs">
-              {page === "Brands" ? "Markedown" : view.identity.name} <span className="faint">/</span> <b>{page}</b>
+              {page === "Brands" ? "Markedown" : view.identity.name} <Icon icon={ChevronRight} size={10} className="crumb-sep" /> <b>{page}</b>
             </div>
             <GlobalSearch
               brand={view}
@@ -738,8 +744,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               onAsk={(q) => void ask(q)}
             />
             {panel === "rail" && (
-              <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
-                Copilot
+              <button className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
+                <Icon icon={Sparkle} size={14} />
+                <span className="btn-label">Copilot</span>
               </button>
             )}
           </header>
@@ -786,7 +793,9 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
 
         {panel === "rail" && !narrow && (
           <aside className="rail">
-            <button className="plain logo-mark logo-mark-dark" title="Open Copilot" onClick={() => setChatOpen(true)}>m</button>
+            <button className="plain rail-btn" title="Open Copilot" onClick={() => setChatOpen(true)}>
+              <Icon icon={Sparkle} size={14} />
+            </button>
             <div className="rail-label">Copilot</div>
           </aside>
         )}

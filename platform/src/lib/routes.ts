@@ -7,6 +7,7 @@ export const PAGE_TO_ROUTE: Record<PageName, string> = {
   Artifacts: "/artifacts",
   Assets: "/assets",
   Memory: "/memory",
+  Integrations: "/integrations",
   Brands: "/brands",
 };
 
@@ -18,6 +19,7 @@ const ROUTE_TO_PAGE: Record<string, PageName> = {
   "/artifacts": "Artifacts",
   "/assets": "Assets",
   "/memory": "Memory",
+  "/integrations": "Integrations",
   "/brands": "Brands",
 };
 

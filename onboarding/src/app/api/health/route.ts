@@ -3,6 +3,9 @@ import { chPing } from "@/lib/clickhouse";
 import { config, type ModelProvider } from "@/lib/config";
 import { listExampleSets, loadExampleSet } from "@/lib/engine";
 import { bad, json } from "@/lib/http";
+import { refuseForeign } from "@/lib/sameOrigin";
+import { recordedHandles } from "@/lib/social/apify";
+import { apifyKey, apifyMock } from "@/lib/social/config";
 import { geminiHealth, loadModelProvider, setModelProvider, sparkHealth } from "@/lib/spark";
 import type { Health } from "@/lib/types";
 
@@ -22,6 +25,8 @@ async function buildHealth(): Promise<Health> {
     master_brand_path: null,
     design_systems_path: null,
     brand_import: { enabled: brandImportEnabled(), mode: firecrawlMock() ? "mock" : "live", key: !!firecrawlApiKey() },
+    // whether a key is set, never the key; and the profile names that can be read without one
+    social: { key: !!apifyKey(), mode: apifyMock() ? "mock" : "live", recorded: await recordedHandles() },
     example: set
       ? {
           name: set.name,
@@ -40,10 +45,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const refused = refuseForeign(req);
+  if (refused) return refused;
   const body = (await req.json().catch(() => null)) as { provider?: string } | null;
   const provider = body?.provider;
   if (provider !== "spark" && provider !== "gemini") {
-    return bad('provider must be "spark" or "gemini"', 400);
+    return bad('provider must be "spark" or "gemini"', 403);
   }
   await setModelProvider(provider as ModelProvider);
   return json(await buildHealth());

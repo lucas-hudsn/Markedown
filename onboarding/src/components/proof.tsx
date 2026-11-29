@@ -67,10 +67,13 @@ const stack = (family: string | null) => (family ? `"${family.replace(/"/g, "")}
  * The slide. Sizes are in cqw (hundredths of the slide's own width), so it scales with its box.
  * `mark` puts a dashed ring around the parts one theme value drives, for an A/B pair.
  */
-export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTheme | null }) {
+export type SlideCopy = { headline?: string; body?: string; button?: string; stat?: string; caption?: string };
+
+export function Slide({ theme, mark, copy }: { theme: BrandTheme; mark?: keyof BrandTheme | null; copy?: SlideCopy }) {
   const primary = theme.primary ?? theme.text;
   const accent = theme.accent ?? primary;
-  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "0.5cqw dashed currentColor", outlineOffset: "0.8cqw" } : {});
+  // the app's own marker, not the brand's: a hairline in the app's accent stroke, as on a part of a document picture
+  const ring = (...keys: (keyof BrandTheme)[]) => (mark && keys.includes(mark) ? { outline: "max(1.5px, 0.3cqw) solid #266df0", outlineOffset: "1.4cqw" } : {});
   const heading = stack(theme.headingFont);
   const body = stack(theme.bodyFont);
   return (
@@ -86,15 +89,15 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
           ) : (
             <b style={{ fontFamily: heading, fontSize: "3.4cqw", ...ring("headingFont") }}>{theme.name}</b>
           )}
-          <span style={{ marginLeft: "auto", fontFamily: body, fontSize: "2.2cqw", opacity: 0.6 }}>Sample slide</span>
+          <span style={{ marginLeft: "auto", fontFamily: body, fontSize: "2.2cqw", opacity: 0.6 }}>{copy?.caption ?? "Sample slide"}</span>
         </div>
         <div style={{ width: "9cqw", height: "0.9cqw", background: accent, marginTop: "5cqw", ...ring("accent") }} />
-        <div style={{ fontFamily: heading, fontSize: "6.4cqw", lineHeight: 1.1, fontWeight: 600, marginTop: "2.4cqw", maxWidth: "62cqw", ...ring("headingFont", "text") }}>A headline in your heading typeface</div>
+        <div style={{ fontFamily: heading, fontSize: "6.4cqw", lineHeight: 1.1, fontWeight: 600, marginTop: "2.4cqw", maxWidth: "62cqw", ...ring("headingFont", "text") }}>{copy?.headline ?? "A headline in your heading typeface"}</div>
         <div style={{ fontFamily: body, fontSize: "2.9cqw", lineHeight: 1.45, marginTop: "2.4cqw", maxWidth: "52cqw", ...ring("bodyFont") }}>
-          Body text in your body typeface. Colours, type and logo exactly as they were found in your sources.
+          {copy?.body ?? "Body text in your body typeface. Colours, type and logo exactly as they were found in your sources."}
         </div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "2.4cqw" }}>
-          <span style={{ fontFamily: body, fontSize: "2.6cqw", fontWeight: 600, padding: "1.3cqw 3cqw", borderRadius: "1.2cqw", background: primary, color: readable(primary), ...ring("primary") }}>Primary button</span>
+          <span style={{ fontFamily: body, fontSize: "2.6cqw", fontWeight: 600, padding: "1.3cqw 3cqw", borderRadius: "1.2cqw", background: primary, color: readable(primary), ...ring("primary") }}>{copy?.button ?? "Primary button"}</span>
           {theme.secondary && (
             <span style={{ fontFamily: body, fontSize: "2.6cqw", fontWeight: 600, padding: "1.3cqw 3cqw", borderRadius: "1.2cqw", background: theme.secondary, color: readable(theme.secondary), ...ring("secondary") }}>Secondary</span>
           )}
@@ -104,7 +107,7 @@ export function Slide({ theme, mark }: { theme: BrandTheme; mark?: keyof BrandTh
         style={{ position: "absolute", right: "6cqw", top: "20cqw", width: "22cqw", padding: "3cqw", borderRadius: "1.6cqw", background: theme.surface, border: "0.2cqw solid rgba(128,128,128,.25)", fontFamily: body, ...ring("surface") }}
       >
         <div style={{ fontFamily: heading, fontSize: "6cqw", fontWeight: 600, lineHeight: 1, color: accent, whiteSpace: "nowrap" }}>42 %</div>
-        <div style={{ fontSize: "2.2cqw", opacity: 0.7, marginTop: "1cqw" }}>a number in your accent colour</div>
+        <div style={{ fontSize: "2.2cqw", opacity: 0.7, marginTop: "1cqw" }}>{copy?.stat ?? "a number in your accent colour"}</div>
       </div>
     </div>
   );
@@ -147,14 +150,17 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
   return (
     <section className={`card ${toConfirm ? "now" : "past"}`}>
       <header>
-        <span className="num">6</span>
+        <span className="num">7</span>
         <h2>Does this look like you?</h2>
         <div className="card-aside">
-          <span className="count">{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
+          <span className={`count ${toConfirm ? "" : "done"}`}>{toConfirm ? `${toConfirm} not yet confirmed` : `${confirmed} confirmed`}</span>
         </div>
       </header>
-      <div style={{ maxWidth: 560 }}>
-        <Slide theme={theme} />
+      {/* the slide on a dotted well, centred (the well is chrome; the slide is the customer's) */}
+      <div className="proof-well">
+        <div style={{ maxWidth: 560 }}>
+          <Slide theme={theme} />
+        </div>
       </div>
       {missing.length > 0 && <p className="hint">Stand-in typeface: {missing.join(" and ")} {missing.length === 1 ? "is" : "are"} not installed on this computer, so the slide shows a substitute.</p>}
       {text < 4.5 && <p className="hint">The text colour on the background reaches {text.toFixed(2)}:1; 4.5:1 is the usual minimum for body text.</p>}
@@ -165,7 +171,7 @@ export function ProofCard(props: { session: Session; busy: boolean; onConfirm: (
             {[open ? `${open} ${open === 1 ? "question is" : "questions are"} still open` : "", parked ? `${parked} smaller ${parked === 1 ? "point is" : "points are"} parked` : ""].filter(Boolean).join(" · ")}; those values stay as they are.
           </span>
         )}
-        <button disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
+        <button className={confirmed > toConfirm && toConfirm ? "secondary sm" : "primary"} disabled={props.busy || !toConfirm} onClick={props.onConfirm}>
           {toConfirm ? `Looks right — confirm ${toConfirm === 1 ? "it" : `all ${toConfirm}`}` : "All confirmed"}
         </button>
       </div>

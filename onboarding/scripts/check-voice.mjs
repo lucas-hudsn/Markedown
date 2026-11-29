@@ -9,7 +9,7 @@ const base = process.env.ONBOARDING_URL ?? "http://localhost:3100";
 const SENTENCE = "Option A is the darker blue from the brand guide. Which one is right, A or B?";
 
 async function token() {
-  const res = await fetch(`${base}/api/voice/token`);
+  const res = await fetch(`${base}/api/voice/token`, { headers: { Origin: new URL(base).origin } });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? `token endpoint answered ${res.status}`);
   return data;

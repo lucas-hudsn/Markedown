@@ -1,22 +1,25 @@
 import {
-  Brain,
+  BookMarked,
   ChevronsUpDown,
   FileText,
   Images,
   Layers,
   LayoutDashboard,
+  PanelLeft,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Plug,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
+import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
+import { LogoMark } from "./Logo";
 
-const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
+const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory", "Integrations"];
 
 const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -24,7 +27,8 @@ const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   "Design systems": Layers,
   Artifacts: FileText,
   Assets: Images,
-  Memory: Brain,
+  Memory: BookMarked,
+  Integrations: Plug,
 };
 
 interface Props {
@@ -42,7 +46,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
     <aside className="sidebar" data-collapsed={!full} style={{ width: full ? 216 : 64 }}>
       <div className="sidebar-logo">
         <Link href={PAGE_TO_ROUTE.Brands} className="plain sidebar-brand-link" title="All brands">
-          <div className="logo-mark">m</div>
+          <LogoMark />
           {full && <div className="logo-word">Markedown</div>}
         </Link>
         <button
@@ -53,16 +57,20 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
           aria-expanded={full}
           onClick={onToggle}
         >
-          {full ? <PanelLeftClose size={16} strokeWidth={1.8} /> : <PanelLeftOpen size={16} strokeWidth={1.8} />}
+          {/* on a phone the expanded sidebar is a drawer: its toggle reads as "close" (X), like the Copilot sheet */}
+          <Icon icon={PanelLeft} size={16} className="toggle-panel" />
+          <Icon icon={X} size={16} className="toggle-close" />
         </button>
       </div>
 
       {NAV.map((label) => {
         const live = !!brand;
-        const Icon = NAV_ICON[label];
+        const NavGlyph = NAV_ICON[label];
         const inner = (
           <>
-            <Icon className="nav-icon" size={17} strokeWidth={1.9} aria-hidden />
+            <span className="nav-glyph">
+              <Icon icon={NavGlyph} className="nav-icon" size={14} />
+            </span>
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -71,9 +79,10 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
             )}
           </>
         );
+        const collapsedTitle = full ? undefined : label;
         if (!live) {
           return (
-            <span key={label} className="plain nav-item" data-live={false} data-active={false} aria-disabled="true" title={full ? undefined : label}>
+            <span key={label} className="plain nav-item" data-live={false} data-active={false} aria-disabled="true" title={collapsedTitle}>
               {inner}
             </span>
           );
@@ -85,7 +94,7 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
             className="plain nav-item"
             data-live={true}
             data-active={page === label}
-            title={full ? undefined : label}
+            title={collapsedTitle}
           >
             {inner}
           </Link>
@@ -94,18 +103,18 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
 
       <Link href={PAGE_TO_ROUTE.Brands} className="plain brand-chip" title="All brands" data-active={page === "Brands"}>
         <div
-          className="brand-avatar"
+          className={brand ? "brand-avatar" : "brand-avatar brand-avatar-empty"}
           style={
             brand
-              ? { background: brand.visuals.colors.primary ?? "var(--color-accent)", color: brand.visuals.colors.background ?? "#fff", overflow: "hidden" }
-              : { border: "1.5px dashed var(--color-neutral-500)", color: "var(--color-neutral-400)" }
+              ? { ["--avatar-fill" as string]: brand.visuals.colors.primary ?? "var(--color-neutral-700)", color: brand.visuals.colors.background ?? "#fff" }
+              : undefined
           }
         >
           {brand && (isImageRef(brand.visuals.assets.favicon) || isImageRef(brand.visuals.assets.logo_dark) || isImageRef(brand.visuals.assets.logo_light)) ? (
             <img
               src={(brand.visuals.assets.favicon || brand.visuals.assets.logo_dark || brand.visuals.assets.logo_light)!}
               alt={brand.identity.name}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              data-initial={brand.identity.name.charAt(0)}
             />
           ) : (
             brand ? brand.identity.name.charAt(0) : "+"
@@ -113,13 +122,13 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         </div>
         {full && (
           <>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-neutral-100)" }}>{brand ? brand.identity.name : "No brand yet"}</div>
-              <div style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+            <div className="brand-chip-text">
+              <div className="brand-chip-name">{brand ? brand.identity.name : "No brand yet"}</div>
+              <div className="brand-chip-meta">
                 {brand ? `Brand file v${brand.onboarding.rule_set_version}` : "Run onboarding first"}
               </div>
             </div>
-            <ChevronsUpDown size={14} strokeWidth={1.8} style={{ color: "var(--color-neutral-500)", flex: "none" }} aria-hidden />
+            <Icon icon={ChevronsUpDown} size={14} className="brand-chip-caret" />
           </>
         )}
       </Link>

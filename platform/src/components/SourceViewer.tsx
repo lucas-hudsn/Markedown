@@ -1,9 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Globe, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, FileText, Globe, Info, ScanText, Sparkle, TriangleAlert, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDay, fmtTime, isHex } from "@/lib/brand";
 import type { BrandSource, MasterBrand } from "@/lib/types";
+import { Icon } from "./Icon";
+import { EmptyGlyph } from "./Illustrations";
 
 interface SourcePreviewData {
   source: BrandSource;
@@ -92,40 +94,40 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
       <div className="dialog artifact-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="artifact-modal-head">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {isWeb ? <Globe size={16} /> : <FileText size={16} />}
-              <b style={{ fontSize: 16 }} className="ellipsis">{source.name}</b>
+            <div className="modal-title-row">
+              <span className="modal-title-icon"><Icon icon={isWeb ? Globe : FileText} size={14} /></span>
+              <b className="modal-title ellipsis">{source.name}</b>
               <span className="tag tag-neutral">{source.kind.toUpperCase()}</span>
-              <span className="tag tag-neutral">{source.labelled_as}</span>
+              <span className="tag tag-blue">{source.labelled_as}</span>
             </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <div className="modal-sub">
               {source.pages} {source.pages === 1 ? "page" : "pages"} · SHA-256 <span className="mono">{source.sha256.slice(0, 8)}</span>
               {data?.uploadedAt ? ` · Indexed ${fmtDay(data.uploadedAt)}, ${fmtTime(data.uploadedAt)} UTC` : ""}
             </div>
           </div>
 
           {data?.fileUrl && (
-            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-              <Download size={14} /> Open PDF
+            <a href={data.fileUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+              <Icon icon={ExternalLink} size={14} /> Open PDF
             </a>
           )}
           {data?.remoteUrl && (
-            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-              <ExternalLink size={14} /> {isWeb ? "Open page" : "Original PDF"}
+            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+              <Icon icon={ExternalLink} size={14} /> {isWeb ? "Open page" : "Original PDF"}
             </a>
           )}
           <button
             type="button"
-            className="btn btn-dark btn-sm"
+            className="btn btn-raised btn-sm"
             onClick={() => {
               onClose();
               onAsk(`Inspect source “${source.name}” and summarize what colors, fonts, and rules came from it.`);
             }}
           >
-            <Sparkles size={14} /> Ask Copilot
+            <Icon icon={Sparkle} size={14} /> Ask Copilot
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close source preview" onClick={onClose}>
-            <X size={16} />
+            <Icon icon={X} size={16} />
           </button>
         </div>
 
@@ -154,7 +156,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   </button>
                 </div>
                 {viewMode === "document" && isWeb && source.url && (
-                  <span className="muted" style={{ fontSize: 11.5 }}>
+                  <span className="muted source-mode-note">
+                    <Icon icon={Info} size={14} />
                     Some websites block framing — switch to Extracted evidence or open externally.
                   </span>
                 )}
@@ -163,11 +166,14 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
 
             <div className="artifact-frame-shell">
               {loading ? (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }} className="muted">
+                <div className="loading-line">
                   <span className="thinking-spinner" /> Loading source preview…
                 </div>
               ) : error ? (
-                <div className="warn" style={{ margin: 16 }}>{error}</div>
+                <div className="warn warn-danger warn-row stage-warn">
+                  <Icon icon={TriangleAlert} size={14} />
+                  <span>{error}</span>
+                </div>
               ) : showEmbed ? (
                 <iframe
                   title={source.name}
@@ -179,8 +185,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                   <div className="source-sheet">
                     {!data?.fileUrl && !isWeb && (
                       <div className="finding-card">
-                        <FileText size={14} style={{ color: "var(--color-accent)", flex: "none", marginTop: 2 }} />
-                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <Icon icon={FileText} size={14} className="finding-info" />
+                        <div className="stack-4">
                           <b>Extracted document preview</b>
                           <span className="muted">
                             {data?.originNote
@@ -188,8 +194,8 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                               : "The original PDF binary is not stored in this workspace — showing onboarding page labels and measured specimens."}
                           </span>
                           {data?.remoteUrl && (
-                            <a href={data.remoteUrl} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>
-                              Open original PDF from source URL ↗
+                            <a href={data.remoteUrl} target="_blank" rel="noreferrer" className="inline-link">
+                              Open original PDF from source URL <Icon icon={ArrowUpRight} size={12} />
                             </a>
                           )}
                         </div>
@@ -197,45 +203,45 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                     )}
 
                     {data && data.labels.length > 0 && (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div className="stack-8">
                         <div className="eyebrow">Page classifications</div>
-                        {data.labels.map((l) => (
-                          <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <div>
+                          {data.labels.map((l) => (
+                            <div key={`${l.page}-${l.doc_type}`} className="source-page-card">
                               <span className="tag tag-neutral">Page {l.page}</span>
-                              <span className="tag tag-accent-2">{l.doc_type}</span>
+                              <span className="tag tag-blue">{l.doc_type}</span>
                               {l.confidence !== null && (
-                                <span className="muted" style={{ fontSize: 11.5 }}>
+                                <span className="muted" style={{ fontSize: 12 }}>
                                   {Math.round(l.confidence * 100)}% confidence
                                 </span>
                               )}
+                              {l.note && <p>{l.note}</p>}
                             </div>
-                            {l.note && <p style={{ fontSize: 13, color: "var(--color-text)" }}>{l.note}</p>}
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     )}
 
                     {data && data.samples.length > 0 ? (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div className="stack-8">
                         <div className="eyebrow">
                           Measured specimens ({data.samples.length} of {data.totalEvidence})
                         </div>
-                        <div className="divided">
+                        <div className="divided sample-list">
                           {data.samples.map((item, i) => (
                             <div key={`${item.location}-${item.kind}-${i}`} className="source-sample-row">
                               <span className="tag tag-neutral tag-sm">{item.location}</span>
-                              <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 12.5 }}>
+                              <div className="sample-body">
+                                <div className="sample-line">
                                   {item.kind === "color" && isHex(item.value) && (
-                                    <span className="dot" style={{ width: 10, height: 10, background: item.value, border: "1px solid var(--color-divider)" }} />
+                                    <span className="dot" style={{ width: 10, height: 10, background: item.value }} />
                                   )}
                                   <b className={item.kind === "color" ? "mono" : undefined}>{item.value}</b>
                                   {item.role && <span className="muted">· {item.role}</span>}
                                   {item.detail && <span className="faint">({item.detail})</span>}
                                 </div>
                                 {item.sample && (
-                                  <div className="muted ellipsis" style={{ fontSize: 12.5 }}>
+                                  <div className="muted ellipsis sample-quote">
                                     “{item.sample}”
                                   </div>
                                 )}
@@ -245,7 +251,7 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
                         </div>
                       </div>
                     ) : (
-                      <div className="muted" style={{ fontSize: 13 }}>No extracted specimens recorded for this source.</div>
+                      <div className="empty-line"><EmptyGlyph icon={ScanText} />No extracted specimens recorded for this source.</div>
                     )}
                   </div>
                 </div>
@@ -256,22 +262,22 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
               <div className="artifact-pager">
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={index === 0}
                   onClick={() => onIndexChange(index - 1)}
                 >
-                  <ChevronLeft size={14} /> Prev
+                  <Icon icon={ChevronLeft} size={14} /> Prev
                 </button>
-                <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
+                <span className="pager-label">
                   Source {index + 1} of {sources.length}
                 </span>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-raised btn-sm"
                   disabled={index === sources.length - 1}
                   onClick={() => onIndexChange(index + 1)}
                 >
-                  Next <ChevronRight size={14} />
+                  Next <Icon icon={ChevronRight} size={14} />
                 </button>
               </div>
             )}
@@ -292,9 +298,9 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             {data && data.coveredDocs.length > 0 && (
               <div>
                 <div className="eyebrow" style={{ marginBottom: 8 }}>Covers document plan</div>
-                <div className="chips" style={{ gap: 6 }}>
+                <div className="chips">
                   {data.coveredDocs.map((doc) => (
-                    <span key={doc} className="tag tag-accent-2">{doc}</span>
+                    <span key={doc} className="tag tag-neutral">{doc}</span>
                   ))}
                 </div>
               </div>
@@ -303,12 +309,12 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             {data && data.colors.length > 0 && (
               <div>
                 <div className="eyebrow" style={{ marginBottom: 8 }}>Measured colors ({data.colors.length})</div>
-                <div className="chips" style={{ gap: 6 }}>
+                <div className="chips">
                   {data.colors.map((c) => {
                     const banned = avoidColors.has(c.value.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={c.value} title={`${c.role} · ${c.count}×`}>
-                        {isHex(c.value) && <span className="dot" style={{ width: 9, height: 9, background: c.value, marginRight: 5 }} />}
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={c.value} title={`${c.role} · ${c.count}×`}>
+                        {isHex(c.value) && <span className="dot" style={{ background: c.value }} />}
                         <span className="mono">{c.value}</span>
                         {banned ? " (avoid)" : ""}
                       </span>
@@ -321,11 +327,12 @@ export function SourceViewer({ brand, sources, index, onIndexChange, onClose, on
             {data && data.fonts.length > 0 && (
               <div>
                 <div className="eyebrow" style={{ marginBottom: 8 }}>Measured fonts ({data.fonts.length})</div>
-                <div className="chips" style={{ gap: 6 }}>
+                <div className="chips">
                   {data.fonts.map((f) => {
                     const banned = avoidFonts.has(f.value.toLowerCase());
                     return (
-                      <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={f.value} title={`${f.role} · ${f.count}×`}>
+                      <span className={`tag ${banned ? "tag-red" : "tag-neutral"}`} key={f.value} title={`${f.role} · ${f.count}×`}>
+                        <Icon icon={Type} size={12} className="token-glyph" />
                         {f.value}
                         {banned ? " (avoid)" : ""}
                       </span>

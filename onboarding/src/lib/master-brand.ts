@@ -14,10 +14,15 @@
 
 import { contrast, deltaE00, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { config } from "./config";
+import { designChoicesExport } from "./design-overrides";
 import type { CssFacts, Measurement } from "./measure";
+import { sourceTags } from "./scope";
+import { variantsExport } from "./variants";
 import { readTypeScale } from "./type-scale";
 import { loadMeasurement } from "./store";
+import { chooseLook } from "./look";
 import { slug } from "./taxonomy";
+import { scanLogo } from "./logo-choice";
 import type { Session, SourceFile, Token, Rule } from "./types";
 
 /** How a value got into the file. */
@@ -31,10 +36,22 @@ export type FieldStatus =
   | "open_question" // the sources disagree and the question is not answered; the value is the current leader
   | "picked_by_model" // code cropped the candidates and a local vision model said which one is the logo; nobody has confirmed it yet
   | "guide_text" // words copied from a brand guide's text by code; a local model only pointed at them; nobody has confirmed them yet
+  | "social_profile" // counted in the pictures of a social profile's posts and seen nowhere else: approximate; nobody has confirmed it yet
   | "brand_scan" // read by Firecrawl's brand scan of the company's website and by nothing else; nobody has confirmed it yet
   | "css_variable" // the website's stylesheet names it (--radius, --font-mono, --muted-foreground) and the page uses it; a hint, not a brand statement
   | "derived" // not seen in the sources: computed from other values of this brand by a fixed rule (see onboarding.derived)
   | "not_found"; // onboarding has no evidence for it
+
+/** Token path to the field of the brand file it fills. */
+const CONTRACT_FIELD: Record<string, string> = {
+  "color.primary": "visuals.colors.primary",
+  "color.secondary": "visuals.colors.secondary",
+  "color.accent": "visuals.colors.accent",
+  "color.background": "visuals.colors.background",
+  "color.text": "visuals.colors.text_primary",
+  "font.heading": "visuals.typography.heading_font",
+  "font.body": "visuals.typography.body_font",
+};
 
 type Loaded = { file: SourceFile; m: Measurement };
 
@@ -42,6 +59,10 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const c = session.company;
   const status: Record<string, FieldStatus> = {};
   const token = (p: string) => session.tokens.find((t) => t.path === p && t.status !== "accident");
+  // A value whose only evidence is the pictures of a social profile's posts: approximate pixel counts, not a
+  // measurement in the owner's files and pages. It gets a status of its own, like a value only the brand scan read.
+  const fromSocial = new Set(session.evidence.filter((e) => e.source_doc_type === "social-profile").map((e) => e.id));
+  const onlySocial = (t: Token) => t.evidence.length > 0 && t.evidence.every((id) => fromSocial.has(id));
   const pick = (field: string, t: Token | undefined): string | null => {
     status[field] = !t
       ? "not_found"
@@ -53,7 +74,9 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
             ? "open_question"
             : t.declared
               ? "declared"
-              : "measured";
+              : onlySocial(t)
+                ? "social_profile"
+                : "measured";
     return t ? t.value : null;
   };
   const missing = (...fields: string[]) => fields.forEach((f) => (status[f] = "not_found"));
@@ -198,29 +221,52 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   status["onboarding.values"] = values ? "declared" : "not_found";
   status["onboarding.purpose"] = purpose ? "declared" : "not_found";
   const voice = session.voice;
-  const voiceStatus: FieldStatus = voice?.confirmed ? "confirmed" : "guide_text";
-  status["identity.target_audience"] = voice?.target_audience ? voiceStatus : "not_found";
-  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? voiceStatus : "not_found";
-  status["identity.keywords"] = voice?.keywords.length ? "guide_text" : "not_found";
   // voice a model pointed at in the guide's own text: counted only after the owner's yes (they sit with the rules)
   const isVoiceFact = (r: Rule) => typeof r.check_spec.voice === "object" && r.check_spec.voice !== null;
+  // "Confirmed" is said per value, from the sentences the owner said yes to: one yes to a tone word does not
+  // confirm an audience the owner never saw, nor the words a guide states next to it. A tone list that mixes
+  // confirmed and unconfirmed words stays "guide_text" as a whole.
+  const saidYes = session.rules.filter((r) => r.status === "confirmed" && isVoiceFact(r));
+  const voiceFact = (r: Rule) => r.check_spec.voice as { kind: string; words?: string[] };
+  const yesWords = new Set(saidYes.flatMap((r) => (voiceFact(r).words ?? []).map((w) => w.toLowerCase())));
+  const audienceYes = saidYes.some((r) => voiceFact(r).kind === "audience" && r.statement === voice?.target_audience);
+  const toneYes = !!voice?.tone_of_voice.length && voice.tone_of_voice.every((w) => yesWords.has(w.toLowerCase()));
+  status["identity.target_audience"] = voice?.target_audience ? (audienceYes ? "confirmed" : "guide_text") : "not_found";
+  status["identity.tone_of_voice"] = voice?.tone_of_voice.length ? (toneYes ? "confirmed" : "guide_text") : "not_found";
+  status["identity.keywords"] = voice?.keywords.length ? "guide_text" : "not_found";
   const voiceCandidates = session.rules
     .filter((r) => r.status === "candidate" && isVoiceFact(r))
     .map((r) => {
       const fact = r.check_spec.voice as { kind: string; words?: string[] };
       return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? "") };
     });
+  // Marked unsure by the owner: kept for a later decision, with who said so and when. An unsure sentence is not a
+  // rule and its words are not the brand's voice, so it appears in these two lists and nowhere else in this file.
+  const unsure = session.rules.filter((r) => r.status === "unsure");
+  const markedBy = (r: Rule) => ({ unsure_by: r.unsure_by ?? null, unsure_at: r.unsure_at ?? null });
+  const voiceToReview = unsure.filter(isVoiceFact).map((r) => {
+    const fact = r.check_spec.voice as { kind: string; words?: string[] };
+    return { kind: fact.kind, words: fact.words ?? [], quote: r.statement, source: String(r.check_spec.source_name ?? ""), ...markedBy(r) };
+  });
+  const rulesToReview = unsure
+    .filter((r) => !isVoiceFact(r))
+    .map((r) => ({ id: r.id, statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null, ...markedBy(r) }));
   // ---- assets: the logo found in the sources, by the background it is for; the website's own icon
   // a crop taken behind a cookie banner is dimmed: any clean mark goes before it (seen with deutschebahn.com)
-  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0);
+  // a social profile's picture comes last: it is a small copy, often on a coloured ground, and never confirmed by "looks right"
+  const fileRank = (f: SourceFile) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
   const withLogo = session.files.filter((f) => f.logo).sort((a, b) => fileRank(a) - fileRank(b));
   const logoRef = (f?: SourceFile) => (f?.logo ? (f.logo.url ?? `/api/file?sessionId=${session.id}&name=${f.logo.image}`) : null);
+  // The logo Firecrawl's brand scan named, by address (no crop: MuPDF cannot draw SVG). It stands in only where
+  // no crop of our own fits light backgrounds, and it is never marked as confirmed.
+  const scanLogos = session.files.flatMap((f) => (f.logo ? [] : [{ f, s: scanLogo(f) }]).filter((x) => x.s));
   // a light mark is made for dark backgrounds; a dark or coloured one for light backgrounds
   const forLight = withLogo.find((f) => f.logo!.tone !== "light");
   const forDark = withLogo.find((f) => f.logo!.tone === "light");
   const favicon = session.files.find((f) => f.favicon)?.favicon ?? null;
   const logoStatus = (f?: SourceFile): FieldStatus => (!f ? "not_found" : f.logo!.confirmed ? "confirmed" : f.logo!.picked_by === "model" ? "picked_by_model" : "measured");
-  status["visuals.assets.logo_light"] = logoStatus(forLight);
+  const scanForLight = forLight ? undefined : scanLogos[0];
+  status["visuals.assets.logo_light"] = scanForLight ? "brand_scan" : logoStatus(forLight);
   status["visuals.assets.logo_dark"] = logoStatus(forDark);
   status["visuals.assets.favicon"] = favicon ? "declared" : "not_found";
   missing("visuals.assets.hero_images");
@@ -233,7 +279,11 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   const commonBox = [...boxes.entries()].sort((a, b) => b[1] - a[1])[0];
   const borderRadius = radiusVar ? radiusVar.value : boxTotal >= 5 && commonBox ? `${commonBox[0]}px` : null;
   status["visuals.layout_preferences.border_radius"] = radiusVar ? "css_variable" : borderRadius ? "measured" : "not_found";
-  missing("visuals.layout_preferences.style_archetype", "visuals.layout_preferences.density");
+  // Style and density: only where a model's pick and the measured density agree (look.ts). Else they stay open.
+  const looks = session.files.filter((f) => f.look && f.read_by !== "firecrawl").map((f) => ({ ...f.look!, source: f.name }));
+  const look = chooseLook(looks);
+  if (look) status["visuals.layout_preferences.style_archetype"] = status["visuals.layout_preferences.density"] = "picked_by_model";
+  else missing("visuals.layout_preferences.style_archetype", "visuals.layout_preferences.density");
   // the button that carries a brand colour, else the one seen most
   const filled = css.flatMap((c) => c.buttons).filter((b) => b.fill).sort((a, b) => b.count - a.count);
   const mainButton = filled.find((b) => !isNeutral(b.fill!)) ?? filled[0] ?? null;
@@ -319,7 +369,7 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       colors,
       typography,
       assets: {
-        logo_light: logoRef(forLight),
+        logo_light: logoRef(forLight) ?? scanForLight?.s?.url ?? null,
         logo_dark: logoRef(forDark),
         favicon,
         hero_images: [] as string[],
@@ -327,8 +377,8 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       },
       layout_preferences: {
         border_radius: borderRadius,
-        style_archetype: null as string | null,
-        density: null as string | null,
+        style_archetype: (look?.style ?? null) as string | null,
+        density: (look?.density ?? null) as string | null,
       },
     },
     learned_preferences: {
@@ -339,22 +389,59 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
   };
   if (opts.strict) return contract;
 
+  // New optional top-level key: values the owner confirmed for one context only ("both, each in its place").
+  // Not there at all until that answer is given. The contract fields above stay the master.
+  const variants = variantsExport(session);
+
   return {
     ...contract,
+    ...(variants ? { variants } : {}),
     onboarding: {
       note:
         "Extension written by the onboarding app; not part of the master_brand.json contract. " +
         "null means onboarding found no evidence, not that the brand has none: a reader that fills a null with its own default must not treat that default as the brand's. " +
         "A field marked derived in field_status was computed by the rule in derived, not seen in a source. Sizes carry the unit of the source they come from (px on web pages, pt in PDFs).",
+      // Set when the owner went on without a usable source: the visual fields are null because nothing was
+      // measured, not because the brand has none. null as soon as one source gave a colour or a typeface.
+      nothing_measured: session.tokens.length
+        ? null
+        : session.files.length
+          ? `${session.files.length} ${session.files.length === 1 ? "source was" : "sources were"} read, but no colour and no typeface could be taken from ${session.files.length === 1 ? "it" : "them"}. Add a file or a web page in onboarding to fill the visual fields.`
+          : "No file and no web page was measured. This file holds the company, its sector and the document plan. Add a file or a web page in onboarding to fill the visual fields.",
+      // Why the onboarding advisor was offered (a brand with little material), as counted then. Not there for a brand with
+      // real material and not there after a session that never reached the end. It holds no brand value.
+      ...(session.advisor
+        ? {
+            advisor: {
+              why_offered: {
+                level: session.advisor.thin.level,
+                signs: session.advisor.thin.signs.filter((x) => x.thin).map((x) => x.says),
+                found: session.advisor.thin.found,
+                missing: session.advisor.thin.missing,
+                ...(c?.size ? { company_size: c.size } : {}),
+              },
+              // What the owner picked among the directions. A pick is recorded here and nowhere else: no field above changes.
+              ...(session.advisor.answers?.length ? { answers: session.advisor.answers } : {}),
+              // What the company's own material fixed when the directions were shown (a pick never changes these).
+              ...(session.advisor.kept?.length
+                ? { kept_from_sources: session.advisor.kept.map((k) => ({ field: CONTRACT_FIELD[k.field] ?? k.field, value: k.value, status: k.status, from: k.from })) }
+                : {}),
+            },
+          }
+        : {}),
       summary: c?.summary ?? null,
       vision,
       // what the sources state under "Values" and "Purpose", word for word; null when no source has such a heading
       values,
       purpose,
       // website headlines that were not taken as the tagline, with what a local model read each one as
+      // what a model said of each front page and cover, next to the density code measured there
+      look_readings: looks.map((l) => ({ source: l.source, style: l.style, density_seen: l.model_density, density_measured: l.measured_density, text_share: l.text_share, agreed: l.agreed, note: l.note })),
       tagline_candidates: headlines.filter((h) => h.text !== tagline).map((h) => ({ text: h.text, source: h.source, front_page: h.home, read_as: h.kind })),
       // tone words and the audience a model pointed at in the brand's own text; they wait for the owner's yes
       voice_candidates: voiceCandidates,
+      // tone words and the audience the owner marked unsure: on the review list, not in identity
+      voice_to_review: voiceToReview,
       // Firecrawl's reading of the voice from the front page: a model's guess, kept apart and used nowhere else
       voice_hints: scans
         .filter((s) => s.scan.voice.tone || s.scan.voice.energy || s.scan.voice.audience)
@@ -365,19 +452,25 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       // every colour onboarding knows, with the name the brand gives it
       palette: session.tokens
         .filter((t) => t.$type === "color" && t.status !== "accident")
-        .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : "measured") : t.status, ...(printOf(t.value) ? { print: printOf(t.value) } : {}) })),
+        .map((t) => ({ token: t.path, name: t.name ?? null, value: t.value, status: t.status === "derived" ? (t.declared ? "declared" : onlySocial(t) ? "social_profile" : "measured") : t.status, ...(printOf(t.value) ? { print: printOf(t.value) } : {}) })),
       // where each logo comes from and how it was found; null when none was found
-      logo: withLogo.length
-        ? withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates }))
+      logo: withLogo.length || scanLogos.length
+        ? [...withLogo.map((f) => ({ source: f.name, how: f.logo!.how, picked_by: f.logo!.picked_by, confidence: f.logo!.confidence, mark_is: f.logo!.tone ?? null, background_seen: f.logo!.background ?? null, clear_space_in_mark_heights: f.logo!.clear_space ?? null, vector_copy: f.logo!.has_svg, candidates_looked_at: f.logo!.candidates })),
+            ...scanLogos.map(({ f, s }) => ({ source: f.name, how: "named by Firecrawl's brand scan; no crop was made", picked_by: "brand_scan", confidence: null, mark_is: null, background_seen: null, clear_space_in_mark_heights: null, vector_copy: s!.vector, candidates_looked_at: 1, address: s!.url, confirmed: false }))]
         : null,
       // rules a brand guide states in words that the owner has not confirmed yet (confirmed ones are in learned_preferences)
       rule_candidates: session.rules.filter((r) => r.status === "candidate" && !isVoiceFact(r)).map((r) => ({ statement: r.statement, about: r.check_spec.topic ?? null, kind: r.check_spec.polarity ?? null, source: r.check_spec.source_name ?? null })),
+      // rules from a guide the owner marked unsure: on the review list, not in learned_preferences, and not to be enforced
+      rules_to_review: rulesToReview,
       // where a source contradicts itself
       source_notes: sourceNotes,
       type_scale: declaredScale ? declaredScale.rows.map((r) => ({ role: r.role, font: r.font, weight: r.weight, size: `${r.size}${declaredScale.unit}`, line_height: `${r.line}${declaredScale.unit}` })) : null,
       // the three contract levels with what the brand's type scale states for each: face, weight, size, line height as a ratio
       typography_roles: declaredScale ? { h1: level("h1"), h2: level("h2"), body: level("body") } : null,
       document_plan: session.plan.filter((p) => p.selected || p.covered_by.length).map((p) => ({ id: p.id, label: p.label, has_example: p.covered_by.length > 0 })),
+      // values the owner picked by hand for the design of a document (card 6). They change that document's design
+      // system only; every value in this file stays as measured.
+      design_choices: designChoicesExport(session),
       field_status: status,
       // field → the fixed rule that produced a value marked "derived"
       derived,
@@ -394,11 +487,24 @@ export async function buildMasterBrand(session: Session, opts: { strict?: boolea
       open_question_details: session.questions.filter((q) => q.status === "open").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value) })),
       // disagreements that were not asked: the leading value is exported, unconfirmed
       parked_questions: session.questions.filter((q) => q.status === "parked").map((q) => ({ token: q.token_path, question: q.title, options: q.options.map((o) => o.value), priority: q.priority ?? null })),
-      sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256 })),
+      sources: session.files.map((f) => ({ name: f.name, kind: f.kind ?? "pdf", url: f.url ?? null, pages: f.pages, labelled_as: f.labels[0]?.doc_type ?? null, sha256: f.sha256, ...sourceTags(f) })),
+      // Social profiles among the sources, as read. Social content, not a brand guide: their colours are in the
+      // evidence at low authority, a word of theirs is in the voice only after the owner's yes, and the hashtags
+      // are listed here and used for nothing. null when no profile was read.
+      social: session.files.some((f) => f.social)
+        ? session.files.flatMap((f) =>
+            f.social
+              ? [{ network: f.social.network, handle: f.social.handle, url: f.url ?? null, bio: f.social.bio, link_in_bio: f.social.external_url, link_leads_to_website: f.social.site_match === "match" ? true : f.social.site_match === "other" ? false : null, posts_read: f.social.posts.length, pictures_kept: f.social.pictures, hashtags: f.social.hashtags, specimen: f.social.specimen, read_via: f.social.via, fetched_at: f.social.fetched_at, from_cache: f.social.from_cache, voice_material: f.social.words, weight_note: SOCIAL_WEIGHT_NOTE }]
+              : [],
+          )
+        : null,
       rule_set_version: session.rule_set_version,
     },
   };
 }
+
+/** One fixed sentence for the owner: how much a profile counts. */
+const SOCIAL_WEIGHT_NOTE = "Colours from these posts are approximate and unconfirmed. A word of theirs reaches the voice only after the owner says yes. Hashtags are listed and not used.";
 
 const hasHue = (hex: string) => !isNeutral(hex);
 

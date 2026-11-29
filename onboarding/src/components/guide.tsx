@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceState } from "@/lib/client/voice";
 import type { Health, ModelCall, Session } from "@/lib/types";
+import { ArrowUp, AudioLines, Keyboard, Mic, MicOff, RotateCcw } from "./icons";
 
 export function GuidePanel(props: {
   session: Session;
@@ -54,6 +55,9 @@ export function GuidePanel(props: {
   return (
     <section className="guide">
       <div className="guide-head">
+        <span className="guide-mark" aria-hidden>
+          <AudioLines size={14} />
+        </span>
         <div>
           <h2>Your guide</h2>
           <p className="status-line">{hasVoice ? (voice.mode === "gradium" ? "Voice · Gradium realtime" : "Voice · browser") : "Voice is off · type your answers"}</p>
@@ -81,9 +85,10 @@ export function GuidePanel(props: {
         {voice.partial && <p className="turn from-user partial">{voice.partial} …</p>}
         {busy && (
           <p className="turn from-guide thinking">
-            <i />
-            <i />
-            <i />
+            {/* the guide at work: the purple running tile (the class stays: it is also the walk's busy signal) */}
+            <span className="run-pill" aria-hidden>
+              <span className="spinner" />
+            </span>
           </p>
         )}
       </div>
@@ -91,7 +96,7 @@ export function GuidePanel(props: {
       {voice.error && <p className="voice-error">{voice.error}</p>}
 
       {hasVoice && (
-        <div className={`voicebar ${state}`}>
+        <div className={`voicebar ${state} ${voice.error ? "blocked" : ""}`}>
           <button
             type="button"
             className={`mic-big ${state} ${voice.micOn ? "on" : ""}`}
@@ -101,11 +106,7 @@ export function GuidePanel(props: {
             aria-label={voice.speaking ? "Interrupt the guide" : voice.micOn ? "Mute the microphone" : "Turn the microphone on"}
           >
             {state === "thinking" ? (
-              <span className="dots">
-                <i />
-                <i />
-                <i />
-              </span>
+              <span className="spinner" aria-hidden />
             ) : (
               <MicIcon off={!voice.micOn && !voice.speaking} />
             )}
@@ -128,17 +129,20 @@ export function GuidePanel(props: {
           }}
         >
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholderFor(session)} aria-label="Answer the guide" autoFocus={typing} />
-          <button className="primary" disabled={!text.trim() || !!busy}>
+          <button className="primary send" disabled={!text.trim() || !!busy}>
+            <ArrowUp size={14} />
             Send
           </button>
         </form>
       ) : (
         <div className="guide-links">
           <button className="link" onClick={() => setTyping(true)}>
+            <Keyboard size={14} />
             Type instead
           </button>
           {!voice.speaking && latest.length > 0 && !busy && (
             <button className="link" onClick={() => props.onReplay(latest)}>
+              <RotateCcw size={14} />
               Say that again
             </button>
           )}
@@ -150,20 +154,15 @@ export function GuidePanel(props: {
 
 function placeholderFor(s: Session): string {
   if (s.step === "company") return "e.g. “We’re Mustermann Präzisionstechnik”";
-  if (s.step === "upload") return "e.g. “example”, a web address, or “finish”";
+  if (s.step === "upload") return "e.g. a web address, or “continue” if you have no files";
   if (s.step === "plan") return "e.g. “Yes, and we also need a safety data sheet”";
   if (s.step === "decide") return "e.g. “A”, or “the one from the brand guide”";
   return "Ask or tell the guide something";
 }
 
+/** The mic, struck through while it is off. */
 function MicIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
+  return off ? <MicOff size={16} stroke={1.25} /> : <Mic size={16} stroke={1.25} />;
 }
 
 // ----------------------------------------------------------------------------------- inspector
@@ -175,10 +174,12 @@ export function Inspector({ session, health }: { session: Session; health: Healt
     health?.provider === "gemini" ? "via Gemini" : `on the Spark${health ? ` (${health.spark.url})` : ""}`;
   return (
     <section className="inspector">
+      {/* the count as a badge, then where the models run and how long they took, as quiet meta */}
       <header>
         <h2>Model calls</h2>
-        <span>
-          {calls.length} {hostSummary} · {(total / 1000).toFixed(1)} s
+        <span className="count">{calls.length}</span>
+        <span className="insp-meta">
+          {hostSummary} · {(total / 1000).toFixed(1)} s
         </span>
       </header>
       {calls.length === 0 && <p className="hint">Every model call shows up here: which model, how long, the prompt and the raw answer.</p>}

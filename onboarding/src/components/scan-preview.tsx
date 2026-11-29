@@ -86,15 +86,15 @@ export function BrandScanPreview({ scan, site }: { scan: BrandDraft; site: strin
               </p>
               <dl className="facts">
                 <dt>Headings</dt>
-                <dd>{t.headingFont ?? "not found"}{t.headingFromBody ? " (no separate heading font: the body font stands in)" : ""}</dd>
+                <dd className={t.headingFont ? undefined : "nf"}>{t.headingFont ?? "not found"}{t.headingFromBody ? " (no separate heading font: the body font stands in)" : ""}</dd>
                 <dt>Body</dt>
-                <dd>{t.bodyFont ?? "not found"}</dd>
+                <dd className={t.bodyFont ? undefined : "nf"}>{t.bodyFont ?? "not found"}</dd>
                 <dt>Code</dt>
-                <dd>{t.monoFont ?? "not found"}</dd>
+                <dd className={t.monoFont ? undefined : "nf"}>{t.monoFont ?? "not found"}</dd>
                 <dt>Sizes</dt>
-                <dd>{sizes.length ? sizes.map(([k, v]) => `${k} ${v}px`).join(" · ") : "not found"}</dd>
+                <dd className={sizes.length ? undefined : "nf"}>{sizes.length ? sizes.map(([k, v]) => `${k} ${v}px`).join(" · ") : "not found"}</dd>
                 <dt>Weights</dt>
-                <dd>{weights.length ? weights.map(([k, v]) => `${k} ${v}`).join(" · ") : "not found"}</dd>
+                <dd className={weights.length ? undefined : "nf"}>{weights.length ? weights.map(([k, v]) => `${k} ${v}`).join(" · ") : "not found"}</dd>
               </dl>
             </>
           ) : (
@@ -126,11 +126,11 @@ export function BrandScanPreview({ scan, site }: { scan: BrandDraft; site: strin
           </div>
           <dl className="facts">
             <dt>Corners</dt>
-            <dd>{scan.spacing.radius !== null ? `${scan.spacing.radius}px` : "not found"}</dd>
+            <dd className={scan.spacing.radius !== null ? undefined : "nf"}>{scan.spacing.radius !== null ? `${scan.spacing.radius}px` : "not found"}</dd>
             <dt>Base unit</dt>
-            <dd>{scan.spacing.baseUnit !== null ? `${scan.spacing.baseUnit}px` : "not found"}</dd>
+            <dd className={scan.spacing.baseUnit !== null ? undefined : "nf"}>{scan.spacing.baseUnit !== null ? `${scan.spacing.baseUnit}px` : "not found"}</dd>
             <dt>Scheme</dt>
-            <dd>{scan.colorScheme ?? "not found"}</dd>
+            <dd className={scan.colorScheme ? undefined : "nf"}>{scan.colorScheme ?? "not found"}</dd>
           </dl>
         </section>
 

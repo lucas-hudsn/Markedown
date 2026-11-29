@@ -42,7 +42,7 @@ console.log(`1 company: ${name}${website ? ` (${website})` : ""}`);
 ({ session } = await call("/api/company", { sessionId, name, website }));
 if (!session.company) throw new Error("the company was not classified; is the Spark reachable?");
 const r = session.company.research;
-console.log(`  web research: ${r.mode}, ${r.sources.length} sources, own site ${r.website ?? "not found"}, brand pages: ${(r.brand_pages ?? []).map((p) => p.url).join(", ") || "none"}`);
+console.log(`  web research: ${r.mode}, ${r.sources.length} sources, own site ${r.website ?? "not found"}, design system and brand pages: ${(r.brand_pages ?? []).map((p) => p.url).join(", ") || "none"}`);
 
 console.log(`2 files (${files.length})`);
 for (const file of files) {

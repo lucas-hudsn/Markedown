@@ -71,16 +71,46 @@ export type Measurement = {
   declared: Declared[];
   text: string[]; // plain text per page
   unit?: "pt" | "px"; // sizes are print points in a PDF, CSS pixels on a web page
-  source?: "pdf" | "web" | "office"; // office: a PowerPoint or Word file, read from its XML (office.ts)
+  source?: "pdf" | "web" | "office" | "social"; // office: a PowerPoint or Word file, read from its XML (office.ts); social: an Instagram profile, each post picture a "page" (social/instagram.ts)
   headline?: string; // the largest line of text near the top (web pages)
   pixels?: PixelColor[]; // colours of picture-only pages; on a web page, the flat colours in its large pictures
   picture_pages?: number; // how many of the measured pages are pictures without text
   page_size?: [number, number]; // width and height of the first page, in the source's unit
+  margins?: Margins; // PDF only: the typical distance of the text from each page edge, in pt (median over the text pages)
   fingerprint?: number[][]; // a coarse brightness grid of the first pages: the same document saved twice has the same one
   css?: CssFacts; // web pages only
+  social_links?: string[]; // web pages only: links to Instagram profiles found on the page, as written there (untrusted; social/handle.ts decides what is a profile)
 };
 
 export type Line = { page: number; bbox: number[]; text: string };
+export type Margins = { top: number; right: number; bottom: number; left: number };
+
+const MARGIN_MIN_LINES = 3; // a page with fewer lines says nothing about its margins
+
+const median = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Margins of a document, measured: for each text page the gap between the page edge and the outermost line,
+ *  then the median over pages. Picture pages and pages with fewer than 3 lines are left out. Null if no page counts. */
+export function measureMargins(lines: Line[], bounds: number[][], skip: ReadonlySet<number> = new Set()): Margins | null {
+  const offsets: number[][] = [[], [], [], []];
+  bounds.forEach((b, i) => {
+    const page = i + 1;
+    if (skip.has(page)) return;
+    const own = lines.filter((l) => l.page === page);
+    if (own.length < MARGIN_MIN_LINES) return;
+    offsets[0].push(Math.min(...own.map((l) => l.bbox[1])) - b[1]);
+    offsets[1].push(b[2] - Math.max(...own.map((l) => l.bbox[2])));
+    offsets[2].push(b[3] - Math.max(...own.map((l) => l.bbox[3])));
+    offsets[3].push(Math.min(...own.map((l) => l.bbox[0])) - b[0]);
+  });
+  if (!offsets[0].length) return null;
+  const [top, right, bottom, left] = offsets.map((o) => Math.round(Math.max(0, median(o)) * 10) / 10);
+  return { top, right, bottom, left };
+}
 
 const MAX_PAGES = 16;
 const PICTURE_PAGE_MAX_CHARS = 12; // fewer characters than this and no shapes: the page is a picture
@@ -170,6 +200,8 @@ export function measurePdf(data: Uint8Array): { measurement: Measurement; pngs: 
   const pixels: PixelColor[] = [];
   const fingerprint: number[][] = [];
   let picturePages = 0;
+  const pageBounds: number[][] = [];
+  const picturePageNumbers = new Set<number>();
   let pageSize: [number, number] | undefined;
   const swatches: Swatch[] = [];
 
@@ -178,6 +210,7 @@ export function measurePdf(data: Uint8Array): { measurement: Measurement; pngs: 
     const [x0, y0, x1, y1] = page.getBounds();
     const area = Math.max(1, (x1 - x0) * (y1 - y0));
     pageArea.push(area);
+    pageBounds.push([x0, y0, x1, y1]);
     if (p === 0) pageSize = [Math.round(x1 - x0), Math.round(y1 - y0)];
     let pageChars = 0;
     let pageFillArea = 0;
@@ -290,6 +323,7 @@ export function measurePdf(data: Uint8Array): { measurement: Measurement; pngs: 
       if (found.length) {
         pixels.push(...found);
         picturePages++;
+        picturePageNumbers.add(p + 1);
       }
     }
     st.destroy();
@@ -315,6 +349,7 @@ export function measurePdf(data: Uint8Array): { measurement: Measurement; pngs: 
       pixels: pixels.length ? pixels : undefined,
       picture_pages: picturePages || undefined,
       page_size: pageSize,
+      margins: measureMargins(lines, pageBounds, picturePageNumbers) ?? undefined,
       fingerprint,
     },
     pngs,

@@ -7,24 +7,41 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyze, type MeasuredFile } from "./analyze";
+import { addQuestionContext, offersEach } from "./context-question";
+import { applyEach, clearVariants, reconcileVariants } from "./variants";
 import { brandScanSource } from "./brandImport/source";
 import { chSyncBrandOutputs } from "./clickhouse";
 import { config } from "./config";
 import { buildDesignMd, type MasterBrandJson } from "./design-md";
 import { assignArchetypes, buildDesignSystems } from "./design-system";
+import { applyDesignChoice, type DesignChoiceInput } from "./design-system";
+import { isDesignSlot, sameValue, slotKind, writeDesignChoice } from "./design-overrides";
+import { isSetOfCompany } from "./example-match";
+import { BEHIND_LOGIN, looksLikeSignIn, pageFailure, sourceKey, splitSourceInput, type PageOutcome } from "./source-input";
 import { buildMasterBrand, notifyAgentEngine } from "./master-brand";
 import { buildProfile } from "./profile";
+import { askLook, readLook } from "./look";
 import { CUES_FOR_UNLABELLED, guideReadingReason, isHomePage, type GuideReading } from "./guide-reading";
 import { proposeGuideRules, ruleCues, segment, toCandidateRule, type GuideSentence, type QuotedVoice } from "./guide-rules";
 import { pdfLogoCandidates, pickLogo, type LogoCandidate } from "./logo";
 import { measurePdf, samePages, type Measurement } from "./measure";
 import { isOfficeFile, measureOffice } from "./office";
-import { geminiModels, getModelProvider, sparkChat } from "./spark";
-import { createSession, loadMeasurement, newId, saveSession, saveUpload } from "./store";
+import { applyRuleDecision, decisionSentence, guideRulesByState, type RuleAction } from "./rule-decisions";
+import { geminiModels, getModelProvider, SparkError, sparkChat } from "./spark";
+import { createSession, loadMeasurement, newId, readUpload, saveSession, saveUpload } from "./store";
 import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
+import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
+import { applyUnits, pdfMeta, tagSource } from "./scope";
 import { measureUrl } from "./webpage";
+import { handleOf, instagramCandidates, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
+import { playsMockError, recordedHandles } from "./social/apify";
+import { apifyMock } from "./social/config";
+import { instagramSource } from "./social/instagram";
+import { SocialImportError, socialFailure, type SocialSummary } from "./social/types";
 import type { BrandDraft } from "./brandImport/types";
+import { companySize, DECLINED_SENTENCE, isThin, offerSentence, thinBrand } from "./advisor/thin";
+import { constraintsOf, directionsFor } from "./advisor/directions";
 import type { EngineResult, ExampleInfo, PageLabel, PlanItem, Rule, Session, SourceFile, Turn } from "./types";
 
 type Via = NonNullable<Turn["via"]>;
@@ -74,6 +91,23 @@ async function persist(session: Session) {
   }
 }
 
+/**
+ * The guide's lines go into the conversation first, then everything is saved. Saving first and speaking after
+ * loses the guide's last lines on the next request or a reload.
+ */
+async function reply(session: Session, say: string[]): Promise<EngineResult> {
+  const result = finish(session, say);
+  await persist(session);
+  return result;
+}
+
+/** A reply that changes nothing else. It is saved too, so it is still in the conversation after a reload. */
+async function said(session: Session, say: string[]): Promise<EngineResult> {
+  const result = finish(session, say);
+  await saveSession(session);
+  return result;
+}
+
 function heard(session: Session, text: string, via: Via) {
   session.transcript.push({ who: "user", text, at: now(), via });
 }
@@ -92,6 +126,22 @@ export async function start(): Promise<EngineResult> {
 
 // ------------------------------------------------------------------------------------ company
 
+/**
+ * What the owner reads when a model step fails. A failed model call and any other error get different plain lines,
+ * and neither names a provider: that detail stays in the model-call log.
+ */
+export function modelFailureMessage(err: unknown, what: { company: string } | "answer"): string {
+  if (err instanceof SparkError) {
+    // The owner gets one plain sentence for either provider; the provider and the failed call stay in the model-call log.
+    return what === "answer"
+      ? "Sorry, I couldn't understand that just now. You can use the buttons on the page instead."
+      : `I couldn't work out what ${what.company} does just now. Try again in a minute, or tell me in one sentence what you do.`;
+  }
+  return what === "answer"
+    ? "Sorry, something went wrong on my side. You can use the buttons on the page instead."
+    : "Something went wrong while reading your company. Try again, or tell me in one sentence what you do.";
+}
+
 export async function setCompany(
   session: Session,
   input: { name: string; website?: string; description?: string },
@@ -109,6 +159,8 @@ export async function setCompany(
     const cls = await classifyCompany({ name, research, description, log: session.model_calls });
     session.company = { name, website, described_by_user: description, research, ...cls };
     session.plan = await buildDocumentPlan(session.company, session.model_calls);
+    // A session whose plan was confirmed has left card 2 behind: a new lookup must not send it back there.
+    if (session.plan_confirmed) session.sources_done = true;
     session.plan_confirmed = false;
     for (const f of session.files) tickPlan(session, f); // a rebuilt plan keeps what the files already showed
 
@@ -131,8 +183,11 @@ export async function setCompany(
     if (found.length || scanned) await reanalyze(session);
 
     // The document plan is drafted now but discussed after the upload: by then the guide knows what the company already has.
-    const own = session.files.filter((f) => !f.found_by_guide).length;
-    session.step = own ? "plan" : "upload";
+    session.step = stepAfterCompany(session);
+    const toPlan = session.step === "plan";
+    const site = research.website ?? website;
+    // The site was asked for and nothing came back (it does not exist, it blocks the browser, it took too long).
+    const siteUnread = !!site && config.readCompanyWeb && research.mode !== "unavailable" && !found.length && !scanned && !session.files.some((f) => f.kind === "web");
 
     const c = session.company;
     const unsure = research.mode === "unavailable" && !description && c.confidence < 0.6;
@@ -152,16 +207,22 @@ export async function setCompany(
           (declared ? `: ${found.length === 1 ? "it states" : "together they state"} ${declared} ${declared === 1 ? "value" : "values"} in writing.` : "."),
       );
     }
-    if (scanned) say.push("Firecrawl's brand scan of your site is in as one more source.");
-    say.push(own ? planPitch(session) : uploadPitch(found.length > 0 || !!scanned));
+    if (scanned) say.push("The scan of your website is in as one more source.");
+    if (siteUnread) say.push(`I couldn't open ${site!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "")}, so I have nothing from your website yet.`);
+    say.push(toPlan ? planPitch(session) : uploadPitch(session.files.length > 0, !!(await exampleSetOf(session))));
   } catch (err) {
-    say.push(
-      `I couldn't reach the local models on the Spark, so I can't classify ${name} yet. Check that the Spark is on and reachable, then try again.`,
-    );
+    say.push(modelFailureMessage(err, { company: name }));
     console.error("[engine] setCompany failed:", err);
   }
-  await persist(session);
-  return finish(session, say);
+  return reply(session, say);
+}
+
+/**
+ * Where a session stands after the company is known. Card 2 comes first, unless the owner has been there:
+ * they gave a file of their own, or said that what is there is all they have.
+ */
+export function stepAfterCompany(session: Pick<Session, "files" | "sources_done">): "plan" | "upload" {
+  return session.files.some((f) => !f.found_by_guide) || session.sources_done ? "plan" : "upload";
 }
 
 /** After the upload: "I recognised …. Companies like yours also need …. Is that everything, or do you also need X or Y?" */
@@ -183,10 +244,8 @@ function afterPlan(session: Session, ack: string): string[] {
   session.plan_confirmed = true;
   const n = session.plan.filter((p) => p.selected).length;
   const lead = [ack, `Good, ${n} document types on the plan.`].filter(Boolean).join(" ");
-  if (!session.files.length) {
-    session.step = "upload";
-    return [`${lead} ${uploadPitch()}`];
-  }
+  // No file is not a reason to go back to card 2: the owner chose to go on, and the end says what is missing.
+  session.sources_done = true;
   const open = session.questions.filter((q) => q.status === "open");
   if (!open.length) return [lead, wrapUp(session)];
   session.step = "decide";
@@ -216,8 +275,7 @@ export async function updatePlan(
   for (const label of change.add ?? []) addCustomDocument(session, label);
   const say: string[] = [];
   if (change.confirm && session.company && !session.plan_confirmed) say.push(...afterPlan(session, ""));
-  await persist(session);
-  return finish(session, say);
+  return reply(session, say);
 }
 
 function addCustomDocument(session: Session, label: string): PlanItem | null {
@@ -234,21 +292,34 @@ function addCustomDocument(session: Session, label: string): PlanItem | null {
   return item;
 }
 
-function uploadPitch(webRead = false): string {
+/**
+ * The invitation to card 2. It always names a way on for someone with nothing at hand. "The example" is only
+ * mentioned when this company has an example set on this laptop: another company's set is not this brand.
+ */
+function uploadPitch(webRead: boolean, hasExample: boolean): string {
+  const example = hasExample ? "use the example, or " : "";
   if (webRead)
     return (
       "Now show me real documents, so I can compare them with that: drop in an offer, an invoice, a deck or a brochure. " +
-      "Messy is fine, scans too. If you have nothing at hand, use the example."
+      `Messy is fine, scans too. If you have nothing at hand, ${example}press “Continue” or say it, and I go on with what I read.`
     );
   return (
     "Now show me what you already have: drop in a few real files, for example an offer, an invoice or a brand guide, " +
-    "or give me a web page such as your brand portal. Messy is fine. If you have nothing at hand, use the example."
+    `or give me a web page such as your brand portal. Messy is fine. If you have nothing at hand, ${example}press “Continue without files” ` +
+    "or say “continue”: you can add them later."
   );
+}
+
+/** What to do after a source could not be read. On card 2 that includes going on without it. */
+function nextStepHint(session: Session): string {
+  if (session.step !== "upload") return "Try another address or drop in a file. Everything else stays as it is.";
+  return `Try another address or drop in a file. Or say “continue” and I go on ${session.files.length ? "with what I have" : "without files"}.`;
 }
 
 /**
  * The company's own front page and brand pages, measured with the headless browser.
- * Only pages on the company's own site are read here, never a search result about the company.
+ * Only the company's own pages are read here (its site, and its design system where that has a domain of its own),
+ * never a search result about the company.
  * A page that fails or takes too long is left out: the guide still works from the files.
  */
 async function readOwnPages(session: Session, research: NonNullable<Session["company"]>["research"]): Promise<Measured[]> {
@@ -256,7 +327,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
   const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
   const have = new Set(session.files.filter((f) => f.url).map((f) => norm(f.url!)));
   const urls = [research.website, ...(research.brand_pages ?? []).map((p) => p.url)].filter((u): u is string => !!u);
-  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 3);
+  const fresh = urls.filter((u, i) => urls.findIndex((x) => norm(x) === norm(u)) === i && !have.has(norm(u))).slice(0, 4);
   if (!fresh.length) return [];
   const all = Promise.allSettled(fresh.map((u) => measurePage(u)));
   const late = new Promise<PromiseSettledResult<Measured>[]>((resolve) => setTimeout(() => resolve([]), 45_000));
@@ -271,7 +342,7 @@ async function readOwnPages(session: Session, research: NonNullable<Session["com
 
 // ------------------------------------------------------------------------------------ sources: PDFs and web pages
 
-type Measured = { name: string; kind: "pdf" | "web" | "office"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; draft?: BrandDraft };
+type Measured = { name: string; kind: "pdf" | "web" | "office" | "social"; office?: "pptx" | "docx"; url?: string; bytes: number; sha256: string; measurement: Measurement; pngs: Uint8Array[]; data?: Uint8Array; logos?: LogoCandidate[]; favicon?: string | null; labels?: PageLabel[]; draft?: BrandDraft; social?: SocialSummary; tokens?: DesignSystemTokens };
 
 const safeFileName = (name: string) => name.replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 80) || "document.pdf";
 
@@ -295,11 +366,53 @@ function measureFile(name: string, data: Uint8Array): Measured {
 }
 
 async function measurePage(input: string): Promise<Measured> {
-  const { measurement, pngs, url, logos, favicon } = await measureUrl(input);
+  const { measurement, pngs, url, logos, favicon, tokens } = await measureUrl(input);
+  // A page that forwarded to a sign-in screen shows that screen's colours, not the brand's: it is not a source.
+  if (looksLikeSignIn(input, url)) throw new Error(BEHIND_LOGIN);
+  // a published design system: also read what its component and foundation pages say (plain requests, a few seconds)
+  if (tokens && tokens.counts.tokens >= 150) await readGuidelines(tokens).catch((err) => console.error("[engine] design system pages failed:", err instanceof Error ? err.message : err));
   const u = new URL(url);
   const name = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "").slice(0, 80);
   const text = measurement.text.join("\n");
-  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon };
+  return { name, kind: "web", url, bytes: text.length, sha256: createHash("sha256").update(url).digest("hex"), measurement, pngs, logos, favicon, tokens };
+}
+
+/**
+ * An address the owner gave: a web page, opened in the headless browser, or an Instagram profile, read through
+ * Apify (the browser would only meet Instagram's sign-in wall). Both come back in the same shape.
+ */
+async function measureSource(session: Session, input: string): Promise<Measured> {
+  if (handleOf(input)) return instagramSource(input, { company: session.company, session });
+  // A post, a reel or a share link on instagram.com: the browser would only meet Instagram's sign-in wall and
+  // measure Instagram's own colours as the brand's. Nothing is opened and nothing is stored.
+  const blocked = notAProfile(/^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`);
+  if (blocked) throw new Error(blocked);
+  return measurePage(input);
+}
+
+/** Why a source could not be read, as a sentence for the owner. An Apify error never passes through in its own words. */
+const sourceFailure = (err: unknown) => (err instanceof SocialImportError ? socialFailure(err) : pageFailure(err));
+
+/** For the server log: the code and Apify's status only, never the key or a response body. */
+function logSourceFailure(input: string, err: unknown) {
+  if (err instanceof SocialImportError) console.error(`[social-import] ${err.code}${err.status ? ` (HTTP ${err.status})` : ""}`);
+  else console.error("[engine] page failed:", input, err instanceof Error ? err.message : err);
+}
+
+/** The Instagram profile of this address that the session already holds, if any: it is not fetched (and paid for) again. */
+const profileInSession = (session: Session, input: string) => (handleOf(input) ? session.files.find((f) => f.kind === "social" && !!f.url && sourceKey(f.url) === sourceKey(input)) : undefined);
+
+/**
+ * Instagram profiles a page of the company's own site links to are remembered, so card 2 can propose them.
+ * A link on anyone else's page says nothing about whose profile it is, and is left out.
+ */
+function noteSocialLinks(session: Session, file: SourceFile, m: Measurement) {
+  if (!m.social_links?.length || !onOwnSite(file.url, session.company)) return;
+  const found = (session.social_links ??= []);
+  for (const link of m.social_links) {
+    const handle = handleOf(link);
+    if (handle && found.length < 4 && !found.some((f) => f.handle === handle)) found.push({ network: "instagram", handle, from: file.name });
+  }
 }
 
 /** Store a measured source, let the vision model label it, and tick the plan. No analysis yet. */
@@ -319,7 +432,8 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
   const labels: PageLabel[] = m.labels ?? [];
   if (m.kind === "office") {
     if (!labels.length) labels.push(officeLabel(session, m.office!));
-  } else
+  } else if (m.kind !== "social")
+    // (a social profile brings a label for every picture: no model is asked what an Instagram post is)
     for (let i = labels.length; i < toLabel && m.pngs[i]; i++)
       labels.push(await labelPage(session, m.pngs[i], i + 1, m.name, m.kind, { pages: m.measurement.pages, size: m.measurement.page_size, text: m.measurement.text[i], url: m.url, title: m.measurement.headline }));
 
@@ -341,9 +455,30 @@ async function register(session: Session, m: Measured): Promise<SourceFile> {
     },
     picture_only: m.kind === "pdf" && !m.measurement.runs.length && !!m.measurement.picture_pages ? true : undefined,
   };
+  if (m.social) file.social = m.social;
+  try {
+    // where this source applies: a tag only where the address, name, text or file metadata says so
+    const meta = m.kind === "pdf" && m.data ? pdfMeta(Buffer.from(m.data).toString("latin1")) : undefined;
+    const tagged = tagSource({ address: m.url, name: m.name, text: m.measurement.text, kind: m.kind, pages: m.measurement.pages, meta });
+    if (Object.keys(tagged.scope).length) {
+      file.scope = tagged.scope;
+      file.scope_why = tagged.why;
+    }
+    if (tagged.source_date) file.source_date = tagged.source_date;
+    if (tagged.made_with) file.made_with = tagged.made_with;
+  } catch (err) {
+    console.error("[engine] tagging failed:", err instanceof Error ? err.message : err);
+  }
+  if (m.tokens) {
+    // a published design system: kept whole next to the measurement, counted on the source
+    await saveUpload(session.id, `${fileId}.tokens.json`, JSON.stringify(m.tokens, null, 2));
+    file.design_system = summarize(m.tokens, `${fileId}.tokens.json`);
+  }
   session.files.push(file);
+  if (m.kind === "web") noteSocialLinks(session, file, m.measurement);
   await findLogo(session, file, m);
   if (m.kind === "web" && !m.draft) await readHeadline(session, file, m);
+  await readPageLook(session, file, m);
   await readGuideText(session, file, m.measurement);
   // A page labelled a guideline makes the other pages of its site worth reading too, also those that came first.
   if (file.guide_text === "guide")
@@ -385,6 +520,21 @@ async function readHeadline(session: Session, file: SourceFile, m: Measured) {
   }
 }
 
+/**
+ * The overall look of a front page, or of the cover of a company's own guideline or brochure: one vision call that
+ * picks a style and a density from fixed lists. Code measures the density too; if the two differ, nothing is used.
+ */
+async function readPageLook(session: Session, file: SourceFile, m: Measured) {
+  const png = m.pngs[0];
+  if (!png || m.draft || file.read_by === "firecrawl") return;
+  const web = m.kind === "web" && isHomePage(m.url);
+  const cover = m.kind === "pdf" && ["brand-guideline", "brochure"].includes(file.labels[0]?.doc_type ?? "");
+  if (!web && !cover) return;
+  const facts = web ? webFacts({ pages: 1, url: m.url, title: m.measurement.headline, text: m.measurement.text[0] }) : "This is the cover page of a company's own PDF document. ";
+  const ask = askLook({ company: session.company?.name, log: session.model_calls, purpose: `say the style and density of ${web ? "the home page" : "the cover"}: ${file.name}` });
+  file.look = await readLook(png, m.measurement, 1, facts, ask);
+}
+
 /** Tick the planned documents a file was labelled as. A brochure is not on every plan: showing one puts it there. */
 function tickPlan(session: Session, file: SourceFile) {
   for (const l of file.labels) {
@@ -418,8 +568,11 @@ async function findLogo(session: Session, file: SourceFile, m: Measured) {
   const image = `${file.id}-logo.png`;
   await saveUpload(session.id, image, c.png!);
   if (c.svg) await saveUpload(session.id, `${file.id}-logo.svg`, c.svg);
+  // A profile picture the model takes for the logo is still only a profile picture: however sure the model is,
+  // it is kept at half, so a mark found in a document or on the website is preferred wherever confidence decides.
+  const sure = pick.index === null ? c.score : pick.confidence;
   file.logo = {
-    image, url: c.url, has_svg: !!c.svg, how: c.how, picked_by: pick.index === null ? "code" : "model", confidence: pick.index === null ? c.score : pick.confidence,
+    image, url: c.url, has_svg: !!c.svg, how: c.how, picked_by: pick.index === null ? "code" : "model", confidence: m.kind === "social" ? Math.min(0.5, sure) : sure,
     tone: c.tone, background: c.background, clear_space: c.clear_space, candidates: cands.length,
   };
 }
@@ -458,7 +611,8 @@ async function readGuideText(session: Session, file: SourceFile, m: Measurement)
         sourceName: file.name,
         fileId,
         log: session.model_calls,
-        minCues: knownGuide ? undefined : CUES_FOR_UNLABELLED,
+        // a caption is never a rule, however directive it sounds ("Book a demo. Always check …")
+        minCues: reason === "social" ? Infinity : knownGuide ? undefined : CUES_FOR_UNLABELLED,
         // a model may point at voice words only where the company speaks about itself: guides and story pages
         quoteVoice: reason !== "cues",
       });
@@ -470,7 +624,8 @@ async function readGuideText(session: Session, file: SourceFile, m: Measurement)
         if (!session.rules.some((x) => x.id === rule.id || (x.check_spec.voice && x.statement === rule.statement))) session.rules.push(rule);
       const tone = voice.tone_of_voice.map((t) => t.word);
       const keywords = voice.keywords.map((k) => k.word);
-      if (tone.length || keywords.length || voice.target_audience) {
+      // From a social profile only quoted candidates are taken (above): nothing enters the voice before the owner confirms it.
+      if (reason !== "social" && (tone.length || keywords.length || voice.target_audience)) {
         const v = (session.voice ??= { tone_of_voice: [], target_audience: null, keywords: [], sources: [] });
         v.tone_of_voice = [...new Set([...v.tone_of_voice, ...tone])].slice(0, 8);
         v.keywords = [...new Set([...v.keywords, ...keywords])].slice(0, 12);
@@ -517,47 +672,77 @@ function voiceCandidateRules(quoted: QuotedVoice, sentences: GuideSentence[], fi
   return out.filter((r): r is Rule => !!r);
 }
 
-/** A confirmed voice candidate becomes part of the brand's voice: its tone words, or its sentence as the audience. */
-function takeVoice(session: Session, rule: Rule) {
-  const fact = rule.check_spec.voice as VoiceFact | undefined;
-  if (!fact) return;
-  const v = (session.voice ??= { tone_of_voice: [], target_audience: null, keywords: [], sources: [] });
-  if (fact.kind === "tone") v.tone_of_voice = [...new Set([...v.tone_of_voice, ...fact.words.map((w) => w.toLowerCase())])].slice(0, 8);
-  else v.target_audience ??= rule.statement;
-  v.confirmed = true;
-  const source = String(rule.check_spec.source_name ?? "");
-  if (source && !v.sources.includes(source)) v.sources.push(source);
-}
-
 const guideCandidates = (session: Session) => session.rules.filter((r) => r.status === "candidate" && r.check_spec.type === "guide_statement");
 
-/** The owner confirms or drops rules proposed from a guide's text: some of them, or all that are still open. */
-export async function decideRules(session: Session, ids: string[] | "all", action: "confirm" | "drop"): Promise<EngineResult> {
-  const picked = guideCandidates(session).filter((r) => ids === "all" || ids.includes(r.id));
-  if (!picked.length) return finish(session, []);
-  if (action === "confirm") {
-    session.rule_set_version += 1;
-    for (const r of picked) {
-      Object.assign(r, { status: "confirmed", posterior: 0.8, version: session.rule_set_version, confirmed_by: "onboarding user", confirmed_at: now() });
-      takeVoice(session, r);
+/**
+ * The owner decides rules proposed from a guide's text: confirm, drop, "unsure" (kept for review, not used as a
+ * rule), or reopen one that was decided. `ids`: some of them, or "all" that nobody has decided yet.
+ * What each answer does to a rule and to the brand's voice is in rule-decisions.ts.
+ */
+export async function decideRules(session: Session, ids: string[] | "all", action: RuleAction): Promise<EngineResult> {
+  const changed = applyRuleDecision(session, ids, action, "onboarding user", now());
+  if (!changed.length) return finish(session, []);
+  const { undecided, unsure } = guideRulesByState(session.rules);
+  return reply(session, [decisionSentence(action, changed.length, { undecided: undecided.length, unsure: unsure.length })]);
+}
+
+/**
+ * The Instagram profile the company's own website links to is read without waiting for a click: before, it
+ * stood in card 2 as a proposal, and with an example set or a spoken answer nobody ever pressed "Read", so
+ * Apify was never used. Only a profile the company's own site vouches for (a link on it, or its name in the
+ * site's text); one found by a search stays a proposal to check. One profile per session, one try per name
+ * (about $0.003, kept for a week), and only where this server can read it: a key, or a recording of that name.
+ */
+async function readLinkedProfile(session: Session): Promise<{ profile: SourceFile | null; failed: { handle: string; reason: string }[] }> {
+  const failed: { handle: string; reason: string }[] = [];
+  if (session.files.some((f) => f.kind === "social")) return { profile: null, failed };
+  const sure = instagramCandidates(session.company, session.social_links).filter((c) => !/check that it is your account/.test(c.note));
+  const recorded = apifyMock() ? await recordedHandles() : [];
+  let tries = 0;
+  for (const c of sure) {
+    if (tries >= 2) break;
+    if (session.social_tried?.includes(c.handle)) continue;
+    if (apifyMock() && !recorded.includes(c.handle) && !playsMockError(c.handle)) continue;
+    tries++;
+    (session.social_tried ??= []).push(c.handle);
+    try {
+      return { profile: await register(session, await measureSource(session, c.url)), failed };
+    } catch (err) {
+      logSourceFailure(c.url, err);
+      failed.push({ handle: c.handle, reason: sourceFailure(err) });
     }
-  } else session.rules = session.rules.filter((r) => !picked.includes(r));
-  await persist(session);
-  const left = guideCandidates(session).length;
-  return finish(session, [
-    `${action === "confirm" ? "Confirmed" : "Dropped"} ${picked.length === 1 ? "one rule" : `${picked.length} rules`} from your guide's text.` + (left ? ` ${left} still to look at.` : ""),
-  ]);
+  }
+  return { profile: null, failed };
 }
 
 /** After one or more new sources: analyse everything again and say what was found. */
 async function afterIngest(session: Session, added: SourceFile[], lead: string): Promise<EngineResult> {
   const before = new Set(session.questions.filter((q) => q.status === "open").map((q) => q.id));
+  const linked = added.some((f) => f.kind === "social") ? { profile: null, failed: [] } : await readLinkedProfile(session);
+  const profile = linked.profile;
+  if (!profile && linked.failed.length) {
+    const f = linked.failed[linked.failed.length - 1];
+    lead = `${lead} Your website links to @${f.handle} on Instagram, but I could not read it: ${f.reason} You can add it again in card 2.`;
+  }
+  if (profile) {
+    added = [...added, profile];
+    lead = `${lead} Your website links to ${profile.name.replace(/ on Instagram.*$/, "")} on Instagram, so I read that too. ${profileLine(profile)}`;
+  }
   await reanalyze(session);
   const open = session.questions.filter((q) => q.status === "open");
   const fresh = open.filter((q) => !before.has(q.id));
   const say = [lead];
-  const proposed = guideCandidates(session).length;
+  // What a social profile's captions say about the voice is listed with the guide's rules, but it is not "your guide".
+  const social = new Set(session.files.filter((f) => f.kind === "social").map((f) => f.id));
+  const candidates = guideCandidates(session);
+  const voiced = candidates.filter((r) => social.has(String(r.check_spec.file_id))).length;
+  const proposed = candidates.length - voiced;
   if (proposed) say.push(`Your guide also states ${proposed === 1 ? "one rule" : `${proposed} rules`} in words. I've listed ${proposed === 1 ? "it" : "them"} for you to confirm.`);
+  if (voiced)
+    say.push(
+      `In your Instagram texts I found ${voiced === 1 ? "one sentence" : `${voiced} sentences`} about how you sound or whom you speak to. ` +
+        `${voiced === 1 ? "It is" : "They are"} listed for you to confirm; until then ${voiced === 1 ? "it counts" : "they count"} for nothing.`,
+    );
   const parked = session.questions.filter((q) => q.status === "parked").length;
   if (parked) say.push(`${parked === 1 ? "One smaller point is" : `${parked} smaller points are`} parked: I keep the leading value and won't ask unless you want me to.`);
   if (!session.plan_confirmed) {
@@ -569,15 +754,38 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
     session.step = "decide";
     say.push(fresh.length && fresh.length < open.length ? `That adds ${fresh.length} new ${fresh.length === 1 ? "disagreement" : "disagreements"}; ${open.length} are open now.` : conflictIntro(session, open.length), open[0].spoken);
   } else if (session.step !== "done") {
-    session.step = "upload";
-    say.push(`Everything I measured agrees, so there is nothing to ask. Add another file or page, or say "finish".`);
+    // The plan is settled and nothing is open: that is the end, not a step back to card 2. More files can still follow.
+    say.push(wrapUp(session));
   }
-  await persist(session);
-  return finish(session, say);
+  return reply(session, say);
+}
+
+/** What was taken from an Instagram profile, and how little it weighs. Said once, when the profile comes in. */
+export function profileLine(f: SourceFile): string {
+  const s = f.social!;
+  const posts = s.posts.length;
+  const site =
+    s.site_match === "match"
+      ? " Its bio links to your website, so I take it to be your account."
+      : s.site_match === "other"
+        ? ` Its bio links to ${s.external_url!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 50)}, not to the website I have for you: check that it is your account.`
+        : "";
+  return (
+    `I read ${posts === 0 ? (s.words.words > 0 ? "the bio" : "the profile, which has no bio or posts yet") : `the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}`}${s.specimen ? " of an example profile" : s.via === "recording" ? " from a recorded answer" : " from Instagram"}.` +
+    (s.pictures && f.stats.colors === 0
+      ? ` The ${s.pictures === 1 ? "picture is a photo" : `${s.pictures} pictures are photos`} without flat brand colours (white and black don't count), so it adds no colours.`
+      : s.pictures
+      ? ` In ${s.pictures === 1 ? "the one picture" : `${s.pictures} pictures`} I counted ${f.stats.colors} flat ${f.stats.colors === 1 ? "colour" : "colours"}: approximate, and weighted at half of a document.`
+      : " I have no pictures from it, so it adds no colours.") +
+    ` Typefaces can't be read from pictures. The ${s.words.captions ? "bio and captions are" : "bio is"} read for your voice only; nothing in ${s.words.captions ? "them" : "it"} counts as a rule.` +
+    site
+  );
 }
 
 const statsLine = (f: SourceFile) =>
-  f.picture_only
+  f.social
+    ? profileLine(f)
+    : f.picture_only
     ? `Its pages are pictures without a text layer, so I counted ${f.stats.colors} ${f.stats.colors === 1 ? "colour" : "colours"} in the pixels. Typefaces can't be read from a picture.`
     : `I measured ${f.stats.colors} ${f.stats.colors === 1 ? "colour" : "colours"} and ${f.stats.fonts} ${f.stats.fonts === 1 ? "typeface" : "typefaces"}` +
       (f.stats.declared ? `, and found ${f.stats.declared} values ${f.kind === "web" ? "the page" : "the document"} states in writing.` : ".");
@@ -588,15 +796,15 @@ export async function ingest(session: Session, input: { name: string; data: Uint
     measured = measureFile(input.name, input.data);
   } catch (err) {
     console.error("[engine] measure failed:", err);
-    return finish(session, [`I couldn't read ${input.name.slice(0, 60)}. I can measure PDF, PowerPoint and Word files, and web pages.`]);
+    return said(session, [`I couldn't read ${input.name.slice(0, 60)}. I can measure PDF, PowerPoint and Word files, and web pages. ${nextStepHint(session)}`]);
   }
   if (session.files.some((f) => f.sha256 === measured.sha256)) {
-    return finish(session, [`I already have ${measured.name}. Drop in a different file, or say "finish".`]);
+    return said(session, [`I already have ${measured.name}. Drop in a different file, or say “continue”.`]);
   }
   // The same document saved twice (an export and a scan of it, say) is one source, not two.
   let replaced = "";
   const chars = (m: Measurement) => m.runs.reduce((s, r) => s + r.chars, 0);
-  for (const f of session.files.filter((x) => x.kind !== "web")) {
+  for (const f of session.files.filter((x) => x.kind !== "web" && x.kind !== "social")) {
     const old = await loadMeasurement(session.id, f.id);
     if (!old || !samePages(old, measured.measurement)) continue;
     if (chars(measured.measurement) > chars(old) + 200) {
@@ -619,20 +827,25 @@ export async function ingest(session: Session, input: { name: string; data: Uint
 }
 
 export async function ingestUrl(session: Session, url: string): Promise<EngineResult> {
+  const had = profileInSession(session, url);
+  if (had) return said(session, [`I already have ${had.name}.`]);
   let measured: Measured;
   try {
-    measured = await measurePage(url);
+    measured = await measureSource(session, url);
   } catch (err) {
-    console.error("[engine] page failed:", err);
-    return finish(session, [`I couldn't read that page. ${err instanceof Error ? err.message : ""}`.trim()]);
+    logSourceFailure(url, err);
+    const profile = handleOf(url);
+    return said(session, [`I couldn't read ${profile ? `@${profile} on Instagram` : "that page"}. ${sourceFailure(err)} ${nextStepHint(session)}`]);
   }
-  if (session.files.some((f) => f.sha256 === measured.sha256)) return finish(session, [`I already have ${measured.name}.`]);
+  if (session.files.some((f) => f.sha256 === measured.sha256)) return said(session, [`I already have ${measured.name}.`]);
   const file = await register(session, measured);
   const label = file.labels[0];
   return afterIngest(
     session,
     [file],
-    `Thanks. ${file.name}${label && label.doc_type !== "other" ? ` looks like ${article(label.doc_type_label)}` : " is read"}. ${statsLine(file)}`,
+    file.social
+      ? `Thanks. ${file.name} is in. ${statsLine(file)}`
+      : `Thanks. ${file.name}${label && label.doc_type !== "other" ? ` looks like ${article(label.doc_type_label)}` : " is read"}. ${statsLine(file)}`,
   );
 }
 
@@ -646,21 +859,84 @@ function officeLabel(session: Session, office: "pptx" | "docx"): PageLabel {
   return { page: 1, doc_type: "other", doc_type_label: office === "pptx" ? "Presentation deck" : "Word document", confidence: 1, note: office === "pptx" ? "A PowerPoint file." : "A Word file; its kind is not labelled." };
 }
 
-/** Several web pages in one go: the pages the owner ticked in the list of found sources. Analysed once, at the end. */
-export async function ingestUrls(session: Session, urls: string[]): Promise<EngineResult> {
+const PAGES_PER_REQUEST = 8;
+
+/**
+ * Several web pages in one go: the addresses in the list on card 2. Analysed once, at the end. The answer carries
+ * `pages`: what became of each address, with the reason when it could not be read.
+ *   more     more of the same click follows in the next request: store and label, but don't analyse or speak yet
+ *   earlier  the closing request of such a click: addresses its earlier requests read, to be reported with these.
+ *            Only pages that were new: one the session held already is counted in `haveEarlier` and not reported as read.
+ */
+export async function ingestUrls(session: Session, urls: string[], opts: { more?: boolean; earlier?: string[]; failedEarlier?: number; haveEarlier?: number } = {}): Promise<EngineResult> {
   const added: SourceFile[] = [];
-  const failed: string[] = [];
-  for (const url of [...new Set(urls)].slice(0, 8)) {
+  const pages: PageOutcome[] = [];
+  const asked = [...new Set(urls)];
+  for (const url of asked.slice(0, PAGES_PER_REQUEST)) {
     try {
-      const measured = await measurePage(url);
-      if (session.files.some((f) => f.sha256 === measured.sha256)) continue;
-      added.push(await register(session, measured));
+      // an Instagram profile in the list is read through Apify; one the session holds is not paid for a second time
+      const held = profileInSession(session, url);
+      const measured = held ? null : await measureSource(session, url);
+      const same = held ?? session.files.find((f) => f.sha256 === measured!.sha256);
+      if (same) {
+        pages.push({ input: url, state: "have", url: same.url, name: same.name });
+        continue;
+      }
+      const file = await register(session, measured!);
+      added.push(file);
+      pages.push({ input: url, state: "read", url: file.url, name: file.name });
     } catch (err) {
-      console.error("[engine] page failed:", url, err instanceof Error ? err.message : err);
-      failed.push(url.replace(/^https?:\/\//, "").slice(0, 50));
+      logSourceFailure(url, err);
+      pages.push({ input: url, state: "failed", reason: sourceFailure(err) });
     }
   }
-  if (!added.length) return finish(session, [failed.length ? `I couldn't read ${failed.length === 1 ? "that page" : "those pages"}.` : "I already have those pages."]);
+  for (const url of asked.slice(PAGES_PER_REQUEST)) pages.push({ input: url, state: "failed", reason: `Left out: one request reads ${PAGES_PER_REQUEST} pages. Ask for it again.` });
+  if (opts.more) {
+    // Compared right away, without speaking: if the closing request of this click never comes (a reload, a closed
+    // tab), the pages read so far still count in the tokens, the questions and the brand file.
+    if (added.length) await reanalyze(session);
+    await persist(session);
+    return { ...finish(session, []), pages };
+  }
+  const before = new Set((opts.earlier ?? []).map(sourceKey));
+  const read = [...session.files.filter((f) => f.url && before.has(sourceKey(f.url)) && !added.includes(f)), ...added];
+  const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 50);
+  const failed = pages.filter((p) => p.state === "failed");
+  // pages that failed in the earlier requests of this click: their reasons went to the rows of the list already
+  const n = Math.max(0, Math.min(40, Math.floor(opts.failedEarlier ?? 0)));
+  const earlierFailures = n ? `${n === 1 ? "One page" : `${n} pages`} could not be read: the list on the page says why.` : "";
+  // pages of this click the session held already (the row says "already read"): nothing new, so the step stays
+  const have = Math.max(0, Math.min(40, Math.floor(opts.haveEarlier ?? 0)));
+  const hadThem = have ? (have === 1 ? "I already have that page." : `I already have those ${have} pages.`) : "";
+  if (!read.length) {
+    const why = failed.map((p) => `${short(p.input)}: ${p.reason}`).slice(0, 3).join(" ");
+    // "page" is the wrong word for an Instagram profile
+    const profiles = failed.filter((p) => handleOf(p.input)).length;
+    const noun = profiles === failed.length ? "profile" : profiles ? "source" : "page";
+    const result = await said(session, [
+      failed.length
+        ? `I couldn't read ${failed.length === 1 ? `that ${noun}` : `those ${failed.length} ${noun}s`}. ${why} ${nextStepHint(session)}`
+        : pages.length
+          ? "I already have those pages."
+          : hadThem && !n
+            ? hadThem
+            : `${hadThem || "I read none of those pages."} ${earlierFailures} ${nextStepHint(session)}`.replace(/\s+/g, " "),
+    ]);
+    return { ...result, pages };
+  }
+  const result = await afterIngest(session, read, [pagesLead(read, failed), earlierFailures].filter(Boolean).join(" "));
+  return { ...result, pages };
+}
+
+/** "I read 3 web pages and sorted them: 2 as brand guideline. Together they state 14 values in writing. I could not read x: why." */
+function pagesLead(read: SourceFile[], failed: PageOutcome[]): string {
+  const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 50);
+  // An Instagram profile in the same click is reported on its own: it is not a web page and is not sorted by type.
+  const profiles = read.filter((f) => f.social);
+  const added = read.filter((f) => !f.social);
+  const social = profiles.map((f) => `${added.length ? " I also read" : "I read"} ${f.name}. ${profileLine(f)}`).join("");
+  const notRead = failed.map((p) => ` I could not read ${short(p.input)}: ${p.reason}`).join("");
+  if (!added.length) return (social + notRead).trim();
   const byType = new Map<string, number>();
   for (const f of added) {
     const l = f.labels[0];
@@ -668,13 +944,13 @@ export async function ingestUrls(session: Session, urls: string[]): Promise<Engi
   }
   const types = [...byType.entries()].map(([t, n]) => `${n} as ${t}`);
   const declared = added.reduce((s, f) => s + f.stats.declared, 0);
-  return afterIngest(
-    session,
-    added,
+  return (
     `I read ${added.length} web ${added.length === 1 ? "page" : "pages"}` +
-      (types.length ? ` and sorted ${added.length === 1 ? "it" : "them"}: ${list(types)}.` : ".") +
-      (declared ? ` Together they state ${declared} values in writing.` : "") +
-      (failed.length ? ` I could not read ${list(failed)}.` : ""),
+    (types.length ? ` and sorted ${added.length === 1 ? "it" : "them"}: ${list(types)}.` : ".") +
+    (declared ? ` Together they state ${declared} values in writing.` : "") +
+    social +
+    // each page that failed with its reason; the row on the page offers to try it again
+    notRead
   );
 }
 
@@ -780,11 +1056,51 @@ export async function reanalyze(session: Session) {
     const m = await loadMeasurement(session.id, file.id);
     if (m) measured.push({ file, m });
   }
+  await tagStored(session, measured);
   const result = analyze(measured, session);
   session.evidence = result.evidence;
+  // each evidence row carries where its source applies, copied after the analysis (the analysis itself is untouched)
+  for (const e of session.evidence) {
+    const f = session.files.find((x) => x.id === e.source_ref);
+    if (f?.scope) e.scope = f.scope;
+    if (f?.source_date) e.source_date = f.source_date;
+  }
   session.tokens = result.tokens;
   session.questions = result.questions;
+  addQuestionContext(session);
   applyQuestionBudget(session);
+  reconcileVariants(session);
+}
+
+/**
+ * Tags for sessions stored before the tags existed, and the unit tag for every session (a unit needs all the
+ * sources side by side). Reads only what is stored: the address, the name, the measured text and, for a PDF, the
+ * stored file's own metadata. Where the file is gone, its date and program stay empty. A tag already set stays.
+ */
+async function tagStored(session: Session, measured: MeasuredFile[]) {
+  try {
+    for (const { file, m } of measured) {
+      if (file.scope || file.source_date || file.made_with || file.kind === "social") continue;
+      let meta;
+      if (file.kind === "pdf" || file.kind === undefined) {
+        try {
+          meta = pdfMeta((await readUpload(session.id, `${file.id}.pdf`)).toString("latin1"));
+        } catch {
+          meta = undefined;
+        }
+      }
+      const t = tagSource({ address: file.url, name: file.name, text: m.text, kind: file.kind, pages: file.pages, meta });
+      if (Object.keys(t.scope).length) {
+        file.scope = t.scope;
+        file.scope_why = t.why;
+      }
+      if (t.source_date) file.source_date = t.source_date;
+      if (t.made_with) file.made_with = t.made_with;
+    }
+    applyUnits(session.files, new Map(measured.map(({ file, m }) => [file.id, m.text])), session.company?.name);
+  } catch (err) {
+    console.error("[engine] tagging stored sources failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 const MIN_PRIORITY = 0.1;
@@ -809,8 +1125,7 @@ export async function unpark(session: Session, questionId: string): Promise<Engi
   if (!q) return finish(session, []);
   q.status = "open";
   session.step = "decide";
-  await persist(session);
-  return finish(session, [q.spoken]);
+  return reply(session, [q.spoken]);
 }
 
 /**
@@ -819,7 +1134,8 @@ export async function unpark(session: Session, questionId: string): Promise<Engi
  */
 export async function confirmLooksRight(session: Session): Promise<EngineResult> {
   const settled = session.tokens.filter((t) => t.status === "derived");
-  const logos = session.files.filter((f) => f.logo && !f.logo.confirmed);
+  // A social profile's picture is left out: one click on "looks right" is no proof that a profile picture is the logo.
+  const logos = session.files.filter((f) => f.logo && !f.logo.confirmed && f.kind !== "social");
   if (!settled.length && !logos.length) return finish(session, []);
   session.rule_set_version += 1;
   for (const t of settled) Object.assign(t, { status: "confirmed", confidence: Math.max(t.confidence, 0.8), confirmed_by: "onboarding user", confirmed_at: now() });
@@ -830,8 +1146,19 @@ export async function confirmLooksRight(session: Session): Promise<EngineResult>
   if (next) say.push(next.spoken);
   else if (session.step !== "done") say.push(wrapUp(session));
   void n;
+  return reply(session, say);
+}
+
+/**
+ * Card 6: the owner picked another value for one part of a document's design, or took a pick back.
+ * This is a choice about that document, not a decision about the brand: tokens, questions, rules and the rule
+ * set version stay as they are, and the guide says nothing. Throws DesignChoiceError for a value the sources
+ * do not show.
+ */
+export async function chooseDesign(session: Session, input: DesignChoiceInput): Promise<EngineResult> {
+  await applyDesignChoice(session, input);
   await persist(session);
-  return finish(session, say);
+  return finish(session, []);
 }
 
 /**
@@ -846,9 +1173,28 @@ export type ExampleRequest = { set?: string; only?: "files" | "web"; file?: stri
 
 /** The example: a local set (real brand material kept out of the repo) or the built-in specimen. */
 export async function ingestExample(session: Session, req: ExampleRequest = {}): Promise<EngineResult> {
-  const set = req.set ? await loadExampleSet(req.set) : ((await exampleSetOf(session)) ?? (await loadExampleSet()));
+  let set = req.set ? await loadExampleSet(req.set) : await exampleSetOf(session);
+  // A set named by id is one company's own material too: it is loaded only into that company's session, as the page offers it.
+  if (req.set && set && session.company && !isSetOfCompany(session.company.name, { id: set.id, name: set.company?.name ?? set.name })) {
+    const whose = set.company?.name ?? set.name;
+    return said(session, [
+      `The ${whose} example is ${whose}'s own material. Loaded here it would put ${whose}'s colours and typefaces into your brand file, so I leave it out. ${nextStepHint(session)}`,
+    ]);
+  }
+  if (!set && !req.set) {
+    // EXAMPLE_SET names one company's real material. For any other company it is not "the example": loaded into
+    // their session it made a coffee roaster's brand file carry telli's blue. Only a session without a company takes it.
+    const configured = await loadExampleSet();
+    if (configured && session.company) {
+      const whose = configured.company?.name ?? configured.name;
+      return said(session, [
+        `The example on this laptop is ${whose}'s own material. Loaded here it would put ${whose}'s colours and typefaces into your brand file, so I leave it out. ${nextStepHint(session)}`,
+      ]);
+    }
+    set = configured;
+  }
   if (!set) {
-    if (req.set) return finish(session, ["I don't have that example set on this laptop."]);
+    if (req.set) return said(session, [`I don't have that example set on this laptop. ${nextStepHint(session)}`]);
     const data = await fs.readFile(path.join(config.projectDir, "data", "examples", "example-document.pdf"));
     return ingest(session, { name: "example-document.pdf", data: new Uint8Array(data) });
   }
@@ -889,17 +1235,25 @@ export async function ingestExample(session: Session, req: ExampleRequest = {}):
     }
   }
   if (req.more) {
+    // compared right away, without speaking: see the same branch of ingestUrls
+    if (added.length) await reanalyze(session);
     await persist(session);
     return finish(session, []);
   }
   const read = req.summary ? [...had, ...added] : added;
   if (!read.length) {
     const where = `local-examples/${set.id}/documents`;
-    return finish(session, [
+    // what of this set still works without the files: its web pages, as far as they are not read yet
+    const pagesLeft = set.sources.filter((s) => s.url && !session.files.some((f) => f.url && norm(f.url) === norm(s.url!))).length;
+    const stillWorks =
+      (pagesLeft ? `${pagesLeft === 1 ? "Its web page" : `Its ${pagesLeft} web pages`} can still be read. ` : "") +
+      (session.step === "upload" ? `You can also drop in files of your own, or say “continue” and I go on ${session.files.length ? "with what I have" : "without files"}.` : "You can also drop in files of your own.");
+    return said(session, [
       failed.length
-        ? `I couldn't read the ${label} example sources.`
+        ? `I couldn't read the ${label} example sources. ${nextStepHint(session)}`
         : missing.length
-          ? `The ${label} ${missing.length === 1 ? "file is" : "files are"} not on this laptop. ${missing.length === 1 ? "It belongs" : "They belong"} in ${where}.`
+          ? `The ${label} ${missing.length === 1 ? "file is" : "files are"} not on this laptop. ${missing.length === 1 ? "It belongs" : "They belong"} in ${where}; ` +
+            `local-examples/${set.id}/example.json says where ${missing.length === 1 ? "it comes" : "each one comes"} from. ${stillWorks}`
           : `The ${label} example is already loaded.`,
     ]);
   }
@@ -921,7 +1275,7 @@ export async function ingestExample(session: Session, req: ExampleRequest = {}):
   return afterIngest(session, read, lead);
 }
 
-export type ExampleSet = { id: string; name: string; dir: string; company?: { name: string; website?: string; description?: string }; sources: { url?: string; file?: string }[] };
+export type ExampleSet = { id: string; name: string; dir: string; company?: { name: string; website?: string; description?: string }; sources: { url?: string; file?: string; get_it_from?: string }[] };
 
 const SET_ID = /^[a-z0-9-]{1,40}$/;
 const examplesDir = () => path.join(config.projectDir, "local-examples");
@@ -953,10 +1307,9 @@ async function allExampleSets(): Promise<ExampleSet[]> {
 
 /** The set that belongs to this session's company, if there is one: "Zalando SE" finds the Zalando set. */
 async function exampleSetOf(session: Session): Promise<ExampleSet | null> {
-  const company = slug(session.company?.name ?? "");
-  if (!company) return null;
+  if (!session.company?.name) return null;
   const sets = await allExampleSets();
-  return sets.find((s) => [s.id, slug(s.company?.name ?? "")].some((n) => n && (company === n || company.startsWith(n + "-")))) ?? null;
+  return sets.find((s) => isSetOfCompany(session.company!.name, { id: s.id, name: s.company?.name })) ?? null;
 }
 
 /** For the page: each set with its web pages and its files, and which of the files are on this laptop. */
@@ -971,7 +1324,8 @@ export async function listExampleSets(): Promise<ExampleInfo[]> {
         () => 0,
       );
       // the name as a measured file carries it, so the page can tell which ones are already in
-      files.push({ path: s.file, name: safeFileName(path.basename(s.file)), present: bytes > 0, bytes });
+      const from = typeof s.get_it_from === "string" ? s.get_it_from.slice(0, 300) : undefined;
+      files.push({ path: s.file, name: safeFileName(path.basename(s.file)), present: bytes > 0, bytes, ...(from ? { get_it_from: from } : {}) });
     }
     out.push({
       id: set.id,
@@ -989,14 +1343,23 @@ export async function listExampleSets(): Promise<ExampleInfo[]> {
 export async function answer(
   session: Session,
   questionId: string,
-  choice: "A" | "B" | "both" | "neither",
+  choice: "A" | "B" | "both" | "neither" | "each",
   via: Via,
   heardText?: string,
 ): Promise<EngineResult> {
   const q = session.questions.find((x) => x.id === questionId);
   if (!q) return finish(session, []);
   const say: string[] = [];
+  // "each" is only offered where the sources belong to different contexts; otherwise nothing is recorded
+  if (choice === "each" && !offersEach(q)) return reply(session, ["Those two are not used in different places, so I can't keep one for each. Pick A or B, or say both are fine."]);
   q.answer = { choice, via, heard: heardText, at: now() };
+  clearVariants(session, q.id); // an earlier "each" answer to this question is taken back
+  if (choice === "both" || choice === "neither") {
+    // an earlier A, B or "each" answer also left the main rule and its examples behind; "both" and "neither" check nothing
+    const earlierRule = `${q.token_path.replace(/\./g, "-")}-value`;
+    session.rules = session.rules.filter((r) => r.id !== earlierRule);
+    session.exemplars = session.exemplars.filter((e) => e.answer_meta.question_id !== q.id);
+  }
   const token = session.tokens.find((t) => t.path === q.token_path);
   const [a, b] = q.options;
 
@@ -1028,6 +1391,11 @@ export async function answer(
       confirmed_by: "onboarding user",
       confirmed_at: now(),
     });
+    // A pick of card 6 for the value just decided against goes: the design systems list that value under "avoid"
+    // and card 6 refuses it from now on, so a document must not keep it. Every part of that kind is checked.
+    for (const [doc, picks] of Object.entries(session.design_overrides ?? {}))
+      for (const [slot, pick] of Object.entries(picks))
+        if (isDesignSlot(slot) && slotKind(slot) === q.kind && pick && sameValue(slot, pick.value, rejected.value)) writeDesignChoice(session, doc, slot, null);
     session.exemplars = session.exemplars.filter((e) => e.answer_meta.question_id !== q.id);
     session.exemplars.push(
       { polarity: "good", rule_ids: [ruleId], content: chosen.sample ? `${chosen.value}: “${chosen.sample}”` : chosen.value, why: "Chosen by the owner in onboarding.", source: "onboarding_pair", answer_meta: { question_id: q.id, chosen: choice } },
@@ -1038,6 +1406,9 @@ export async function answer(
         ? `Noted: option ${chosen.key} it is. I'll flag the other one from now on.`
         : `Noted: ${chosen.value} it is. I'll flag ${rejected.value} from now on.`,
     );
+  } else if (choice === "each") {
+    const what = q.kind === "color" ? `the ${token?.role ?? "brand"} colour${token?.name ? ` (${token.name})` : ""}` : token?.role === "heading" ? "headings" : "body text";
+    say.push(applyEach(session, q, token, what, now) ?? "I could not keep one for each.");
   } else if (choice === "both") {
     q.status = "answered";
     if (token) Object.assign(token, { status: "flexible", confirmed_by: "onboarding user", confirmed_at: now() });
@@ -1050,18 +1421,55 @@ export async function answer(
   const next = session.questions.find((x) => x.status === "open");
   if (next) say.push(next.spoken);
   else say.push(wrapUp(session));
-  await persist(session);
-  return finish(session, say);
+  return reply(session, say);
+}
+
+/**
+ * Is the brand thin? Stores the report on the session while the offer stands, and returns the offer sentence ("" when
+ * there is none: a brand with real material, or an owner who said no). Nothing here changes the brand file's fields.
+ */
+function adviseThin(session: Session): string {
+  const thin = thinBrand(session);
+  if (!isThin(thin)) {
+    if (session.advisor?.state === "offered") delete session.advisor; // new sources made the brand thick enough
+    return "";
+  }
+  if (session.company && !session.company.size) {
+    const size = companySize(session.company);
+    if (size) session.company.size = size;
+  }
+  if (!session.advisor || session.advisor.state === "offered") session.advisor = { state: "offered", thin };
+  return session.advisor.state === "offered" ? offerSentence(thin, session.company?.size) : "";
 }
 
 function wrapUp(session: Session): string {
   session.step = "done";
+  const offer = adviseThin(session);
+  const say = wrapUpText(session);
+  return offer ? `${say} ${offer}` : say;
+}
+
+function wrapUpText(session: Session): string {
   const confirmed = session.rules.filter((r) => r.status === "confirmed").length;
   const missing = session.plan.filter((p) => p.selected && !p.covered_by.length).map((p) => article(p.label));
-  const review = session.questions.filter((q) => q.status === "review").length;
+  // the review list: questions answered "neither", and guide rules the owner marked unsure. Neither holds up the end.
+  const review = session.questions.filter((q) => q.status === "review").length + session.rules.filter((r) => r.status === "unsure").length;
   // Nothing to decide is a result too: say what the sources agree on instead of "0 rules".
   const settled = session.tokens.filter((t) => t.status !== "accident");
   const agreed = settled.filter((t) => t.declared).length;
+  if (!session.tokens.length) {
+    // Nothing was measured: say so. The brand file exists, and it lists what is missing instead of a stock colour.
+    const planned = session.plan.filter((p) => p.selected || p.covered_by.length).length;
+    const n = session.files.length;
+    // rules the owner decided from a guide's text count also when no value was measured
+    const decided = confirmed || review ? `${confirmed === 1 ? "One rule is" : `${confirmed} rules are`} confirmed${review ? `, ${review} ${review === 1 ? "is" : "are"} waiting for review` : ""}. ` : "";
+    return (
+      decided +
+      (n ? `I read ${n === 1 ? "one source" : `${n} sources`} but found no colour and no typeface I can use. ` : "I have measured nothing yet. ") +
+      `Your brand file holds your company, your sector and the ${planned} document ${planned === 1 ? "type" : "types"} on your plan; ` +
+      `colours, typefaces and ${n ? "most of the rest" : "logo"} are marked not found yet. Add a file or a web page at any time and they fill in.`
+    );
+  }
   const head =
     !session.questions.length && settled.length
       ? `Your sources agree with each other, so there was nothing to ask. I took ${settled.length} ${settled.length === 1 ? "value" : "values"} as they are` +
@@ -1085,15 +1493,82 @@ export async function hear(session: Session, text: string, via: Via): Promise<En
   if (!said) return finish(session, []);
   heard(session, said, via);
   try {
+    const forAdvisor = await hearAdvisor(session, said, via);
+    if (forAdvisor) return forAdvisor;
     if (session.step === "company") return await hearCompany(session, said);
     if (session.step === "plan") return await hearPlan(session, said);
     if (session.step === "decide") return await hearDecision(session, said, via);
     return await hearUpload(session, said);
   } catch (err) {
     console.error("[engine] hear failed:", err);
-    await persist(session);
-    return finish(session, ["Sorry, I couldn't reach the local model that understands answers. You can use the buttons on the page instead."]);
+    return reply(session, [modelFailureMessage(err, "answer")]);
   }
+}
+
+// ------------------------------------------------------------------------------------ the brand advisor (step 1b)
+
+/** "A", "the second one", "option C", or the name of one of the shown directions ("the bold one"). Code only, no model. */
+export function directionKey(said: string, shown: { key: "A" | "B" | "C"; name: string }[] = []): "A" | "B" | "C" | null {
+  const s = said.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+  const m = /^(?:(?:option|answer|letter|direction|take|choose|pick|go with|i take|i pick|i choose)\s+)?(?:the\s+)?(a|b|c|eh|be|bee|see|sea)$/.exec(s);
+  if (m) return ({ a: "A", eh: "A", b: "B", be: "B", bee: "B", c: "C", see: "C", sea: "C" } as const)[m[1] as "a"];
+  const nth = /\b(?:the\s+)?(first|second|third|last)(?:\s+one)?\b/.exec(s);
+  if (nth && s.split(" ").length <= 5) return ({ first: "A", second: "B", third: "C", last: "C" } as const)[nth[1] as "first"];
+  if (s.split(" ").length <= 5) {
+    const named = shown.filter((d) => new RegExp(`\\b${d.name.toLowerCase().replace(/[^a-z ]/g, "")}\\b`).test(s));
+    if (named.length === 1) return named[0].key;
+  }
+  return null;
+}
+
+type AdviseInput = { action: "start" | "decline" | "answer"; choice?: string; via?: "click" | "voice" | "text"; heard?: string };
+
+/**
+ * The brand advisor, step 1b: show three directions, record the pick, or record that the owner said no. A pick changes
+ * no brand field and no document; it is written under onboarding.advisor in the brand file and is only a recorded preference.
+ * Nothing here calls a model.
+ */
+export async function advise(session: Session, input: AdviseInput): Promise<EngineResult> {
+  if (input.action === "decline") {
+    session.advisor = { ...(session.advisor ?? { thin: thinBrand(session) }), state: "declined" };
+    return reply(session, [DECLINED_SENTENCE]);
+  }
+  if (input.action === "start") {
+    const dirs = directionsFor(session);
+    const keep = session.advisor?.state === "picked" ? session.advisor : undefined;
+    session.advisor = { ...(session.advisor ?? { thin: thinBrand(session) }), state: keep ? "picked" : "asking", shown: dirs.map((d) => d.id), kept: constraintsOf(session) };
+    const fixed = session.advisor.kept?.length ? " What I found in your own material stays as it is in all three." : "";
+    return said(session, [`Here are three directions, A, B and C, drawn around what I know of you.${fixed} Which one is more you? Click one, or say A, B or C.`]);
+  }
+  const a = session.advisor;
+  if (!a?.shown?.length || a.state === "declined" || a.state === "offered") return said(session, ["Say “help me with the brand” and I show you three directions first."]);
+  const dirs = directionsFor(session).filter((d) => a.shown!.includes(d.id));
+  const picked = dirs.find((d) => d.key === input.choice);
+  if (!picked) return said(session, ["That is not one of the three. Say A, B or C."]);
+  a.answers = [...(a.answers ?? []), { pair: "direction", shown: a.shown, choice: picked.id, key: picked.key, via: input.via ?? "click", ...(input.heard ? { heard: input.heard } : {}), at: now() }];
+  a.state = "picked";
+  return said(session, [
+    `Noted: ${picked.key}, ${picked.name}. I wrote it into your brand file as your preference. Nothing else has changed yet. You can still pick another one.`,
+  ]);
+}
+
+/** The owner's words, when they are for the advisor. null: not for it, the step's own handler takes over. */
+async function hearAdvisor(session: Session, said: string, via: Via): Promise<EngineResult | null> {
+  if (session.step !== "done") return null;
+  const a = session.advisor;
+  const lower = said.toLowerCase();
+  const asksForHelp = /\bhelp me with (the|my|our) brand\b/.test(lower);
+  const yes = /^(yes|yeah|yep|sure|ok|okay|please|shall we|let'?s (go|do it|start)|go ahead)\b/.test(lower);
+  const no = /^(no|nope|not now|no thanks|no thank you|maybe later|never mind)\b/.test(lower);
+  const v = via === "voice" ? "voice" : "text";
+  if (asksForHelp || (a?.state === "offered" && yes)) return advise(session, { action: "start" });
+  if (a?.state === "offered" && no) return advise(session, { action: "decline" });
+  if (a && (a.state === "asking" || a.state === "picked")) {
+    if (/^(not now|no thanks|no thank you|never mind|stop)\b/.test(lower)) return advise(session, { action: "decline" });
+    const key = directionKey(said, directionsFor(session));
+    if (key) return advise(session, { action: "answer", choice: key, via: v, heard: said });
+  }
+  return null;
 }
 
 async function hearCompany(session: Session, said: string): Promise<EngineResult> {
@@ -1168,8 +1643,7 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
   const say: string[] = [];
   if (r.intent === "unclear" && !added.length && !removed.length) {
     say.push(`Sorry, I didn't catch that. Tell me which documents to add or drop, or say "that's all".`);
-    await persist(session);
-    return finish(session, say);
+    return reply(session, say);
   }
   const ack = [added.length ? `Added ${list(added)}.` : "", removed.length ? `Removed ${list(removed)}.` : ""].filter(Boolean).join(" ");
   const more = nextToAsk(session, 2);
@@ -1178,18 +1652,16 @@ async function hearPlan(session: Session, said: string): Promise<EngineResult> {
     // One more round: the next two candidates, then we move on.
     more.forEach((p) => (p.asked = true));
     say.push(`${ack || "OK."} What about ${more.map((p) => article(p.label)).join(" or ")}? Or is that everything?`);
-    await persist(session);
-    return finish(session, say);
+    return reply(session, say);
   }
   say.push(...afterPlan(session, ack));
-  await persist(session);
-  return finish(session, say);
+  return reply(session, say);
 }
 
 async function hearDecision(session: Session, said: string, via: Via): Promise<EngineResult> {
   const q = session.questions.find((x) => x.status === "open");
-  if (!q) return finish(session, [wrapUp(session)]);
-  let choice: "A" | "B" | "both" | "neither" | null = quickChoice(said);
+  if (!q) return reply(session, [wrapUp(session)]);
+  let choice: "A" | "B" | "both" | "neither" | "each" | null = quickChoice(said, offersEach(q));
   if (!choice) {
     const [a, b] = q.options;
     const { json } = await sparkChat<{ choice: string }>({
@@ -1200,23 +1672,24 @@ async function hearDecision(session: Session, said: string, via: Via): Promise<E
         `Question: ${q.title}\n` +
         `Option A: ${a.title}. ${a.detail}${a.sample ? `. Example text: "${a.sample}"` : ""}\n` +
         `Option B: ${b.title}. ${b.detail}${b.sample ? `. Example text: "${b.sample}"` : ""}\n\n` +
-        `The person said: "${said}"\n\nWhich did they pick: A, B, both, neither, or unclear?`,
-      schema: { type: "object", properties: { choice: { type: "string", enum: ["A", "B", "both", "neither", "unclear"] } }, required: ["choice"] },
+        `The person said: "${said}"\n\nWhich did they pick: A, B, both, neither${offersEach(q) ? ", each (both are right, each in its own place)" : ""}, or unclear?`,
+      schema: { type: "object", properties: { choice: { type: "string", enum: ["A", "B", "both", "neither", ...(offersEach(q) ? ["each"] : []), "unclear"] } }, required: ["choice"] },
       log: session.model_calls,
     });
     const picked = json?.choice;
-    choice = picked === "A" || picked === "B" || picked === "both" || picked === "neither" ? picked : null;
+    choice = picked === "A" || picked === "B" || picked === "both" || picked === "neither" || (picked === "each" && offersEach(q)) ? picked : null;
   }
   if (!choice) {
-    await persist(session);
-    return finish(session, [`I didn't catch which one. Say "A", "B", "both" or "neither".`]);
+    return reply(session, [`I didn't catch which one. Say "A", "B", "both" or "neither".`]);
   }
   return answer(session, q.id, choice, via, said);
 }
 
 /** Obvious answers skip the model. */
-function quickChoice(said: string): "A" | "B" | "both" | "neither" | null {
+export function quickChoice(said: string, eachOffered = false): "A" | "B" | "both" | "neither" | "each" | null {
   const s = said.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+  // "both, on purpose", "each in its place", "A here, B there": both are right, each in its context
+  if (eachOffered && (/\b(on purpose|each in|each one|one for each|each has|for each|depending on|in its own place|in their own place)\b/.test(s))) return "each";
   if (/\bboth\b/.test(s)) return "both";
   if (/\b(neither|none of them|none)\b/.test(s)) return "neither";
   const a = /^(a|eh|ay)$|\b(option|answer|letter|take|choose|pick) a\b|\bthe first\b|\bfirst one\b|\ba is right\b|\ba please\b/.test(s);
@@ -1226,24 +1699,74 @@ function quickChoice(said: string): "A" | "B" | "both" | "neither" | null {
   return null;
 }
 
-async function hearUpload(session: Session, said: string): Promise<EngineResult> {
-  const s = said.toLowerCase();
-  const link = /\bhttps?:\/\/\S+|\b[a-z0-9-]+(\.[a-z0-9-]+)+\/?\S*/i.exec(said)?.[0];
+/**
+ * "I have nothing more to add", in the words people use on card 2: finish, skip, that's all, I have no files,
+ * continue without, go on, next. Checked in code, so the way on never depends on a model being reachable.
+ * The microphone stays on while the owner collects files, so the opposite must not be taken for it: "I'm not
+ * done yet", "wait, don't continue", "the next file is our offer", "what happens next?" all stay on card 2.
+ */
+export function meansGoOn(said: string): boolean {
+  const s = said.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
+  // A question is not an instruction, unless it asks for the way on ("can we go on?") or says there is nothing to give.
+  const asksToGoOn = /\b(can|could|shall|should|may) (i|we)\b.*\b(skip|continue|go on|go ahead|move on|carry on)\b/.test(s);
+  const nothingToGive = /\b(no (files?|documents?|pdfs?|brand guide)|(don't|do not|haven't|have not) (have|got)|have no\b|(have|got) (nothing|none)\b)/.test(s);
+  if (/\?$/.test(s) && !asksToGoOn && !nothingToGive) return false;
+  if (/\b(wait|hold on|not yet|give me|(one|a) (sec|second|moment|minute)|nothing but)\b/.test(s)) return false;
+  if (/(\bnot|n't|\bnever)\s+(\w+\s+)?(done|finished|ready|continue|skip|go on|move on|carry on|go ahead|next)\b/.test(s)) return false;
+  // one word on its own: "nothing", "none", "next", "without"
+  if (/^(ok(ay)?[, ]+)?(nothing|none|next|without)( please)?[.!]?$/.test(s)) return true;
+  return /\b(finish|finished|done|that's (all|it|everything)|that is (all|it|everything)|no more|skip|nothing (else|more|at hand|to (add|upload|give|show))|(have|got) (nothing|none)|no (files?|documents?|pdfs?|brand guide)|(don't|do not|haven't|have not) (have|got)|have no\b|without (files?|documents?|any|anything)|continue|go on|go ahead|move on|carry on|next (step|card))\b/.test(s);
+}
+
+async function hearUpload(session: Session, heardText: string): Promise<EngineResult> {
+  const s = heardText.toLowerCase();
+  // "our Instagram is @name": a profile, read through Apify. Checked before the address below, which would take
+  // "@northwind.labs" for a website called northwind.labs.
+  // Only "@name" or an instagram.com address is taken at once. A bare word after "Instagram" never swallows
+  // "I have no files" or "continue": that sentence means the way on.
+  const profile = instagramInText(heardText, session.company?.name);
+  const explicit = splitSourceInput(heardText).some((p) => handleOf(p));
+  if (profile && (explicit || !meansGoOn(heardText))) return ingestUrl(session, instagramUrl(profile));
+  const link = /\bhttps?:\/\/\S+|\b[a-z0-9-]+(\.[a-z0-9-]+)+\/?\S*/i.exec(heardText)?.[0];
   if (link && /\.[a-z]{2,}/i.test(link)) return ingestUrl(session, link.replace(/[.,;!?]+$/, ""));
-  if (/\b(example|sample|demo)\b/.test(s)) return ingestExample(session);
-  if (/\b(finish|finished|done|that's all|that is all|no more|skip|nothing else)\b/.test(s)) {
-    if (!session.files.length) {
-      return finish(session, ["I need at least one file to measure. If you have nothing at hand, say “example”."]);
-    }
-    // no more files: on to the documents question, or to the end if that is settled
-    const say = session.plan_confirmed ? [wrapUp(session)] : ((session.step = "plan"), [planPitch(session)]);
-    await persist(session);
-    return finish(session, say);
-  }
-  await persist(session);
-  return finish(session, [
+  // "example" asks for it; "without the example" and "skip the example" do not
+  if (/\b(example|sample|demo)\b/.test(s) && !/\b(no|not|without|skip)\s+(the |an |any |that )?(example|sample|demo)\b/.test(s)) return ingestExample(session);
+  if (meansGoOn(heardText)) return continueFromUpload(session);
+  return said(session, [
     session.step === "done"
       ? "Your brand file is ready on the page. You can still drop in more files and I'll check them against what we settled."
-      : "Drop a PDF on the page when you're ready. Or say “example” to try the example document, or “finish” to stop here.",
+      : "Drop a file on the page or give me a web address when you're ready. If you have nothing at hand, say “continue” and I go on " +
+        (session.files.length ? "with what I have." : "without files."),
   ]);
+}
+
+/**
+ * The way on from card 2: "that is all I have", also when that is nothing. Pressed as a button or said to the
+ * guide. Before, the step could only be left by a file that was read or by typing one of four words, and with no
+ * file at all not even by those. A session without sources ends in a brand file that lists what is missing.
+ */
+export async function continueFromUpload(session: Session): Promise<EngineResult> {
+  if (session.step === "company") return said(session, ["First tell me what your company is called."]);
+  // A one-click set that was interrupted leaves files that were stored but never compared: do that now.
+  await reanalyze(session);
+  const first = !session.sources_done && !session.plan_confirmed;
+  session.sources_done = true;
+  const say: string[] = [];
+  const own = session.files.filter((f) => !f.found_by_guide).length;
+  const fromSite = session.files.length - own;
+  if (first && !session.files.length)
+    say.push("OK, without files. I have nothing to measure yet, so your brand file will say “not found yet” for colours, typefaces and logo. You can add a file or a web page at any time.");
+  else if (first && !own)
+    say.push(`OK, I go on with what I read on your website: ${fromSite === 1 ? "one source" : `${fromSite} sources`}. You can add files at any time.`);
+  if (!session.plan_confirmed) {
+    session.step = "plan";
+    say.push(planPitch(session));
+  } else {
+    const open = session.questions.filter((q) => q.status === "open");
+    if (open.length) {
+      session.step = "decide";
+      say.push(conflictIntro(session, open.length), open[0].spoken);
+    } else say.push(wrapUp(session));
+  }
+  return reply(session, say);
 }

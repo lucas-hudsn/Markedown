@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
 import { bad, json } from "@/lib/http";
+import { refuseForeign } from "@/lib/sameOrigin";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,9 @@ export const dynamic = "force-dynamic";
  * A single-use Gradium token for one browser WebSocket.
  * The API key stays on the server; the browser connects with ?token=...
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const refused = refuseForeign(req);
+  if (refused) return refused;
   if (!config.gradium.apiKey) return bad("GRADIUM_API_KEY is not set", 503);
   try {
     const res = await fetch("https://api.gradium.ai/api/api-keys/token", {

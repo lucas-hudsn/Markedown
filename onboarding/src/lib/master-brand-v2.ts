@@ -15,6 +15,8 @@
 
 import { contrast, deltaE00, hexToOklch, hexToRgb, isNeutral, rgbToHex, type RGB } from "./color";
 import { buildMasterBrand } from "./master-brand";
+import { scanLogo } from "./logo-choice";
+import { loadMeasurement } from "./store";
 import type { Session, Token } from "./types";
 
 type V1 = Awaited<ReturnType<typeof buildMasterBrand>>;
@@ -22,6 +24,8 @@ type Onboarding = Extract<V1, { onboarding: unknown }>["onboarding"];
 export type V2Options = {
   /** Leaves out per-token evidence lists, alternatives and the tonal ramps (steps that are used become plain values). */
   compact?: boolean;
+  /** Median left margin of the uploaded PDFs that have text pages, in pt, and how many PDFs it comes from. Set by buildMasterBrandV2. */
+  margin?: { pt: number; files: number };
 };
 
 type Status = "confirmed" | "declared" | "measured" | "derived" | "defaulted";
@@ -52,6 +56,7 @@ const RULES: Record<string, string> = {
   "role.container.repeat-surface.v1": "No tinted panel colour for this theme: repeats the surface.",
   "role.status.hue-match.v1": "Success: a palette colour not bound to another role whose OKLCH hue lies between 130 and 160 degrees (chroma above 0.08). The value is the brand's, the role is a guess.",
   "chart.categorical.v1": "Chart series: primary, accent, then palette colours (OKLCH chroma at least 0.05) that reach 3:1 on the chart surface, farthest-first by OKLab distance; remaining slots take colours moved along their own hue (lightness steps of 0.01) until they reach 3:1. Stops at 6 or when the next colour is closer than 0.08 to one already chosen. A brand with one colour gets one series.",
+  "style.model-pick.v1": "Style and density: a local vision model looked at the front page and the cover pages and picked from fixed lists; they count only where its density matches the density code measured (text area over page area). Not confirmed by a person.",
   "unit.to-px.v1": "Sizes given in pt or rem are written in px at 96 dpi (1 pt = 4/3 px, 1 rem = 16 px); the source value is kept in `original`.",
   "type.ratio-fit.v1": "Small text: fit the geometric step of the known sizes, snap it to the nearest classic ratio (1.125 1.2 1.25 1.333 1.414 1.5 1.618), divide the body size by it and round to 0.5 px. With fewer than two sizes: 1.2, the factor CSS 2.1 suggests between adjacent sizes.",
   "type.level.geometric.v1": "A level the sources do not give continues the geometric step of the levels they do give: h2 = √(h1 × body), h1 = h2² ÷ body, body = h2² ÷ h1; rounded to 0.5 px.",
@@ -210,6 +215,8 @@ function mapStatus(s: string | undefined, leader?: Token): { status: Status | nu
       return { status: "measured", extra: { needs_confirmation: true, note: "Named by a variable in the website's stylesheet; a hint, not a statement of the brand." }, v1: s };
     case "picked_by_model": // code cropped it, a local vision model chose among the crops
       return { status: "measured", extra: { needs_confirmation: true, note: "Cropped by code; a local vision model chose it among the candidates. Not confirmed by a person." }, v1: s };
+    case "social_profile": // counted in the pictures of a social profile's posts and seen nowhere else
+      return { status: "measured", extra: { needs_confirmation: true, note: "Counted in the pictures of an Instagram profile: approximate." }, v1: s };
     case "guide_text": // words copied from a guide by code; a model only pointed at them
       return { status: "declared", extra: { needs_confirmation: true, note: "Copied word for word from a brand guide by code; a local model only pointed at the sentence." }, v1: s };
     case "derived":
@@ -782,7 +789,7 @@ function radiusTokens(v1: V1, ob: Onboarding | null, changes: Change[]): Record<
 
 // ------------------------------------------------------------------------------------ tier 3: components
 
-function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: number, ob: Onboarding | null): Node {
+function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: number, ob: Onboarding | null, margin?: V2Options["margin"]): Node {
   const bind = (path: string, type: string, description?: string, rule = "component.role-binding.v1") => tok(type, alias(path), { status: "derived", rule, from: [path] }, description);
   /** A text colour on a component: it always says what it stands on and how well it reads there. */
   const textOn = (fg: string, bg: string, against: string) => tok("color", alias(`color.role.${fg}`), { status: "derived", rule: "component.role-binding.v1", from: [`color.role.${fg}`], contrast: contrastOf(c.hex[fg], c.hex[bg], against) });
@@ -845,7 +852,9 @@ function buildComponents(c: Colors, levels: Map<string, Level>, chartCount: numb
       caption: slidePart(caption, "Kicker, footer, source line", "on-surface-variant"),
     },
     document: {
-      "page-margin": fixed(75.59, "generator.default.v1", { value: 20, unit: "mm" }),
+      "page-margin": margin
+        ? tok("dimension", dim(margin.pt / 0.75), { status: "measured", original: { value: round(margin.pt), unit: "pt" }, note: `Median left margin of the text in ${margin.files} uploaded PDF${margin.files === 1 ? "" : "s"}.` })
+        : fixed(75.59, "generator.default.v1", { value: 20, unit: "mm" }),
       background: bind("color.role.background", "color"),
       color: textOn("on-surface", "background", "component.document.background"),
       ...Object.fromEntries(heads.map((x, i) => [`h${i + 1}`, bind(`type.${x}`, "typography", i ? undefined : "Document title", docRule)])),
@@ -986,8 +995,10 @@ function buildModes(c: Colors, base: Node, ob: Onboarding | null): Node {
 function buildAssets(v1: V1, session: Session): Node {
   // the same order v1 uses to fill logo_light and logo_dark: the website first, then a guide; a model's pick before code's
   const typeOf = (f: Session["files"][number]) => f.labels[0]?.doc_type ?? "";
-  const rank = (f: Session["files"][number]) => (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3);
-  const logos = session.files
+  // a crop behind a cookie banner and a social profile's picture come last, as in v1's fileRank
+  const rank = (f: Session["files"][number]) =>
+    (typeOf(f) === "website" ? 0 : typeOf(f) === "brand-guideline" ? 1 : 2) + (f.logo?.picked_by === "model" ? 0 : 3) + (/overlay/i.test(f.logo?.how ?? "") ? 8 : 0) + (f.kind === "social" ? 6 : 0);
+  const logos: Node[] = session.files
     .filter((f) => f.logo)
     .sort((a, b) => rank(a) - rank(b))
     .map((f, i) => {
@@ -1008,6 +1019,22 @@ function buildAssets(v1: V1, session: Session): Node {
         license_verified: false,
       });
     });
+  // The logo Firecrawl's brand scan named: listed after every crop of our own, by address (no crop exists), never approved.
+  for (const f of session.files) {
+    const sl = f.logo ? null : scanLogo(f);
+    if (!sl) continue;
+    const ext = sl.vector ? "svg" : (/^data:image\/(png|jpe?g|webp|gif)/i.exec(sl.url)?.[1] ?? /\.(png|webp|jpe?g)(?:[?#]|$)/i.exec(sl.url)?.[1] ?? "png").toLowerCase().replace("jpeg", "jpg");
+    logos.push(clean({
+      id: `logo-${logos.length + 1}`,
+      variant: "mark",
+      for_background: "light",
+      format: ext,
+      url: sl.url,
+      status: "measured",
+      approved: false,
+      license_verified: false,
+    }));
+  }
   const a = v1.visuals.assets;
   const ref = (url: string, status: Status) => ({ url, status, approved: false });
   return { logos, favicon: a.favicon ? ref(a.favicon, "declared") : null, hero_images: a.hero_images.map((u) => ref(u, "measured")), generated_assets: a.generated_assets.map((u) => ref(u, "derived")), imagery: null };
@@ -1053,6 +1080,8 @@ function buildStyle(v1: V1, ob: Onboarding | null, changes: Change[]): { archety
   const one = (key: "style_archetype" | "density", allowed: string[], fallback: string): Node => {
     const field = `visuals.layout_preferences.${key}`;
     const value = v1.visuals.layout_preferences[key];
+    if (value && allowed.includes(value) && fs[field] === "picked_by_model")
+      return { value, status: "derived", rule: "style.model-pick.v1", needs_confirmation: true, note: "Picked by a model from a fixed list, and checked against the density measured on the page. Not confirmed by a person." };
     if (value && allowed.includes(value)) return { value, status: mapStatus(fs[field]).status ?? "measured" };
     changes.push({ field, v1_value: value ?? null, v1_status: fs[field] ?? null, value: fallback, status: "defaulted", rule: "generator.default.v1" });
     return { value: fallback, status: "defaulted", rule: "generator.default.v1", needs_confirmation: true };
@@ -1094,8 +1123,10 @@ const TOKEN_V2: Record<string, string> = {
 /** The session's rules with the check spelled out, plus one computed rule per text-on-fill pair that holds. */
 function buildRules(session: Session, c: Colors): Node[] {
   const everywhere = { doc_types: ["*"], medium: ["*"] };
-  // a voice fact the owner confirmed is part of the voice, not a rule of its own
-  const own = session.rules.filter((r) => !r.check_spec.voice).map((r, i) => {
+  // a voice fact the owner confirmed is part of the voice, not a rule of its own.
+  // A rule the owner marked unsure is not listed here at all: the schema has no status for it, and "candidate"
+  // would hide that a person looked at it and could not vouch for it. It is in onboarding.rules_to_review.
+  const own = session.rules.filter((r) => !r.check_spec.voice && r.status !== "unsure").map((r, i) => {
     const { type: was, ...spec } = r.check_spec as { type?: unknown; token?: unknown } & Record<string, unknown>;
     const v1Type = typeof was === "string" ? was : "";
     // a sentence copied from a guide has no exact check yet: a person, then a judge, reads it
@@ -1289,7 +1320,7 @@ function buildQuality(p: Parts): Node {
     ["layout.radius", 1, st("radius.md"), "Sharp or rounded corners?"],
     ["layout.archetype", 1, p.style.archetype.status as TextStatus, "Which of two sample slides looks more like you?"],
     ["layout.density", 1, p.style.density.status as TextStatus, "Airy or dense pages?"],
-    ["layout.spacing", 1, "not_found", "Upload a designed document so margins and gaps can be measured."],
+    ["layout.spacing", 1, "not_found", st("component.document.page-margin") === "measured" ? "Page margins are measured from your PDF. Upload a designed document so gaps can be measured too." : "Upload a designed document so margins and gaps can be measured."],
     ["assets.logo_dark", 1, logoFor("dark"), "Upload the logo for dark backgrounds."],
     ["assets.favicon", 1, (p.assets.favicon as { status: TextStatus } | null)?.status ?? "not_found", "Give the website whose icon is yours, or upload the icon."],
     ["assets.imagery", 1, "not_found", "Upload two or three typical images."],
@@ -1402,7 +1433,7 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
     font: { family: fonts.family, ...(Object.keys(weight).length ? { weight } : {}) },
     type: Object.fromEntries([...levels].map(([k, l]) => [k, typeToken(l)])),
     radius: radiusTokens(v1, ob, changes),
-    component: buildComponents(c, levels, Object.keys(color.chart as Node).length, ob),
+    component: buildComponents(c, levels, Object.keys(color.chart as Node).length, ob, opts.margin),
   };
   const modes = buildModes(c, tokens, ob);
   demoteDerived([tokens]);
@@ -1468,5 +1499,12 @@ export function toV2(v1: V1, session: Session, opts: V2Options = {}): Record<str
 
 /** The session's brand in the v2 format: today's export, projected. */
 export async function buildMasterBrandV2(session: Session, opts: V2Options = {}): Promise<Record<string, unknown>> {
-  return toV2(await buildMasterBrand(session), session, opts);
+  const lefts: number[] = [];
+  for (const file of session.files) {
+    if (file.kind !== undefined && file.kind !== "pdf") continue;
+    const m = await loadMeasurement(session.id, file.id);
+    if (m?.margins && m.source === "pdf") lefts.push(m.margins.left);
+  }
+  const margin = lefts.length && !opts.margin ? { pt: [...lefts].sort((a, b) => a - b)[lefts.length >> 1], files: lefts.length } : opts.margin;
+  return toV2(await buildMasterBrand(session), session, { ...opts, margin });
 }

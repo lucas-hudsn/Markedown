@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompanyCard, DecisionCards, DesignSystemsCard, GuideRulesCard, PlanCard, ResultCard, UploadCard } from "@/components/cards";
 import { ProofCard } from "@/components/proof";
+import { AdvisorCard } from "@/components/advisor";
 import { GuidePanel, Inspector } from "@/components/guide";
+import { ArrowRight, Check, RotateCcw } from "@/components/icons";
+import { HeroWash, WelcomeArt } from "@/components/illustrations";
+import type { ReadReport, SourceToRead } from "@/components/source-list";
 import { VoiceEngine, type VoiceState } from "@/lib/client/voice";
 import type { EngineResult, Health, Session, Step } from "@/lib/types";
+import type { RuleAction } from "@/lib/rule-decisions";
 
 const STEPS: { id: Step; label: string }[] = [
   { id: "company", label: "Company" },
@@ -45,9 +50,22 @@ export default function Page() {
     } catch {}
     if (id)
       fetch(`/api/session?id=${encodeURIComponent(id)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: EngineResult | null) => d && setSession(d.session))
-        .catch(() => {});
+        .then(async (r) => {
+          if (r.ok) {
+            const d = (await r.json()) as EngineResult;
+            setSession(d.session);
+          } else if (r.status === 404) {
+            // The session is really gone: forget the stale id.
+            try {
+              localStorage.removeItem(STORE_KEY);
+            } catch {}
+          } else {
+            // Store down (503) or another failure: keep the id so a retry can pick the work up.
+            const d = (await r.json().catch(() => null)) as { error?: string } | null;
+            setError(d?.error ?? "Something went wrong. Try again.");
+          }
+        })
+        .catch(() => setError("The onboarding server did not answer."));
   }, []);
 
   useEffect(() => {
@@ -61,7 +79,7 @@ export default function Page() {
 
   /** Every state change goes through here: call the server, take the new session, let the guide speak. True if it worked. */
   const run = useCallback(
-    async (label: string | null, request: () => Promise<Response>): Promise<boolean> => {
+    async (label: string | null, request: () => Promise<Response>, onResult?: (result: EngineResult) => void): Promise<boolean> => {
       engine.stopSpeaking();
       if (label) {
         setBusy(label);
@@ -70,9 +88,17 @@ export default function Page() {
       setError(null);
       try {
         const res = await request();
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        // A server that fell over answers with an empty body or an error page, not with JSON: say that,
+        // instead of "Unexpected end of JSON input".
+        const body = await res.text();
+        let data: (Partial<EngineResult> & { error?: string }) | null = null;
+        try {
+          data = body ? JSON.parse(body) : null;
+        } catch {}
+        if (!res.ok) throw new Error(data?.error ?? "Something went wrong. Try again.");
+        if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
+        onResult?.(result);
         setSession(result.session);
         try {
           localStorage.setItem(STORE_KEY, result.session.id);
@@ -197,14 +223,42 @@ export default function Page() {
         );
       }
     },
-    url: (url: string) =>
-      session &&
-      run(
-        `Reading ${url.replace(/^https?:\/\//, "").slice(0, 40)} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
-        post("/api/upload", { sessionId: session.id, url }),
-      ),
-    urls: (urls: string[]) =>
-      session && run(`Reading ${urls.length} ${urls.length === 1 ? "page" : "pages"} · headless Chrome, then the vision model ${providerPlace}`, post("/api/upload", { sessionId: session.id, urls })),
+    // "That is all I have" on card 2, also when that is nothing: on to the document plan.
+    continue: () => session && run("Going on with what is there", post("/api/continue", { sessionId: session.id })),
+    // The list of web pages on card 2. One request per address, so each row shows how it went while the others
+    // wait; a closing request compares everything once and lets the guide speak, also when a page failed.
+    readSources: async (sources: SourceToRead[], report: ReadReport) => {
+      if (!session) return;
+      const read: string[] = [];
+      let failed = 0;
+      let have = 0; // pages the session held already: not read in this click, so not reported as read
+      for (const [i, source] of sources.entries()) {
+        report({ input: source.url, state: "reading" });
+        let answered = false;
+        const nth = sources.length > 1 ? ` (${i + 1} of ${sources.length})` : "";
+        // An Instagram profile goes the same way as a page: its address in { urls }. The server reads it through
+        // Apify (or a recording) instead of the headless browser, and says in the row's reason when it cannot.
+        const profile = source.kind === "instagram";
+        const what = source.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").slice(0, 40);
+        await run(
+          profile
+            ? `Reading ${what}${nth} · ${health?.social?.mode === "live" && health.social.key ? "Apify, which can take a minute" : "a recorded answer"}`
+            : `Reading ${what}${nth} · headless Chrome, then ${activeModels?.vision.name ?? "the vision model"} ${providerPlace}`,
+          post("/api/upload", { sessionId: session.id, urls: [source.url], more: true }),
+          (result) => {
+            for (const page of result.pages ?? []) {
+              answered = true;
+              report(page);
+              if (page.state === "read" && page.url) read.push(page.url);
+              else if (page.state === "have") have++;
+              else if (page.state === "failed") failed++;
+            }
+          },
+        );
+        if (!answered) (report({ input: source.url, state: "failed", reason: "The request for this page failed on the way to the server or in it." }), failed++);
+      }
+      await run("Comparing what I read", post("/api/upload", { sessionId: session.id, urls: [], earlier: read, failed, have }));
+    },
     example: () =>
       session &&
       run(
@@ -226,7 +280,7 @@ export default function Page() {
           `Measuring ${file.name} (${i + 1} of ${todo.length}) · MuPDF, then ${vision} ${providerPlace}`,
           post("/api/upload", { sessionId: session.id, example: id, file: file.path, more: true }),
         );
-        if (!ok) return;
+        if (!ok) break; // the files that did come in are still compared below: stored but never analysed was a dead end
       }
       await run(`Comparing the ${set.name} documents`, post("/api/upload", { sessionId: session.id, example: id, only: "files", summary: true }));
     },
@@ -241,11 +295,26 @@ export default function Page() {
         )
       );
     },
-    rules: (ids: string[] | "all", action: "confirm" | "drop") =>
-      session && run(action === "confirm" ? "Confirming" : "Dropping", post("/api/rule", { sessionId: session.id, ids, action })),
+    rules: (ids: string[] | "all", action: RuleAction) =>
+      session &&
+      run({ confirm: "Confirming", drop: "Dropping", unsure: "Putting it on the review list", reopen: "Reopening" }[action], post("/api/rule", { sessionId: session.id, ids, action })),
     looksRight: () => session && run("Confirming what is shown", post("/api/confirm", { sessionId: session.id })),
-    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "ask") =>
+    choose: (questionId: string, choice: "A" | "B" | "both" | "neither" | "each" | "ask") =>
       session && run("Noting your decision", post("/api/answer", { sessionId: session.id, questionId, choice })),
+    // the brand advisor: start, "Not now", or a pick among the three directions. No model, so no waiting label.
+    advisor: (action: "start" | "decline" | "answer", choice?: "A" | "B" | "C") =>
+      session && run(null, post("/api/advisor", { sessionId: session.id, action, choice })),
+    // card 6: a pick for one part of a document's design. Silent, like ticking a document on the plan: the picture is the feedback.
+    chooseDesign: async (request: { doc: string; slot?: string; value?: string | null; reset?: true }) => {
+      if (!session) return false;
+      // Every request saves the whole session. A pick sent while another step is still running would overwrite
+      // that step's result, or be overwritten by it.
+      if (busy) {
+        setError("Another step is still running. Pick again when it has finished.");
+        return false;
+      }
+      return run(null, post("/api/design-systems", { sessionId: session.id, ...request }));
+    },
   };
 
   const stepIndex = session ? STEPS.findIndex((s) => s.id === session.step) : -1;
@@ -254,18 +323,27 @@ export default function Page() {
     <div className="shell">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden>
-            M<i>↓</i>
-          </span>
+          {/* the Markedown mark: the same paths as platform/src/components/Logo.tsx */}
+          <svg className="logo-mark" viewBox="3.5 5 17 14" width={(18 * 17) / 14} height={18} aria-hidden focusable={false}>
+            <g fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round">
+              <path d="M4 5.5h2.4v13H4z" />
+              <path d="M9.1 5.5 12 10.3l2.9-4.8v5L12 15.5l-2.9-5z" />
+              <path d="M17.6 5.5H20v13h-2.4z" />
+            </g>
+          </svg>
           <span className="wordmark">Markedown</span>
           <span className="tag">Onboarding · draft</span>
         </div>
         <div className="chips">
           <StatusChips health={health} voice={voice} switching={switchingProvider} onProvider={changeProvider} />
           {session && (
-            <button className="link" onClick={restart}>
-              Start over
-            </button>
+            <>
+              <span className="vsep" aria-hidden />
+              <button className="link" onClick={restart}>
+                <RotateCcw size={14} />
+                Start over
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -287,7 +365,13 @@ export default function Page() {
             <ol className="steps" aria-label="Progress">
               {STEPS.map((s, i) => (
                 <li key={s.id} className={i < stepIndex ? "past" : i === stepIndex ? "now" : ""}>
-                  <span>{i + 1}</span>
+                  {/* the tab bar is the one progress indicator: a done step carries a green check, the number stays for screen readers */}
+                  {i < stepIndex && (
+                    <i className="step-done" aria-hidden>
+                      <Check size={10} stroke={1.25} />
+                    </i>
+                  )}
+                  <span className="sr-only">{i + 1}</span>
                   {s.label}
                 </li>
               ))}
@@ -305,21 +389,29 @@ export default function Page() {
                 example={health?.example}
                 sets={health?.examples ?? []}
                 onUpload={actions.upload}
-                onUrl={actions.url}
-                onUrls={actions.urls}
+                onRead={actions.readSources}
+                onContinue={actions.continue}
                 onExample={actions.example}
                 onSet={actions.exampleSet}
                 onSetPages={actions.examplePages}
+                social={health?.social}
               />
             )}
-            {session.company && session.files.length > 0 && session.step !== "upload" && (
+            {/* the plan follows card 2 also when no file came in: "continue without files" leads here */}
+            {session.company && session.step !== "company" && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
-            {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.plan_confirmed && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
+                With nothing measured the brand file is still shown at the end: it says what is missing. The design
+                systems and the proof slide need at least one measured value and stay away until there is one. */}
+            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} busy={!!busy} path={health?.design_systems_path} onChoose={actions.chooseDesign} />}
             {session.plan_confirmed && session.tokens.length > 0 && <ProofCard session={session} busy={!!busy} onConfirm={actions.looksRight} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
-            {session.plan_confirmed && session.tokens.length > 0 && <DesignSystemsCard session={session} path={health?.design_systems_path} />}
+            {session.advisor && session.step === "done" && (
+              <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
+            )}
+            {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">
             <GuidePanel
@@ -384,7 +476,13 @@ function StatusChips({
   switching: boolean;
   onProvider: (p: "spark" | "gemini") => void;
 }) {
-  if (!health) return <span className="chip">Checking setup …</span>;
+  if (!health)
+    return (
+      <span className="chip checking">
+        <span className="spinner" aria-hidden />
+        Checking setup …
+      </span>
+    );
   const isGemini = health.provider === "gemini";
   const missing = Object.values(health.spark.models).filter((m) => !m.present);
   const sparkOk = health.spark.reachable && !missing.length;
@@ -416,6 +514,13 @@ function StatusChips({
         <i />
         {modelLabel}
       </span>
+      {/* only shown when it is down: without the session store no onboarding can start or be saved */}
+      {health.clickhouse && !health.clickhouse.reachable && (
+        <span className="chip bad" title={`Sessions are kept in ClickHouse, which does not answer at ${health.clickhouse.url}. Start it with: docker compose up -d clickhouse (in the repo root).`}>
+          <i />
+          Session store · ClickHouse down
+        </span>
+      )}
       <span className={`chip ${voice.mode === "gradium" ? "ok" : "warn"}`} title={health.gradium.configured ? "Gradium realtime speech in and out" : "No GRADIUM_API_KEY in .env.local"}>
         <i />
         {voice.mode === "gradium" ? "Voice · Gradium realtime" : voice.mode === "browser" ? "Voice · browser fallback" : "Voice · off"}
@@ -440,6 +545,22 @@ function StatusChips({
           {health.brand_import.mode === "mock" ? "Brand scan · recorded only" : health.brand_import.key ? "Brand scan · Firecrawl" : "Brand scan · no key"}
         </span>
       )}
+      {/* a company's Instagram profile as one more source in card 2, read through Apify */}
+      {health.social && (
+        <span
+          className={`chip ${health.social.mode === "live" && health.social.key ? "ok" : "warn"}`}
+          title={
+            health.social.mode === "live" && health.social.key
+              ? "Apify key set: an Instagram profile you add in card 2 is read through Apify (about $0.003 per profile, kept for 7 days)"
+              : health.social.key
+                ? "APIFY_MOCK is on: only profiles recorded in fixtures/instagram are read, at no cost"
+                : "No APIFY_API_KEY in .env.local: Instagram profiles cannot be read, except the recorded specimen"
+          }
+        >
+          <i />
+          {health.social.mode === "live" && health.social.key ? "Social · Apify" : health.social.key ? "Social · recorded only" : "Social · no key"}
+        </span>
+      )}
     </>
   );
 }
@@ -459,19 +580,25 @@ function Welcome(props: {
   const modelReady = h ? (isGemini ? h.gemini.configured && h.gemini.reachable : h.spark.reachable) : false;
   return (
     <section className="welcome">
+      <HeroWash />
+      <WelcomeArt />
       <p className="eyebrow">Brand onboarding</p>
       <h1>
-        Get your brand in.
-        <br />
-        <em>By talking, not by filling in forms.</em>
+        Get your <span className="nw">brand in.</span>{" "}
+        <em>
+          <span className="nw">By talking,</span> <span className="nw">not by filling in forms.</span>
+        </em>
       </h1>
       <p className="lede">
         Tell the guide your company name. It looks you up, works out which documents a company like yours needs, measures the files you drop in, and asks
         only where they disagree. You leave with one brand file every agent can read.
       </p>
       <div className="start-row">
-        <button className="primary big" onClick={props.onStart} disabled={props.busy || !h}>
+        <button className={`primary big ${props.busy ? "busy" : ""}`} onClick={props.onStart} disabled={props.busy || !h}>
+          {/* busy: the spinner leads, the arrow goes; the button keeps its width */}
+          {props.busy && <span className="spinner" aria-hidden />}
           {props.busy ? "Starting …" : "Start onboarding"}
+          {!props.busy && <ArrowRight size={16} />}
         </button>
         <label className="switch">
           <input type="checkbox" checked={props.voiceOn} onChange={(e) => props.setVoiceOn(e.target.checked)} />
@@ -479,6 +606,12 @@ function Welcome(props: {
         </label>
       </div>
       {props.error && <div className="alert">{props.error}</div>}
+      {h?.clickhouse && !h.clickhouse.reachable && (
+        <p className="note warn store-down" role="status">
+          <b>The session store does not answer.</b> Sessions are kept in ClickHouse at {h.clickhouse.url}, and without it Start fails. Run{" "}
+          <code>docker compose up -d clickhouse</code> in the repo root, then reload this page.
+        </p>
+      )}
       {h && (
         <ul className="setup">
           <li className={modelReady ? "ok" : "bad"}>
@@ -492,7 +625,7 @@ function Welcome(props: {
                   </span>
                 ) : (
                   <span>
-                    {h.gemini.error || "Gemini API is not configured."} Add GEMINI_API_KEY to onboarding/.env.local (or .env) and restart.
+                    {h.gemini.error || "Gemini API is not configured."} Add <code>GEMINI_API_KEY</code> to <code>onboarding/.env.local</code> (or <code>.env</code>) and restart.
                   </span>
                 )
               ) : h.spark.reachable ? (
@@ -501,7 +634,7 @@ function Welcome(props: {
                   {Object.values(h.spark.models).map((m) => `${m.name}${m.present ? "" : " (not pulled)"}`).join(", ")}.
                 </span>
               ) : (
-                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and SPARK_OLLAMA_URL in .env.local, or switch to Gemini.</span>
+                <span>The Spark does not answer at {h.spark.url}. Check Tailscale and <code>SPARK_OLLAMA_URL</code> in <code>.env.local</code>, or switch to Gemini.</span>
               )}
             </div>
           </li>
@@ -510,7 +643,7 @@ function Welcome(props: {
             {h.gradium.configured ? (
               <span>Gradium realtime speech-to-text and text-to-speech.</span>
             ) : (
-              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add GRADIUM_API_KEY to onboarding/.env.local and restart.</span>
+              <span>No Gradium key yet, so the guide uses the browser&rsquo;s own voice and you can type. Add <code>GRADIUM_API_KEY</code> to <code>onboarding/.env.local</code> and restart.</span>
             )}
           </li>
           <li className={h.tavily.mode === "key" ? "ok" : "warn"}>
@@ -518,9 +651,27 @@ function Welcome(props: {
             {h.tavily.mode === "key" ? (
               <span>Tavily search with your API key.</span>
             ) : (
-              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add TAVILY_API_KEY to onboarding/.env.local.</span>
+              <span>No Tavily key: keyless mode, which has a small daily cap per network. Add <code>TAVILY_API_KEY</code> to <code>onboarding/.env.local</code>.</span>
             )}
           </li>
+          {h.social && (
+            <li className={h.social.mode === "live" && h.social.key ? "ok" : "warn"}>
+              <b>Social media</b>
+              {h.social.mode === "live" && h.social.key ? (
+                <span>Instagram profiles are read through Apify with your key: the bio, the latest posts and their pictures. About $0.003 per profile, kept for 7 days.</span>
+              ) : h.social.key ? (
+                <span>
+                  <code>APIFY_MOCK</code> is on: only Instagram profiles recorded in <code>fixtures/instagram</code> are read. Set <code>APIFY_MOCK=false</code> in <code>onboarding/.env.local</code> to read
+                  real ones.
+                </span>
+              ) : (
+                <span>
+                  No Apify key yet, so Instagram profiles cannot be read{h.social.recorded.length ? ` (only the recorded specimen @${h.social.recorded[0]})` : ""}. Add <code>APIFY_API_KEY</code> to{" "}
+                  <code>onboarding/.env.local</code> and restart.
+                </span>
+              )}
+            </li>
+          )}
         </ul>
       )}
     </section>
