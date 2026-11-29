@@ -74,13 +74,22 @@ class ValidationBundle(BaseModel):
     market_appeal_score: int | None = Field(default=None, ge=0, le=100)
     market_appeal_passed: bool | None = None
     market_appeal_rewrites: list[dict[str, Any]] = Field(default_factory=list)
+    figma_eval_score: int | None = Field(default=None, ge=0, le=100)
+    figma_eval_raw_score: int | None = Field(default=None, ge=0, le=53)
+    figma_eval_g0_passed: bool | None = None
+    figma_eval_passed: bool | None = None
+    figma_eval_dimensions: dict[str, float] = Field(default_factory=dict)
+    figma_eval_criteria: list[dict[str, Any]] = Field(default_factory=list)
+    figma_eval_failure_modes: list[str] = Field(default_factory=list)
+    figma_eval_directives: list[dict[str, Any]] = Field(default_factory=list)
+    designspecs_score: int | None = Field(default=None, ge=0, le=100)
     deterministic_issues: list[dict[str, Any]] = Field(default_factory=list)
     blocking_count: int = 0
     warning_count: int = 0
 
     @property
     def has_hard_blockers(self) -> bool:
-        """Return True if any non-overridable deterministic, pixel, or vision gate failed."""
+        """Return True if any non-overridable deterministic, pixel, vision, or FigmaEval G0 gate failed."""
         return (
             not self.design_md_passed
             or not self.sebastian_rules_passed
@@ -89,6 +98,7 @@ class ValidationBundle(BaseModel):
             or not self.pixel_audit_passed
             or self.blocking_count > 0
             or (self.vision_passed is False)
+            or (self.figma_eval_g0_passed is False)
         )
 
 

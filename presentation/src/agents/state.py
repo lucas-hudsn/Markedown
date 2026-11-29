@@ -35,6 +35,8 @@ class PresentationState(TypedDict, total=False):
     review_mode: str
     vision_reports: list[dict[str, Any]]
     market_appeal: dict[str, Any]
+    figma_eval: dict[str, Any]
+    adaptive_theme_summary: dict[str, Any]
     decision_verdict: dict[str, Any]
     human_feedback_history: list[dict[str, Any]]
     targeted_slide_ids: list[str]

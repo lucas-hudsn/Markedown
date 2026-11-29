@@ -724,6 +724,28 @@ def _synthesize_directives_from_validation(
             )
         )
 
+    for item in validation.figma_eval_directives:
+        if not isinstance(item, dict):
+            continue
+        target_id = str(item.get("target_id") or pipeline_type)
+        gate_source = str(item.get("gate_source") or "figma_eval")
+        sev = _normalize_severity(item.get("severity") or "warning")
+        issue_text = str(item.get("issue") or "").strip()
+        fix_text = str(item.get("fix_instruction") or "").strip()
+        tier_raw = str(item.get("suggested_model_tier") or "").strip().lower()
+        tier: Literal["standard", "pro"] = "pro" if tier_raw == "pro" else default_tier
+        if issue_text and fix_text:
+            _add(
+                TargetedRepairDirective(
+                    target_id=target_id,
+                    gate_source=gate_source,
+                    severity=sev,
+                    issue=issue_text,
+                    fix_instruction=fix_text,
+                    suggested_model_tier=tier,
+                )
+            )
+
     # Guarantee explicit blocking directives for any failed hard boolean gate
     gate_fallbacks: list[tuple[bool, str, str, str]] = [
         (
@@ -762,6 +784,12 @@ def _synthesize_directives_from_validation(
             "Multimodal vision critique flagged visual quality or brand-fidelity defects.",
             "Repair contrast, logo fidelity, framing, and brand color adherence flagged by Vision QA.",
         ),
+        (
+            validation.figma_eval_g0_passed is False,
+            "figma_eval:G0",
+            "Artifact failed FigmaEval prerequisite gate G0 (blank, malformed, broken media, or severe collapse).",
+            "Restore valid viewable structure, fix broken media/contrast collapse, and preserve native editable containment.",
+        ),
     ]
     existing_sources = {d.gate_source for d in directives if d.severity == "blocking"}
     for failed, source, issue, fix in gate_fallbacks:
@@ -782,6 +810,9 @@ def _synthesize_directives_from_validation(
 
 def _compute_composite_score(validation: ValidationBundle) -> int:
     """Compute weighted 0-100 composite score across available validation signals."""
+    if validation.figma_eval_g0_passed is False:
+        return 0
+
     weighted_sum = validation.deterministic_score * 0.50
     weight_total = 0.50
 
@@ -790,6 +821,9 @@ def _compute_composite_score(validation: ValidationBundle) -> int:
         weight_total += 0.30
     if validation.market_appeal_score is not None:
         weighted_sum += validation.market_appeal_score * 0.20
+        weight_total += 0.20
+    if validation.figma_eval_score is not None:
+        weighted_sum += validation.figma_eval_score * 0.20
         weight_total += 0.20
 
     score = round(weighted_sum / max(weight_total, 0.01))
@@ -828,6 +862,11 @@ def _suggest_learned_rules(
     if validation.market_appeal_passed is False:
         suggestions.append(
             f"Lead {pipeline_type} headlines with concrete verified metrics and low-friction CTAs."
+        )
+    if validation.figma_eval_failure_modes:
+        modes_str = ", ".join(validation.figma_eval_failure_modes[:3])
+        suggestions.append(
+            f"Prevent recurring FigmaEval layout defects ({modes_str}) in {pipeline_type} outputs for {brand.identity.name}."
         )
     return suggestions
 

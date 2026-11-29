@@ -90,6 +90,7 @@ def build_brand_design_tools_node(state: PresentationState) -> dict[str, Any]:
         "design_kit": kit_info,
         "design_md": design_md_text,
         "design_md_lint": design_md_lint,
+        "adaptive_theme_summary": kit_info.get("adaptive_theme_summary", {}),
         "sebastian_token_bundle": token_bundle.model_dump(mode="json"),
         "tool_calls": tool_calls,
         "events": events,
@@ -97,7 +98,9 @@ def build_brand_design_tools_node(state: PresentationState) -> dict[str, Any]:
 
 
 def render_artifacts_node(state: PresentationState) -> dict[str, Any]:
-    """Node 6 — Compile the approved `SlideDeck` into HTML/Reveal.js and JSON artifacts, then post-render lint."""
+    """Node 6 — Compile the approved `SlideDeck` into HTML/Reveal.js and JSON artifacts, then post-render lint & FigmaEval."""
+    from src.design_tools.figma_eval import evaluate_artifact_figma_eval
+
     deck = state["deck"]
     brand = state["brand"]
     design_md_text = state.get("design_md", "")
@@ -111,11 +114,21 @@ def render_artifacts_node(state: PresentationState) -> dict[str, Any]:
         html_content=html_content,
         design_md_text=design_md_text,
     )
+    post_render_figma = evaluate_artifact_figma_eval(
+        brand=brand,
+        artifact_type="presentation",
+        artifact_id=deck.deck_id,
+        deck=deck,
+        html_content=html_content,
+        enable_live_vlm=False,
+    )
     paths_with_lint: dict[str, Any] = {
         **paths,
         "design_md_path": state.get("design_kit", {}).get("design_md_path", ""),
         "artifact_lint_passed": post_render_lint.passed,
         "artifact_lint_score": post_render_lint.score,
+        "figma_eval_score": post_render_figma.normalized_score_int,
+        "figma_eval_g0_passed": post_render_figma.g0.passed,
     }
 
     events = list(state.get("events", []))
@@ -125,15 +138,18 @@ def render_artifacts_node(state: PresentationState) -> dict[str, Any]:
             "status": "completed",
             "artifacts": paths_with_lint,
             "artifact_lint": post_render_lint.model_dump(mode="json"),
+            "figma_eval": post_render_figma.model_dump(mode="json"),
             "message": (
                 f"Rendered HTML deck ({paths['html_path']}) and JSON payload ({paths['json_path']}); "
-                f"DESIGN.md artifact lint score: {post_render_lint.score}/100."
+                f"DESIGN.md lint={post_render_lint.score}/100, FigmaEval={post_render_figma.raw_score}/53 "
+                f"({post_render_figma.normalized_score_pct:.1f}%)."
             ),
         }
     )
     return {
         "rendered_artifacts": paths_with_lint,
         "artifact_lint": post_render_lint.model_dump(mode="json"),
+        "figma_eval": post_render_figma.model_dump(mode="json"),
         "events": events,
     }
 
@@ -306,6 +322,19 @@ def vision_and_decision_node(state: PresentationState) -> dict[str, Any]:
         1 for i in lint_issues if isinstance(i, dict) and i.get("severity") == "warning"
     ) + sum(1 for vi in vision_issues if vi.get("severity") == "warning")
 
+    # 2b. Run FigmaEval 22-criterion rubric & defect-localized repair mapper
+    from src.design_tools.figma_eval import evaluate_artifact_figma_eval
+
+    first_snap = vision_reports[0].get("snapshot_path") if vision_reports else None
+    figma_report = evaluate_artifact_figma_eval(
+        brand=brand,
+        artifact_type="presentation",
+        artifact_id=deck.deck_id or deck.title or "presentation-draft",
+        deck=deck,
+        snapshot_path=first_snap,
+    )
+    figma_eval_dict = figma_report.model_dump(mode="json")
+
     bundle = ValidationBundle(
         deterministic_score=det_score,
         design_md_passed=design_md_passed,
@@ -318,6 +347,14 @@ def vision_and_decision_node(state: PresentationState) -> dict[str, Any]:
         market_appeal_score=appeal.overall_appeal_score,
         market_appeal_passed=appeal.passed,
         market_appeal_rewrites=[r.model_dump(mode="json") for r in appeal.rewrites],
+        figma_eval_score=figma_report.normalized_score_int,
+        figma_eval_raw_score=figma_report.raw_score,
+        figma_eval_g0_passed=figma_report.g0.passed,
+        figma_eval_passed=figma_report.passed,
+        figma_eval_dimensions={d.dimension: d.percentage for d in figma_report.dimensions},
+        figma_eval_criteria=[cr.model_dump(mode="json") for cr in figma_report.criteria],
+        figma_eval_failure_modes=figma_report.failure_modes.active_modes,
+        figma_eval_directives=[d.model_dump(mode="json") for d in figma_report.repair_directives],
         deterministic_issues=det_issues,
         blocking_count=blocking_count,
         warning_count=warning_count,
@@ -370,13 +407,16 @@ def vision_and_decision_node(state: PresentationState) -> dict[str, Any]:
             "vision_score": vision_score,
             "vision_slides_checked": len(vision_reports),
             "market_appeal_score": appeal.overall_appeal_score,
+            "figma_eval_score": figma_report.normalized_score_int,
+            "figma_eval_g0_passed": figma_report.g0.passed,
             "composite_score": verdict.composite_score,
             "verdict": verdict.verdict,
             "confidence": verdict.confidence,
             "targeted_slide_ids": targeted_slide_ids,
             "message": (
                 f"Vision ({vision_score if vision_score is not None else 'N/A'}/100) + "
-                f"Market Appeal ({appeal.overall_appeal_score}/100) -> "
+                f"Market Appeal ({appeal.overall_appeal_score}/100) + "
+                f"FigmaEval ({figma_report.raw_score}/53 = {figma_report.normalized_score_pct:.1f}%) -> "
                 f"Gemini 4 Carbon Decision Gate: {verdict.verdict} "
                 f"(composite={verdict.composite_score}/100, confidence={verdict.confidence:.2f})."
             ),
@@ -386,6 +426,7 @@ def vision_and_decision_node(state: PresentationState) -> dict[str, Any]:
     return {
         "vision_reports": vision_reports,
         "market_appeal": market_appeal_dict,
+        "figma_eval": figma_eval_dict,
         "decision_verdict": verdict_dict,
         "targeted_slide_ids": targeted_slide_ids,
         "events": events,
