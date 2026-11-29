@@ -1355,6 +1355,12 @@ export async function answer(
   if (choice === "each" && !offersEach(q)) return reply(session, ["Those two are not used in different places, so I can't keep one for each. Pick A or B, or say both are fine."]);
   q.answer = { choice, via, heard: heardText, at: now() };
   clearVariants(session, q.id); // an earlier "each" answer to this question is taken back
+  if (choice === "both" || choice === "neither") {
+    // an earlier A, B or "each" answer also left the main rule and its examples behind; "both" and "neither" check nothing
+    const earlierRule = `${q.token_path.replace(/\./g, "-")}-value`;
+    session.rules = session.rules.filter((r) => r.id !== earlierRule);
+    session.exemplars = session.exemplars.filter((e) => e.answer_meta.question_id !== q.id);
+  }
   const token = session.tokens.find((t) => t.path === q.token_path);
   const [a, b] = q.options;
 

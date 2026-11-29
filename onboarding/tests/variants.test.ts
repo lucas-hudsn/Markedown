@@ -273,3 +273,25 @@ test("/api/answer accepts each", async () => {
   const saved = await loadSession(s.id);
   assert.equal(saved?.questions[0].answer?.choice, "each");
 });
+
+test("changing an each answer to both or neither takes back the main rule and the examples", async () => {
+  for (const choice of ["both", "neither"] as const) {
+    const s = await textColour();
+    await answer(s, "q1", "each", "click");
+    assert.ok(s.rules.some((r) => r.id === "color-text-value"));
+    assert.ok(s.exemplars.some((e) => e.answer_meta.question_id === "q1"));
+    await answer(s, "q1", choice, "click");
+    assert.equal(s.rules.some((r) => r.id === "color-text-value"), false);
+    assert.equal(s.exemplars.some((e) => e.answer_meta.question_id === "q1"), false);
+    assert.equal(s.variants, undefined);
+    assert.equal(s.scoped_rules, undefined);
+  }
+});
+
+test("changing an A answer to both takes back its blocking rule", async () => {
+  const s = await textColour();
+  await answer(s, "q1", "A", "click");
+  await answer(s, "q1", "both", "click");
+  assert.equal(s.rules.some((r) => r.id === "color-text-value"), false);
+  assert.equal(s.exemplars.some((e) => e.answer_meta.question_id === "q1"), false);
+});
