@@ -7,7 +7,7 @@ export const bad = (message: string, status = 400) => json({ error: message }, s
 
 /** The session store (ClickHouse) did not answer. Different from "no such session". */
 export class StoreDownError extends Error {}
-export const STORE_DOWN_MESSAGE = "The session store does not answer. Your work is saved; start ClickHouse and try again.";
+export const STORE_DOWN_MESSAGE = "Your work could not be saved or loaded right now. It is not lost. Try again in a minute, or tell the person who runs your Markedown setup.";
 export function storeDown(): Response {
   return bad(STORE_DOWN_MESSAGE, 503);
 }

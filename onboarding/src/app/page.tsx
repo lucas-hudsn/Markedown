@@ -60,7 +60,7 @@ export default function Page() {
           } else {
             // Store down (503) or another failure: keep the id so a retry can pick the work up.
             const d = (await r.json().catch(() => null)) as { error?: string } | null;
-            setError(d?.error ?? `The onboarding server failed (HTTP ${r.status}).`);
+            setError(d?.error ?? "Something went wrong. Try again.");
           }
         })
         .catch(() => setError("The onboarding server did not answer."));
@@ -93,7 +93,7 @@ export default function Page() {
         try {
           data = body ? JSON.parse(body) : null;
         } catch {}
-        if (!res.ok) throw new Error(data?.error ?? `The onboarding server failed (HTTP ${res.status}). ${res.status >= 500 ? "Its session store may be down: is ClickHouse running?" : ""}`.trim());
+        if (!res.ok) throw new Error(data?.error ?? "Something went wrong. Try again.");
         if (!data?.session) throw new Error("The onboarding server sent an answer I could not read. Try that again.");
         const result = data as EngineResult;
         onResult?.(result);

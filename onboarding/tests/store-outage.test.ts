@@ -46,6 +46,14 @@ describe("store outage", () => {
     assert.equal((await res.json()).error, STORE_DOWN_MESSAGE);
   });
 
+  it("the outage message and page fallbacks use no developer words", async () => {
+    assert.doesNotMatch(STORE_DOWN_MESSAGE, /clickhouse|docker|http|server/i);
+    assert.match(STORE_DOWN_MESSAGE, /not lost/);
+    const page = await (await import("node:fs/promises")).readFile(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+    assert.doesNotMatch(page, /failed \(HTTP/);
+    assert.doesNotMatch(page, /is ClickHouse running/);
+  });
+
   it("GET /api/model-calls answers 503 too", async () => {
     down = true;
     const res = await get(modelCallsGet, `sessionId=${ID}`);
