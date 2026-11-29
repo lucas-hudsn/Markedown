@@ -79,14 +79,22 @@ export MODEL_PROVIDER="${MODEL_PROVIDER:-gemini}"
 export AGENT_ENGINE_URL="${AGENT_ENGINE_URL:-http://127.0.0.1:8000}"
 
 # Optional ClickHouse auto-detection / startup
+ONBOARDING_MEMORY_FALLBACK="${ONBOARDING_MEMORY_FALLBACK:-0}"
 if curl -sf "${CLICKHOUSE_URL}/ping" >/dev/null 2>&1; then
   echo "[db       :8123] ClickHouse online at ${CLICKHOUSE_URL} (shared live mode)"
 elif [[ "$START_DB" -eq 1 ]] && command -v docker >/dev/null 2>&1; then
   echo "[db       :8123] Starting ClickHouse via docker compose..."
-  (cd "$ROOT_DIR" && docker compose up -d clickhouse) || echo "[db       :8123] Docker unavailable — continuing in local fallback mode"
+  if (cd "$ROOT_DIR" && docker compose up -d clickhouse); then
+    echo "[db       :8123] ClickHouse started"
+  else
+    echo "[db       :8123] Docker unavailable — continuing in local fallback mode"
+    ONBOARDING_MEMORY_FALLBACK="1"
+  fi
 else
   echo "[db       :8123] ClickHouse not running — running in hybrid local fallback mode (pass --with-db to start Docker ClickHouse)"
+  ONBOARDING_MEMORY_FALLBACK="1"
 fi
+export ONBOARDING_MEMORY_FALLBACK
 
 # Track 3 + Unified App Shell (port 8000)
 echo "[engine   :8000] Launching FastAPI Unified App & Agentic Engine..."
