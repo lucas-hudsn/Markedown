@@ -368,7 +368,7 @@ export default function Page() {
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
-            {session.plan_confirmed && session.rules.some((r) => r.check_spec.type === "guide_statement") && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
+            {session.plan_confirmed && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
             {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
                 With nothing measured the brand file is still shown at the end: it says what is missing. The design
                 systems and the proof slide need at least one measured value and stay away until there is one. */}

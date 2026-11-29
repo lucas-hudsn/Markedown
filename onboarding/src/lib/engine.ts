@@ -30,7 +30,9 @@ import { buildDocumentPlan, classifyCompany, slug } from "./taxonomy";
 import { readGuidelines, summarize, type DesignSystemTokens } from "./design-tokens";
 import { researchCompany } from "./tavily";
 import { measureUrl } from "./webpage";
-import { handleOf, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
+import { handleOf, instagramCandidates, instagramInText, instagramUrl, notAProfile, onOwnSite } from "./social/handle";
+import { recordedHandles } from "./social/apify";
+import { apifyMock } from "./social/config";
 import { instagramSource } from "./social/instagram";
 import { SocialImportError, socialFailure, type SocialSummary } from "./social/types";
 import type { BrandDraft } from "./brandImport/types";
@@ -635,9 +637,35 @@ export async function decideRules(session: Session, ids: string[] | "all", actio
   return reply(session, [decisionSentence(action, changed.length, { undecided: undecided.length, unsure: unsure.length })]);
 }
 
+/**
+ * The Instagram profile the company's own website links to is read without waiting for a click: before, it
+ * stood in card 2 as a proposal, and with an example set or a spoken answer nobody ever pressed "Read", so
+ * Apify was never used. Only a profile the company's own site vouches for (a link on it, or its name in the
+ * site's text); one found by a search stays a proposal to check. One profile per session, one try per name
+ * (about $0.003, kept for a week), and only where this server can read it: a key, or a recording of that name.
+ */
+async function readLinkedProfile(session: Session): Promise<SourceFile | null> {
+  if (session.files.some((f) => f.kind === "social")) return null;
+  const sure = instagramCandidates(session.company, session.social_links).find((c) => !/check that it is your account/.test(c.note));
+  if (!sure || session.social_tried?.includes(sure.handle)) return null;
+  if (apifyMock() && !(await recordedHandles()).includes(sure.handle)) return null;
+  (session.social_tried ??= []).push(sure.handle);
+  try {
+    return await register(session, await measureSource(session, sure.url));
+  } catch (err) {
+    logSourceFailure(sure.url, err);
+    return null;
+  }
+}
+
 /** After one or more new sources: analyse everything again and say what was found. */
 async function afterIngest(session: Session, added: SourceFile[], lead: string): Promise<EngineResult> {
   const before = new Set(session.questions.filter((q) => q.status === "open").map((q) => q.id));
+  const profile = added.some((f) => f.kind === "social") ? null : await readLinkedProfile(session);
+  if (profile) {
+    added = [...added, profile];
+    lead = `${lead} Your website links to ${profile.name.replace(/ on Instagram.*$/, "")} on Instagram, so I read that too. ${profileLine(profile)}`;
+  }
   await reanalyze(session);
   const open = session.questions.filter((q) => q.status === "open");
   const fresh = open.filter((q) => !before.has(q.id));

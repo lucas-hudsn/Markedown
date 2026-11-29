@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ExampleInfo, Health, PlanItem, Question, QuestionOption, Session, Token } from "@/lib/types";
 import type { Rule } from "@/lib/types";
-import { guideRulesByState, voiceFact, type RuleAction } from "@/lib/rule-decisions";
+import { guideRulesByState, isGuideRule, voiceFact, type RuleAction } from "@/lib/rule-decisions";
 import { BrandSheet } from "./brand-sheet";
 import { DesignGallery, type DesignChoiceRequest } from "./design-gallery";
 import { ExampleSets } from "./example-sets";
@@ -573,9 +573,46 @@ function GuideRuleRow({ rule: r, busy, onDecide }: { rule: Rule; busy: boolean; 
  * Sentences from a brand guide's own text that read as rules. The owner says yes, no or "unsure" to each; nothing
  * counts before a yes. Unsure rules get their own group and do not hold up the end of the onboarding.
  */
+/**
+ * Every rule that is in force, in a small window that scrolls: the ones your decisions made ("use this
+ * colour, avoid that one") and the confirmed sentences of your guide. Before, the whole card was hidden when
+ * the sources stated no rule in words, and the rules from your decisions were shown nowhere.
+ */
+function RulesWindow({ rules }: { rules: Rule[] }) {
+  const made = rules.filter((r) => !isGuideRule(r) && r.status === "confirmed");
+  const stated = rules.filter((r) => isGuideRule(r) && r.status === "confirmed" && !voiceFact(r));
+  const all = [...made.map((r) => ({ r, from: "from your decision" })), ...stated.map((r) => ({ r, from: `from ${String(r.check_spec.source_name ?? "your guide")}` }))];
+  return (
+    <section className="rules-window" aria-label="Rules in force">
+      <h3 className="sub">Rules in force · {all.length}</h3>
+      {all.length ? (
+        <ol>
+          {all.map(({ r, from }) => (
+            <li key={r.id}>
+              <span>{r.statement}</span>
+              <em>{from}</em>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="hint">None yet. A rule appears here when you answer a decision above or confirm a sentence of your guide.</p>
+      )}
+    </section>
+  );
+}
+
 export function GuideRulesCard(props: { session: Session; busy: boolean; onDecide: DecideRules }) {
-  const { undecided, unsure, confirmed } = guideRulesByState(props.session.rules);
-  const count = [undecided.length ? `${undecided.length} to decide` : "", unsure.length ? `${unsure.length} to review` : ""].filter(Boolean).join(", ") || `${confirmed.length} confirmed`;
+  const { all, undecided, unsure, confirmed } = guideRulesByState(props.session.rules);
+  const count = [undecided.length ? `${undecided.length} to decide` : "", unsure.length ? `${unsure.length} to review` : ""].filter(Boolean).join(", ") || `${props.session.rules.filter((r) => r.status === "confirmed").length} in force`;
+  if (!all.length)
+    return (
+      <Card n={5} title="Your rules" state="past" aside={<span className="count">{count}</span>}>
+        <p className="reason">
+          Your sources state no rules in words: that needs a brand guide, a style page or a writing manual, and I read none. Add one in card 2 and its sentences are listed here for you to confirm.
+        </p>
+        <RulesWindow rules={props.session.rules} />
+      </Card>
+    );
   const groups = [
     { title: "To decide", note: "", rules: undecided },
     { title: "To review", note: "You marked these unsure. They are kept, and they are not used or exported as rules. Decide them whenever you can.", rules: unsure },
@@ -605,6 +642,7 @@ export function GuideRulesCard(props: { session: Session; busy: boolean; onDecid
           )}
         </section>
       ))}
+      <RulesWindow rules={props.session.rules} />
     </Card>
   );
 }

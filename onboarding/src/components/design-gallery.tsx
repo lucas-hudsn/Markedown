@@ -139,6 +139,18 @@ function Facts({ doc, info, open }: { doc: DsDoc; info?: PickerDoc; open?: (targ
           </span>
         ))}
       </dd>
+      {doc.rules.brand.length > 0 && (
+        <>
+          <dt>Your rules</dt>
+          <dd>
+            <ul>
+              {doc.rules.brand.map((r) => (
+                <li key={r.id}>{r.statement}</li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      )}
       {doc.rules.format_guidance.length > 0 && (
         <>
           <dt>Good practice</dt>

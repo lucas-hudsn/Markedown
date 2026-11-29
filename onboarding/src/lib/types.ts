@@ -257,6 +257,8 @@ export type Session = {
   sources_done?: boolean;
   // Instagram profiles a page of the company's own site links to. Proposed as rows in card 2; read only when the owner says so.
   social_links?: SocialLink[];
+  /** Instagram names the app already tried to read on its own: one try per name, so a failure is not paid for twice */
+  social_tried?: string[];
   files: SourceFile[];
   evidence: Evidence[];
   tokens: Token[];

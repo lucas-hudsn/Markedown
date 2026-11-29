@@ -520,3 +520,35 @@ test("master_brand v2 lists logos in v1's order: a profile picture comes after t
   const v2 = (await buildMasterBrandV2(r.session)) as unknown as { assets: { logos: { id: string; url: string }[] } };
   assert.deepEqual(v2.assets.logos.map((l) => [l.id, /f_doc-logo\.png$/.test(l.url)]), [["logo-1", true], ["logo-2", false]]);
 });
+
+// ------------------------------------------------------------------------------- read without a click
+
+const sitePage = (): SourceFile => ({
+  id: "f_home", name: "northwind-labs.example", kind: "web", url: "https://northwind-labs.example/", bytes: 0, sha256: "home", pages: 1, uploaded_at: "", thumbs: [],
+  labels: [{ page: 1, doc_type: "website", doc_type_label: "Website", confidence: 0.9, note: "" }], stats: { colors: 0, fonts: 0, declared: 0 },
+});
+
+test("the profile the company's own website links to is read without a click, once", async () => {
+  const s = await onCard2({ files: [sitePage()], social_links: [{ network: "instagram", handle: SPECIMEN, from: "northwind-labs.example" }] });
+  const r = await ingestUrls(s, [], { earlier: ["https://northwind-labs.example/"] });
+  const profiles = r.session.files.filter((f) => f.kind === "social");
+  assert.equal(profiles.length, 1);
+  assert.equal(profiles[0].social?.handle, SPECIMEN);
+  assert.match(said(r), /Your website links to @northwindlabs\.specimen on Instagram, so I read that too\./);
+  assert.deepEqual(r.session.social_tried, [SPECIMEN]);
+  // the next source does not read it a second time
+  const again = await ingestUrls((await loadSession(s.id))!, [], { earlier: ["https://northwind-labs.example/"] });
+  assert.equal(again.session.files.filter((f) => f.kind === "social").length, 1);
+});
+
+test("a profile only a search found, or one this server cannot read, is not read on its own", async () => {
+  // found by the web research under the company's name: it stays a proposal to check
+  const found = company("https://northwind-labs.example");
+  found.research.sources = [{ title: "Northwind Labs", url: `https://www.instagram.com/northwindlabs/`, snippet: "" }] as typeof found.research.sources;
+  const a = await ingestUrls(await onCard2({ files: [sitePage()], company: found }), [], { earlier: ["https://northwind-labs.example/"] });
+  assert.equal(a.session.files.filter((f) => f.kind === "social").length, 0);
+  // linked from the site, but no key and no recording of that name: nothing is tried, so a key added later still reads it
+  const b = await ingestUrls(await onCard2({ files: [sitePage()], social_links: [{ network: "instagram", handle: "northwindlabs", from: "northwind-labs.example" }] }), [], { earlier: ["https://northwind-labs.example/"] });
+  assert.equal(b.session.files.filter((f) => f.kind === "social").length, 0);
+  assert.equal(b.session.social_tried, undefined);
+});
