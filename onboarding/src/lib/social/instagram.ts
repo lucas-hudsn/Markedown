@@ -244,11 +244,22 @@ export function summarize(profile: InstagramProfile, pictures: ProfilePictures, 
  * The profile in the shape every source has, so it goes through the one analysis. A picture is a "page"; its
  * flat colours are the only measured values. No text runs and no shapes: a picture gives neither typeface nor size.
  */
+/**
+ * Near-white and near-black tones in a picture are paper, sky and shadow, not brand colours: a photo has plenty
+ * of both. Measured, not judged: every channel above 235 or below 20.
+ */
+export function isPaperOrShadow(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const ch = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  return ch.every((v) => v >= 236) || ch.every((v) => v <= 19);
+}
+
 export function profileToMeasurement(profile: InstagramProfile, pictures: ProfilePictures): Measurement {
   const n = Math.max(1, pictures.posts.length);
   const pixels = pictures.posts.flatMap((p, i) =>
     // a post has no paper: its largest flat colour is a colour block like the others, not a page background
-    p.colors.map((c) => ({ page: i + 1, color: c.color, share: c.share, role: "fill" as const })),
+    p.colors.filter((c) => !isPaperOrShadow(c.color)).map((c) => ({ page: i + 1, color: c.color, share: c.share, role: "fill" as const })),
   );
   return {
     pages: n,

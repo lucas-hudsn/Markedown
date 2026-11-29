@@ -741,7 +741,7 @@ async function afterIngest(session: Session, added: SourceFile[], lead: string):
 }
 
 /** What was taken from an Instagram profile, and how little it weighs. Said once, when the profile comes in. */
-function profileLine(f: SourceFile): string {
+export function profileLine(f: SourceFile): string {
   const s = f.social!;
   const posts = s.posts.length;
   const site =
@@ -752,7 +752,9 @@ function profileLine(f: SourceFile): string {
         : "";
   return (
     `I read ${posts === 0 ? (s.words.words > 0 ? "the bio" : "the profile, which has no bio or posts yet") : `the bio and the latest ${posts === 1 ? "post" : `${posts} posts`}`}${s.specimen ? " of an invented specimen profile" : s.via === "recording" ? " from a recorded answer" : " through Apify"}.` +
-    (s.pictures
+    (s.pictures && f.stats.colors === 0
+      ? ` The ${s.pictures === 1 ? "picture is a photo" : `${s.pictures} pictures are photos`} without flat brand colours (white and black don't count), so it adds no colours.`
+      : s.pictures
       ? ` In ${s.pictures === 1 ? "the one picture" : `${s.pictures} pictures`} I counted ${f.stats.colors} flat ${f.stats.colors === 1 ? "colour" : "colours"}: approximate, and weighted at half of a document.`
       : " I have no pictures from it, so it adds no colours.") +
     ` Typefaces can't be read from pictures. The ${s.words.captions ? "bio and captions are" : "bio is"} read for your voice only; nothing in ${s.words.captions ? "them" : "it"} counts as a rule.` +

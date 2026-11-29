@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { POST as uploadRoute } from "@/app/api/upload/route";
 import { analyze } from "@/lib/analyze";
-import { confirmLooksRight, hear, ingestUrl, ingestUrls, reanalyze } from "@/lib/engine";
+import { confirmLooksRight, hear, profileLine, ingestUrl, ingestUrls, reanalyze } from "@/lib/engine";
 import { guideReadingReason } from "@/lib/guide-reading";
 import { chooseLogos } from "@/lib/logo-choice";
 import { buildDesignSystems } from "@/lib/design-system";
@@ -163,18 +163,17 @@ test("the site check: the bio link against the company's website", async () => {
 test("evidence from a profile: approximate, located by post, at authority 0.2, and the profile counts once", async () => {
   const s = await instagramSource(SPECIMEN);
   const { evidence, tokens, questions } = analyze([{ file: asFile(s), m: s.measurement }], { tokens: [], questions: [] });
-  assert.equal(evidence.length, 6);
+  assert.equal(evidence.length, 3); // the near-white paper of each post is dropped
   for (const e of evidence) {
     assert.deepEqual([e.kind, e.extractor, e.approx, e.declared, e.authority, e.source_doc_type, e.source_pages], ["color", "pixels", true, false, 0.2, "social-profile", 4]);
     assert.equal(e.detail, "flat colour in the picture of a post, counted in the pixels");
     assert.match(e.location, /^post [123]$/);
   }
-  assert.deepEqual(evidence.map((e) => `${e.location} ${e.raw_value}`), ["post 1 #FF6B35", "post 1 #FFFDF9", "post 2 #004E89", "post 2 #FFFDF9", "post 3 #FFFDF9", "post 3 #FF6B35"]);
+  assert.deepEqual(evidence.map((e) => `${e.location} ${e.raw_value}`), ["post 1 #FF6B35", "post 2 #004E89", "post 3 #FF6B35"]);
   // alone, it still gives a first idea of the palette; no typeface, and nothing to ask
   assert.deepEqual(tokens.map((t) => [t.path, t.value, t.status, t.declared]), [
     ["color.primary", "#FF6B35", "derived", false],
     ["color.accent", "#004E89", "derived", false],
-    ["color.background", "#FFFDF9", "derived", false],
   ]);
   assert.equal(questions.length, 0);
 });
@@ -287,7 +286,7 @@ test("POST /api/upload { instagram }: the specimen comes in as a source of kind 
   assert.equal(r.session.files.length, 1);
   const f = r.session.files[0];
   assert.deepEqual([f.kind, f.name, f.url, f.pages, f.thumbs.length, f.guide_text], ["social", "@northwindlabs.specimen on Instagram (specimen)", "https://www.instagram.com/northwindlabs.specimen/", 4, 4, "social"]);
-  assert.deepEqual(f.stats, { colors: 3, fonts: 0, declared: 0 });
+  assert.deepEqual(f.stats, { colors: 2, fonts: 0, declared: 0 });
   assert.equal(f.social?.handle, SPECIMEN);
   assert.equal(f.social?.site_match, "match");
   assert.equal(f.logo, undefined); // no vision model answered in this test, and code alone never takes a profile picture for the logo
@@ -295,16 +294,16 @@ test("POST /api/upload { instagram }: the specimen comes in as a source of kind 
   for (const t of f.thumbs) assert.deepEqual([...(await readUpload(s.id, t)).subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
   assert.equal((await loadMeasurement(s.id, f.id))?.source, "social");
   // evidence and first values
-  assert.equal(r.session.evidence.length, 6);
+  assert.equal(r.session.evidence.length, 3);
   assert.ok(r.session.evidence.every((e) => e.source_ref === f.id && e.approx && e.authority === 0.2));
-  assert.deepEqual(r.session.tokens.map((t) => t.value).sort(), ["#004E89", "#FF6B35", "#FFFDF9"]);
+  assert.deepEqual(r.session.tokens.map((t) => t.value).sort(), ["#004E89", "#FF6B35"]);
   // no rule comes from a caption, and nothing enters the voice without the owner
   assert.deepEqual(r.session.rules, []);
   assert.equal(r.session.voice, undefined);
   // a profile is not a document of the plan: "Social media post" is not ticked off by it
   assert.deepEqual(r.session.plan.find((p) => p.id === "social-post")?.covered_by, []);
   // the guide says what it took and how little it weighs
-  assert.match(r.say[0], /^Thanks\. @northwindlabs\.specimen on Instagram \(specimen\) is in\. I read the bio and the latest 4 posts of an invented specimen profile\. In 4 pictures I counted 3 flat colours: approximate, and weighted at half of a document\. Typefaces can't be read from pictures\. The bio and captions are read for your voice only; nothing in them counts as a rule\. Its bio links to your website, so I take it to be your account\.$/);
+  assert.match(r.say[0], /^Thanks\. @northwindlabs\.specimen on Instagram \(specimen\) is in\. I read the bio and the latest 4 posts of an invented specimen profile\. In 4 pictures I counted 2 flat colours: approximate, and weighted at half of a document\. Typefaces can't be read from pictures\. The bio and captions are read for your voice only; nothing in them counts as a rule\. Its bio links to your website, so I take it to be your account\.$/);
   assert.equal(r.session.step, "plan"); // card 2 is left like after any other source
   // saved: a reload shows the same
   const saved = (await loadSession(s.id))!;
@@ -329,11 +328,11 @@ test("the list of card 2 reads a profile like a page: one request per address, t
   const closing = await ingestUrls((await loadSession(s.id))!, [], { earlier: [url] });
   assert.match(closing.say[0], /^I read @northwindlabs\.specimen on Instagram \(specimen\)\. I read the bio and the latest 4 posts of an invented specimen profile\./);
   assert.equal(closing.session.files.length, 1);
-  assert.equal(closing.session.evidence.length, 6);
+  assert.equal(closing.session.evidence.length, 3);
   // The profile was compared in its own request already: if the closing request never comes (a reload while the
   // list is being read), its colours still count, and the end does not say "found no colour I can use".
-  assert.deepEqual([one.session.evidence.length, one.session.tokens.length], [6, 3]);
-  assert.equal((await loadSession(s.id))!.tokens.length, 3);
+  assert.deepEqual([one.session.evidence.length, one.session.tokens.length], [3, 2]);
+  assert.equal((await loadSession(s.id))!.tokens.length, 2);
   // a second click on the same row
   const twice = (await (await uploadRoute(post({ sessionId: s.id, urls: [url], more: true }))).json()) as EngineResult;
   assert.deepEqual(twice.pages?.map((p) => p.state), ["have"]);
@@ -506,8 +505,8 @@ test("a colour seen only in post pictures is not exported as “measured”: the
   const r = await ingestUrl(s, `@${SPECIMEN}`);
   const brand = (await buildMasterBrand(r.session)) as unknown as { onboarding: { field_status: Record<string, string>; palette: { token: string; status: string }[] } };
   const fs = brand.onboarding.field_status;
-  assert.deepEqual([fs["visuals.colors.primary"], fs["visuals.colors.accent"], fs["visuals.colors.background"]], ["social_profile", "social_profile", "social_profile"]);
-  assert.deepEqual(brand.onboarding.palette.map((p) => p.status), ["social_profile", "social_profile", "social_profile"]);
+  assert.deepEqual([fs["visuals.colors.primary"], fs["visuals.colors.accent"], fs["visuals.colors.background"]], ["social_profile", "social_profile", "not_found"]); // the near-white paper is no brand colour
+  assert.deepEqual(brand.onboarding.palette.map((p) => p.status), ["social_profile", "social_profile"]);
   // v2 has a place for it: measured, to be confirmed, with a note; never "without a status"
   const v2 = JSON.stringify(await buildMasterBrandV2(r.session));
   assert.match(v2, /Counted in the pictures of an Instagram profile: approximate\./);
@@ -607,4 +606,24 @@ test("when no linked profile can be read, the guide says so in one sentence", as
   assert.deepEqual(r.session.social_tried, ["notfound.specimen"]);
   const again = await ingestUrls((await loadSession(s.id))!, [], { earlier: ["https://northwind-labs.example/"] });
   assert.doesNotMatch(said(again), /could not read it/);
+});
+
+// ------------------------------------------------------------------------------- paper and shadow, photos
+
+test("near-white and near-black tones from a picture are dropped: paper and shadow, not brand colours", () => {
+  const p = normalizeProfile({ username: "acme.tools", biography: "Tools." }, { via: "apify", specimen: false, fetchedAt: "2026-11-28T10:00:00.000Z" });
+  const png = new Uint8Array([1]);
+  const post = (colors: { color: string; share: number }[]) => ({ post: 0, png, colors });
+  const m = profileToMeasurement(p, { avatar: null, posts: [post([{ color: "#FFFDF9", share: 0.6 }, { color: "#FF6B35", share: 0.3 }, { color: "#0A0A0A", share: 0.1 }]), post([{ color: "#FFFFFF", share: 0.9 }])] } as never);
+  assert.deepEqual(m.pixels?.map((x) => x.color), ["#FF6B35"]);
+  const onlyPaper = profileToMeasurement(p, { avatar: null, posts: [post([{ color: "#FAFAFA", share: 0.9 }, { color: "#000000", share: 0.1 }])] } as never);
+  assert.equal(onlyPaper.pixels, undefined);
+});
+
+test("profileLine says plainly when the pictures are photos without flat brand colours", () => {
+  const social = { posts: [{}, {}], pictures: 2, words: { captions: 2, words: 10 }, site_match: "none", via: "apify", specimen: false } as never;
+  const photos = profileLine({ social, stats: { colors: 0, fonts: 0, declared: 0 } } as never);
+  assert.match(photos, /2 pictures are photos without flat brand colours/);
+  assert.doesNotMatch(photos, /I counted/);
+  assert.match(profileLine({ social, stats: { colors: 2, fonts: 0, declared: 0 } } as never), /I counted 2 flat colours/);
 });
