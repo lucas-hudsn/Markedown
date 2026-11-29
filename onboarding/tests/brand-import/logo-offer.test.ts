@@ -81,8 +81,11 @@ test("the brand file lists the scan's logo as a brand-scan value, never as confi
   assert.equal(v1.onboarding.field_status["visuals.assets.logo_light"], "brand_scan");
   assert.equal(v1.onboarding.field_status["visuals.assets.logo_dark"], "not_found");
   assert.deepEqual(v1.onboarding.logo?.map((l) => [l.picked_by, l.confirmed, l.vector_copy]), [["brand_scan", false, true]]);
-  const v2 = (await buildMasterBrandV2(sessionOf([f]))) as unknown as { assets: { logos: { format: string; approved: boolean; needs_confirmation?: boolean }[] } };
-  assert.deepEqual(v2.assets.logos.map((l) => [l.format, l.approved, l.needs_confirmation]), [["svg", false, true]]);
+  const v2 = (await buildMasterBrandV2(sessionOf([f]))) as unknown as { assets: { logos: Record<string, unknown>[] } };
+  assert.deepEqual(v2.assets.logos.map((l) => [l.format, l.approved]), [["svg", false]]);
+  // the v2 schema allows only these keys on a logo (additionalProperties: false)
+  const allowed = new Set(["id", "variant", "for_background", "format", "url", "sha256", "width", "height", "clear_space", "min_size", "allowed_backgrounds", "status", "approved", "license_verified", "evidence"]);
+  for (const l of v2.assets.logos) assert.deepEqual(Object.keys(l).filter((k) => !allowed.has(k)), []);
 });
 
 test("a crop of the app's own keeps the brand file's logo; the scan's is listed beside it", async () => {

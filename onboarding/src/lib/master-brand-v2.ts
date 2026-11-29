@@ -1031,8 +1031,6 @@ function buildAssets(v1: V1, session: Session): Node {
       format: ext,
       url: sl.url,
       status: "measured",
-      needs_confirmation: true,
-      note: "Named by Firecrawl's brand scan of the website. Not cropped here and not confirmed by a person.",
       approved: false,
       license_verified: false,
     }));
