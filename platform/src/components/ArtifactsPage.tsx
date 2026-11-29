@@ -29,7 +29,7 @@ export function ArtifactsPage({
           </div>
           <h1>Artifacts</h1>
         </div>
-        <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={() => onAsk("Start a new artifact")}>New artifact</button>
+        <button className="btn btn-dark" onClick={() => onAsk("Start a new artifact")}>New artifact</button>
       </section>
 
       <div className="seg" role="radiogroup" aria-label="Filter artifacts">
@@ -43,11 +43,11 @@ export function ArtifactsPage({
       </section>
 
       {brand.onboarding.document_plan.length > 0 && (
-        <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "var(--space-2)" }}>
+        <section className="plan-section">
           <div className="panel-title">Start from your document plan</div>
           <div className="chips">
             {brand.onboarding.document_plan.map((d) => (
-              <button key={d.id} className="btn btn-secondary btn-sm" style={{ background: "var(--color-neutral-100)" }} onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
+              <button key={d.id} className="btn btn-secondary btn-sm" onClick={() => onAsk(`Generate a ${d.label.toLowerCase()}`)}>
                 {d.label}
               </button>
             ))}

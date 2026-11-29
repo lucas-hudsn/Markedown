@@ -13,8 +13,8 @@ function Backdrop({ onClose, width, children }: { onClose: () => void; width: nu
 export function JsonDialog({ brand, onClose }: { brand: MasterBrand; onClose: () => void }) {
   return (
     <Backdrop onClose={onClose} width={760}>
-      <div style={{ display: "flex", alignItems: "center" }}>
-        <div className="dialog-title">master_brand.json</div>
+      <div className="dialog-head">
+        <div className="dialog-title mono">master_brand.json</div>
         <span className="tag tag-accent-2" style={{ marginLeft: "auto" }}>Saved · v{brand.onboarding.rule_set_version}</span>
       </div>
       <pre className="json">{JSON.stringify(brand, null, 2)}</pre>

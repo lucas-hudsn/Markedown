@@ -1,12 +1,13 @@
 "use client";
 
-import { BookOpen, FileText, Layers, Palette, Search, Sliders, Sparkles, X } from "lucide-react";
+import { BookMarked, FileText, FolderOpen, Layers, Palette, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmt, get, isHex, LABEL } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor, Page } from "./Dashboard";
+import { Icon } from "./Icon";
 
 interface SearchHit {
   id: string;
@@ -29,13 +30,13 @@ interface Props {
 }
 
 function GroupIcon({ group }: { group: SearchHit["group"] }) {
-  if (group === "Palette") return <Palette size={14} />;
-  if (group === "Design system") return <Layers size={14} />;
-  if (group === "Artifact") return <FileText size={14} />;
-  if (group === "Rule") return <BookOpen size={14} />;
-  if (group === "Source") return <FileText size={14} />;
-  if (group === "Copilot") return <Sparkles size={14} />;
-  return <Sliders size={14} />;
+  if (group === "Palette") return <Icon icon={Palette} size={14} />;
+  if (group === "Design system") return <Icon icon={Layers} size={14} />;
+  if (group === "Artifact") return <Icon icon={FileText} size={14} />;
+  if (group === "Rule") return <Icon icon={BookMarked} size={14} />;
+  if (group === "Source") return <Icon icon={FolderOpen} size={14} />;
+  if (group === "Copilot") return <Icon icon={Sparkles} size={14} />;
+  return <Icon icon={SlidersHorizontal} size={14} />;
 }
 
 export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpenArtifact, onOpenSource, onAsk }: Props) {
@@ -212,7 +213,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
 
   return (
     <div className="search-box" ref={wrapRef}>
-      <Search size={14} className="search-icon" aria-hidden="true" />
+      <Icon icon={Search} size={14} className="search-icon" />
       <input
         ref={inputRef}
         type="search"
@@ -257,7 +258,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
             inputRef.current?.focus();
           }}
         >
-          <X size={13} />
+          <Icon icon={X} size={12} />
         </button>
       ) : (
         <kbd className="search-kbd" aria-hidden="true">⌘K</kbd>
@@ -267,7 +268,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
         <div id="global-search-results" className="search-menu" role="listbox">
           <div className="search-menu-head">
             <span>{trimmed ? `${Math.max(0, hits.length - 1)} match${hits.length - 1 === 1 ? "" : "es"}` : "Quick jump"}</span>
-            <span className="faint">↑↓ navigate · ↵ open</span>
+            <span className="search-hint"><kbd>↑↓</kbd> navigate · <kbd>↵</kbd> open</span>
           </div>
           <div className="search-menu-list">
             {hits.map((item, i) => (
@@ -283,7 +284,7 @@ export function GlobalSearch({ brand, artifacts, onNavigate, onOpenEditor, onOpe
               >
                 <span className="search-item-ico" aria-hidden="true">
                   {item.swatch ? (
-                    <span className="dot" style={{ width: 12, height: 12, background: item.swatch, border: "1px solid var(--color-divider)" }} />
+                    <span className="dot" style={{ width: 12, height: 12, borderRadius: 4, background: item.swatch }} />
                   ) : (
                     <GroupIcon group={item.group} />
                   )}

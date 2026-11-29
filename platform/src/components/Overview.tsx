@@ -7,7 +7,7 @@ import { ArtifactViewer } from "./ArtifactViewer";
 import { HealthBar } from "./HealthBar";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
-export const TONE: Record<Tone, string> = { sage: "var(--color-accent-2)", accent: "var(--color-accent)", neutral: "var(--color-neutral-500)" };
+export const TONE: Record<Tone, string> = { sage: "var(--live)", accent: "var(--attention)", neutral: "var(--text-4)" };
 
 interface Props {
   brand: MasterBrand;
@@ -26,10 +26,10 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
   const avg = artifacts.length ? Math.round(artifacts.reduce((s, a) => s + a.score, 0) / artifacts.length) : 0;
   const approved = artifacts.filter((a) => a.status === "Approved").length;
   const kpis = [
-    { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: missing ? "var(--color-accent-700)" : "var(--color-accent-2-700)" },
-    { label: "Artifacts", value: String(artifacts.length), delta: `${approved} approved`, color: "var(--color-neutral-700)" },
-    { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--color-accent-2-700)" },
-    { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--color-neutral-700)" },
+    { label: "Brand file", value: `${health.pct}%`, delta: missing ? `${missing} fields missing` : "Complete", color: missing ? "var(--tag-orange-text)" : "var(--tag-green-text)" },
+    { label: "Artifacts", value: String(artifacts.length), delta: `${approved} approved`, color: "var(--text-3)" },
+    { label: "Avg. critic score", value: artifacts.length ? String(avg) : "—", delta: "Scored by Brand Critic", color: "var(--tag-green-text)" },
+    { label: "Sources", value: String(ob.sources.length), delta: `${web} web · ${ob.sources.length - web} PDF`, color: "var(--text-3)" },
   ];
 
   return (
@@ -37,14 +37,14 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
       <section className="page-head">
         <div>
           <div className="sync-line">
-            <span className="dot" style={{ width: 7, height: 7, background: "var(--color-accent-2)" }} />
+            <span className="dot" style={{ width: 6, height: 6, background: "var(--live)" }} />
             {syncedLabel(brand)}
           </div>
           <h1>{brand.identity.name}</h1>
           <div className="lede">{brand.identity.tagline ?? ob.summary}</div>
         </div>
         <button className="btn btn-secondary" onClick={onOpenBrand}>Open brand kit</button>
-        <button className="btn btn-dark" style={{ padding: "10px 18px" }} onClick={() => onAsk("What should I generate first?")}>
+        <button className="btn btn-dark" onClick={() => onAsk("What should I generate first?")}>
           New artifact
         </button>
       </section>
@@ -63,8 +63,8 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
         <div className="panel" style={{ gap: 16 }}>
           <div className="panel-head">
             <div className="panel-title">Brand file</div>
-            <span className="tag tag-neutral">master_brand.json</span>
-            <button className="btn btn-ghost end" onClick={onOpenBrand}>Edit</button>
+            <span className="tag tag-neutral mono">master_brand.json</span>
+            <button className="btn btn-ghost btn-sm end" onClick={onOpenBrand}>Edit</button>
           </div>
           <div className="palette-strip">
             {ob.palette.slice(0, 12).map((p) => (
@@ -87,25 +87,25 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+            <div className="completeness-head">
               <span className="muted">Completeness</span>
               <b>{health.pct}%</b>
             </div>
             <HealthBar health={health} height={6} />
-            <div className="muted" style={{ fontSize: 12 }}>
+            <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>
               {missing ? `${missing} fields missing — ${health.missing.slice(0, 3).map((m) => m.label.toLowerCase()).join(", ")}${missing > 3 ? " and more" : ""}` : "All fields filled"}
             </div>
           </div>
         </div>
 
-        <div className="panel" style={{ gap: 4 }}>
-          <div className="panel-title" style={{ marginBottom: 10 }}>Agent activity</div>
+        <div className="panel" style={{ gap: 2 }}>
+          <div className="panel-head" style={{ marginBottom: 6 }}><div className="panel-title">Agent activity</div></div>
           {activity.map((e, i) => (
             <div className="activity-row" key={i}>
               <span className="time">{e.time}</span>
               <span className="dot" style={{ background: TONE[e.tone] }} />
               <div>
-                <b>{e.agent}</b> <span style={{ color: "var(--color-neutral-800)" }}>{e.text}</span>
+                <b>{e.agent}</b> <span className="activity-text">{e.text}</span>
               </div>
             </div>
           ))}
@@ -115,7 +115,7 @@ export function Overview({ brand, health, artifacts, activity, onOpenBrand, onAs
       <section className="panel panel-flush">
         <div className="panel-head">
           <div className="panel-title">Recent artifacts</div>
-          <span className="end muted" style={{ fontSize: 12 }}>Scored by Brand Critic</span>
+          <span className="end muted">Scored by Brand Critic</span>
         </div>
         <ArtifactsTable artifacts={artifacts.slice(0, 5)} onOpen={setSelected} onAsk={onAsk} />
       </section>

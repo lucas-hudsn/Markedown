@@ -1,14 +1,15 @@
 import { Eye, Sparkles } from "lucide-react";
 import type { Artifact, ArtifactStatus } from "@/lib/demo";
+import { Icon } from "./Icon";
 
 const STATUS_CLS: Record<ArtifactStatus, string> = {
   Approved: "tag tag-accent-2",
-  "In review": "tag tag-neutral",
+  "In review": "tag tag-blue",
   Draft: "tag tag-neutral",
   "Needs fixes": "tag tag-accent",
 };
 
-const scoreColor = (s: number) => (s >= 90 ? "var(--color-accent-2)" : s >= 85 ? "var(--color-neutral-600)" : "var(--color-accent)");
+const scoreColor = (s: number) => (s >= 90 ? "var(--live)" : s >= 85 ? "var(--text-4)" : "var(--attention)");
 
 export function ArtifactsTable({
   artifacts,
@@ -30,7 +31,7 @@ export function ArtifactsTable({
             const needsFix = a.status === "Needs fixes" || a.status === "Draft";
             return (
               <tr key={a.id} className="artifact-row" onClick={() => onOpen(a)}>
-                <td style={{ fontWeight: 600 }}>{a.name}</td>
+                <td className="artifact-name">{a.name}</td>
                 <td className="muted">{a.type}</td>
                 <td>
                   <div className="score">
@@ -43,13 +44,13 @@ export function ArtifactsTable({
                 <td className="muted">{a.updated}</td>
                 <td><span className={STATUS_CLS[a.status]}>{a.status}</span></td>
                 <td onClick={(e) => e.stopPropagation()}>
-                  <div style={{ display: "inline-flex", gap: 6, justifyContent: "flex-start" }}>
+                  <div className="row-buttons">
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       onClick={() => onOpen(a)}
                     >
-                      <Eye size={13} /> Open
+                      <Icon icon={Eye} size={14} /> Open
                     </button>
                     <button
                       type="button"
@@ -63,7 +64,7 @@ export function ArtifactsTable({
                         )
                       }
                     >
-                      <Sparkles size={13} /> {needsFix ? "Fix" : "Copilot"}
+                      <Icon icon={Sparkles} size={14} /> {needsFix ? "Fix" : "Copilot"}
                     </button>
                   </div>
                 </td>

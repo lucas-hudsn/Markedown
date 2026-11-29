@@ -1,9 +1,11 @@
+import { Check } from "lucide-react";
 import { useState } from "react";
 import { contrast, isHex } from "@/lib/brand";
 import type { GeneratedVisual } from "@/lib/demo";
 import type { AssetKind } from "@/lib/image-gen";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 const MARKS: [string, "logo_light" | "logo_dark" | "favicon"][] = [
@@ -15,8 +17,8 @@ const MARKS: [string, "logo_light" | "logo_dark" | "favicon"][] = [
 const STATUS_CLS: Record<GeneratedVisual["status"], string> = {
   Published: "tag tag-accent-2",
   Draft: "tag tag-neutral",
-  Generating: "tag tag-accent",
-  Error: "tag tag-accent",
+  Generating: "tag tag-purple",
+  Error: "tag tag-red",
 };
 
 interface Props {
@@ -71,10 +73,10 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             const v = a[k];
             const busy = generatingKinds[k] > 0;
             return (
-              <div key={k} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div key={k} className="mark-cell">
                 {busy ? (
                   <div className="mark-slot" data-empty={false}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="loading-line">
                       <span className="thinking-spinner" /> Generating…
                     </span>
                   </div>
@@ -90,8 +92,8 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                     {v ?? "Not found on any source"}
                   </div>
                 )}
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <b style={{ fontSize: 13, flex: 1 }}>{label}</b>
+                <div className="mark-cell-foot">
+                  <b>{label}</b>
                   <button
                     className="btn btn-secondary btn-sm"
                     disabled={busy}
@@ -115,7 +117,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
           <span className="tag tag-neutral">Nano Banana Pro · Gemini 3 Pro Image</span>
         </div>
 
-        <div className="chips" style={{ gap: 6 }}>
+        <div className="chips">
           {(
             [
               ["visual", "Brand visual"],
@@ -157,7 +159,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
           />
           <button
             type="submit"
-            className="btn btn-dark"
+            className="btn btn-accent"
             disabled={kind === "visual" && !prompt.trim()}
           >
             Generate
@@ -169,13 +171,13 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             {tiles.map((t) => {
               const fg =
                 isHex(t.bg) && contrast(t.bg, "#FFFFFF") < 3
-                  ? "var(--color-text)"
+                  ? "var(--text)"
                   : isHex(t.bg)
                     ? "#FFFFFF"
-                    : "var(--color-neutral-700)";
+                    : "var(--text-3)";
               const imgSrc = t.imageUrl || (isImageRef(t.prompt) ? t.prompt : undefined);
               return (
-                <div key={t.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div key={t.id} className="gallery-cell">
                   {imgSrc && t.status !== "Generating" && t.status !== "Error" ? (
                     <ImagePreview
                       src={imgSrc}
@@ -187,11 +189,11 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                   ) : (
                     <div className="visual" style={{ background: t.bg, color: fg, opacity: t.status === "Generating" ? 0.65 : 1 }}>
                       {t.status === "Generating" ? (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <span className="loading-line">
                           <span className="thinking-spinner" /> Generating…
                         </span>
                       ) : t.status === "Error" ? (
-                        <span style={{ padding: 12, textAlign: "center", color: "var(--color-accent-800)" }}>
+                        <span className="visual-error">
                           {t.error || "Generation failed"}
                         </span>
                       ) : (
@@ -199,16 +201,16 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                       )}
                     </div>
                   )}
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <b className="ellipsis" style={{ fontSize: 13, flex: 1 }}>{t.title}</b>
+                  <div className="gallery-cell-head">
+                    <b className="ellipsis">{t.title}</b>
                     <span className={STATUS_CLS[t.status]}>{t.status}</span>
                   </div>
-                  <div className="muted" style={{ fontSize: 12 }}>
+                  <div className="muted gallery-cell-prompt">
                     {t.prompt}
                     {t.model ? ` · ${t.model}` : ""}
                   </div>
                   {imgSrc && t.status !== "Generating" && (
-                    <div className="chips" style={{ gap: 6 }}>
+                    <div className="chips">
                       {(
                         [
                           ["logo_light", "Light logo", "Logo"],
@@ -225,7 +227,8 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
                             aria-pressed={active}
                             onClick={() => onAssignAsset(slot, imgSrc, fieldLabel)}
                           >
-                            {active ? `✓ ${btnLabel}` : btnLabel}
+                            {active && <Icon icon={Check} size={12} />}
+                            {btnLabel}
                           </button>
                         );
                       })}
@@ -236,7 +239,7 @@ export function AssetsPage({ brand, generated, generatingKinds, onGenerate, onAs
             })}
           </div>
         ) : (
-          <div className="muted" style={{ fontSize: 13 }}>No generated visuals yet.</div>
+          <div className="empty-line">No generated visuals yet.</div>
         )}
       </section>
     </div>

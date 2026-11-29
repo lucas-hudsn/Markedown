@@ -1,7 +1,9 @@
+import { Sparkles, X } from "lucide-react";
 import { contrast, evidence, fmt, fontStack, get, isHex, paletteName, tagFor, type Pending } from "@/lib/brand";
 import { suggestionsFor } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
 import type { Editing } from "./Dashboard";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 interface Props {
@@ -45,22 +47,24 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
   return (
     <aside className="side" data-overlay={overlay} data-screen-label="Field editor">
       <div className="side-head">
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="side-head-text">
           <div className="eyebrow">Edit field</div>
-          <div style={{ fontWeight: 700, fontSize: 18, marginTop: 2 }}>{e.label}</div>
-          <div className="mono faint" style={{ fontSize: 11, marginTop: 2, wordBreak: "break-all" }}>{e.path}</div>
+          <div className="side-title-lg">{e.label}</div>
+          <div className="mono faint side-path">{e.path}</div>
         </div>
-        <button className="btn btn-secondary btn-icon" title="Close" onClick={onClose}>×</button>
+        <button className="btn btn-secondary btn-icon" title="Close" aria-label="Close editor" onClick={onClose}>
+          <Icon icon={X} size={16} />
+        </button>
       </div>
 
       <div className="side-body">
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className={tagCls}>{tagLabel}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{evidence(brand, e.path)}</span>
+            <span className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{evidence(brand, e.path)}</span>
           </div>
           <div className="muted" style={{ fontSize: 12 }}>
-            Current value: <b style={{ color: "var(--color-text)" }}>{fmt(orig)}</b>
+            Current value: <b style={{ color: "var(--text-app)", fontWeight: 500 }}>{fmt(orig)}</b>
           </div>
         </div>
 
@@ -82,7 +86,7 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
                     <div className="contrast-row" key={label}>
                       <span className="contrast-chip" style={{ background: bg, color: hex }}>Aa</span>
                       <span style={{ flex: 1 }}>{label}</span>
-                      <b style={{ fontVariantNumeric: "tabular-nums" }}>{r.toFixed(1)}:1</b>
+                      <b style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{r.toFixed(1)}:1</b>
                       <span className={r >= 4.5 ? "tag tag-accent-2" : r >= 3 ? "tag tag-neutral" : "tag tag-accent"}>{r >= 4.5 ? "AA" : r >= 3 ? "Large only" : "Fail"}</span>
                     </div>
                   );
@@ -121,7 +125,9 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
               {list.map((x, i) => (
                 <span className="pill" key={`${x}-${i}`}>
                   {x}
-                  <button className="plain" aria-label={`Remove ${x}`} onClick={() => onChange({ value: list.filter((_, j) => j !== i) })}>×</button>
+                  <button className="plain" aria-label={`Remove ${x}`} onClick={() => onChange({ value: list.filter((_, j) => j !== i) })}>
+                    <Icon icon={X} size={12} />
+                  </button>
                 </span>
               ))}
               <input
@@ -154,9 +160,12 @@ export function FieldEditor({ brand, view, pending, editing: e, overlay, onChang
       </div>
 
       <div className="side-foot">
-        <button className="btn btn-ghost" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>Ask Copilot</button>
-        <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-        <button className="btn btn-dark" disabled={unchanged} onClick={onSave}>Save</button>
+        <button className="btn btn-ghost btn-sm" style={{ marginRight: "auto" }} onClick={() => onAsk(`What should ${e.label.toLowerCase()} be?`)}>
+          <Icon icon={Sparkles} size={14} />
+          Ask Copilot
+        </button>
+        <button className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+        <button className="btn btn-accent btn-sm" disabled={unchanged} onClick={onSave}>Save</button>
       </div>
     </aside>
   );

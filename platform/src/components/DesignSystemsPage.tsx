@@ -1,21 +1,23 @@
 "use client";
 
 import {
-  AlertTriangle,
+  Braces,
   Check,
-  CheckCircle2,
-  Code2,
+  CircleAlert,
+  CircleCheck,
   Copy,
   FileText,
-  Layers,
+  LayoutTemplate,
   Mail,
   Monitor,
   Printer,
   Sparkles,
+  TriangleAlert,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fontStack } from "@/lib/brand";
 import type { DesignSystemIndex, DocumentDesignSystem, MasterBrand } from "@/lib/types";
+import { Icon } from "./Icon";
 
 interface Props {
   brand: MasterBrand;
@@ -112,7 +114,9 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
             <h1>Design systems</h1>
           </div>
         </section>
-        <div className="panel muted" style={{ fontSize: 13 }}>Loading design systems…</div>
+        <div className="panel muted" style={{ fontSize: 13 }}>
+          <span className="loading-line"><span className="thinking-spinner" aria-hidden="true" />Loading design systems…</span>
+        </div>
       </div>
     );
   }
@@ -128,7 +132,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
         </section>
         <section className="panel" style={{ maxWidth: 620 }}>
           <div className="panel-title">No design-system files found</div>
-          <p className="muted" style={{ fontSize: 14, margin: 0 }}>
+          <p className="muted" style={{ fontSize: 14, lineHeight: "20px", margin: 0 }}>
             Run onboarding for {brand.identity.name} to generate per-document specs in{" "}
             <code className="mono">output/design-systems/</code>.
           </p>
@@ -154,7 +158,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
         {doc && (
           <>
             <button type="button" className="btn btn-secondary" onClick={() => setShowCss((s) => !s)}>
-              <Code2 size={14} /> {showCss ? "Hide CSS" : "CSS tokens"}
+              <Icon icon={Braces} size={14} /> {showCss ? "Hide CSS" : "CSS tokens"}
             </button>
             <button
               type="button"
@@ -165,7 +169,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 )
               }
             >
-              <Sparkles size={14} /> Generate {doc.document.label.toLowerCase()}
+              <Icon icon={Sparkles} size={14} /> Generate {doc.document.label.toLowerCase()}
             </button>
           </>
         )}
@@ -174,7 +178,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
       <div className="ds-layout">
         {/* Left selector list */}
         <aside className="panel ds-nav" aria-label="Document design systems">
-          <div className="eyebrow" style={{ padding: "2px 6px 6px" }}>Documents ({index.documents.length})</div>
+          <div className="eyebrow">Documents ({index.documents.length})</div>
           {index.documents.map((item) => {
             const active = item.id === selectedId;
             return (
@@ -201,7 +205,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                   {item.has_example && (
                     <>
                       <span>·</span>
-                      <span style={{ color: "var(--color-accent-2-700)", fontWeight: 600 }}>Example</span>
+                      <span className="ds-example">Example</span>
                     </>
                   )}
                 </div>
@@ -213,7 +217,9 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
         {/* Right live spec sheet */}
         <div className="ds-detail">
           {loadingDoc || !doc ? (
-            <div className="panel muted" style={{ fontSize: 13 }}>Loading specification…</div>
+            <div className="panel muted" style={{ fontSize: 13 }}>
+              <span className="loading-line"><span className="thinking-spinner" aria-hidden="true" />Loading specification…</span>
+            </div>
           ) : (
             <>
               {/* Format & geometry overview */}
@@ -221,16 +227,16 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 <div className="panel-head">
                   <div className="ds-doc-icon">
                     {doc.document.archetype.id === "email" ? (
-                      <Mail size={18} />
+                      <Icon icon={Mail} size={16} />
                     ) : doc.document.medium === "screen" ? (
-                      <Monitor size={18} />
+                      <Icon icon={Monitor} size={16} />
                     ) : (
-                      <Printer size={18} />
+                      <Icon icon={Printer} size={16} />
                     )}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <b style={{ fontSize: 17 }}>{doc.document.label}</b>
+                    <div className="modal-title-row">
+                      <b className="modal-title">{doc.document.label}</b>
                       <span className="tag tag-neutral">{doc.document.archetype.label}</span>
                       {doc.status.ready && <span className="tag tag-accent-2">Ready</span>}
                       {doc.status.drift_in_examples > 0 && (
@@ -240,7 +246,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                       )}
                     </div>
                     {doc.document.why && (
-                      <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{doc.document.why}</div>
+                      <div className="muted ds-doc-why">{doc.document.why}</div>
                     )}
                   </div>
                 </div>
@@ -250,36 +256,36 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                     <div className="ds-spec-box">
                       <div className="eyebrow">Format</div>
                       <b>{page.format}</b>
-                      <span className="muted" style={{ fontSize: 11.5 }}>{page.orientation} · {doc.document.medium}</span>
+                      <span className="muted ds-spec-sub">{page.orientation} · {doc.document.medium}</span>
                     </div>
                     <div className="ds-spec-box">
                       <div className="eyebrow">Dimensions</div>
-                      <b className="mono" style={{ fontSize: 13 }}>
+                      <b className="mono">
                         {page.width ?? "Auto"} × {page.height ?? "Auto"} {page.unit}
                       </b>
-                      <span className="muted" style={{ fontSize: 11.5 }}>{page.columns} col grid</span>
+                      <span className="muted ds-spec-sub">{page.columns} col grid</span>
                     </div>
                     <div className="ds-spec-box">
                       <div className="eyebrow">Margins ({page.unit})</div>
-                      <b className="mono" style={{ fontSize: 13 }}>
+                      <b className="mono">
                         {page.margins.top} / {page.margins.right} / {page.margins.bottom} / {page.margins.left}
                       </b>
-                      <span className="muted" style={{ fontSize: 11.5 }}>Top · Right · Bottom · Left</span>
+                      <span className="muted ds-spec-sub">Top · Right · Bottom · Left</span>
                     </div>
                     <div className="ds-spec-box">
                       <div className="eyebrow">Base body</div>
-                      <b className="mono" style={{ fontSize: 13 }}>{doc.typography.body_size}</b>
-                      <span className="muted" style={{ fontSize: 11.5 }}>Unit: {doc.typography.unit}</span>
+                      <b className="mono">{doc.typography.body_size}</b>
+                      <span className="muted ds-spec-sub">Unit: {doc.typography.unit}</span>
                     </div>
                   </div>
                 )}
 
                 {showCss && (
                   <div className="ds-css-box">
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                    <div className="ds-css-head">
                       <span className="eyebrow">CSS custom properties</span>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={copyCss}>
-                        {copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy CSS</>}
+                        {copied ? <><Icon icon={Check} size={14} /> Copied</> : <><Icon icon={Copy} size={14} /> Copy CSS</>}
                       </button>
                     </div>
                     <pre className="json" style={{ maxHeight: 240 }}>{formatCssBlock(doc)}</pre>
@@ -290,9 +296,9 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               {/* Visual block wireframes */}
               <section className="panel" style={{ gap: 14 }}>
                 <div className="panel-head">
-                  <Layers size={16} style={{ color: "var(--color-neutral-700)" }} />
+                  <Icon icon={LayoutTemplate} size={16} />
                   <div className="panel-title">Document blocks</div>
-                  <span className="muted" style={{ fontSize: 12 }}>
+                  <span className="muted">
                     {doc.blocks.length} components styled with live tokens &amp; WCAG contrast
                   </span>
                 </div>
@@ -337,12 +343,13 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                           </div>
                         </div>
                         <div className="ds-block-foot">
-                          <span className="mono muted" style={{ fontSize: 11 }}>
+                          <span className="mono muted ds-mono-sm">
                             {b.typography.font} · {fg}
                           </span>
                           {contrastInfo && (
                             <span className={`tag tag-sm ${contrastInfo.passes ? "tag-accent-2" : "tag-accent"}`}>
-                              {contrastInfo.passes ? "✓" : "!"} {contrastInfo.ratio.toFixed(1)}:1
+                              <Icon icon={contrastInfo.passes ? Check : CircleAlert} size={12} />
+                              {contrastInfo.ratio.toFixed(1)}:1
                             </span>
                           )}
                         </div>
@@ -359,11 +366,11 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                   <div className="divided">
                     {Object.entries(doc.typography.roles).map(([role, t]) => (
                       <div className="ds-type-row" key={role}>
-                        <span className="muted" style={{ fontSize: 12, fontWeight: 600, textTransform: "capitalize" }}>
+                        <span className="muted ds-type-role">
                           {role}
                         </span>
                         <span
-                          className="ellipsis"
+                          className="ellipsis ds-type-sample"
                           style={{
                             fontFamily: fontStack(t.font),
                             fontSize: `clamp(12px, ${t.size}, 24px)`,
@@ -372,7 +379,7 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                         >
                           {sampleLine}
                         </span>
-                        <span className="mono muted" style={{ fontSize: 11, textAlign: "right", whiteSpace: "nowrap" }}>
+                        <span className="mono muted ds-mono-sm" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                           {t.font} · {t.size}
                         </span>
                       </div>
@@ -383,11 +390,11 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                 <div className="panel" style={{ gap: 12 }}>
                   <div className="panel-title">Format guidance &amp; rules</div>
                   {doc.rules.format_guidance.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div className="ds-rule-group">
                       <div className="eyebrow">Layout guidance</div>
                       {doc.rules.format_guidance.map((g, i) => (
                         <div key={i} className="ds-rule-line">
-                          <CheckCircle2 size={14} style={{ color: "var(--color-accent-2)", flex: "none", marginTop: 2 }} />
+                          <Icon icon={CircleCheck} size={14} className="finding-ok" />
                           <span>{g}</span>
                         </div>
                       ))}
@@ -395,11 +402,11 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                   )}
 
                   {doc.rules.brand.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div className="ds-rule-group">
                       <div className="eyebrow">Active brand rules</div>
                       {doc.rules.brand.map((r) => (
                         <div key={r.id} className="ds-rule-line">
-                          <FileText size={14} style={{ color: "var(--color-neutral-600)", flex: "none", marginTop: 2 }} />
+                          <Icon icon={FileText} size={14} style={{ color: "var(--text-4)" }} />
                           <span>{r.statement}</span>
                         </div>
                       ))}
@@ -407,11 +414,11 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
                   )}
 
                   {doc.status.notes && doc.status.notes.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div className="ds-rule-group">
                       <div className="eyebrow">Notes</div>
                       {doc.status.notes.map((n, i) => (
                         <div key={i} className="ds-rule-line muted">
-                          <AlertTriangle size={14} style={{ color: "var(--color-neutral-500)", flex: "none", marginTop: 2 }} />
+                          <Icon icon={TriangleAlert} size={14} style={{ color: "var(--text-4)" }} />
                           <span>{n}</span>
                         </div>
                       ))}
@@ -424,15 +431,15 @@ export function DesignSystemsPage({ brand, initialDocId, onAsk }: Props) {
               <section className="panel" style={{ gap: 12 }}>
                 <div className="panel-head">
                   <div className="panel-title">Color role mapping</div>
-                  <span className="muted" style={{ fontSize: 12 }}>Includes computed accessible on-color pairs</span>
+                  <span className="muted">Includes computed accessible on-color pairs</span>
                 </div>
                 <div className="ds-color-grid">
                   {Object.entries(doc.colors).map(([role, tok]) => (
                     <div className="ds-color-chip" key={role}>
                       <span className="ds-color-swatch" style={{ background: tok.value }} />
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700 }}>{role}</div>
-                        <div className="mono muted ellipsis" style={{ fontSize: 11 }}>
+                        <div className="ds-color-role">{role}</div>
+                        <div className="mono muted ellipsis ds-mono-sm">
                           {tok.value} · {tok.name}
                         </div>
                       </div>

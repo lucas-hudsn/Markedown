@@ -1,4 +1,4 @@
-import { ImagePlus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, ImagePlus, Mic, MicOff, PanelRightClose, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyPending, type Pending } from "@/lib/brand";
 import type { ChatImageAttachment, LiveThinking, Message, ToolCallSummary } from "@/lib/copilot";
@@ -6,6 +6,7 @@ import type { MasterBrand } from "@/lib/types";
 import type { VoiceState } from "@/lib/voice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { Page } from "./Dashboard";
+import { Icon } from "./Icon";
 import { ImagePreview } from "./ImagePreview";
 
 const MAX_CHAT_IMAGES = 4;
@@ -87,13 +88,7 @@ const SUGGESTIONS: Partial<Record<Page, string[]>> = {
 };
 
 function MicIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
+  return <Icon icon={off ? MicOff : Mic} size={16} />;
 }
 
 function ActivityDropdown({
@@ -128,32 +123,37 @@ function ActivityDropdown({
         {live && <span className="thinking-spinner" aria-hidden="true" />}
         <span className="trace-label">{summary}</span>
         {live && parts.length > 0 && <span className="trace-meta">({parts.join(" · ")})</span>}
-        <span className="trace-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
+        <span className="trace-caret" aria-hidden="true"><Icon icon={open ? ChevronDown : ChevronRight} size={12} /></span>
       </button>
 
       {open && (
         <div className="trace-body">
           {toolCount > 0 && (
-            <div className="chips" style={{ gap: 4 }}>
+            <div className="chips chips-tight">
               {tools!.map((t, idx) => (
                 <span
                   className={`tag ${t.status === "running" ? "tag-neutral" : t.ok ? "tag-accent-2" : "tag-accent"}`}
                   key={`${t.name}-${idx}`}
                 >
-                  {t.status === "running" ? "…" : t.ok ? "✓" : "!"} {t.name}
+                  {t.status === "running" ? (
+                    <span className="thinking-spinner" aria-hidden="true" />
+                  ) : (
+                    <Icon icon={t.ok ? Check : CircleAlert} size={12} />
+                  )}
+                  {t.name}
                 </span>
               ))}
             </div>
           )}
           {refCount > 0 && (
-            <div className="chips" style={{ gap: 4 }}>
+            <div className="chips chips-tight">
               {refs!.map((r) => (
                 <span className="tag tag-neutral" key={r}>{r}</span>
               ))}
             </div>
           )}
           {live && toolCount === 0 && refCount === 0 && (
-            <div className="muted" style={{ fontSize: 11 }}>Waiting for tool calls…</div>
+            <div className="muted trace-empty">Waiting for tool calls…</div>
           )}
         </div>
       )}
@@ -320,17 +320,17 @@ export function Copilot({
       {dragging && (
         <div className="side-drop-overlay" aria-hidden="true">
           <div className="side-drop-card">
-            <ImagePlus size={24} strokeWidth={1.75} />
+            <span className="empty-icon"><Icon icon={ImagePlus} size={20} /></span>
             <div className="side-drop-title">Drop image as reference</div>
             <div className="side-drop-hint">PNG, JPG, WebP, GIF, or SVG · up to {MAX_CHAT_IMAGES} images</div>
           </div>
         </div>
       )}
-      <div className="side-head" style={{ alignItems: "center", padding: "14px 16px" }}>
+      <div className="side-head side-head-compact">
         <div className="logo-mark logo-mark-dark">m</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>Copilot</div>
-          <div className="muted" style={{ fontSize: 11 }}>
+        <div className="side-head-text">
+          <div className="side-title">Copilot</div>
+          <div className="side-meta">
             {modelLabel} · {hasVoice ? (voice.mode === "gradium" ? "Gradium voice" : "Browser voice") : "Text"}
           </div>
         </div>
@@ -345,10 +345,12 @@ export function Copilot({
         {messages.length > 1 && (
           <button className="btn btn-ghost btn-sm" title="Clear chat history" disabled={busy} onClick={onClear}>Clear</button>
         )}
-        <button className="btn btn-secondary btn-icon" title="Collapse" onClick={onCollapse}>›</button>
+        <button className="btn btn-secondary btn-icon" title="Collapse" aria-label="Collapse Copilot" onClick={onCollapse}>
+          <Icon icon={PanelRightClose} size={16} />
+        </button>
       </div>
 
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--color-divider)", display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="side-context">
         <div className="eyebrow">Context · {on} of {keys.length} sources</div>
         <div className="chips">
           {keys.map((k) => (
@@ -403,7 +405,7 @@ export function Copilot({
       </div>
 
       {messages.length < 3 && (
-        <div style={{ padding: "0 16px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="side-suggest">
           {(SUGGESTIONS[page] ?? GENERAL).map((q) => (
             <button className="plain suggest" key={q} onClick={() => onAsk(q)}>{q}</button>
           ))}
@@ -411,8 +413,7 @@ export function Copilot({
       )}
 
       <form
-        className="side-foot"
-        style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}
+        className="side-foot side-foot-composer"
         onSubmit={(ev) => {
           ev.preventDefault();
           submitMessage();
@@ -438,7 +439,7 @@ export function Copilot({
                   title="Remove image"
                   onClick={() => removeAttachment(idx)}
                 >
-                  <X size={13} strokeWidth={2.25} />
+                  <Icon icon={X} size={12} />
                 </button>
               </div>
             ))}
@@ -480,7 +481,7 @@ export function Copilot({
             title="Attach reference image (or drag & drop)"
             onClick={() => fileInputRef.current?.click()}
           >
-            <ImagePlus size={16} strokeWidth={2} />
+            <Icon icon={ImagePlus} size={16} />
           </button>
           <input
             className="input"
@@ -503,7 +504,7 @@ export function Copilot({
             }
             aria-label="Message Copilot"
           />
-          <button type="submit" className="btn btn-dark" disabled={!canSend}>Send</button>
+          <button type="submit" className="btn btn-accent" disabled={!canSend}>Send</button>
         </div>
       </form>
     </aside>

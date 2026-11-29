@@ -1,7 +1,9 @@
 "use client";
 
+import { X } from "lucide-react";
 import React, { useState } from "react";
 import type { MasterBrand } from "@/lib/types";
+import { Icon } from "./Icon";
 import { ImagePreview, isImageRef } from "./ImagePreview";
 
 /** Lightweight zero-dependency Markdown + live HTML preview renderer for Copilot chat bubbles. */
@@ -121,8 +123,8 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
             HTML
           </button>
         </div>
-        <span className="ellipsis muted" style={{ fontSize: 11, flex: 1, textAlign: "center" }}>{title}</span>
-        <div style={{ display: "flex", gap: 4, flex: "none" }}>
+        <span className="ellipsis muted html-card-title">{title}</span>
+        <div className="html-card-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={copyCode}>
             {copied ? "Copied" : "Copy"}
           </button>
@@ -153,10 +155,10 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
       {expanded && (
         <div className="dialog-backdrop" onClick={() => setExpanded(false)}>
           <div className="dialog html-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }} className="ellipsis">{title}</div>
-                <div className="mono faint ellipsis" style={{ fontSize: 11 }}>{filename}</div>
+            <div className="dialog-head">
+              <div className="dialog-head-text">
+                <div className="dialog-title ellipsis">{title}</div>
+                <div className="mono dialog-sub ellipsis">{filename}</div>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={copyCode}>
                 {copied ? "Copied" : "Copy HTML"}
@@ -164,7 +166,9 @@ function HtmlArtifactBlock({ code, lang, brand }: { code: string; lang: string; 
               <button type="button" className="btn btn-dark btn-sm" onClick={downloadHtml}>
                 Download
               </button>
-              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>×</button>
+              <button type="button" className="btn btn-secondary btn-icon" aria-label="Close preview" onClick={() => setExpanded(false)}>
+                <Icon icon={X} size={16} />
+              </button>
             </div>
             <iframe
               className="html-modal-frame"

@@ -1,19 +1,19 @@
 import {
-  Brain,
+  BookMarked,
   ChevronsUpDown,
   FileText,
   Images,
   Layers,
   LayoutDashboard,
+  PanelLeft,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { PAGE_TO_ROUTE } from "@/lib/routes";
 import type { MasterBrand } from "@/lib/types";
 import type { Page } from "./Dashboard";
+import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 
 const NAV: Exclude<Page, "Brands">[] = ["Overview", "Brand kit", "Design systems", "Artifacts", "Assets", "Memory"];
@@ -24,7 +24,7 @@ const NAV_ICON: Record<Exclude<Page, "Brands">, LucideIcon> = {
   "Design systems": Layers,
   Artifacts: FileText,
   Assets: Images,
-  Memory: Brain,
+  Memory: BookMarked,
 };
 
 interface Props {
@@ -53,16 +53,16 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
           aria-expanded={full}
           onClick={onToggle}
         >
-          {full ? <PanelLeftClose size={16} strokeWidth={1.8} /> : <PanelLeftOpen size={16} strokeWidth={1.8} />}
+          <Icon icon={PanelLeft} size={16} />
         </button>
       </div>
 
       {NAV.map((label) => {
         const live = !!brand;
-        const Icon = NAV_ICON[label];
+        const NavGlyph = NAV_ICON[label];
         const inner = (
           <>
-            <Icon className="nav-icon" size={17} strokeWidth={1.9} aria-hidden />
+            <Icon icon={NavGlyph} className="nav-icon" size={16} />
             {full && (
               <>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -97,8 +97,8 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
           className="brand-avatar"
           style={
             brand
-              ? { background: brand.visuals.colors.primary ?? "var(--color-accent)", color: brand.visuals.colors.background ?? "#fff", overflow: "hidden" }
-              : { border: "1.5px dashed var(--color-neutral-500)", color: "var(--color-neutral-400)" }
+              ? { background: brand.visuals.colors.primary ?? "var(--color-neutral-700)", color: brand.visuals.colors.background ?? "#fff", overflow: "hidden" }
+              : { border: "1px dashed var(--border-default)", color: "var(--text-4)", outline: "none" }
           }
         >
           {brand && (isImageRef(brand.visuals.assets.favicon) || isImageRef(brand.visuals.assets.logo_dark) || isImageRef(brand.visuals.assets.logo_light)) ? (
@@ -113,13 +113,13 @@ export function Sidebar({ brand, page, full, onToggle, counts }: Props) {
         </div>
         {full && (
           <>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-neutral-100)" }}>{brand ? brand.identity.name : "No brand yet"}</div>
-              <div style={{ fontSize: 11, color: "var(--color-neutral-500)" }}>
+            <div className="brand-chip-text">
+              <div className="brand-chip-name">{brand ? brand.identity.name : "No brand yet"}</div>
+              <div className="brand-chip-meta">
                 {brand ? `Brand file v${brand.onboarding.rule_set_version}` : "Run onboarding first"}
               </div>
             </div>
-            <ChevronsUpDown size={14} strokeWidth={1.8} style={{ color: "var(--color-neutral-500)", flex: "none" }} aria-hidden />
+            <Icon icon={ChevronsUpDown} size={14} className="brand-chip-caret" />
           </>
         )}
       </Link>

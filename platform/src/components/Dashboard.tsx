@@ -1,5 +1,6 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fieldType, fileHealth, fmt, fmtTime, get, LABEL, publishPending, type FieldType, type Health, type Pending } from "@/lib/brand";
@@ -14,6 +15,7 @@ import { Copilot } from "./Copilot";
 import { JsonDialog } from "./Dialogs";
 import { FieldEditor } from "./FieldEditor";
 import { GlobalSearch } from "./GlobalSearch";
+import { Icon } from "./Icon";
 import { Sidebar } from "./Sidebar";
 import { SourceViewer } from "./SourceViewer";
 
@@ -738,7 +740,8 @@ function Workspace({ brands, activeId, loadErrors, selectBrand, brand, onPublish
               onAsk={(q) => void ask(q)}
             />
             {panel === "rail" && (
-              <button className="btn btn-secondary" style={{ background: "var(--color-neutral-100)" }} onClick={() => setChatOpen(true)}>
+              <button className="btn btn-raised btn-sm" onClick={() => setChatOpen(true)}>
+                <Icon icon={Sparkles} size={14} />
                 Copilot
               </button>
             )}

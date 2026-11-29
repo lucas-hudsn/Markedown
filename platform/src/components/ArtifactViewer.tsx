@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Download, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { isHex } from "@/lib/brand";
 import type { Artifact } from "@/lib/demo";
 import type { MasterBrand } from "@/lib/types";
+import { Icon } from "./Icon";
 import { isImageRef } from "./ImagePreview";
 
 interface Props {
@@ -258,20 +259,20 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
       <div className="dialog artifact-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="artifact-modal-head">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <b style={{ fontSize: 17 }}>{artifact.name}</b>
+            <div className="modal-title-row">
+              <b className="modal-title">{artifact.name}</b>
               <span className={artifact.status === "Approved" ? "tag tag-accent-2" : artifact.status === "Needs fixes" ? "tag tag-accent" : "tag tag-neutral"}>
                 {artifact.status}
               </span>
               <span className="tag tag-neutral">Critic {artifact.score}/100</span>
             </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <div className="modal-sub">
               {artifact.type} · Updated {artifact.updated}
             </div>
           </div>
 
           <button type="button" className="btn btn-secondary btn-sm" onClick={downloadHtml}>
-            <Download size={14} /> Export HTML
+            <Icon icon={Download} size={14} /> Export HTML
           </button>
           <button
             type="button"
@@ -281,10 +282,10 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               onFixWithCopilot(fixPrompt);
             }}
           >
-            <Sparkles size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
+            <Icon icon={Sparkles} size={14} /> {artifact.status === "Needs fixes" ? "Fix with Copilot" : "Edit with Copilot"}
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Close" onClick={onClose}>
-            <X size={16} />
+            <Icon icon={X} size={16} />
           </button>
         </div>
 
@@ -307,9 +308,9 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   disabled={slideIdx === 0}
                   onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
                 >
-                  <ChevronLeft size={14} /> Prev
+                  <Icon icon={ChevronLeft} size={14} /> Prev
                 </button>
-                <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
+                <span className="pager-label">
                   Slide {slideIdx + 1} of {slides.length}
                 </span>
                 <button
@@ -318,7 +319,7 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
                   disabled={slideIdx === slides.length - 1}
                   onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
                 >
-                  Next <ChevronRight size={14} />
+                  Next <Icon icon={ChevronRight} size={14} />
                 </button>
               </div>
             )}
@@ -327,20 +328,20 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
           <aside className="artifact-meta-col">
             <div>
               <div className="eyebrow">Summary</div>
-              <p style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.5, color: "var(--color-neutral-800)" }}>
+              <p className="meta-text">
                 {artifact.summary}
               </p>
             </div>
 
             {artifact.usedTokens && (
-              <div>
-                <div className="eyebrow" style={{ marginBottom: 8 }}>Detected tokens</div>
-                <div className="chips" style={{ gap: 6 }}>
+              <div className="meta-section">
+                <div className="eyebrow">Detected tokens</div>
+                <div className="chips">
                   {artifact.usedTokens.colors?.map((hex) => {
                     const banned = avoidColors.has(hex.toLowerCase());
                     return (
                       <span className={`tag ${banned ? "tag-accent" : "tag-neutral"}`} key={hex}>
-                        {isHex(hex) && <span className="dot" style={{ width: 9, height: 9, background: hex }} />}
+                        {isHex(hex) && <span className="dot" style={{ background: hex }} />}
                         {hex}
                         {banned ? " (avoid)" : ""}
                       </span>
@@ -359,22 +360,22 @@ export function ArtifactViewer({ artifact, brand, onClose, onFixWithCopilot }: P
               </div>
             )}
 
-            <div>
-              <div className="eyebrow" style={{ marginBottom: 8 }}>
+            <div className="meta-section">
+              <div className="eyebrow">
                 Brand Critic ({artifact.criticFindings.length} finding{artifact.criticFindings.length === 1 ? "" : "s"})
               </div>
               {artifact.criticFindings.length > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="finding-list">
                   {artifact.criticFindings.map((f, i) => (
                     <div key={i} className="finding-card">
-                      <AlertTriangle size={14} style={{ color: "var(--color-accent)", flex: "none", marginTop: 2 }} />
+                      <Icon icon={TriangleAlert} size={14} className="finding-warn" />
                       <span>{f}</span>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="finding-card">
-                  <CheckCircle2 size={14} style={{ color: "var(--color-accent-2)", flex: "none", marginTop: 2 }} />
+                  <Icon icon={CircleCheck} size={14} className="finding-ok" />
                   <span>Passes all brand rules.</span>
                 </div>
               )}

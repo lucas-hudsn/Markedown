@@ -1,10 +1,11 @@
-import { Eye, Sparkles } from "lucide-react";
+import { Eye, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { fieldType, fmt, fontStack, get, LABEL, labelFor, paletteName, ROLES, syncedLabel, tagFor, type Health, type Pending } from "@/lib/brand";
 import type { MasterBrand } from "@/lib/types";
 import type { OpenEditor } from "./Dashboard";
 import { HealthBar } from "./HealthBar";
+import { Icon } from "./Icon";
 import { SourceViewer } from "./SourceViewer";
 
 interface Props {
@@ -96,7 +97,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <span className="label">{fieldLabel}</span>
           <div className="inline-editor">
             {isList ? (
-              <div className="list-input" style={{ minHeight: 36, padding: "4px 8px" }}>
+              <div className="list-input">
                 {items.map((x, i) => (
                   <span className="pill" key={`${x}-${i}`}>
                     {x}
@@ -106,7 +107,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                       aria-label={`Remove ${x}`}
                       onClick={() => setInlineVal(items.filter((_, j) => j !== i))}
                     >
-                      ×
+                      <Icon icon={X} size={12} />
                     </button>
                   </span>
                 ))}
@@ -149,7 +150,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               />
             )}
             {presets && (
-              <div className="chips" style={{ gap: 4 }}>
+              <div className="chips chips-tight">
                 {presets.map((opt) => (
                   <button
                     key={opt}
@@ -163,7 +164,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               </div>
             )}
             <div className="inline-actions">
-              <button type="button" className="btn btn-dark btn-sm" onClick={() => commitInline(p)}>Save</button>
+              <button type="button" className="btn btn-accent btn-sm" onClick={() => commitInline(p)}>Save</button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={cancelInline}>Cancel</button>
             </div>
           </div>
@@ -196,9 +197,9 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
 
       <section className="panel health-strip">
         <div className="health-strip-top">
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <div className="health-summary">
             <span className="panel-title">File health</span>
-            <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", lineHeight: 1 }}>{health.pct}%</span>
+            <span className="health-pct">{health.pct}%</span>
             <span className="muted" style={{ fontSize: 13 }}>{health.found} of {health.total} fields have evidence</span>
           </div>
           <div className="legend">
@@ -219,7 +220,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                 )
               }
             >
-              <Sparkles size={13} /> Fill {health.missing.length} missing with Copilot
+              <Icon icon={Sparkles} size={14} /> Fill {health.missing.length} missing with Copilot
             </button>
           )}
         </div>
@@ -232,7 +233,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             <div className="panel-title">Identity</div>
             {ob.sector && <span className="tag tag-neutral">{ob.sector.category} · {Math.round(ob.sector.confidence * 100)}%</span>}
           </div>
-          {ob.summary && <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--color-neutral-800)", textWrap: "pretty" }}>{ob.summary}</p>}
+          {ob.summary && <p className="panel-note">{ob.summary}</p>}
           <div className="divided">
             {IDENTITY.map(renderInlineRow)}
           </div>
@@ -241,7 +242,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="panel" style={{ gap: 6 }}>
           <div className="panel-head" style={{ marginBottom: 6 }}>
             <div className="panel-title">Layout preferences</div>
-            <span className="muted" style={{ fontSize: 12 }}>Guides decks, pages &amp; generated visuals</span>
+            <span className="muted">Guides decks, pages &amp; generated visuals</span>
           </div>
           <div className="divided">
             {LAYOUT.map(renderInlineRow)}
@@ -252,7 +253,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
       <section className="panel" style={{ gap: 18 }}>
         <div className="panel-head">
           <div className="panel-title">Colors</div>
-          <span className="muted" style={{ fontSize: 12 }}>Core roles feed every generator · click to edit</span>
+          <span className="muted">Core roles feed every generator · click to edit</span>
         </div>
         <div className="role-grid">
           {ROLES.map(([k, label]) => {
@@ -273,7 +274,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             );
           })}
         </div>
-        <div style={{ paddingTop: 14, borderTop: "1px solid var(--color-divider)", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ paddingTop: 16, borderTop: "1px solid var(--border-weak)", display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="eyebrow">Full palette · {ob.palette.length} declared</div>
           <div className="palette-grid">
             {ob.palette.map((c, i) => (
@@ -290,7 +291,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">Typography</div>
-          <span className="muted" style={{ fontSize: 12 }}>Previewed in fallback faces until font files are uploaded</span>
+          <span className="muted">Previewed in fallback faces until font files are uploaded</span>
         </div>
         <div className="tile-grid">
           {FONTS.map((p) => {
@@ -302,7 +303,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                   {LABEL[p]}
                   <span className={`${cls} tag-sm`}>{label}</span>
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: text === "Not found" ? "var(--color-neutral-500)" : "var(--color-text)" }}>{text}</div>
+                <div className="tile-value" style={{ color: text === "Not found" ? "var(--text-4)" : "var(--text)" }}>{text}</div>
               </button>
             );
           })}
@@ -310,7 +311,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="divided">
           {ob.type_scale.map((t) => (
             <div className="type-row" key={t.role}>
-              <span style={{ fontSize: 12, fontWeight: 600 }} className="muted">{t.role}</span>
+              <span className="type-role">{t.role}</span>
               <span
                 className="sample"
                 style={{ fontFamily: fontStack(t.font), fontSize: `min(${t.size}, 6vw)`, lineHeight: t.line_height, fontWeight: t.weight >= 500 ? 600 : 400 }}
@@ -330,7 +331,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
           <div className="panel-head">
             <div className="panel-title">Rules</div>
             <span className="tag tag-accent-2">Memory</span>
-            <button className="btn btn-ghost end" onClick={() => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "")}>
+            <button className="btn btn-ghost btn-sm end" onClick={() => onEdit(`learned_preferences.presentation_rules.${rules.length}`, "New rule", "")}>
               Add rule
             </button>
           </div>
@@ -346,8 +347,8 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
               <div className="avoid">
                 <span className="rule-kind" style={{ width: "auto" }}>Avoid</span>
                 {[...new Set(ob.avoid.colors)].map((a, i) => (
-                  <span key={`${a}-${i}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span className="dot" style={{ width: 16, height: 16, background: a }} />
+                  <span key={`${a}-${i}`} className="avoid-swatch">
+                    <span className="dot" style={{ width: 14, height: 14, borderRadius: 4, background: a }} />
                     <s>{a}</s>
                   </span>
                 ))}
@@ -360,13 +361,13 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
         <div className="panel" style={{ gap: 10 }}>
           <div className="panel-head">
             <div className="panel-title">Document plan</div>
-            <span className="end muted" style={{ fontSize: 12 }}>{withExample} of {ob.document_plan.length} have examples</span>
+            <span className="end muted">{withExample} of {ob.document_plan.length} have examples</span>
           </div>
           <div className="docs-grid">
             {ob.document_plan.map((d) => (
               <Link className="plain tile" key={d.id} href={`/design-systems?doc=${encodeURIComponent(d.id)}`}>
                 <b>{d.label}</b>
-                <span style={{ fontSize: 11, fontWeight: 600, color: d.has_example ? "var(--color-accent-2-700)" : "var(--color-neutral-700)" }}>
+                <span className="doc-tile-meta" style={{ color: d.has_example ? "var(--tag-green-text)" : "var(--text-3)" }}>
                   {d.has_example ? "Example on file · View spec" : "View design system"}
                 </span>
               </Link>
@@ -378,7 +379,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
       <section className="panel panel-flush">
         <div className="panel-head">
           <div className="panel-title">Sources</div>
-          <span className="end muted" style={{ fontSize: 12 }}>Click any source to preview</span>
+          <span className="end muted">Click any source to preview</span>
         </div>
         <div className="table-wrap">
           <table className="table" style={{ minWidth: 640 }}>
@@ -388,7 +389,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
             <tbody>
               {ob.sources.map((s, idx) => (
                 <tr key={s.sha256} className="artifact-row" onClick={() => setPreviewSourceIdx(idx)}>
-                  <td style={{ fontWeight: 600 }}>
+                  <td className="artifact-name">
                     {s.url ? (
                       <a href={s.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                         {s.name}
@@ -407,7 +408,7 @@ export function BrandKit({ brand, view, pending, health, onEdit, onStageEdit, on
                       className="btn btn-secondary btn-sm"
                       onClick={() => setPreviewSourceIdx(idx)}
                     >
-                      <Eye size={13} /> Preview
+                      <Icon icon={Eye} size={14} /> Preview
                     </button>
                   </td>
                 </tr>
