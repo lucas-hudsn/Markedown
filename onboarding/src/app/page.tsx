@@ -480,6 +480,12 @@ export default function Page() {
       : session.step
     : null;
   const stepIndex = visualStep ? STEPS.findIndex((s) => s.id === visualStep) : -1;
+  // a reached tab jumps to its card; the last card that exists stands in for a step whose card is not drawn yet
+  const goToStep = (id: VisualStep) => {
+    const order = STEPS.slice(0, STEPS.findIndex((s) => s.id === id) + 1).reverse();
+    const el = order.map((s) => document.getElementById(`step-${s.id}`)).find(Boolean);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const canRetryLookup = Boolean(
     pendingLookup && session && pendingLookup.sessionId === session.id && !session.company,
   );
@@ -548,7 +554,13 @@ export default function Page() {
                     </i>
                   )}
                   <span className="sr-only">{i + 1}</span>
-                  {s.label}
+                  {i <= stepIndex ? (
+                    <button type="button" className="step-link" aria-current={i === stepIndex ? "step" : undefined} onClick={() => goToStep(s.id)}>
+                      {s.label}
+                    </button>
+                  ) : (
+                    s.label
+                  )}
                 </li>
               ))}
             </ol>
@@ -575,7 +587,9 @@ export default function Page() {
                 )}
               </div>
             )}
+            <div id="step-company" className="step-anchor" />
             <CompanyCard session={session} busy={!!busy} sets={health?.examples ?? []} onSubmit={actions.company} />
+            {session.company && session.step !== "company" && <div id="step-upload" className="step-anchor" />}
             {session.company && session.step !== "company" && (
               <UploadCard
                 session={session}
@@ -593,8 +607,12 @@ export default function Page() {
             )}
             {/* the plan follows card 2 also when no file came in: "continue without files" leads here */}
             {session.company && session.step !== "company" && session.step !== "upload" && (
+              <div id="step-plan" className="step-anchor" />
+            )}
+            {session.company && session.step !== "company" && session.step !== "upload" && (
               <PlanCard session={session} busy={!!busy} onToggle={actions.togglePlan} onAdd={actions.addPlan} onConfirm={actions.confirmPlan} />
             )}
+            {session.plan_confirmed && <div id="step-decide" className="step-anchor" />}
             {session.plan_confirmed && session.questions.length > 0 && <DecisionCards session={session} busy={!!busy} onChoose={actions.choose} />}
             {session.plan_confirmed && <GuideRulesCard session={session} busy={!!busy} onDecide={actions.rules} />}
             {/* The cards are numbered in the order they stand here: 6 design systems, 7 the proof slide, 8 the brand file.
@@ -605,6 +623,7 @@ export default function Page() {
             {session.advisor && session.step === "done" && (
               <AdvisorCard session={session} busy={!!busy} onStart={() => actions.advisor("start")} onDecline={() => actions.advisor("decline")} onPick={(k) => actions.advisor("answer", k)} />
             )}
+            {session.plan_confirmed && <div id="step-enrich" className="step-anchor" />}
             {session.plan_confirmed && (
               <IdentityDepthCard
                 session={session}
@@ -619,6 +638,7 @@ export default function Page() {
                 onSessionChange={handleSessionUpdate}
               />
             )}
+            {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <div id="step-done" className="step-anchor" />}
             {session.plan_confirmed && (session.tokens.length > 0 || session.step === "done") && <ResultCard session={session} masterBrandPath={health?.master_brand_path} />}
           </main>
           <aside className="side">

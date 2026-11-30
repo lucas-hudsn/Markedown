@@ -337,13 +337,32 @@ def get_cors_settings() -> tuple[list[str], bool]:
     return valid, True
 
 
+def _microphone_origins() -> list[str]:
+    """Origins the Studio delegates the microphone to: the embedded onboarding (voice intake) and platform
+    (Copilot chat) apps.
+
+    A cross-origin iframe gets the microphone only when the top page's Permissions-Policy lists its origin;
+    the iframe's own `allow="microphone"` cannot widen it. With `./start.sh` the apps run on :3100 / :3200; in
+    Docker on the host ports in `ONBOARDING_PUBLIC_URL` / `PLATFORM_PUBLIC_URL` (default :4310 / :4320).
+    """
+    origins = [f"http://{host}:{port}" for port in (3100, 3200, 4310, 4320) for host in ("localhost", "127.0.0.1")]
+    for env_key in ("ONBOARDING_PUBLIC_URL", "PLATFORM_PUBLIC_URL"):
+        parsed = urlparse(os.getenv(env_key, "").strip())
+        if parsed.scheme in {"http", "https"} and parsed.netloc and not parsed.username and not parsed.password:
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            if origin not in origins:
+                origins.append(origin)
+    return origins
+
+
 def build_security_headers(request_path: str = "") -> dict[str, str]:
     """Return standard OWASP HTTP security headers for FastAPI responses."""
+    mic = " ".join(f'"{o}"' for o in _microphone_origins())
     headers = {
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
         "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
+        "Permissions-Policy": f"camera=(), microphone=(self {mic}), geolocation=()",
         "Cross-Origin-Resource-Policy": "same-site",
     }
     if request_path.startswith("/api/"):
